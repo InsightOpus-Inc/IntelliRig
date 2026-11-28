@@ -11,6 +11,7 @@ enforced there, because no git hook sees the call.
 | Adapter | Agent | Holds |
 |---|---|---|
 | [`claude-code/`](claude-code/README.md) | Claude Code | A PreToolUse session guard, its registry and lint, hook and MCP registration templates |
+| [`codex/`](codex/README.md) | Codex | A translator that runs the same guard and registry under Codex's PreToolUse hook; a warning cannot pause a call there |
 
 ## What an adapter contains
 

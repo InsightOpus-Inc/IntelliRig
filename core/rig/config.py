@@ -117,7 +117,7 @@ DEFAULTS: dict = {
     },
     "registry": {
         # Every file matching these globs is a harness file and declares itself.
-        "scope": ["rig/tools/*/*.py", ".claude/hooks/*.py", ".githooks/pre-commit"],
+        "scope": ["rig/tools/*/*.py", ".claude/hooks/*.py", ".codex/hooks/*.py", ".githooks/pre-commit"],
         # Where `python -m package.module` in a manifest resolves to.
         "tools_dir": "rig/tools",
         # A session guard's registry, read into the catalogue when present.

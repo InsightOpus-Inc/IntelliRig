@@ -41,7 +41,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Librarian: every document classified as living, record, generated or template; one authority per topic; runtime state answered by a probe; an MCP server for both | Implemented; reports only until a project turns it on |
 | Self-evaluation: a scorecard per unit of work read at its own commit, differential oracles with a deadline on each finding, and judgment receipts | Implemented; figures that need session transcripts are pending |
 | Memory: an append-only hash manifest of every rule version, a recall route per rule, rules ranked for a described task, a health check and a replay of past recall | Implemented; reports only until a project turns it on |
-| Codex adapter | Pending |
+| Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
 
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).

@@ -1,0 +1,29 @@
+{
+  "_about": "Merge into rig/surface.json when this adapter is installed: add each key's entries to the same key there. A project-level .codex/config.toml is deliberately absent: it can define hooks and servers that this check cannot read, so it is refused.",
+  "directories": {
+    ".codex": [
+      "hooks",
+      "hooks.json"
+    ],
+    ".codex/hooks": [
+      "codex_guard.py",
+      "rig_guard.py",
+      "guard-rules.json",
+      "guard_lint.py"
+    ]
+  },
+  "settings_files": {
+    ".codex/hooks.json": {
+      "allowed_keys": [
+        "description",
+        "hooks"
+      ],
+      "allowed_events": [
+        "PreToolUse"
+      ],
+      "allowed_commands": [
+        "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || python \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || { echo \"rig guard could not start: repair .codex/hooks/codex_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }"
+      ]
+    }
+  }
+}

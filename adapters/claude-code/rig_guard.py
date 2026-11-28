@@ -330,7 +330,9 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
     return None
 
 
-def evaluate(payload: dict, registry_path: Path = REGISTRY) -> dict:
+def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = ()) -> dict:
+    """`skip_kinds` is for an adapter whose agent cannot supply what a kind
+    needs; the adapter says so in its own output, never silently."""
     tool = str(payload.get("tool_name") or "")
     ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session = str(payload.get("session_id") or "")
@@ -340,6 +342,8 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY) -> dict:
         return allow() if is_repair(tool, ti) else halt(str(e))
     warnings = []
     for rid, entry in registry.items():
+        if entry["kind"] in skip_kinds:
+            continue
         try:
             detail = check(entry, tool, ti, session, payload)
         except Exception as e:                            # a check that cannot run guards nothing
