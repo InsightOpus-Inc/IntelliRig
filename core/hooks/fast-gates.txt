@@ -1,0 +1,9 @@
+# Level-1 gates: run on EVERY commit. Keep the total under about 30 seconds.
+# One command per line; '#' starts a comment. Add a gate here, never in the hook.
+# A gate is any command that exits non-zero on a violation and prints its
+# reason on the last line. The word `python` means the interpreter running the hook.
+python -m rig.compiler --check
+python -m rig.causal_lint
+python -m rig.causal_graph --check
+# Inert until rig.config.json sets plan.enforce to true.
+python -m rig.plan_gate

@@ -1,0 +1,179 @@
+"""The pre-commit gate runner: the harness's only enforcement trigger.
+
+Two levels inside one hook:
+
+  Level 1, every commit: each command in the gates manifest. Keep the total
+  under about 30 seconds, or people start bypassing it.
+  Level 2, releases: level 1 plus the runs in config `release.level2`. A
+  release is any commit that stages one of `release.trigger_paths`; the
+  `release.force_env` variable set to 1 forces level 2 on any commit.
+
+Every run appends one JSON record to the run log, carrying the environment and
+runtime it ran on. "When did this gate last fail" is then a search, and a
+claim that a suite passed is backed by a machine record. A record that cannot
+say where it ran is worth nothing: a suite can be green for months on an
+interpreter the product does not ship on.
+
+A level-2 run that needs something (a container engine, a test image) declares
+it in `requires`. When the requirement is missing the run FAILS with the
+operator's next action. It never falls back to another environment, because a
+fallback silently restores the blindness the requirement exists to remove.
+
+Adding a gate is one line in the manifest. A gate is any command that exits
+non-zero on a violation and prints its reason on the last line.
+
+Do not bypass a failing gate with --no-verify. Fix it, or record an explicit
+waiver from the owner in the commit message.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import config as rig_config
+
+RIG = {
+    "scope": "harness", "block": "gates", "role": "hook",
+    "fires": ["commit-l1", "commit-l2"], "writes": ["run-log"],
+    "summary": "the pre-commit gate runner: level 1 on every commit, level 2 on releases",
+}
+
+
+def _run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    # stdin is closed on purpose: a child that inherits the hook's stdin can
+    # hang waiting on it.
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace",
+                          stdin=subprocess.DEVNULL)
+
+
+def as_argv(cmd) -> list[str]:
+    """A command from config or the manifest as an argv list. The bare word
+    `python` becomes the interpreter running the hook, so gates and the runner
+    never disagree about which Python they are."""
+    parts = list(cmd) if isinstance(cmd, (list, tuple)) else shlex.split(str(cmd))
+    return [sys.executable if p == "python" else p for p in parts]
+
+
+def read_manifest(path: Path) -> list[tuple[str, list[str]]]:
+    gates = []
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line:
+                gates.append((line, as_argv(line)))
+    return gates
+
+
+def staged_files(root: Path) -> list[str]:
+    out = _run(["git", "diff", "--cached", "--name-only"], root).stdout
+    return [ln.strip() for ln in out.splitlines() if ln.strip()]
+
+
+def host_runtime() -> str:
+    return f"host: py{sys.version.split()[0]}"
+
+
+class Runner:
+    def __init__(self, root: Path, cfg: dict):
+        self.root = root
+        self.cfg = cfg
+        self.report = root / cfg["paths"]["run_log"]
+
+    def record(self, check: str, status: str, seconds: float, detail: str,
+               environment: str, runtime: str) -> None:
+        self.report.parent.mkdir(parents=True, exist_ok=True)
+        with self.report.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "check": check, "status": status, "seconds": round(seconds, 2),
+                "detail": detail[:400], "environment": environment,
+                "runtime": runtime,
+            }) + "\n")
+
+    def gate(self, label: str, cmd: list[str], environment: str = "host",
+             runtime: str = "") -> bool:
+        runtime = runtime or host_runtime()
+        t0 = time.time()
+        try:
+            r = _run(cmd, self.root)
+            ok, tail = r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()
+        except OSError as e:
+            # A missing binary is a named failure, not a traceback.
+            ok, tail = False, [f"could not start: {e}"]
+        dt = time.time() - t0
+        self.record(label, "pass" if ok else "fail", dt,
+                    tail[-1] if tail else "", environment, runtime)
+        print(f"  {'ok  ' if ok else 'FAIL'} {label}  ({runtime})  {dt:.1f}s")
+        if not ok:
+            print("\n".join("       " + ln for ln in tail[-15:]))
+        return ok
+
+    def blocked(self, run: dict) -> str | None:
+        """The operator's next action when a requirement is missing, else None."""
+        for req in run.get("requires") or []:
+            try:
+                met = _run(as_argv(req["check"]), self.root).returncode == 0
+            except OSError:
+                met = False
+            if not met:
+                return str(req.get("unavailable") or f"requirement failed: {req['check']}")
+        return None
+
+    def level2(self, run: dict) -> bool:
+        label, env = run["label"], run.get("environment", "host")
+        why = self.blocked(run)
+        if why:
+            self.record(label, "fail", 0.0, why.splitlines()[0], env, "unavailable")
+            print(f"  FAIL {label}\n       {why}\n       There is no fallback to another environment.")
+            return False
+        runtime = ""
+        if run.get("runtime_cmd"):
+            try:
+                out = _run(as_argv(run["runtime_cmd"]), self.root).stdout.strip()
+            except OSError:
+                out = ""
+            runtime = f"{env}: {out.splitlines()[0][:80] if out else 'unknown'}"
+        return self.gate(label, as_argv(run["cmd"]), env, runtime)
+
+    def main(self) -> int:
+        rel = self.cfg["release"]
+        staged = staged_files(self.root)
+        full = (any(p in staged for p in rel["trigger_paths"])
+                or os.environ.get(rel["force_env"]) == "1")
+        print(f"rig gates: level {'2 (release)' if full else '1 (fast)'}")
+
+        manifest = self.root / self.cfg["paths"]["gates_manifest"]
+        # Run every gate and report every failure; stopping at the first hides the rest.
+        ok = all([self.gate(label, cmd) for label, cmd in read_manifest(manifest)])
+        if full:
+            for run in rel["level2"]:
+                ok = self.level2(run) and ok
+        if not ok:
+            print("\ncommit blocked: fix the failing gate (do not --no-verify past it)")
+            return 1
+        return 0
+
+
+def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    try:
+        root, cfg = rig_config.load()
+    except rig_config.ConfigError as e:
+        # Fail closed: a harness that cannot read its config guards nothing.
+        print(f"rig gates: {e}\ncommit blocked: repair rig.config.json")
+        return 1
+    return Runner(root, cfg).main()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

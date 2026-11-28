@@ -1,0 +1,48 @@
+{
+  "_about": "Session-tier enforcement. Each entry maps a rule file to a mechanical check in rig_guard.py. `decision: deny` means the check cannot be wrong, so the call is refused. `decision: warn` means it is a judgement call, so the call proceeds with the reason attached. Promoting a warn to a deny is the owner's decision, made after the false-positive rate has been observed. guard_lint.py checks that every entry names an existing rule, and that every rule claiming a hook names an entry here.",
+  "rules": {
+    "plan_approved_before_code": {
+      "rule": "plan-approved-before-code",
+      "kind": "plan_approved",
+      "decision": "deny",
+      "why": "no change to code without a plan the owner approved, whatever its size. Present the plan and wait; then record the approving message, the approver and its timestamp in the plan's `approved:` block, copied from the owner's message"
+    },
+    "gate_bypass": {
+      "rule": "never-bypass-a-gate",
+      "kind": "command",
+      "decision": "deny",
+      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b",
+      "why": "a failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag"
+    },
+    "gate_output_truncated": {
+      "rule": "never-truncate-a-gate",
+      "kind": "command",
+      "decision": "warn",
+      "pattern": "\\brig\\.(gates|compiler|causal_lint|causal_graph|verify|mcp_health)\\b(?:[^|;&]|>&\\d)*\\|\\s*(tail|head)\\b",
+      "why": "checks print findings first and a status line last, so a truncated read keeps the reassurance and drops the evidence; run it bare or check the exit code"
+    },
+    "secret_file_printed": {
+      "rule": "no-secret-values-in-the-transcript",
+      "kind": "command",
+      "decision": "deny",
+      "pattern": "\\b(cat|less|more|head|tail|type|Get-Content|gc)\\b[^|;&]*[\\s/\\\\]\\.env(?!\\.(?:example|sample|template)\\b)(\\.[\\w.-]+)?(\\s|$|[|;&])",
+      "why": "a secret's value never appears in a transcript; confirm that the variable is set and diagnose from other signals"
+    },
+    "outward_publish": {
+      "rule": "no-outward-publish-without-asking",
+      "kind": "command",
+      "decision": "warn",
+      "pattern": "\\b(gh\\s+(gist|release)\\s+create|npm\\s+publish|docker\\s+push|twine\\s+upload)\\b",
+      "why": "publishing outside the machine needs the owner's say-so every time; if they have not asked for this, stop and ask"
+    },
+    "store_queried_before_freshness": {
+      "rule": "check-freshness-before-trusting-a-derived-store",
+      "kind": "mcp_freshness",
+      "decision": "warn",
+      "servers": [
+        "rig-graph"
+      ],
+      "why": "the freshness check has not run for this server in this session, so an empty result proves nothing"
+    }
+  }
+}

@@ -1,0 +1,262 @@
+"""No code change without a plan the owner approved, whatever its size.
+
+Nothing here weighs size: "small" is the judgement that failed every time this
+rule was broken, so the harness does not make it. A commit that stages code is
+allowed only while there is an OPEN plan that carries an approval record:
+
+    ---
+    approved:
+      by: "<git user.name> <<git user.email>>"
+      at: "<UTC, to the second, of the approving message>"
+      message: "<the approving message, verbatim>"
+      kind: plan_deferral        # optional: the owner deferred the plan
+      iou: D-<slug>-<n>          # required with kind: plan_deferral
+    ---
+
+A plan is OPEN until a change-log entry cites it (`plan:<path>` in the entry's
+annotation). What counts as code is everything not matched by config
+`code.not_code`: an unknown file is code, never waved through.
+
+This commit gate checks what a commit can check:
+
+  * the record is complete and well formed, and `by` is the repository's git
+    identity;
+  * the plan has every required section, and its acceptance table is well formed;
+  * no acceptance row of a blocking kind is still unsettled. Approval to build
+    is not approval to commit: the person accountable verifies first.
+
+It cannot prove that the approving message was really typed by a person. That
+proof needs the session's transcript, which only an agent adapter's session
+guard can read; see `adapters/`.
+
+The one exemption is the owner's plan deferral, recorded the same way and owed:
+it names the deferral under which the full plan will be written.
+
+    python -m rig.plan_gate            # the gate (active when config plan.enforce is true)
+    python -m rig.plan_gate --status   # which plan is open, and what it still lacks
+"""
+from __future__ import annotations
+
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import yaml
+
+from . import acceptance_table as at, changelog, config as rig_config
+from .causal_grammar import Grammar
+
+RIG = {
+    "scope": "harness", "block": "artifacts", "role": "gate", "fires": ["commit-l1"],
+    "reads": ["plans", "change-log"],
+    "summary": "a commit that stages code needs an open, approved plan with its blocking acceptance rows settled",
+}
+
+_IOU_ID = re.compile(r"^D-([A-Za-z0-9.-]+)-(\d+)$")
+_FRONT = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
+_HEADING = re.compile(r"^##\s+(.*?)\s*$", re.M)
+
+
+def _git(root: Path, *args: str) -> str:
+    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def norm(path: str) -> str:
+    return path.replace("\\", "/").strip().lstrip("./")
+
+
+def relative(path: str, root: Path) -> str | None:
+    """A path relative to the repository, or None when it lies outside it."""
+    p = Path(path)
+    try:
+        return (p if p.is_absolute() else root / p).resolve().relative_to(root.resolve()).as_posix()
+    except (ValueError, OSError):
+        return None
+
+
+def is_code(rel_path: str, cfg: dict) -> bool:
+    """Everything is code unless a not_code glob matches it."""
+    rel = norm(rel_path)
+    for glob in cfg["code"]["not_code"]:
+        if fnmatch.fnmatch(rel, glob) or (glob.endswith("/**") and rel.startswith(glob[:-2])):
+            return False
+    return True
+
+
+def staged_code(root: Path, cfg: dict) -> list[str]:
+    files = _git(root, "diff", "--cached", "--name-only").splitlines()
+    return [f for f in (x.strip() for x in files) if f and is_code(f, cfg)]
+
+
+# ------------------------------------------------------------------ open plans
+
+def cited_plans(root: Path, cfg: dict) -> set[str]:
+    """Plans cited by the change log AS COMMITTED. The entry that closes a plan
+    is often staged together with the plan's last code, and that commit must
+    still count as being under the plan."""
+    grammar = Grammar(cfg["grammar"])
+    out = set()
+    r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{cfg['paths']['change_log']}"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       stdin=subprocess.DEVNULL)
+    for e in changelog.entries(r.stdout if r.returncode == 0 else ""):
+        ann = grammar.parse_annotation(e["text"]) or {}
+        if ann.get("plan"):
+            out.add(norm(ann["plan"]))
+    return out
+
+
+def open_plans(root: Path, cfg: dict) -> list[Path]:
+    """Plans no change-log entry cites yet, newest first by file time."""
+    plans_dir = root / cfg["paths"]["plans"]
+    if not plans_dir.is_dir():
+        return []
+    cited = cited_plans(root, cfg)
+    out = [p for p in plans_dir.glob("*.md")
+           if p.name.lower() != "readme.md" and p.relative_to(root).as_posix() not in cited]
+    return sorted(out, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+# ------------------------------------------------------------- approval record
+
+def approval_record(plan_text: str) -> dict | None:
+    """The frontmatter `approved:` mapping, or None. Parsed as YAML, never matched."""
+    m = _FRONT.match(plan_text)
+    if not m:
+        return None
+    try:
+        front = yaml.safe_load(m.group(1)) or {}
+    except yaml.YAMLError:
+        return None
+    rec = front.get("approved") if isinstance(front, dict) else None
+    return rec if isinstance(rec, dict) else None
+
+
+def record_problems(rec: dict | None) -> list[str]:
+    if rec is None:
+        return ["no approval record (`approved:` in the plan's frontmatter)"]
+    out = [f"`approved.{k}` is empty" for k in ("by", "at", "message")
+           if not isinstance(rec.get(k), str) or not rec[k].strip()]
+    if not out:
+        try:
+            datetime.strptime(rec["at"], "%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            out.append("`approved.at` is not UTC RFC 3339 to the second (YYYY-MM-DDTHH:MM:SSZ)")
+    kind = rec.get("kind")
+    if kind not in (None, "approval", "plan_deferral"):
+        out.append(f"`approved.kind` {kind!r} is not `approval` or `plan_deferral`")
+    if kind == "plan_deferral" and not _IOU_ID.match(str(rec.get("iou") or "")):
+        out.append("a plan deferral needs `approved.iou` (the deferral under which the full plan is owed)")
+    return out
+
+
+def git_identity(root: Path) -> str:
+    return f"{_git(root, 'config', 'user.name')} <{_git(root, 'config', 'user.email')}>"
+
+
+def section_problems(plan_text: str, required: list[str]) -> list[str]:
+    """A required heading may carry a verdict ("## Rollout: NONE"); it may not be
+    absent, because an absent section looks the same as one nobody considered."""
+    have = [h.lower() for h in _HEADING.findall(plan_text)]
+    return [f"no `## {name}` section" for name in required
+            if not any(h == name.lower() or h.startswith(name.lower() + " ")
+                       or h.startswith(name.lower() + ":") for h in have)]
+
+
+def plan_problems(plan: Path, root: Path, cfg: dict) -> tuple[list[str], dict | None]:
+    """(what stops code from being committed under this plan, its approval record)."""
+    text = plan.read_text(encoding="utf-8", errors="replace")
+    rec = approval_record(text)
+    out = record_problems(rec)
+    if not out and rec["by"].strip() != git_identity(root):
+        out.append(f"`approved.by` is {rec['by']!r}, but the repository's git identity is {git_identity(root)!r}")
+    if rec and rec.get("kind") == "plan_deferral":
+        return out, rec                      # the plan itself is owed; nothing else to check yet
+    out += section_problems(text, cfg["plan"]["required_sections"])
+    if at.find_table(text):
+        out += at.problems(text)
+    return out, rec
+
+
+def approval(root: Path, cfg: dict, code_files: list[str]) -> tuple[list[str], list[str], Path | None, dict | None]:
+    """(failures, notes, the plan, its record): may `code_files` be changed at all?
+    This is the part a session guard asks before an edit; `decide` adds what a
+    commit must also satisfy."""
+    owner = cfg["owner_role"]
+    if not code_files:
+        return [], ["no code in this change"], None, None
+    shown = ", ".join(code_files[:3]) + (f" (+{len(code_files) - 3} more)" if len(code_files) > 3 else "")
+    plans = open_plans(root, cfg)
+    if not plans:
+        return ([f"{shown} is code, and there is no open plan. Write the plan under {cfg['paths']['plans']}/, "
+                 f"present it, and wait for the {owner}'s approval (or plan deferral) before changing code"],
+                [], None, None)
+    plan = plans[0]
+    rel = plan.relative_to(root).as_posix()
+    problems, rec = plan_problems(plan, root, cfg)
+    if problems:
+        return [f"{rel} does not yet allow code: {p}" for p in problems], [], plan, rec
+    notes = [f"plan: {rel}, approved {rec['at']}" + (" (plan deferral)" if rec.get("kind") == "plan_deferral" else "")]
+    if len(plans) > 1:
+        notes.append(f"{len(plans)} plans are open; the newest was used")
+    return [], notes, plan, rec
+
+
+def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None) -> tuple[list[str], list[str]]:
+    """(failures, notes) for a COMMIT that stages `code_files`."""
+    env = os.environ if env is None else env
+    failures, notes, plan, _ = approval(root, cfg, code_files)
+    if failures or plan is None:
+        return failures, notes
+    rel = plan.relative_to(root).as_posix()
+    pending = at.unsettled(plan.read_text(encoding="utf-8", errors="replace"), cfg["plan"]["blocking_kinds"])
+    if pending:
+        line = (f"{rel}: acceptance still open for {', '.join(pending)}. The work is unverified by its own "
+                f"plan; report what is ready and what needs the {cfg['owner_role']}, and commit when the rows "
+                "are settled")
+        if env.get(cfg["plan"]["allow_unverified_env"]) == "1":
+            notes.append(f"WAIVED by {cfg['plan']['allow_unverified_env']}=1: {line}")
+        else:
+            return [line], notes
+    return [], notes
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv not in ([], ["--status"]):
+        print("usage: python -m rig.plan_gate [--status]")
+        return 2
+    try:
+        root, cfg = rig_config.load()
+    except rig_config.ConfigError as e:
+        print(f"rig.plan_gate: {e}")
+        return 1
+    if argv == ["--status"]:
+        plans = open_plans(root, cfg)
+        for p in plans:
+            problems, _ = plan_problems(p, root, cfg)
+            pending = at.unsettled(p.read_text(encoding="utf-8", errors="replace"), cfg["plan"]["blocking_kinds"])
+            print(f"{p.relative_to(root).as_posix()}: "
+                  + ("; ".join(problems) if problems else "approved")
+                  + (f"; acceptance open: {', '.join(pending)}" if pending else ""))
+        print(f"{len(plans)} open plan(s); enforcement is {'on' if cfg['plan']['enforce'] else 'off'}")
+        return 0
+    if not cfg["plan"]["enforce"]:
+        print("rig.plan_gate: plan.enforce is false, so nothing is required")
+        return 0
+    failures, notes = decide(root, cfg, staged_code(root, cfg))
+    for n in notes:
+        print(f"rig.plan_gate: {n}")
+    for f in failures:
+        print(f"FAIL: {f}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

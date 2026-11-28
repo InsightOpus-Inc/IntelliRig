@@ -1,0 +1,11 @@
+#!/bin/sh
+# RIG: {"scope": "harness", "block": "gates", "role": "hook", "fires": ["commit-l1", "commit-l2"], "summary": "git pre-commit shim: runs rig.gates"}
+# The harness enforcement trigger. Logic lives in Python (testable, recorded);
+# this shim only locates it. Add a gate in fast-gates.txt, never here.
+root="$(git rev-parse --show-toplevel)"
+py="$(command -v python3 || command -v python)"
+if [ -z "$py" ]; then
+  echo "rig gates: no python on PATH; commit blocked until the harness can run" >&2
+  exit 1
+fi
+PYTHONPATH="$root/rig/tools${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m rig.gates

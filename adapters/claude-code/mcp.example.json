@@ -1,0 +1,9 @@
+{
+  "_about": "Template for the project's .mcp.json. Replace <REPO> with the absolute path of the repository. Every path is absolute, so the filled-in file is specific to one machine and is usually gitignored.",
+  "mcpServers": {
+    "rig-graph": {
+      "command": "python",
+      "args": ["<REPO>/rig/tools/rig/graph_server.py"]
+    }
+  }
+}

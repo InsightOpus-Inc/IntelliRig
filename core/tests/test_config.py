@@ -1,0 +1,67 @@
+import json
+
+import pytest
+
+from rig import config
+
+
+def test_defaults_are_valid():
+    assert config.validate(config.DEFAULTS) == []
+
+
+def test_load_merges_over_defaults(repo):
+    repo.configure(owner_role="maintainer", paths={"rules": "judgment/rules"})
+    root, cfg = config.load(repo)
+    assert root == repo.resolve()
+    assert cfg["owner_role"] == "maintainer"
+    assert cfg["paths"]["rules"] == "judgment/rules"
+    assert cfg["paths"]["gates_manifest"] == ".githooks/fast-gates.txt"   # untouched default
+
+
+def test_found_from_a_subdirectory(repo):
+    sub = repo / "a" / "b"
+    sub.mkdir(parents=True)
+    assert config.load(sub)[0] == repo.resolve()
+
+
+def test_unknown_key_is_refused_not_ignored(repo):
+    repo.configure(owner_rol="x")
+    with pytest.raises(config.ConfigError, match="unknown config key 'owner_rol'"):
+        config.load(repo)
+    repo.configure(paths={"rulez": "x"})
+    with pytest.raises(config.ConfigError, match="paths.rulez"):
+        config.load(repo)
+
+
+def test_underscore_keys_are_comments(repo):
+    repo.configure(_about="why this file exists")
+    config.load(repo)
+
+
+def test_invalid_json_names_the_file(repo):
+    (repo / "rig.config.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(config.ConfigError, match="not valid JSON"):
+        config.load(repo)
+
+
+def test_a_container_run_must_say_what_it_ran_on(repo):
+    run = {"label": "suite", "cmd": "docker run img pytest", "environment": "container"}
+    repo.configure(release={"level2": [run]})
+    with pytest.raises(config.ConfigError, match="runtime_cmd"):
+        config.load(repo)
+    run["runtime_cmd"] = "docker image inspect img --format {{.Id}}"
+    repo.configure(release={"level2": [run]})
+    config.load(repo)
+
+
+def test_vocabulary_consistency(repo):
+    repo.configure(grammar={"defer_eligible": ["nope"]})
+    with pytest.raises(config.ConfigError, match="not in defer_cats"):
+        config.load(repo)
+
+
+def test_example_config_loads(repo):
+    example = config.Path(__file__).resolve().parents[2] / "rig.config.example.json"
+    (repo / "rig.config.json").write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    _, cfg = config.load(repo)
+    assert json.dumps(cfg)          # serialisable, fully merged

@@ -1,0 +1,66 @@
+# intellirig
+
+A harness for AI-assisted software development that any repository can
+bootstrap, and the reference implementation of the
+[Judgment Compiler](paper/README.md).
+
+Coding agents are probabilistic. intellirig puts a deterministic harness around
+them: gates that refuse a commit, rules compiled from real failures, and a
+record of why each change happened. The harness is not tied to a language, a
+platform or a particular agent.
+
+## Bootstrap a harness
+
+Point your coding agent at this repository and ask it to bootstrap:
+
+> Read AGENTS.md in the intellirig repository and bootstrap a harness for this
+> project.
+
+The agent inspects your repository, asks what it could not determine, and
+shows you a written plan. Nothing is changed until you approve it. The
+protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
+
+## What you get today
+
+| Component | Status |
+|---|---|
+| Gate runner: fast checks on every commit, heavier runs on a release, every run recorded with where it ran | Implemented |
+| Rule format and reader | Implemented |
+| Judgment compiler promotion gate: a rule that keeps recurring is promoted to a check or explicitly decided | Implemented |
+| Causal grammar and change-log lint: cause, pattern and deferral annotations with closed vocabularies; every strike must reach its rule | Implemented |
+| Causal graph: generated from the change log and rules, with a per-file lookup of past entries, open deferrals and rules | Implemented |
+| MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
+| Install verifier | Implemented |
+| Adoptable rules | 66: 41 practice, 25 craft |
+| The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
+| Supply-chain pack: scanners pinned by digest, a release scan that stops on a showstopper or an unscanned image, a dependency liveness report | Implemented against fakes; not yet run with a real container engine |
+| Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented against the documented hook contract; not yet run in a live session |
+| Plans: templates, an acceptance table with exact verdicts, and a gate that holds code without an approved plan or with unverified acceptance | Implemented; off until a project turns it on |
+| Deferral settlement schedule: each open deferral's constraint evaluated against the calendar, probe snapshots, rulings and later entries | Implemented |
+| Harness surface and registry, librarian, scorecard, oracles, memory health, agent adapters, templates | Pending |
+
+The full component map, with each item's status, is in
+[`spec/README.md`](spec/README.md).
+
+## Requirements
+
+Git, and Python 3.10 or later for the reference core. The core depends on
+PyYAML only.
+
+## Run the tests
+
+```
+python -m pytest core/tests -q
+python -m pytest packs/supply-chain/tests -q
+python -m pytest adapters/claude-code/tests -q
+```
+
+## Contributing
+
+Each top-level folder is one kind of contribution with its own bar. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md). The paper is refined by a working group;
+see [`paper/README.md`](paper/README.md).
+
+## License
+
+Not yet chosen. Until a license file is added, no rights are granted.

@@ -1,0 +1,22 @@
+{
+  "_about": "Copy to rig/supply-chain.json. Every key is optional; defaults are in rig_supply_chain/settings.py. Unknown keys are refused.",
+
+  "pins": "rig/scanner-pins.json",
+  "records": "docs/records/supply-chain",
+  "engine": "docker",
+
+  "images": {
+    "api": "myproject-api:{tag}",
+    "web": "myproject-web:{tag}"
+  },
+  "exempt": {},
+  "blocking_fixable": ["CRITICAL", "HIGH", "MEDIUM"],
+  "lockfile_root": ".",
+
+  "liveness": {
+    "stale_days": 730,
+    "python_manifests": ["requirements.txt"],
+    "npm_manifests": ["package.json"],
+    "report": "rig/reports/dependency-findings.jsonl"
+  }
+}

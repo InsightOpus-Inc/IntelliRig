@@ -1,0 +1,205 @@
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ADAPTER = Path(__file__).resolve().parents[1]
+ROOT = ADAPTER.parents[1]
+sys.path.insert(0, str(ADAPTER))
+
+import guard_lint                                         # noqa: E402
+import rig_guard                                          # noqa: E402
+
+
+def decide(tool, ti, session="s1", registry=rig_guard.REGISTRY):
+    out = rig_guard.evaluate({"tool_name": tool, "tool_input": ti, "session_id": session}, registry)
+    spec = out["hookSpecificOutput"]
+    assert spec["hookEventName"] == "PreToolUse"
+    return spec["permissionDecision"], spec.get("permissionDecisionReason", "") + spec.get("additionalContext", "")
+
+
+def bash(command):
+    return decide("Bash", {"command": command})
+
+
+# ---------------------------------------------------------- the shipped entries
+
+
+@pytest.mark.parametrize("command", [
+    "git commit --no-verify -m x",
+    "git -c user.name=x commit -m 'wip' --no-verify",
+    "cd repo && git push --no-verify",
+])
+def test_a_gate_bypass_is_refused(command):
+    decision, why = bash(command)
+    assert decision == "deny" and why.startswith("[never-bypass-a-gate]")
+
+
+@pytest.mark.parametrize("command", [
+    "git commit -m 'explain why --no-verify is never used'",      # the flag quoted in a message... see below
+    "git commit -m x",
+    "echo --no-verify",
+    "git log | grep no-verify",
+])
+def test_ordinary_commands_pass(command):
+    decision, _ = bash(command)
+    if "--no-verify" in command and command.startswith("git"):
+        # A guard that matches a string also matches prose that quotes it. This
+        # entry errs on the side of refusing; the commit can be reworded.
+        assert decision == "deny"
+    else:
+        assert decision == "allow"
+
+
+@pytest.mark.parametrize("command,decision", [
+    ("cat .env", "deny"),
+    ("cat backend/.env.production", "deny"),
+    ("Get-Content .\\.env", "deny"),
+    ("head -3 /srv/app/.env | cut -c1-9", "deny"),
+    ("cat .env.example", "allow"),                        # the template holds no values
+    ("cat config/.env.local", "deny"),
+    ("cat README.md", "allow"),
+    ("ls -la .env", "allow"),                             # presence, not value
+    ("cat environment.md", "allow"),
+    ("grep -c KEY docs/dotenv.md", "allow"),
+])
+def test_printing_a_secret_file(command, decision):
+    assert bash(command)[0] == decision, command
+
+
+def test_truncating_a_gate_warns_and_the_call_proceeds():
+    decision, why = bash("PYTHONPATH=rig/tools python -m rig.causal_lint 2>&1 | tail -1")
+    assert decision == "allow" and "[never-truncate-a-gate]" in why
+    assert bash("python -m rig.causal_lint; echo EXIT=$?") == ("allow", "")
+    assert bash("python -m pytest | tail -3") == ("allow", "")       # not a gate of this harness
+
+
+def test_publishing_warns():
+    decision, why = bash("docker push registry.example/app:1.0")
+    assert decision == "allow" and "[no-outward-publish-without-asking]" in why
+
+
+def test_the_first_store_query_of_a_session_warns_until_freshness_is_checked():
+    session = "fresh-" + str(id(object()))
+    q = lambda tool: decide(f"mcp__rig-graph__{tool}", {}, session)   # noqa: E731
+    assert "freshness check has not run" in q("query_files")[1]
+    assert q("check_freshness") == ("allow", "")
+    assert q("query_files") == ("allow", "")
+    assert decide("mcp__other__query", {}, session) == ("allow", "")
+
+
+def test_a_deny_wins_over_a_warning_and_warnings_accumulate(tmp_path):
+    reg = tmp_path / "guard-rules.json"
+    entry = lambda decision, pattern, rule: {"rule": rule, "kind": "command", "decision": decision,   # noqa: E731
+                                              "pattern": pattern, "why": "because"}
+    reg.write_text(json.dumps({"rules": {"w1": entry("warn", "alpha", "r1"), "w2": entry("warn", "beta", "r2"),
+                                         "d": entry("deny", "gamma", "r3")}}))
+    decision, why = decide("Bash", {"command": "alpha beta"}, registry=reg)
+    assert decision == "allow" and "[r1]" in why and "[r2]" in why
+    decision, why = decide("Bash", {"command": "alpha beta gamma"}, registry=reg)
+    assert decision == "deny" and why.startswith("[r3]")
+
+
+def test_path_and_tool_entries(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    reg = tmp_path / "guard-rules.json"
+    reg.write_text(json.dumps({"rules": {
+        "copy": {"rule": "house-style", "kind": "path", "decision": "deny", "paths": ["web/copy/*.md"],
+                 "content": "—", "why": "no em dashes in copy"},
+        "generated": {"rule": "generated-files", "kind": "path", "decision": "deny",
+                      "paths": ["rig/records/causal-graph.json"], "why": "generated; run the builder"},
+        "publish": {"rule": "ask-first", "kind": "tool", "decision": "deny", "tools": ["Publish"], "why": "ask"}}}))
+    d = lambda tool, ti: decide(tool, ti, registry=reg)[0]            # noqa: E731
+    assert d("Write", {"file_path": str(tmp_path / "web/copy/home.md"), "content": "a — b"}) == "deny"
+    assert d("Write", {"file_path": "web/copy/home.md", "content": "a, b"}) == "allow"
+    assert d("Edit", {"file_path": "web/copy/home.md", "old_string": "x", "new_string": "y — z"}) == "deny"
+    assert d("Write", {"file_path": "docs/notes.md", "content": "a — b"}) == "allow"
+    assert d("Edit", {"file_path": "rig/records/causal-graph.json", "new_string": "{}"}) == "deny"
+    assert d("Write", {"file_path": "/elsewhere/web/copy/x.md", "content": "—"}) == "allow"   # outside the repo
+    assert d("Publish", {}) == "deny" and d("Read", {"file_path": "x"}) == "allow"
+
+
+# ------------------------------------------------------------------ fail closed
+
+
+def test_a_broken_registry_halts_everything_except_the_repair(tmp_path):
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    for name in ("rig_guard.py", "guard-rules.json"):
+        shutil.copy(ADAPTER / name, hooks / name)
+    (hooks / "guard-rules.json").write_text('{"rules": {"x": {"kind": "command", "decision": "deny", '
+                                            '"rule": "r", "why": "w", "pattern": "("}}}')
+
+    def call(tool, ti):
+        r = subprocess.run([sys.executable, str(hooks / "rig_guard.py")], capture_output=True,
+                           input=json.dumps({"tool_name": tool, "tool_input": ti}).encode("utf-8"))
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)["hookSpecificOutput"]
+
+    halted = call("Bash", {"command": "ls"})
+    assert halted["permissionDecision"] == "deny"
+    assert "rig guard halted" in halted["permissionDecisionReason"] and "not a valid regular expression" in halted["permissionDecisionReason"]
+    assert call("Write", {"file_path": str(tmp_path / "src.py"), "content": "x"})["permissionDecision"] == "deny"
+    assert call("Edit", {"file_path": str(hooks / "guard-rules.json"), "new_string": "{}"})["permissionDecision"] == "allow"
+
+
+def run_guard(stdin: bytes, env=None):
+    r = subprocess.run([sys.executable, str(ADAPTER / "rig_guard.py")], input=stdin, capture_output=True, env=env)
+    assert r.returncode == 0
+    return json.loads(r.stdout)["hookSpecificOutput"]
+
+
+def test_an_unreadable_payload_halts():
+    assert "payload could not be read" in run_guard(b"{not json")["permissionDecisionReason"]
+    assert run_guard(b"[1, 2]")["permissionDecision"] == "deny"
+
+
+def test_the_real_process_boundary_decodes_utf8_and_denies():
+    payload = {"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m '— café'"}}
+    out = run_guard(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+    assert out["permissionDecision"] == "deny"
+    assert run_guard(json.dumps({"tool_name": "Read", "tool_input": {}}).encode())["permissionDecision"] == "allow"
+
+
+def test_registry_validation_names_every_problem(tmp_path):
+    reg = tmp_path / "guard-rules.json"
+    reg.write_text(json.dumps({"rules": {"a": {"kind": "magic", "decision": "maybe"},
+                                         "b": {"kind": "command", "decision": "deny", "rule": "r", "why": "w"}}}))
+    with pytest.raises(rig_guard.RegistryError) as e:
+        rig_guard.load_registry(reg)
+    for needle in ("a: kind must be", "a: decision must be", "a: needs the `rule`", "b: a command entry needs a pattern"):
+        assert needle in str(e.value)
+    reg.write_text("[]")
+    with pytest.raises(rig_guard.RegistryError):
+        rig_guard.load_registry(reg)
+
+
+# ------------------------------------------------------------------- the lint
+
+
+def test_every_shipped_entry_names_a_shipped_rule():
+    assert guard_lint.lint(ADAPTER / "guard-rules.json", ROOT / "rules") == []
+
+
+def test_the_lint_checks_both_directions(tmp_path):
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    rule = "---\nname: {n}\nenforcement:\n  kind: {k}\n  ref: \"{r}\"\ntrigger: []\n---\nbody\n"
+    (rules / "never-bypass-a-gate.md").write_text(rule.format(n="never-bypass-a-gate", k="hook", r="guard:gate_bypass"))
+    (rules / "orphan.md").write_text(rule.format(n="orphan", k="hook", r="guard:no_such_entry"))
+    (rules / "vague.md").write_text(rule.format(n="vague", k="hook", r="the session guard"))
+    (rules / "crossed.md").write_text(rule.format(n="crossed", k="hook", r="guard:gate_bypass"))
+    (rules / "plain.md").write_text(rule.format(n="plain", k="prose", r="behavioural"))
+    reg = tmp_path / "guard-rules.json"
+    reg.write_text(json.dumps({"rules": {
+        "gate_bypass": {"rule": "never-bypass-a-gate", "kind": "command", "decision": "deny", "pattern": "x", "why": "w"},
+        "stray": {"rule": "unwritten-rule", "kind": "command", "decision": "warn", "pattern": "y", "why": "w"}}}))
+    problems = "\n".join(guard_lint.lint(reg, rules))
+    assert "guard entry stray names rule `unwritten-rule`, which is not in rules/" in problems
+    assert "rule orphan names guard entry `no_such_entry`, which does not exist" in problems
+    assert "rule vague claims a hook; its enforcement.ref must be `guard:<id>`" in problems
+    assert "rule crossed names guard entry `gate_bypass`, which enforces `never-bypass-a-gate`" in problems
+    assert "plain" not in problems and problems.count("\n") == 3

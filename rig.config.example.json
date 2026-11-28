@@ -1,0 +1,68 @@
+{
+  "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/rig/config.py. Unknown keys are refused.",
+
+  "owner_role": "owner",
+  "work_unit": "phase",
+
+  "paths": {
+    "rules": "rig/rules",
+    "gates_manifest": ".githooks/fast-gates.txt",
+    "run_log": "rig/reports/checks.jsonl",
+    "change_log": "docs/history/change-log.md",
+    "promotion_triage": "rig/records/promotion-triage.json",
+    "causal_graph": "rig/records/causal-graph.json",
+    "plans": "docs/records/plans",
+    "probes": "rig/probes",
+    "rulings": "rig/records/rulings.json"
+  },
+
+  "release": {
+    "trigger_paths": ["docs/history/change-log.md"],
+    "force_env": "RIG_FULL",
+    "level2": [
+      {
+        "label": "product test suite",
+        "cmd": "docker run --rm -v .:/repo -w /repo myproject-test:latest pytest -q",
+        "environment": "container",
+        "runtime_cmd": "docker image inspect myproject-test:latest --format {{.Id}}",
+        "requires": [
+          {
+            "check": "docker info",
+            "unavailable": "The container engine is not running. Start it, then re-commit."
+          },
+          {
+            "check": "docker image inspect myproject-test:latest",
+            "unavailable": "Test image myproject-test:latest is missing. Build it, then re-commit."
+          }
+        ]
+      }
+    ]
+  },
+
+  "grammar": {
+    "adopted": null,
+    "required_tokens": {}
+  },
+
+  "code": {
+    "not_code": ["docs/**", "**/*.md", "*.md", "rig/rules/**", "rig/records/**", "rig/reports/**", ".gitignore", "LICENSE*"]
+  },
+
+  "plan": {
+    "enforce": false,
+    "blocking_kinds": ["manual"]
+  },
+
+  "compiler": {
+    "strike_threshold": 2,
+    "promotion_adopted": null
+  },
+
+  "mcp_servers": {
+    "rig-graph": {
+      "command": "python",
+      "args": ["{REPO}/rig/tools/rig/graph_server.py"],
+      "tools": ["check_freshness", "query_files", "query_rule", "find_rules", "rule_content", "open_deferrals"]
+    }
+  }
+}

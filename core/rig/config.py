@@ -1,0 +1,190 @@
+"""One reader of rig.config.json, used by every tool.
+
+Everything a project can vary lives in the config: who approves, how work is
+named, where records live, what a release is, and the closed vocabularies of
+the causal grammar. A tool that hardcodes one of these has two sources of
+truth, and two sources drift.
+
+The file is found by walking up from the starting directory. Values the
+project does not set fall back to DEFAULTS; unknown top-level keys are
+refused, because a misspelled key that is silently ignored reads as a setting
+that was applied.
+"""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+RIG = {
+    "scope": "harness", "block": "integrity", "role": "library",
+    "summary": "the one reader of rig.config.json: defaults, merge, validation",
+}
+
+CONFIG_NAME = "rig.config.json"
+
+DEFAULTS: dict = {
+    # The role whose approval and rulings the harness records. A word, not a
+    # person: "owner", "maintainer", "tech-lead".
+    "owner_role": "owner",
+    # What a unit of planned work is called: "phase", "milestone", "ticket".
+    "work_unit": "phase",
+    "paths": {
+        "rules": "rig/rules",
+        "gates_manifest": ".githooks/fast-gates.txt",
+        "run_log": "rig/reports/checks.jsonl",
+        "change_log": "docs/history/change-log.md",
+        "promotion_triage": "rig/records/promotion-triage.json",
+        "causal_graph": "rig/records/causal-graph.json",
+        "plans": "docs/records/plans",
+        # Dated snapshots that can call a deferral: flags-YYYY-MM-DD.json, <probe>-YYYY-MM-DD.json.
+        "probes": "rig/probes",
+        # Recorded rulings: {"rulings": [{"id", "date", "ruling"}]}.
+        "rulings": "rig/records/rulings.json",
+    },
+    # What counts as code. Everything is code unless it matches one of these
+    # globs: an unknown file is treated as code, never waved through.
+    "code": {
+        "not_code": ["docs/**", "**/*.md", "*.md", "rig/rules/**", "rig/records/**", "rig/reports/**",
+                     ".gitignore", "LICENSE*"],
+    },
+    "plan": {
+        # When true, a commit that stages code needs an open plan whose approval
+        # record is complete, and whose blocking acceptance rows are settled.
+        "enforce": False,
+        # Headings every plan must carry. A section may answer with a verdict in
+        # its heading ("## Rollout: NONE"); it may not be absent.
+        "required_sections": ["Context", "Do-not-repeat lookup", "Forbidden actions", "Acceptance",
+                              "Post-implementation audit", "Release runbook", "Deferred"],
+        # Acceptance rows of these kinds must be settled before code is committed.
+        "blocking_kinds": ["manual"],
+        # Setting this environment variable to 1 lets a commit through with open
+        # acceptance rows. Deliberately loud: the gate prints that it was used.
+        "allow_unverified_env": "RIG_ALLOW_UNVERIFIED",
+    },
+    "release": {
+        # Staging any of these paths marks the commit as a release: level 2.
+        "trigger_paths": ["docs/history/change-log.md"],
+        # Setting this environment variable to 1 forces level 2 on any commit.
+        "force_env": "RIG_FULL",
+        # Level-2 runs. Each: {"label", "cmd", "environment", "runtime_cmd",
+        # "requires": [{"check": cmd, "unavailable": message}]}.
+        "level2": [],
+    },
+    "grammar": {
+        # Entries dated on or after this must carry annotations. Earlier
+        # entries are legacy: reported, never failed. null = not adopted.
+        "adopted": None,
+        "cause_classes": ["incident", "customer", "vendor", "owner", "audit",
+                          "performance", "planned"],
+        # Constraints that bind every builder at once; the owner scans the
+        # world for them.
+        "blocked_external": ["vendor", "model", "cost", "standard",
+                             "regulation", "consent"],
+        # Constraints the repository can notify itself about.
+        "blocked_internal": ["flag", "soak", "traffic", "recurrence", "owner"],
+        "blocked_needs_ref": ["consent", "flag", "soak", "traffic",
+                              "recurrence", "standard", "regulation"],
+        "defer_cats": ["close", "fix_tested", "fix_visual", "harness",
+                       "dependency", "data_repair", "sensitive", "decision",
+                       "ops"],
+        # Categories a later work unit already on those files may pick up.
+        "defer_eligible": ["close", "fix_tested", "fix_visual", "harness",
+                           "dependency"],
+        # Extra annotation tokens that must be present, each from a date:
+        # {"audit": "2026-01-01"}. The value is a repo path or "waived".
+        "required_tokens": {},
+    },
+    "compiler": {
+        # Strikes at which a prose rule must be promoted or decided.
+        "strike_threshold": 2,
+        # A strike dated on or after this, on a rule that is due, fails the
+        # commit. Earlier strikes are backlog: reported and triaged once.
+        "promotion_adopted": None,
+        "promoted_kinds": ["gate", "hook", "oracle", "test"],
+    },
+    # MCP servers the harness depends on, by name. Each:
+    #   {"command": "...", "args": [...], "tools": [...], "freshness_tool": "check_freshness"}
+    # {REPO} is the repository root and {PARENT} its parent directory. `tools`
+    # lists the tools the server must offer. `freshness_tool` is called and its
+    # canary read; set it to null for a server that has no freshness check.
+    "mcp_servers": {},
+}
+
+# Keys whose value is a free-form mapping the project defines, not a fixed shape.
+FREEFORM = ("required_tokens", "mcp_servers")
+
+
+class ConfigError(Exception):
+    pass
+
+
+def find_root(start: Path | None = None) -> Path:
+    here = (start or Path.cwd()).resolve()
+    for d in (here, *here.parents):
+        if (d / CONFIG_NAME).is_file():
+            return d
+    raise ConfigError(f"{CONFIG_NAME} not found in {here} or any parent directory")
+
+
+def _merge(base: dict, over: dict, where: str = "") -> dict:
+    out = copy.deepcopy(base)
+    for key, val in over.items():
+        if key.startswith("_"):          # "_about" style comments are allowed
+            continue
+        if key not in base:
+            raise ConfigError(f"unknown config key '{where}{key}'")
+        if isinstance(base[key], dict) and key not in FREEFORM:
+            if not isinstance(val, dict):
+                raise ConfigError(f"'{where}{key}' must be an object")
+            out[key] = _merge(base[key], val, f"{where}{key}.")
+        else:
+            out[key] = val
+    return out
+
+
+def validate(cfg: dict) -> list[str]:
+    """Problems that would make a tool misbehave quietly. Empty = usable."""
+    out = []
+    if not str(cfg["owner_role"]).strip() or " " in str(cfg["owner_role"]):
+        out.append("owner_role must be a single word")
+    g = cfg["grammar"]
+    kinds = g["blocked_external"] + g["blocked_internal"]
+    if len(set(kinds)) != len(kinds):
+        out.append("grammar: a blocked_by kind appears in both scopes or twice")
+    out += [f"grammar.blocked_needs_ref: '{k}' is not a blocked_by kind"
+            for k in g["blocked_needs_ref"] if k not in kinds]
+    out += [f"grammar.defer_eligible: '{c}' is not in defer_cats"
+            for c in g["defer_eligible"] if c not in g["defer_cats"]]
+    for i, run in enumerate(cfg["release"]["level2"]):
+        where = f"release.level2[{i}]"
+        if not isinstance(run, dict) or not run.get("label") or not run.get("cmd"):
+            out.append(f"{where}: needs a label and a cmd")
+            continue
+        env = run.get("environment", "host")
+        if env != "host" and not run.get("runtime_cmd"):
+            # A check that cannot say where it ran is worth nothing.
+            out.append(f"{where}: environment '{env}' needs a runtime_cmd that "
+                       "prints what the check ran on (an image digest, a version)")
+    for name, srv in cfg["mcp_servers"].items():
+        if not isinstance(srv, dict) or not srv.get("command"):
+            out.append(f"mcp_servers.{name}: needs a command")
+    if cfg["compiler"]["strike_threshold"] < 1:
+        out.append("compiler.strike_threshold must be at least 1")
+    return out
+
+
+def load(start: Path | None = None) -> tuple[Path, dict]:
+    """(repo root, merged config). Raises ConfigError with every problem."""
+    root = find_root(start)
+    try:
+        raw = json.loads((root / CONFIG_NAME).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ConfigError(f"{CONFIG_NAME} is not valid JSON: {e}") from e
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{CONFIG_NAME} must hold a JSON object")
+    cfg = _merge(DEFAULTS, raw)
+    problems = validate(cfg)
+    if problems:
+        raise ConfigError("; ".join(problems))
+    return root, cfg

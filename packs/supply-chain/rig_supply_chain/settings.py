@@ -1,0 +1,71 @@
+"""The pack's settings: rig/supply-chain.json beside the harness config.
+
+The core refuses config keys it does not know, so a pack keeps its own file.
+"""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+from rig import config as rig_config
+
+RIG = {
+    "scope": "harness", "block": "supply-chain", "role": "library",
+    "summary": "the one reader of rig/supply-chain.json",
+}
+
+SETTINGS = "rig/supply-chain.json"
+SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
+
+DEFAULTS: dict = {
+    "pins": "rig/scanner-pins.json",
+    "records": "docs/records/supply-chain",
+    # The container engine's command. The scanners run as containers.
+    "engine": "docker",
+    # service -> image reference; {tag} is the release being shipped.
+    "images": {},
+    # service -> why it is not scanned. An exemption is recorded in every scan.
+    "exempt": {},
+    # A finding at one of these severities WITH a fix available stops the release.
+    "blocking_fixable": ["CRITICAL", "HIGH", "MEDIUM"],
+    # Directory whose lockfiles the declared-vulnerability scan reads.
+    "lockfile_root": ".",
+    "liveness": {
+        "stale_days": 730,
+        "python_manifests": ["requirements.txt"],
+        "npm_manifests": ["package.json"],
+        "report": "rig/reports/dependency-findings.jsonl",
+    },
+}
+
+
+class SettingsError(Exception):
+    pass
+
+
+def load(start: Path | None = None) -> tuple[Path, dict]:
+    """(repo root, settings). The root is where rig.config.json lives."""
+    root = rig_config.find_root(start)
+    path = root / SETTINGS
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except json.JSONDecodeError as e:
+        raise SettingsError(f"{SETTINGS} is not valid JSON: {e}") from e
+    cfg = copy.deepcopy(DEFAULTS)
+    for key, val in raw.items():
+        if key.startswith("_"):
+            continue
+        if key not in DEFAULTS:
+            raise SettingsError(f"unknown key '{key}' in {SETTINGS}")
+        if key == "liveness":
+            unknown = set(val) - set(DEFAULTS["liveness"])
+            if unknown:
+                raise SettingsError(f"unknown key 'liveness.{sorted(unknown)[0]}' in {SETTINGS}")
+            cfg["liveness"].update(val)
+        else:
+            cfg[key] = val
+    bad = [s for s in cfg["blocking_fixable"] if s not in SEVERITIES]
+    if bad:
+        raise SettingsError(f"blocking_fixable: '{bad[0]}' is not one of {', '.join(SEVERITIES)}")
+    return root, cfg

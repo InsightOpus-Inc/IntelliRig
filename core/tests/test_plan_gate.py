@@ -1,0 +1,213 @@
+import pytest
+
+from rig import acceptance_table as at, config, plan_gate
+
+TABLE = """| id | kind | status | workspace | steps | expected | evidence |
+|---|---|---|---|---|---|---|
+| A1 | auto | PASS | n/a | `tests/test_x.py` | the new cases pass | 12 passed |
+| L1 | local | PASS | repo | `tool --dry-run` | 0 rows changed | 0 rows |
+| M1 | manual | {m1} | staging account | Settings, Save | "Saved" banner | {ev} |
+"""
+
+PLAN = """---
+name: unit-7-plan
+approved:
+  by: {by}
+  at: {at}
+  message: {message}
+{extra}---
+# Unit 7: plan
+
+## Context
+x
+## Do-not-repeat lookup
+x
+## Forbidden actions
+x
+## A: the change
+x
+## Acceptance
+
+{table}
+## Post-implementation audit
+x
+## Release runbook: NONE
+## Deferred: NONE
+"""
+
+
+def plan_text(by='"t <t@example.com>"', at_='"2026-03-01T10:00:00Z"', message='"yes, build it"',
+              extra="", m1="PASS", ev="owner, 2026-03-02"):
+    return PLAN.format(by=by, at=at_, message=message, extra=extra, table=TABLE.format(m1=m1, ev=ev))
+
+
+@pytest.fixture
+def project(repo):
+    repo.configure(plan={"enforce": True})
+    (repo / "docs" / "records" / "plans").mkdir(parents=True)
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("x = 1\n")
+
+    def write_plan(text, name="unit-7-plan.md"):
+        (repo / "docs" / "records" / "plans" / name).write_text(text)
+
+    repo.write_plan = write_plan
+    return repo
+
+
+def decide(repo, files=("src/app.py",), env=None):
+    root, cfg = config.load(repo)
+    return plan_gate.decide(root, cfg, list(files), env or {})
+
+
+# ----------------------------------------------------------------- what is code
+
+
+@pytest.mark.parametrize("path,code", [
+    ("src/app.py", True), ("Dockerfile", True), ("config/settings.yaml", True), ("tests/test_x.py", True),
+    ("rig/tools/rig/gates.py", True), (".githooks/pre-commit", True), ("unknown.bin", True),
+    ("docs/guide/setup.md", False), ("README.md", False), ("src/NOTES.md", False),
+    ("rig/rules/local/x.md", False), ("rig/records/causal-graph.json", False), ("docs/img/a.png", False),
+])
+def test_everything_is_code_unless_listed(path, code):
+    assert plan_gate.is_code(path, config.DEFAULTS) is code
+
+
+# ------------------------------------------------------------------- the gate
+
+
+def test_docs_only_changes_need_no_plan(project):
+    assert decide(project, files=()) == ([], ["no code in this change"])
+
+
+def test_code_without_an_open_plan_is_refused(project):
+    failures, _ = decide(project)
+    assert len(failures) == 1 and "there is no open plan" in failures[0] and "src/app.py is code" in failures[0]
+
+
+def test_an_approved_plan_with_settled_acceptance_allows_code(project):
+    project.write_plan(plan_text())
+    failures, notes = decide(project)
+    assert failures == [] and notes == ["plan: docs/records/plans/unit-7-plan.md, approved 2026-03-01T10:00:00Z"]
+
+
+@pytest.mark.parametrize("kwargs,needle", [
+    ({"message": '""'}, "`approved.message` is empty"),
+    ({"by": "null"}, "`approved.by` is empty"),
+    ({"at_": '"yesterday afternoon"'}, "not UTC RFC 3339 to the second"),
+    ({"by": '"someone else <x@y.z>"'}, "but the repository's git identity is 't <t@example.com>'"),
+    ({"extra": "  kind: verbal\n"}, "is not `approval` or `plan_deferral`"),
+    ({"extra": "  kind: plan_deferral\n"}, "a plan deferral needs `approved.iou`"),
+])
+def test_an_incomplete_approval_record_is_refused(project, kwargs, needle):
+    project.write_plan(plan_text(**kwargs))
+    failures, _ = decide(project)
+    assert any(needle in f for f in failures), failures
+
+
+def test_a_plan_with_no_record_or_a_missing_section_is_refused(project):
+    project.write_plan("# a plan with no frontmatter\n")
+    assert "no approval record" in decide(project)[0][0]
+    project.write_plan(plan_text().replace("## Forbidden actions\nx\n", ""))
+    assert decide(project)[0] == ["docs/records/plans/unit-7-plan.md does not yet allow code: no `## Forbidden actions` section"]
+
+
+def test_approval_to_build_is_not_approval_to_commit(project):
+    project.write_plan(plan_text(m1="OPEN", ev=""))
+    failures, notes = decide(project)
+    assert len(failures) == 1 and "acceptance still open for M1" in failures[0]
+    waived, notes = decide(project, env={"RIG_ALLOW_UNVERIFIED": "1"})
+    assert waived == [] and notes[-1].startswith("WAIVED by RIG_ALLOW_UNVERIFIED=1")
+
+
+def test_prose_in_the_status_cell_is_not_a_verdict(project):
+    project.write_plan(plan_text(m1="OPEN (first half PASS)", ev=""))
+    failures, _ = decide(project)
+    assert any("status `OPEN (first half PASS)` is not exactly one of" in f for f in failures)
+
+
+def test_a_plan_deferral_allows_code_and_is_marked(project):
+    project.write_plan("---\napproved:\n  by: \"t <t@example.com>\"\n  at: \"2026-03-01T10:00:00Z\"\n"
+                       "  message: \"hotfix now, plan after\"\n  kind: plan_deferral\n  iou: D-7-1\n---\n# owed\n")
+    failures, notes = decide(project)
+    assert failures == [] and notes[0].endswith("(plan deferral)")
+
+
+def test_a_plan_closes_when_a_committed_entry_cites_it(project):
+    project.write_plan(plan_text())
+    log = project / "docs" / "history" / "change-log.md"
+    log.parent.mkdir(parents=True)
+    log.write_text("- **2026-03-03** Unit 7\n  [cause:planned plan:docs/records/plans/unit-7-plan.md] shipped\n")
+    assert decide(project)[0] == []                       # staged but not committed: still under the plan
+    project.git("add", "-A")
+    project.git("commit", "-q", "-m", "unit 7")
+    assert "there is no open plan" in decide(project)[0][0]
+    project.write_plan(plan_text(), name="unit-8-plan.md")
+    assert decide(project)[0] == []
+
+
+def test_the_gate_is_off_until_enforced_and_status_reports(project, monkeypatch, capsys):
+    monkeypatch.chdir(project)
+    project.git("add", "-A")
+    assert plan_gate.main([]) == 1 and "there is no open plan" in capsys.readouterr().out
+    project.write_plan(plan_text(m1="OPEN", ev=""))
+    assert plan_gate.main(["--status"]) == 0
+    assert "unit-7-plan.md: approved; acceptance open: M1" in capsys.readouterr().out
+    project.configure(plan={"enforce": False})
+    assert plan_gate.main([]) == 0 and "nothing is required" in capsys.readouterr().out
+
+
+# --------------------------------------------------------- the acceptance table
+
+
+def test_table_problems_name_their_row():
+    doc = TABLE.format(m1="PASS", ev="x") + "| M1 | manual | PASS | a | b | c | d |\n" \
+        "| A9 | robot | DONE | a | b | c | d |\n| bad | auto | PASS | a | b | c | d |\n| L7 | local | PASS | a | b |\n"
+    got = "\n".join(at.problems(doc, "plan.md"))
+    for needle in ("plan.md: M1: duplicate id", "A9: out of order after M1", "A9: kind `robot`",
+                   "A9: status `DONE` is not exactly one of", "bad: not a case id", "L7: 5 cells, the table has 7"):
+        assert needle in got
+    assert at.problems("no table here") == ["no acceptance table with the header "
+                                            "`| id | kind | status | workspace | steps | expected | evidence |`"]
+
+
+def test_set_and_add_keep_the_table_well_formed():
+    doc = TABLE.format(m1="OPEN", ev="")
+    doc = at.set_status(doc, "M1", "PASS", "owner, 2026-03-02: saw the banner")
+    assert "| M1 | manual | PASS | staging account | Settings, Save | \"Saved\" banner | owner, 2026-03-02: saw the banner |" in doc
+    doc = at.add_row(doc, "L2", "local", "repo", "tool --apply", "3 rows")
+    ids = [r["id"] for r in at.rows(doc)]
+    assert ids == ["A1", "L1", "L2", "M1"] and at.problems(doc) == []
+    assert at.unsettled(doc, ["local", "manual"]) == ["L2"]
+    for call, needle in [(lambda: at.set_status(doc, "M1", "DONE"), "status must be one of"),
+                         (lambda: at.set_status(doc, "M1", "PASS", "a | b"), "may not contain"),
+                         (lambda: at.set_status(doc, "Z9", "PASS"), "no row Z9"),
+                         (lambda: at.add_row(doc, "M1", "manual", "", "", ""), "already exists"),
+                         (lambda: at.add_row(doc, "M2", "magic", "", "", ""), "kind must be one of")]:
+        with pytest.raises(ValueError, match=needle):
+            call()
+
+
+def test_the_table_cli(tmp_path, capsys):
+    p = tmp_path / "plan.md"
+    p.write_text("# plan\n\n" + TABLE.format(m1="OPEN", ev=""))
+    assert at.main([str(p), "--check"]) == 0
+    assert at.main([str(p), "--set", "M1", "PASS", "--evidence", "seen"]) == 0
+    assert at.main([str(p), "--set", "M1", "MAYBE"]) == 2 and "refused" in capsys.readouterr().out
+    assert "| M1 | manual | PASS |" in p.read_text()
+
+
+def test_the_shipped_template_satisfies_the_default_gate():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[2] / "templates" / "plan.md").read_text(encoding="utf-8")
+    assert plan_gate.section_problems(text, config.DEFAULTS["plan"]["required_sections"]) == []
+    assert at.problems(text) == []
+    assert "`approved.by` is empty" in plan_gate.record_problems(plan_gate.approval_record(text))
+
+
+def test_editing_is_allowed_before_acceptance_but_committing_is_not(project):
+    project.write_plan(plan_text(m1="OPEN", ev=""))
+    root, cfg = config.load(project)
+    failures, notes, plan, rec = plan_gate.approval(root, cfg, ["src/app.py"])
+    assert failures == [] and plan.name == "unit-7-plan.md" and rec["message"] == "yes, build it"
+    assert plan_gate.decide(root, cfg, ["src/app.py"], {})[0] != []

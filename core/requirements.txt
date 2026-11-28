@@ -1,0 +1,3 @@
+# The harness's own dependencies. Keep product dependencies out of this file:
+# a harness environment that cannot run product code cannot misreport it.
+PyYAML>=6.0
