@@ -1,0 +1,85 @@
+# Surface and registry
+
+The harness polices its own files, and catalogues its own tools. Reference:
+`core/rig/surface.py`, `core/rig/registry.py`.
+
+## Surface
+
+The surface file (config `paths.surface`, by default `rig/surface.json`)
+declares what the files that run the harness may contain.
+
+### Contract
+
+1. **Listed directories hold only listed entries.** The git hooks directory,
+   and each agent settings directory an adapter adds.
+2. **Git runs hooks only from the declared directory.** `core.hooksPath` must
+   match, and a live hook in `.git/hooks` is refused.
+3. **A settings file holds only listed keys, hook events and exact hook
+   commands.** Any other key can run code or change what runs.
+4. **An MCP registration file launches only what config declares.** Each
+   server must be in `rig.config.json` under `mcp_servers`, with the same
+   command and arguments.
+5. **No editor task runs on folder open**, unless the surface allows it.
+6. **The surface moves only with a record.** A staged change to a file listed
+   under `record_required_for` needs a change-log entry, in the same commit,
+   that names the file.
+7. **An undeclared surface is a failure.** A missing or unreadable surface
+   file refuses the commit; it is never read as "nothing to check".
+8. **The repair stays possible.** Where a session guard runs this check, an
+   edit to a file the surface covers is allowed while everything else is
+   refused.
+
+It is not tamper-proof. Whoever can edit the repository can edit the surface
+and the check together. It makes a silent change cost a visible one.
+
+An adapter or a pack ships a fragment, merged with
+`python -m rig.surface --merge <fragment>`. A merge only adds.
+
+## Registry
+
+Every harness file declares what it is, beside its code, and the registry is
+generated from those declarations.
+
+```python
+RIG = {
+    "scope": "harness",            # harness | product
+    "block": "gates",              # gates, session, causality, memory, librarian, self-eval,
+                                   # artifacts, supply-chain, integrity, compiler
+    "role": "gate",                # gate, hook, oracle, mcp-server, library, tool, report, viewer, test
+    "fires": ["commit-l1"],        # plan, edit, tool-call, commit-msg, commit-l1, commit-l2,
+                                   # release, learn, on-demand
+    "reads": ["rules"], "writes": ["run-log"],
+    "requires": [{"tool": "docker", "unavailable": "Start the container engine, then re-commit."}],
+    "summary": "one line on what it does",
+}
+```
+
+A file that is not Python carries the same mapping as JSON on a header line:
+`# RIG: {...}`.
+
+### Contract
+
+1. **Every file in scope declares itself** (config `registry.scope`). A new
+   tool is refused until it says what it is.
+2. **A declaration is parsed, never executed.** Reading it does not import the
+   file or need its dependencies.
+3. **The registry is generated and never edited.** `--check` is a commit gate
+   that fails when the stored registry differs from a fresh build.
+4. **Declarations and manifests agree.** A file in the gates manifest declares
+   itself a commit gate; a declared commit gate is in the manifest; a file that
+   config launches as an MCP server declares itself one.
+5. **A gate is switched off on the record.** A manifest line
+   `# off: <command>  # <reason>` keeps the gate in the registry, marked off
+   with its reason. A reason is required.
+6. **A registry of undeclared tools is not written.** `--write` refuses while
+   any problem stands.
+
+## What varies
+
+The surface's lists, the registry's scope, and which settings files and
+registration files exist, which depends on the agents a project uses.
+
+## Pending
+
+Counts spliced into a design document, and reading each MCP server's tool list
+from its source instead of from config.

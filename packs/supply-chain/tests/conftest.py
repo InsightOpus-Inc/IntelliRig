@@ -8,16 +8,7 @@ PACK = Path(__file__).resolve().parents[1]
 CORE = PACK.parents[1] / "core"
 sys.path[:0] = [str(PACK), str(CORE)]
 
-DIGEST = "sha256:" + "a" * 64
-
-
-def pin_entry(name, **over):
-    entry = {"name": name, "image": f"vendor/{name}", "version": "1.2.0", "image_tag": "1.2.0",
-             "digest": DIGEST, "pinned_on": "2026-06-20",
-             "release": {"repo": f"vendor/{name}", "tag": "v1.2.0", "published_at": "2026-06-01T00:00:00Z"},
-             "signature": {"kind": "unsigned-by-vendor", "source": "the vendor's install page"}}
-    entry.update(over)
-    return entry
+from sc_fixtures import DIGEST, pin_entry  # noqa: E402,F401
 
 
 @pytest.fixture

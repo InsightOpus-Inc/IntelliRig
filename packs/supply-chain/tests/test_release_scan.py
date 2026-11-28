@@ -2,7 +2,7 @@ import json
 import subprocess
 
 import pytest
-from conftest import pin_entry
+from sc_fixtures import pin_entry
 
 from rig_supply_chain import release_scan as rs, settings
 

@@ -109,13 +109,18 @@ def install(repo):
     os.chmod(repo / ".githooks" / "pre-commit", 0o755)
     repo.git("config", "core.hooksPath", ".githooks")
     (repo / ".gitignore").write_text("rig/reports/\n__pycache__/\n")
+    shutil.copy(CORE / "surface.example.json", repo / "rig" / "surface.json")
+    log = repo / "docs" / "history" / "change-log.md"
+    log.parent.mkdir(parents=True)
+    log.write_text("# Change log\n\n- **2026-01-01** Harness bootstrapped\n"
+                   "  **Trigger:** [cause:planned] installed; the surface is declared in `rig/surface.json`\n")
 
 
 def regenerate(repo):
     """The commit workflow: stage, rebuild the generated stores, stage them."""
     env = dict(os.environ, PYTHONPATH=str(repo / "rig" / "tools"))
-    subprocess.run([sys.executable, "-m", "rig.causal_graph", "--write"], cwd=repo, env=env,
-                   check=True, capture_output=True)
+    for module in ("rig.causal_graph", "rig.registry"):
+        subprocess.run([sys.executable, "-m", module, "--write"], cwd=repo, env=env, check=True, capture_output=True)
     repo.git("add", "-A")
 
 

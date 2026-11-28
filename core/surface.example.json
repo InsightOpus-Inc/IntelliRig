@@ -1,0 +1,16 @@
+{
+  "_about": "Copy to rig/surface.json. What the harness's own files may consist of. python -m rig.surface refuses anything else, at commit and (with an adapter) in the session. An adapter adds its own directories and settings files from its surface fragment. Changing a file listed under record_required_for needs a change-log entry naming it in the same commit.",
+  "directories": {
+    ".githooks": [
+      "pre-commit",
+      "fast-gates.txt"
+    ]
+  },
+  "git_hooks_path": ".githooks",
+  "settings_files": {},
+  "mcp_files": {},
+  "folder_open_tasks": false,
+  "record_required_for": [
+    "rig/surface.json"
+  ]
+}

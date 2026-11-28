@@ -2,8 +2,14 @@
 # One command per line; '#' starts a comment. Add a gate here, never in the hook.
 # A gate is any command that exits non-zero on a violation and prints its
 # reason on the last line. The word `python` means the interpreter running the hook.
+# To stop running a gate without dropping it from the record, write:
+#   # off: <the command>  # <why it is off>
 python -m rig.compiler --check
 python -m rig.causal_lint
 python -m rig.causal_graph --check
+# The harness's own files match the declared surface, and every harness tool
+# declares itself in a registry that is a fresh build of those declarations.
+python -m rig.surface
+python -m rig.registry --check
 # Inert until rig.config.json sets plan.enforce to true.
 python -m rig.plan_gate

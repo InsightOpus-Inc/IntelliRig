@@ -35,18 +35,12 @@ approved:
 
 
 @pytest.fixture
-def project(tmp_path):
-    repo = tmp_path / "repo"
+def project(project, tmp_path):
+    repo = project
     hooks = repo / ".claude" / "hooks"
-    hooks.mkdir(parents=True)
-    for name in ("rig_guard.py", "guard-rules.json", "transcripts.py"):
-        shutil.copy(ADAPTER / name, hooks / name)
-    shutil.copytree(ROOT / "core" / "rig", repo / "rig" / "tools" / "rig")
     (repo / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True}}))
     (repo / "docs" / "records" / "plans").mkdir(parents=True)
     (repo / "src").mkdir()
-    for args in (["init", "-q"], ["config", "user.name", "t"], ["config", "user.email", "t@example.com"]):
-        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
     transcripts = tmp_path / "transcripts"
     transcripts.mkdir()
     session = transcripts / "session-1.jsonl"

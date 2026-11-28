@@ -41,6 +41,17 @@ DEFAULTS: dict = {
         "probes": "rig/probes",
         # Recorded rulings: {"rulings": [{"id", "date", "ruling"}]}.
         "rulings": "rig/records/rulings.json",
+        # What the harness's own settings, hooks and servers may consist of.
+        "surface": "rig/surface.json",
+        "registry": "rig/records/registry.json",
+    },
+    "registry": {
+        # Every file matching these globs is a harness file and declares itself.
+        "scope": ["rig/tools/*/*.py", ".claude/hooks/*.py", ".githooks/pre-commit"],
+        # Where `python -m package.module` in a manifest resolves to.
+        "tools_dir": "rig/tools",
+        # A session guard's registry, read into the catalogue when present.
+        "guard_rules": ".claude/hooks/guard-rules.json",
     },
     # What counts as code. Everything is code unless it matches one of these
     # globs: an unknown file is treated as code, never waved through.

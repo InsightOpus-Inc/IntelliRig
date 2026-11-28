@@ -11,6 +11,7 @@ registration of the graph server.
 | `guard_lint.py` | `.claude/hooks/guard_lint.py` | A commit gate: guard entries and rule files agree. |
 | `settings.example.json` | merged into `.claude/settings.json` | Registers the hook. |
 | `mcp.example.json` | filled in as `.mcp.json` | Registers the graph server. |
+| `surface.fragment.json` | merged into `rig/surface.json` | What this adapter's files may consist of. |
 
 ## Status
 
@@ -25,6 +26,7 @@ it fires".
 
 | Entry | Rule it enforces | Decision |
 |---|---|---|
+| `harness_surface` | `harness-surface-is-declared` | Deny every call while the harness's own hooks, settings or server registrations differ from `rig/surface.json`. Edits to those files stay allowed, so it can be repaired. |
 | `plan_approved_before_code` | `plan-approved-before-code` | Deny an edit to code, or a dependency install, unless an open plan's approval is proven by a user turn in the transcripts. Inert until the project sets `plan.enforce`. |
 | `gate_bypass` | `never-bypass-a-gate` | Deny a git command with `--no-verify` |
 | `secret_file_printed` | `no-secret-values-in-the-transcript` | Deny printing a `.env` file (templates excepted) |
@@ -57,7 +59,12 @@ Only after the person approved the plan that lists these steps.
 
    so the rule records that a mechanism now enforces it.
 5. Add a line to the gates manifest: `python .claude/hooks/guard_lint.py`
-6. Rebuild the causal graph, since rule files changed.
+6. Merge this adapter's surface fragment:
+   `PYTHONPATH=rig/tools python -m rig.surface --merge <path to surface.fragment.json>`.
+   The fragment lists the exact hook command from `settings.example.json`. If
+   you changed that command, change it in `rig/surface.json` too.
+7. Rebuild the causal graph and the registry, since rule files and harness
+   files changed.
 
 ## Adding a project's own entry
 
@@ -115,9 +122,6 @@ done.
 - **The person can turn hooks off.** Setting `RIG_DISABLE_GUARD` in the hook's
   environment makes it allow everything; that is the owner's switch, and a
   session cannot set it for itself.
-- **Not ported yet:** the check that the harness's own hooks and settings
-  match a declared surface.
-
 ## The plan check
 
 With `plan.enforce` on, an edit to code is refused unless the newest open plan
@@ -126,8 +130,8 @@ project's session transcripts, at the recorded time. An approval the agent
 wrote into the plan itself is not in a user turn, so it is refused. A
 dependency install from the shell counts as a change to code.
 
-This check imports the harness core from `rig/tools/`, so the Python that runs
-the hook needs the core's dependency (PyYAML). If the core cannot be imported
+This check and the surface check import the harness core from `rig/tools/`, so
+the Python that runs the hook needs the core's dependency (PyYAML). If the core cannot be imported
 the guard halts, and edits to the core's own files stay allowed so it can be
 repaired.
 

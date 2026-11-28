@@ -31,13 +31,14 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Causal graph: generated from the change log and rules, with a per-file lookup of past entries, open deferrals and rules | Implemented |
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
-| Adoptable rules | 66: 41 practice, 25 craft |
+| Adoptable rules | 67: 42 practice, 25 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest, a release scan that stops on a showstopper or an unscanned image, a dependency liveness report | Implemented against fakes; not yet run with a real container engine |
 | Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented against the documented hook contract; not yet run in a live session |
 | Plans: templates, an acceptance table with exact verdicts, and a gate that holds code without an approved plan or with unverified acceptance | Implemented; off until a project turns it on |
 | Deferral settlement schedule: each open deferral's constraint evaluated against the calendar, probe snapshots, rulings and later entries | Implemented |
-| Harness surface and registry, librarian, scorecard, oracles, memory health, agent adapters, templates | Pending |
+| Harness surface and tool registry: the harness checks its own hooks, settings and server registrations, and catalogues its own tools | Implemented |
+| Librarian, scorecard, oracles, memory health, Codex adapter | Pending |
 
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).

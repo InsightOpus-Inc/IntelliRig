@@ -1,6 +1,12 @@
 {
   "_about": "Session-tier enforcement. Each entry maps a rule file to a mechanical check in rig_guard.py. `decision: deny` means the check cannot be wrong, so the call is refused. `decision: warn` means it is a judgement call, so the call proceeds with the reason attached. Promoting a warn to a deny is the owner's decision, made after the false-positive rate has been observed. guard_lint.py checks that every entry names an existing rule, and that every rule claiming a hook names an entry here.",
   "rules": {
+    "harness_surface": {
+      "rule": "harness-surface-is-declared",
+      "kind": "surface",
+      "decision": "deny",
+      "why": "a hook, setting or server nobody declared runs code in every session. Repair the file, or declare the change in the surface file with a change-log entry; edits to the surface's own files stay allowed"
+    },
     "plan_approved_before_code": {
       "rule": "plan-approved-before-code",
       "kind": "plan_approved",

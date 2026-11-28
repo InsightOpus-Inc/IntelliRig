@@ -2,7 +2,7 @@ import datetime as dt
 import json
 
 import pytest
-from conftest import DIGEST, pin_entry
+from sc_fixtures import DIGEST, pin_entry
 
 from rig_supply_chain import pins
 

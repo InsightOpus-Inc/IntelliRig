@@ -21,7 +21,7 @@ paper names them.
 | Enforcement | Judgment compiler promotion gate | [judgment-compiler.md](judgment-compiler.md) | `rig/compiler.py` | Implemented |
 | Enforcement | Session guard on agent tool calls | [../adapters/README.md](../adapters/README.md) | `adapters/claude-code/rig_guard.py` | Implemented for Claude Code; not yet run in a live session |
 | Enforcement | Plan approved before code; acceptance settled before commit | [plans.md](plans.md) | `rig/plan_gate.py`; transcript proof in `adapters/claude-code/` | Implemented |
-| Enforcement | Harness surface: the harness declares what it may consist of | pending | | Pending |
+| Enforcement | Harness surface: the harness declares what it may consist of | [surface-and-registry.md](surface-and-registry.md) | `rig/surface.py`; session check in `adapters/claude-code/` | Implemented |
 | Record | Causal grammar and change-log lint | [causal-grammar.md](causal-grammar.md) | `rig/causal_grammar.py`, `rig/changelog.py`, `rig/causal_lint.py` | Implemented |
 | Record | Deferral ledger | [causal-grammar.md](causal-grammar.md) | `rig/causal_graph.py --open` | Implemented, with the settlement schedule in `rig/settlement.py` |
 | Measurement | Duty scorecard | pending | | Pending |
@@ -29,6 +29,7 @@ paper names them.
 | Measurement | Judgment receipts | pending | | Pending |
 | Substrate | Configuration | `rig.config.example.json` | `rig/config.py` | Implemented |
 | Substrate | MCP lifecycle contract and health probe | [mcp-lifecycle.md](mcp-lifecycle.md) | `rig/mcp_lifecycle.py`, `rig/mcp_server.py`, `rig/mcp_stdio.py`, `rig/mcp_health.py` | Implemented |
+| Substrate | Tool registry generated from declarations | [surface-and-registry.md](surface-and-registry.md) | `rig/registry.py` | Implemented |
 | Substrate | Install verifier | [../BOOTSTRAP.md](../BOOTSTRAP.md) step 6 | `rig/verify.py` | Implemented |
 
 "Pending" means the component exists in the originating practice and has not

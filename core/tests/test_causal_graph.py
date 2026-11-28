@@ -181,3 +181,9 @@ def test_the_gate_exit_code(repo, monkeypatch, capsys):
 def test_no_change_log_yet_is_not_a_failure(repo):
     assert causal_lint.lint(*config.load(repo)) == ([], [])
     assert causal_graph.build(*config.load(repo))["edges"] == []
+
+
+def test_a_leading_dot_in_a_name_survives_normalisation():
+    assert causal_graph.norm("./.githooks/pre-commit") == ".githooks/pre-commit"
+    assert causal_graph.norm(".\\src\\a.py") == "src/a.py"
+    assert causal_graph.norm("././x") == "x"

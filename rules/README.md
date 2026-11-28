@@ -12,9 +12,10 @@ specific to the originating project removed. The format is in
 [`../spec/rule-format.md`](../spec/rule-format.md), and the bar for a new rule
 is in [`../CONTRIBUTING.md`](../CONTRIBUTING.md).
 
-There are 66 rules: 41 practice and 25 craft. All but one were distilled from
-the originating practice's rules tagged with those two transfer scopes; the
-last, `never-bypass-a-gate`, comes from its gate documentation. Six of
+There are 67 rules: 42 practice and 25 craft. All but two were distilled from
+the originating practice's rules tagged with those two transfer scopes. The
+other two, `never-bypass-a-gate` and `harness-surface-is-declared`, come from
+its gate and surface documentation. Six of
 those were left out as house style, project-specific or design notes, and
 two pairs that stated one rule twice were merged.
 

@@ -37,6 +37,9 @@ Entry kinds in guard-rules.json
                    session transcripts prove (active when rig.config.json sets
                    plan.enforce; uses the harness core, so it needs the core's
                    dependencies in the hook's Python)
+    surface        any call, while the harness's own settings, hooks or server
+                   registrations differ from the declared surface; edits to
+                   the surface's own files stay allowed, so it can be repaired
 """
 from __future__ import annotations
 
@@ -57,7 +60,7 @@ RIG = {
 HERE = Path(__file__).resolve().parent
 REGISTRY = HERE / "guard-rules.json"
 TRACE = HERE / ".trace"
-KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved")
+KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -248,9 +251,47 @@ def _seen_file(session: str) -> Path:
     return d / f"{re.sub(r'[^A-Za-z0-9_-]', '', session or 'nosession')}.json"
 
 
+def _core():
+    """The harness core, imported on demand. A failure here halts the guard."""
+    tools_dir = str(repo_root() / "rig" / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from rig import config as rig_config, surface
+    return rig_config, surface
+
+
+def check_surface(tool: str, ti: dict) -> str | None:
+    """The first way the harness's own files differ from the declared surface.
+
+    Recomputed only when a surface path's modification time changed, so a clean
+    surface costs a few stat calls per tool call."""
+    rig_config, surface = _core()
+    root, cfg = rig_config.load(repo_root())
+    fp = surface.fingerprint(root, cfg)
+    cache = _seen_file("surface-" + hashlib.sha256(str(root).encode()).hexdigest()[:12])
+    try:
+        cached = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        cached = {}
+    if cached.get("fp") == fp:
+        problems = cached.get("problems") or []
+    else:
+        problems = surface.surface_problems(root, cfg)
+        cache.write_text(json.dumps({"fp": fp, "problems": problems}), encoding="utf-8")
+    if not problems:
+        return None
+    rel = relative(target_path(ti)) if tool in EDIT_TOOLS else None
+    covered = surface.surface_paths(cfg, surface._json(root / cfg["paths"]["surface"]))
+    if rel and any(rel == c or rel.startswith(c.rstrip("/") + "/") for c in covered):
+        return None                                       # the repair itself goes through
+    return problems[0] + (f" (+{len(problems) - 1} more)" if len(problems) > 1 else "")
+
+
 def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None = None) -> str | None:
     """The detail of a hit, or None."""
     kind = entry["kind"]
+    if kind == "surface":
+        return check_surface(tool, ti)
     if kind == "plan_approved":
         return check_plan(tool, ti, payload or {})
     if kind == "command":

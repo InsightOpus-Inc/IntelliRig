@@ -1,0 +1,38 @@
+{
+  "_about": "Merge into rig/surface.json when this adapter is installed: add each key's entries to the same key there.",
+  "directories": {
+    ".claude": [
+      "hooks",
+      "settings.json",
+      "settings.local.json"
+    ],
+    ".claude/hooks": [
+      "rig_guard.py",
+      "guard-rules.json",
+      "guard_lint.py",
+      "transcripts.py"
+    ]
+  },
+  "settings_files": {
+    ".claude/settings.json": {
+      "allowed_keys": [
+        "hooks",
+        "permissions"
+      ],
+      "allowed_events": [
+        "PreToolUse"
+      ],
+      "allowed_commands": [
+        "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || python \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || { echo \"rig_guard could not start: repair .claude/hooks/rig_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }"
+      ]
+    },
+    ".claude/settings.local.json": {
+      "allowed_keys": [
+        "permissions"
+      ]
+    }
+  },
+  "mcp_files": {
+    ".mcp.json": "mcpServers"
+  }
+}

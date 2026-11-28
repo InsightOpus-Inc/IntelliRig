@@ -68,6 +68,7 @@ def decide(repo, files=("src/app.py",), env=None):
     ("rig/tools/rig/gates.py", True), (".githooks/pre-commit", True), ("unknown.bin", True),
     ("docs/guide/setup.md", False), ("README.md", False), ("src/NOTES.md", False),
     ("rig/rules/local/x.md", False), ("rig/records/causal-graph.json", False), ("docs/img/a.png", False),
+    (".gitignore", False), ("./docs/a.txt", False), (".github/workflows/ci.yml", True), ("./.env.example", True),
 ])
 def test_everything_is_code_unless_listed(path, code):
     assert plan_gate.is_code(path, config.DEFAULTS) is code

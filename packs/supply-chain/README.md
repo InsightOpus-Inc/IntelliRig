@@ -27,10 +27,17 @@ rig/supply-chain.json           the pack's settings (start from supply-chain.exa
 rig/scanner-pins.json           created by the first `pins --add`
 ```
 
+Merge `surface.fragment.json` into the project's surface
+(`python -m rig.surface --merge`), so a change to the pin file needs a
+change-log entry naming it.
+
 Hook points:
 
 1. **Commit gate.** One line in the gates manifest:
    `python -m rig_supply_chain.pins --check`
+   The gate fails until the scanners are pinned. Until then, list it as off,
+   with the reason, so the registry records that it is not running:
+   `# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet`
 2. **Release.** Run the scan between build and push, in the project's own
    release script, and stop on a non-zero exit:
    `python -m rig_supply_chain.release_scan --tag <tag> --baseline <live tag>`

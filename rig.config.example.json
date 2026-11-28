@@ -13,7 +13,9 @@
     "causal_graph": "rig/records/causal-graph.json",
     "plans": "docs/records/plans",
     "probes": "rig/probes",
-    "rulings": "rig/records/rulings.json"
+    "rulings": "rig/records/rulings.json",
+    "surface": "rig/surface.json",
+    "registry": "rig/records/registry.json"
   },
 
   "release": {

@@ -68,7 +68,12 @@ def _git(root: Path, *args: str) -> str:
 
 
 def norm(path: str) -> str:
-    return path.replace("\\", "/").strip().lstrip("./")
+    """Forward slashes, no leading "./". A leading dot that is part of the name
+    (.gitignore, .githooks/) stays."""
+    p = path.replace("\\", "/").strip()
+    while p.startswith("./"):
+        p = p[2:]
+    return p
 
 
 def relative(path: str, root: Path) -> str | None:

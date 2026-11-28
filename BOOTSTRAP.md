@@ -123,8 +123,15 @@ Apply exactly the approved plan, in this order.
 6. Copy `templates/` to `docs/templates/`, and create the plans folder
    (config `paths.plans`).
    Add `rig/reports/` to `.gitignore`.
-   Build the causal graph once, so its gate has something to compare with:
-   `PYTHONPATH=rig/tools python -m rig.causal_graph --write`.
+   Copy `core/surface.example.json` to `rig/surface.json`. For each adapter
+   and pack installed, merge its surface fragment:
+   `PYTHONPATH=rig/tools python -m rig.surface --merge <fragment>`.
+   Write the first change-log entry: the bootstrap itself, with
+   `[cause:planned]`, naming `rig/surface.json` in its text. The surface gate
+   requires that record.
+   Build the generated stores once, so their gates have something to compare
+   with: `PYTHONPATH=rig/tools python -m rig.causal_graph --write` and
+   `PYTHONPATH=rig/tools python -m rig.registry --write`.
 7. Install the harness's dependencies from `core/requirements.txt` into an
    environment that holds no product dependencies, where the target's setup
    allows it.
@@ -171,7 +178,9 @@ advisory, and what they do next (the first change-log entry with a
 
 Tell them the commit workflow the gates expect: stage the change, run
 `PYTHONPATH=rig/tools python -m rig.causal_graph --write`, stage the graph
-file, commit. Add the same three lines to the agent instruction file.
+file, commit. Add the same lines to the agent instruction file. The registry
+needs `python -m rig.registry --write` only when a harness tool is added or
+changed.
 
 ## Updating
 

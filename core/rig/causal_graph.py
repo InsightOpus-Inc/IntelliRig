@@ -56,7 +56,12 @@ _STANDALONE = re.compile(r"^\s*\[[^\[\]]*\bcause:[^\[\]]*\]\s*$", re.M)
 
 
 def norm(path: str) -> str:
-    return path.replace("\\", "/").strip().lstrip("./")
+    """Forward slashes, no leading "./". A leading dot that is part of the name
+    (.gitignore, .githooks/) stays."""
+    p = path.replace("\\", "/").strip()
+    while p.startswith("./"):
+        p = p[2:]
+    return p
 
 
 def mine_paths(text: str, root: Path) -> list[str]:
