@@ -46,7 +46,8 @@
       "kind": "mcp_freshness",
       "decision": "warn",
       "servers": [
-        "rig-graph"
+        "rig-graph",
+        "rig-docs"
       ],
       "why": "the freshness check has not run for this server in this session, so an empty result proves nothing"
     }

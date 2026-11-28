@@ -12,7 +12,7 @@ paper names them.
 |---|---|---|---|---|
 | Guides | Rule format | [rule-format.md](rule-format.md) | `rig/rules.py` | Implemented |
 | Guides | Plan, audit-record and acceptance-table templates | [plans.md](plans.md) | `templates/`, `rig/acceptance_table.py` | Implemented |
-| Guides | Librarian: one authority per documentation topic | pending | | Pending |
+| Guides | Librarian: every document classified, one authority per topic | [librarian.md](librarian.md) | `rig/librarian.py` | Implemented, with an MCP query server (`rig/docs_server.py`); off until a project turns it on |
 | Graphs | Causal graph built from annotated records | [causal-grammar.md](causal-grammar.md) | `rig/causal_graph.py` | Implemented, with an MCP query server (`rig/graph_server.py`) |
 | Graphs | Code graph (symbols, callers, impact) | pending | external tool | Pending |
 | Checks | Differential oracles: two sources that must agree | pending | | Pending |

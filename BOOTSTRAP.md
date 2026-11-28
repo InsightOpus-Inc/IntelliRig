@@ -59,7 +59,12 @@ first, so the person can correct a wrong reading.
    is set to true once the bootstrap commit is in. Explain what it means: no
    code is edited without a plan the owner approved in words, and no code is
    committed while a manual acceptance case is open.
-8. **Established targets only: is reorganizing folders welcome?** If not, the
+8. **Should documents be classified?** If yes, the librarian is adopted:
+   every document is marked living, record, generated or template, and each
+   topic gets one authority. On an established target this needs the owner
+   to review a proposed class for every existing document, so it can also be
+   left for later.
+9. **Established targets only: is reorganizing folders welcome?** If not, the
    harness is installed around the existing layout and Step 3 proposes no
    moves.
 
@@ -143,7 +148,8 @@ Apply exactly the approved plan, in this order.
    Declare the graph server in `rig.config.json` under `mcp_servers`
    (command `python`, argument `{REPO}/rig/tools/rig/graph_server.py`), and
    register the same command with each coding agent the person uses, in that
-   agent's own MCP configuration.
+   agent's own MCP configuration. Do the same for the documentation server
+   (`{REPO}/rig/tools/rig/docs_server.py`) if the librarian is adopted.
 10. Apply approved moves last, each as `git mv`, in a commit of their own.
 
 Never overwrite an existing file. If a path in the plan already exists, stop
@@ -167,6 +173,13 @@ bypass it.
 If the person chose plan enforcement, set `plan.enforce` to true now, in a
 commit of its own, after the bootstrap commit. Turning it on earlier would
 refuse the bootstrap itself.
+
+If the person chose to classify documents, adopt the librarian now, following
+"Adopting it in an existing project" in `spec/librarian.md`: propose classes,
+have the owner review the proposal, write it into the documents, regenerate
+the catalogue, and only then set `librarian.enforce` to true, in a commit of
+its own. Start the topic map (`rig/records/topics.json`) with the few topics
+the person names as most often confused; it grows as questions come up.
 
 Write `rig/BOOTSTRAP-RECORD.md` in the target: the date, the source commit
 hash, the inspection results, each question with the person's answer, the

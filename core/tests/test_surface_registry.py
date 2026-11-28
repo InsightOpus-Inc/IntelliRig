@@ -123,7 +123,9 @@ def test_every_shipped_tool_declares_itself_and_agrees_with_the_manifests(instal
     assert found == [], "\n".join(found)
     assert reg["counts"]["harness_tools"] == len(reg["tools"]) >= 24
     assert reg["mcp_servers"]["rig-graph"]["file"] == "rig/tools/rig/graph_server.py"
-    assert "harness_surface" in reg["session_rules"] and reg["mcp_servers_not_launched"] == []
+    assert "harness_surface" in reg["session_rules"]
+    # This project registers the graph server only; the registry says which server it leaves unused.
+    assert reg["mcp_servers_not_launched"] == ["rig/tools/rig/docs_server.py"]
     assert {g["tool"] for g in reg["level1"]} >= {"rig/tools/rig/compiler.py", ".claude/hooks/guard_lint.py",
                                                     "rig/tools/rig_supply_chain/pins.py"}
     assert ".githooks/pre-commit" in reg["tools"]

@@ -32,7 +32,7 @@ it fires".
 | `secret_file_printed` | `no-secret-values-in-the-transcript` | Deny printing a `.env` file (templates excepted) |
 | `gate_output_truncated` | `never-truncate-a-gate` | Warn when a harness gate is piped to `tail` or `head` |
 | `outward_publish` | `no-outward-publish-without-asking` | Warn on common publish commands |
-| `store_queried_before_freshness` | `check-freshness-before-trusting-a-derived-store` | Warn on the first `rig-graph` query of a session before its freshness check |
+| `store_queried_before_freshness` | `check-freshness-before-trusting-a-derived-store` | Warn on the first `rig-graph` or `rig-docs` query of a session before its freshness check |
 
 `gate_bypass` matches the flag anywhere in a git command, so a commit message
 that quotes `--no-verify` is refused too. That is the deliberate side to err on.

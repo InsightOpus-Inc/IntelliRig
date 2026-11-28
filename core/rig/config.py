@@ -44,6 +44,28 @@ DEFAULTS: dict = {
         # What the harness's own settings, hooks and servers may consist of.
         "surface": "rig/surface.json",
         "registry": "rig/records/registry.json",
+        # The librarian: its generated catalogue, the topic-to-authority map,
+        # and the class proposal the owner reviews when adopting it.
+        "doc_catalog": "rig/records/doc-catalog.json",
+        "topics": "rig/records/topics.json",
+        "doc_classification": "rig/records/doc-classification.json",
+    },
+    "librarian": {
+        # When true, the gate fails on an unclassified document, a second
+        # authority for a topic, a broken link in a living document, and a
+        # catalogue that is not a fresh build. When false it only reports.
+        "enforce": False,
+        # The documentation corpus: globs from the repository root.
+        "include": ["docs/**/*.md", "*.md"],
+        "exclude": [],
+        # Documents that cannot carry frontmatter, glob to class.
+        "declared": {"README.md": "living", "AGENTS.md": "living", "CLAUDE.md": "living",
+                     "CONTRIBUTING.md": "living", "CHANGELOG.md": "living"},
+        # What --classify proposes, glob to class; anything else is proposed living.
+        "propose": {"docs/records/**": "record", "docs/history/**": "record",
+                    "docs/templates/**": "template"},
+        # A probe snapshot older than this is reported stale when a topic is asked.
+        "probe_max_age_days": 7,
     },
     "registry": {
         # Every file matching these globs is a harness file and declares itself.
@@ -123,7 +145,7 @@ DEFAULTS: dict = {
 }
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
-FREEFORM = ("required_tokens", "mcp_servers")
+FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose")
 
 
 class ConfigError(Exception):
@@ -180,6 +202,10 @@ def validate(cfg: dict) -> list[str]:
     for name, srv in cfg["mcp_servers"].items():
         if not isinstance(srv, dict) or not srv.get("command"):
             out.append(f"mcp_servers.{name}: needs a command")
+    classes = ("living", "record", "generated", "template")
+    for key in ("declared", "propose"):
+        out += [f"librarian.{key}: '{g}' maps to {c!r}, which is not one of {', '.join(classes)}"
+                for g, c in cfg["librarian"][key].items() if c not in classes]
     if cfg["compiler"]["strike_threshold"] < 1:
         out.append("compiler.strike_threshold must be at least 1")
     return out

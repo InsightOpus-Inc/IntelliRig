@@ -14,7 +14,7 @@
         ]
       },
       {
-        "matcher": "mcp__rig-graph__.*",
+        "matcher": "mcp__rig-(graph|docs)__.*",
         "hooks": [
           {
             "type": "command",

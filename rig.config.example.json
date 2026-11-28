@@ -55,6 +55,13 @@
     "blocking_kinds": ["manual"]
   },
 
+  "librarian": {
+    "enforce": false,
+    "include": ["docs/**/*.md", "*.md"],
+    "exclude": [],
+    "declared": {"README.md": "living", "AGENTS.md": "living", "CLAUDE.md": "living", "CONTRIBUTING.md": "living", "CHANGELOG.md": "living"}
+  },
+
   "compiler": {
     "strike_threshold": 2,
     "promotion_adopted": null
@@ -65,6 +72,11 @@
       "command": "python",
       "args": ["{REPO}/rig/tools/rig/graph_server.py"],
       "tools": ["check_freshness", "query_files", "query_rule", "find_rules", "rule_content", "open_deferrals"]
+    },
+    "rig-docs": {
+      "command": "python",
+      "args": ["{REPO}/rig/tools/rig/docs_server.py"],
+      "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]
     }
   }
 }

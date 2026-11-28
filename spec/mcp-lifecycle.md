@@ -58,6 +58,7 @@ python <repo>/rig/tools/rig/graph_server.py
 | Server | Module | Tools |
 |---|---|---|
 | `rig-graph` | `rig/graph_server.py` | `discover`, `check_freshness`, `rebuild`, `query_files`, `query_rule`, `find_rules`, `rule_content`, `open_deferrals`, `due`, `graph_stats` |
+| `rig-docs` | `rig/docs_server.py` | `discover`, `check_freshness`, `rebuild`, `ask`, `locate`, `authority`, `read_doc`, `conflicts` |
 
 Every query reply starts with a header carrying the store's generation. A
 server whose code has changed on disk refuses every query and every write

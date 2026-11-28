@@ -11,5 +11,8 @@ python -m rig.causal_graph --check
 # declares itself in a registry that is a fresh build of those declarations.
 python -m rig.surface
 python -m rig.registry --check
+# Every document is classified, a topic has one authority, and the catalogue
+# is a fresh build. Reports only until rig.config.json sets librarian.enforce.
+python -m rig.librarian --check
 # Inert until rig.config.json sets plan.enforce to true.
 python -m rig.plan_gate
