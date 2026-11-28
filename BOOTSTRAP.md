@@ -181,6 +181,11 @@ the catalogue, and only then set `librarian.enforce` to true, in a commit of
 its own. Start the topic map (`rig/records/topics.json`) with the few topics
 the person names as most often confused; it grows as questions come up.
 
+Tell the person about the self-evaluation tools, which are run by hand: at
+the end of a unit of work, `python -m rig.scorecard --unit latest --write`
+scores it; `python -m rig.oracles --open` lists what disagrees. Nothing is
+scored during bootstrap.
+
 Write `rig/BOOTSTRAP-RECORD.md` in the target: the date, the source commit
 hash, the inspection results, each question with the person's answer, the
 approved plan, and the verify output. Commit it.

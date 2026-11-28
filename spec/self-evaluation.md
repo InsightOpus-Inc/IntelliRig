@@ -1,0 +1,199 @@
+# Self-evaluation: scorecard, oracles, receipts
+
+Status: implemented in `core/rig/scorecard.py`, `core/rig/oracles.py` and
+`core/rig/receipts.py`.
+
+A harness that is never measured drifts into ceremony. These three tools
+measure it from its own record. Each answers a different question.
+
+| Tool | Question | Output |
+|---|---|---|
+| Scorecard | Did this unit of work follow the harness, and is the harness working? | One row per unit, appended to a series, with a rendered record |
+| Oracles | Where do two sources that must agree disagree? | Findings, each with a triage class and a deadline |
+| Receipts | What does the whole record show about how the work was governed? | Counts at a commit, with one definition each |
+
+## Contract
+
+A variant may change the duties, the oracles and the figures. It keeps these.
+
+1. **Scores are derived from committed artifacts, read at the unit's own
+   commit.** A row is computed with `git show <commit>:<path>`, never from
+   the working tree. Fixing something later does not change an earlier row.
+2. **A bit is true, false or null.** Null means the duty did not apply or
+   could not be measured here. It counts neither for nor against. An
+   unmeasured duty never reads as a perfect one.
+3. **The series is append-only.** A row is appended when its fingerprint
+   differs from the unit's latest row. Rows are never rewritten or removed,
+   so an earlier score stays beside the later one. See the rule
+   `a-miss-stays-on-the-record`.
+4. **Rendered records match their rows.** A commit gate fails when a record
+   differs from the latest row for its unit. A score cannot be improved by
+   editing the page.
+5. **Scoring is run by hand.** A scheduled scorer fails silently. The owner
+   or the agent runs it at the end of a unit.
+6. **What is observed on one machine is marked and kept out of the
+   fingerprint.** The run log is local. Bits and counts taken from it are
+   labelled as observed where the unit was scored, so a machine without the
+   log cannot rewrite a row.
+7. **An oracle sweep never writes.** Recording first-seen dates is a separate
+   step.
+8. **An oracle that crashes is a finding.** It is never a silent zero.
+9. **A finding's clock starts when it is first seen and cannot be reset** by
+   running the sweep again. A finding that disappears and returns is new.
+10. **Acknowledging a finding needs a reason and does not remove it.** It
+    stays in every sweep and only stops counting toward the deadline.
+11. **Receipts are counts.** Nothing returns text from a record. A figure that
+    cannot be measured is reported as not measured and left out of the score
+    by name; it is never zero.
+
+## Scorecard
+
+A unit is one change-log entry. Its commit is the one that first added the
+entry's title line to the change log.
+
+```
+python -m rig.scorecard --unit latest            print
+python -m rig.scorecard --unit latest --write    append the row, render its record
+python -m rig.scorecard --all --write            every entry since the baseline
+python -m rig.scorecard --trend                  one line per unit
+python -m rig.scorecard --check                  the gate
+```
+
+`--unit` takes `latest`, an entry id, a date, or text from the title. The
+series is `adherence.jsonl` in the scorecards folder (config
+`paths.scorecards`), and each unit's record is a Markdown file beside it.
+
+### A. Adherence
+
+| Duty | Bits | Read from |
+|---|---|---|
+| `grammar` | `cause`, `pattern`, `files`, `deferred_ids`, one per required token | The entry; the causal graph at the parent commit |
+| `two_strike` | Per struck rule: `rule_exists`, `entry_date_in_occurrences`, `edges_built`, `promotion_state` | The rule file and the graph at the commit |
+| `plan` | `plan_cited`, `approval_recorded`, `required_sections`, `acceptance_well_formed`, `acceptance_settled` | The cited plan at the commit |
+| `gates` | `gates_ran_at_commit`, `release_checks_passed` | The local run log |
+| `generated` | `graph_regenerated`, `catalog_regenerated` | The files in the commit |
+| `librarian` | `docs_classified`, `records_have_as_of`, `broken_links_not_up` | The document catalogue at the commit and its parent |
+
+`pattern` is expected only when a rule already implicates a file the commit
+touched. Otherwise it is null.
+
+The overall ratio is a trend line. Read the per-duty vector.
+
+### B. Health
+
+Gate runs, failures by check, failure rate and median seconds in the window
+since the previous unit; the oracle counts as of now; rules at the strike
+threshold and how many of them are still prose.
+
+### C. Learning loop
+
+Whether the lesson was costly (learned in production) or cheap (learned
+before release), by cause class; the rules the entry struck; deferrals
+declared, resolved and open; open deferrals whose files a later costly entry
+touched; recurrence after the first strike for enforced rules and for
+prose-only rules.
+
+Compare the two recurrence figures with care. A prose-only rule has no
+detector, so its recurrences are counted only when a person records one. That
+figure is a floor.
+
+### D. Map
+
+Nodes and edges of the causal graph at the commit, connected components,
+isolated nodes, and answerability: the share of code files in the commit that
+already had recorded history.
+
+## Oracles
+
+```
+python -m rig.oracles                    sweep and print
+python -m rig.oracles --open             unacknowledged findings and days left
+python -m rig.oracles --record           stamp first-seen dates
+python -m rig.oracles --due              exit 1 when a finding is past the deadline
+python -m rig.oracles --acknowledge KEY --reason "..."
+python -m rig.oracles --acks
+```
+
+| Oracle | Compares | Triage |
+|---|---|---|
+| `generated_store_freshness` | Each generated store with a fresh build of its sources | AUTO |
+| `prose_vs_data` | The strike count a rule's prose states with its `occurrences` | PROPOSE |
+| `documented_examples_parse` | The grammar examples a document shows with what the grammar accepts | PROPOSE |
+| `called_deferral_unsettled` | The settlement schedule with the open deferrals | PROPOSE |
+| `rule_due_for_promotion` | A rule's strikes with what its enforcement records | ASK |
+| `duty_vs_artifact` | Each scored unit's duties with the artifacts it left | PROPOSE |
+| `command:<name>` | Whatever a project's own command compares | As configured |
+
+A project adds its own comparisons in configuration. This is where a
+product's oracles go, such as a registry in code against its documentation:
+
+```json
+"oracles": {
+  "commands": [
+    {"name": "routes-vs-docs", "cmd": "python tools/compare_routes.py", "triage": "PROPOSE"}
+  ]
+}
+```
+
+To hold a release on stale findings, add the deadline to the level-2 runs:
+
+```json
+"release": {"level2": [{"label": "oracle deadline", "cmd": "python -m rig.oracles --due"}]}
+```
+
+The ledger of first-seen dates is local, like the run log. Acknowledgements
+are a committed record.
+
+## Receipts
+
+```
+python -m rig.receipts
+python -m rig.receipts --as-of 2026-10-08
+python -m rig.receipts --json
+```
+
+| Figure | Definition |
+|---|---|
+| changes | Commits reachable at the as-of commit |
+| releases | Change-log entries dated on or before the as-of date |
+| continuity | ISO weeks holding recorded work, over the weeks spanned since the first |
+| plans | Plan files at the as-of commit |
+| rulings | Rulings dated on or before the as-of date |
+| rules | Rule files at the as-of commit, by origin |
+| corrections | Dated strikes on rules whose origin is in `receipts.correction_origins` |
+| discipline | Duty adherence over the last `receipts.discipline_window` scored units |
+| verification | Acceptance rows of a blocking kind recorded `PASS`, over all such rows |
+| integrity | Commits since the run log began that have a gate run beside them |
+| score | The mean of the four percentages that could be measured |
+
+These are the definitions the Judgment Compiler paper's receipts use, with
+the project-specific constants moved to configuration.
+
+## Differences from the originating harness
+
+- A unit is a change-log entry, identified by its date and title. The
+  original keyed rows by a numbered phase.
+- Duties that were dated by the phase that introduced them are governed here
+  by configuration: `grammar.adopted`, `compiler.promotion_adopted`,
+  `plan.enforce`, `grammar.required_tokens`.
+- Rules live in the repository, so the learning-loop figures are computed at
+  the commit. In the original the rule corpus was unversioned and those
+  figures were "as of now".
+- The run-log duty is excluded from the fingerprint. The original was scored
+  on one machine and did not need this.
+
+## Pending
+
+- The duty-artifact bits tied to an audit record: the do-not-repeat lookup
+  ran, the rules it named were read, the surprise log was written.
+- The pickup audit: was a deferral that a unit could have settled, because it
+  touched the same files, picked up or explicitly passed over.
+- Session telemetry in card B (typed turns, follow-ups, tool errors,
+  interruptions) and the receipts' turns, hours and words. These read an
+  agent's session transcripts and belong to an adapter.
+- Oracles specific to a setup: two interpreters building the same store,
+  acceptance fixtures that have rotted, a user-facing change shipped without
+  its support content.
+- An MCP server for these tools. The scorecard, the open findings and the
+  receipts are available from the command line only.
+- Convention lints as their own component.

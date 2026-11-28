@@ -49,6 +49,40 @@ DEFAULTS: dict = {
         "doc_catalog": "rig/records/doc-catalog.json",
         "topics": "rig/records/topics.json",
         "doc_classification": "rig/records/doc-classification.json",
+        # Self-evaluation. The ledger holds first-seen dates and is local, like
+        # the run log; acknowledgements and scorecards are committed records.
+        "oracle_ledger": "rig/reports/oracle-findings.jsonl",
+        "oracle_acks": "rig/records/oracle-acknowledgements.json",
+        "scorecards": "docs/records/scorecards",
+    },
+    "oracles": {
+        # An unacknowledged finding older than this fails `--due`.
+        "stale_after_days": 7,
+        # Documents whose causal-grammar examples must parse under the grammar.
+        "example_docs": [],
+        # The project's own comparisons: {"name", "cmd", "triage"}. A command
+        # that exits non-zero is a finding; its last output line is the evidence.
+        "commands": [],
+        # Setting this environment variable to 1 lets `--due` pass with stale
+        # findings. Deliberately loud: the check prints that it was used.
+        "allow_stale_env": "RIG_ALLOW_STALE_ORACLES",
+    },
+    "scorecard": {
+        # --all scores entries dated on or after this. null = grammar.adopted.
+        "baseline": None,
+        # A gate run within this many minutes of the commit counts as its run.
+        "gate_window_minutes": 10,
+        # Cause classes by what the lesson cost: learned in production, or
+        # learned before release.
+        "costly_causes": ["incident", "customer"],
+        "cheap_causes": ["audit", "owner"],
+    },
+    "receipts": {
+        # Rule origins whose dated strikes count as corrections by the owner.
+        "correction_origins": ["ruled"],
+        # Discipline is adherence over this many most recent scored units.
+        "discipline_window": 10,
+        "integrity_window_minutes": 5,
     },
     "librarian": {
         # When true, the gate fails on an unclassified document, a second
@@ -206,6 +240,10 @@ def validate(cfg: dict) -> list[str]:
     for key in ("declared", "propose"):
         out += [f"librarian.{key}: '{g}' maps to {c!r}, which is not one of {', '.join(classes)}"
                 for g, c in cfg["librarian"][key].items() if c not in classes]
+    for i, c in enumerate(cfg["oracles"]["commands"]):
+        if not isinstance(c, dict) or not c.get("name") or not c.get("cmd") \
+                or c.get("triage", "PROPOSE") not in ("AUTO", "PROPOSE", "ASK"):
+            out.append(f"oracles.commands[{i}]: needs a name, a cmd, and a triage of AUTO, PROPOSE or ASK")
     if cfg["compiler"]["strike_threshold"] < 1:
         out.append("compiler.strike_threshold must be at least 1")
     return out

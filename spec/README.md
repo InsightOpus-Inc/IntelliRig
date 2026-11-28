@@ -15,7 +15,7 @@ paper names them.
 | Guides | Librarian: every document classified, one authority per topic | [librarian.md](librarian.md) | `rig/librarian.py` | Implemented, with an MCP query server (`rig/docs_server.py`); off until a project turns it on |
 | Graphs | Causal graph built from annotated records | [causal-grammar.md](causal-grammar.md) | `rig/causal_graph.py` | Implemented, with an MCP query server (`rig/graph_server.py`) |
 | Graphs | Code graph (symbols, callers, impact) | pending | external tool | Pending |
-| Checks | Differential oracles: two sources that must agree | pending | | Pending |
+| Checks | Differential oracles: two sources that must agree, with a deadline on each finding | [self-evaluation.md](self-evaluation.md) | `rig/oracles.py` | Implemented: six oracles and project-defined commands |
 | Checks | Convention lints | pending | | Pending |
 | Enforcement | Commit and release gates | [gates.md](gates.md) | `rig/gates.py` | Implemented |
 | Enforcement | Judgment compiler promotion gate | [judgment-compiler.md](judgment-compiler.md) | `rig/compiler.py` | Implemented |
@@ -24,9 +24,9 @@ paper names them.
 | Enforcement | Harness surface: the harness declares what it may consist of | [surface-and-registry.md](surface-and-registry.md) | `rig/surface.py`; session check in `adapters/claude-code/` | Implemented |
 | Record | Causal grammar and change-log lint | [causal-grammar.md](causal-grammar.md) | `rig/causal_grammar.py`, `rig/changelog.py`, `rig/causal_lint.py` | Implemented |
 | Record | Deferral ledger | [causal-grammar.md](causal-grammar.md) | `rig/causal_graph.py --open` | Implemented, with the settlement schedule in `rig/settlement.py` |
-| Measurement | Duty scorecard | pending | | Pending |
+| Measurement | Duty scorecard: one row per unit, read at its commit | [self-evaluation.md](self-evaluation.md) | `rig/scorecard.py` | Implemented; audit-record and pickup duties pending |
 | Measurement | Memory health and recall proofs | pending | | Pending |
-| Measurement | Judgment receipts | pending | | Pending |
+| Measurement | Judgment receipts | [self-evaluation.md](self-evaluation.md) | `rig/receipts.py` | Implemented; transcript-derived figures pending |
 | Substrate | Configuration | `rig.config.example.json` | `rig/config.py` | Implemented |
 | Substrate | MCP lifecycle contract and health probe | [mcp-lifecycle.md](mcp-lifecycle.md) | `rig/mcp_lifecycle.py`, `rig/mcp_server.py`, `rig/mcp_stdio.py`, `rig/mcp_health.py` | Implemented |
 | Substrate | Tool registry generated from declarations | [surface-and-registry.md](surface-and-registry.md) | `rig/registry.py` | Implemented |

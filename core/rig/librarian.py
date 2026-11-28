@@ -133,6 +133,8 @@ def _declared(rel: str, root: Path, cfg: dict) -> tuple[str | None, str | None]:
         return "living", "harness"
     if rel.startswith(cfg["paths"]["plans"].rstrip("/") + "/"):
         return "record", "harness"
+    if rel.startswith(cfg["paths"]["scorecards"].rstrip("/") + "/"):
+        return "generated", "harness"                     # rendered from the series by rig.scorecard
     return None, None
 
 

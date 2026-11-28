@@ -1,0 +1,413 @@
+"""Self-evaluation: the scorecard, the oracles and the receipts, over a real
+repository with real commits. Rows are read at each entry's commit."""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+from rig import causal_graph as cg, config, librarian, oracles, receipts, scorecard
+
+RULE = """---
+description: a guard that matches prose fires on a comment
+transfer: craft
+origin: ruled
+enforcement: {{kind: prose, ref: judgment}}
+occurrences: [{occ}]
+---
+{body}
+"""
+HEAD = "# Change log\n\n"
+E1 = ("- **2026-03-01** First change\n  **Trigger:** [cause:planned files:src/a.py] start\n"
+      "  **Deferred:** [D-1-1 blocked_by:soak=7d cat:fix_tested files:src/a.py] tidy up\n\n")
+E2 = "- **2026-03-10** Guard fired on a comment\n  **Trigger:** [cause:incident pattern:guard-x files:src/a.py] it happened\n\n"
+E3 = "- **2026-03-20** Third change\n  **Trigger:** no annotation here, touching `src/a.py`\n\n"
+
+
+def commit(repo, msg, when):
+    env = {**os.environ, "GIT_COMMITTER_DATE": f"{when}T12:00:00+00:00", "GIT_AUTHOR_DATE": f"{when}T12:00:00+00:00"}
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "--no-verify", "-m", msg], cwd=repo, check=True, capture_output=True, env=env)
+
+
+def put(repo, rel, text):
+    p = repo / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def regen(repo):
+    root, cfg = config.load(repo)
+    put(repo, cfg["paths"]["causal_graph"], cg.to_text(cg.build(root, cfg)))
+
+
+@pytest.fixture
+def history(repo):
+    """Three released units. The third skips its duties."""
+    repo.configure(grammar={"adopted": "2026-01-01"}, compiler={"promotion_adopted": "2026-01-01"})
+    put(repo, ".gitignore", "rig/reports/\n")
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ="", body="**The rule.** Match the call, not the text."))
+    put(repo, "docs/history/change-log.md", HEAD + E1)
+    regen(repo)
+    commit(repo, "first", "2026-03-01")
+    put(repo, "src/a.py", "x = 2\n")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ="2026-03-10", body="**The rule.** Match the call, not the text."))
+    put(repo, "docs/history/change-log.md", HEAD + E2 + E1)
+    regen(repo)
+    commit(repo, "second", "2026-03-10")
+    put(repo, "src/a.py", "x = 3\n")
+    put(repo, "docs/history/change-log.md", HEAD + E3 + E2 + E1)          # the graph is NOT regenerated
+    commit(repo, "third", "2026-03-20")
+    return repo
+
+
+def scorer(repo):
+    return scorecard.Scorer(*config.load(repo))
+
+
+def row_for(repo, text):
+    s = scorer(repo)
+    (e,) = s.select(text, False)
+    return s.collect(e)
+
+
+def bits(row, duty):
+    return {b["bit"]: b["value"] for b in row["A"][duty]["bits"]}
+
+
+# ------------------------------------------------------------------ scorecard
+
+def test_a_unit_is_scored_from_the_artifacts_at_its_own_commit(history):
+    row = row_for(history, "Guard fired")
+    assert row["date"] == "2026-03-10" and row["commit_ts"].startswith("2026-03-10T12:00:00")
+    assert bits(row, "grammar") == {"cause": True, "pattern": None, "files": True, "deferred_ids": None}
+    assert bits(row, "two_strike") == {"guard-x:rule_exists": True, "guard-x:entry_date_in_occurrences": True,
+                                       "guard-x:edges_built": True, "guard-x:promotion_state": True}
+    assert bits(row, "plan") == {"plan_cited": None}                      # plans are not enforced
+    assert bits(row, "gates") == {"gates_ran_at_commit": None}            # no run log on this machine
+    assert bits(row, "generated") == {"graph_regenerated": True, "catalog_regenerated": None}
+    assert row["adherence"]["k"] == row["adherence"]["n"] == 7 and row["adherence"]["ratio"] == 1.0
+    assert row["C"]["edge_hit"] == {"cause": "incident", "channel": "costly"}
+    assert row["C"]["rules_struck"][0]["rule"] == "guard-x" and row["C"]["rules_struck"][0]["strikes"] == 1
+    assert row["C"]["deferrals"]["open"] == 1
+    assert row["C"]["deferrals"]["came_true_as_costly_entry"] == [
+        {"deferral": "D-1-1", "entry": "2026-03-10 Guard fired on a comment"}]
+    d = row["D"]
+    assert d["by_type"] == {"deferral": 1, "entry": 2, "rule": 1} and d["rules_struck"] == 1
+    assert d["answerability"] == {"code_files_in_commit": 1, "with_prior_history": 1, "ratio": 1.0}
+
+
+def test_a_null_bit_never_counts_and_a_miss_does(history):
+    first = row_for(history, "First change")
+    assert bits(first, "grammar")["deferred_ids"] is True and bits(first, "two_strike") == {"rule_compiled": None}
+    third = row_for(history, "Third change")
+    g = bits(third, "grammar")
+    # A rule now implicates src/a.py, so the missing pattern: tag is a miss, not a blank.
+    assert g == {"cause": False, "pattern": False, "files": False, "deferred_ids": None}
+    assert bits(third, "generated")["graph_regenerated"] is False
+    assert (third["adherence"]["k"], third["adherence"]["n"]) == (0, 4)
+
+
+def test_later_edits_do_not_change_an_earlier_row(history):
+    before = row_for(history, "Guard fired")
+    put(history, "rig/rules/guard-x.md", RULE.format(occ="", body="rewritten"))       # erase the strike at HEAD
+    regen(history)
+    commit(history, "remediation", "2026-04-01")
+    after = row_for(history, "Guard fired")
+    assert after["fingerprint"] == before["fingerprint"]
+    assert bits(after, "two_strike")["guard-x:entry_date_in_occurrences"] is True
+
+
+def test_the_run_log_is_observed_here_and_stays_out_of_the_fingerprint(history):
+    bare = row_for(history, "Guard fired")
+    put(history, "rig/reports/checks.jsonl", "".join(json.dumps(r) + "\n" for r in [
+        {"ts": "2026-03-05T09:00:00+00:00", "check": "python -m rig.causal_lint", "status": "fail", "seconds": 0.4},
+        {"ts": "2026-03-10T11:59:00+00:00", "check": "python -m rig.causal_lint", "status": "pass", "seconds": 0.2},
+        "not json"]))
+    row = row_for(history, "Guard fired")
+    assert bits(row, "gates") == {"gates_ran_at_commit": True, "release_checks_passed": None}
+    here = row["B"]["observed_here"]
+    assert here["gate_runs_in_window"] == 2 and here["gate_fails_by_check"] == {"python -m rig.causal_lint": 1}
+    assert here["gate_fail_rate"] == 0.5 and here["median_seconds_level2"] is None
+    assert row["fingerprint"] == bare["fingerprint"] and row["adherence"]["n"] == bare["adherence"]["n"] + 1
+    assert bits(row_for(history, "First change"), "gates") == {"gates_ran_at_commit": None}   # before the log began
+    assert bits(row_for(history, "Third change"), "gates")["gates_ran_at_commit"] is False
+
+
+def test_release_checks_are_scored_when_level_two_is_configured(history):
+    cfg = json.loads((history / "rig.config.json").read_text())
+    cfg["release"] = {"level2": [{"label": "suite", "cmd": "true"}]}
+    history.configure(**cfg)
+    put(history, "rig/reports/checks.jsonl", json.dumps(
+        {"ts": "2026-03-10T11:58:00+00:00", "check": "suite", "status": "pass", "seconds": 30}) + "\n")
+    row = row_for(history, "Guard fired")
+    assert bits(row, "gates")["release_checks_passed"] is True
+    assert row["B"]["observed_here"]["median_seconds_level2"] == 30.0
+
+
+def test_the_plan_duty_reads_the_plan_as_committed(repo):
+    repo.configure(grammar={"adopted": "2026-01-01"}, plan={"enforce": True, "required_sections": ["Context", "Acceptance"]})
+    plan = ("---\napproved:\n  by: t <t@example.com>\n  at: \"2026-03-01T10:00:00Z\"\n  message: go ahead\n---\n# P\n\n"
+            "## Context\n\n## Acceptance\n\n| id | kind | status | workspace | steps | expected | evidence |\n"
+            "|---|---|---|---|---|---|---|\n| M1 | manual | {} | app | click | works | |\n")
+    put(repo, "docs/records/plans/p1-plan.md", plan.format("OPEN"))
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "docs/history/change-log.md", HEAD + "- **2026-03-02** Planned\n  **Trigger:** [cause:planned "
+        "plan:docs/records/plans/p1-plan.md files:src/a.py] built\n\n")
+    commit(repo, "one", "2026-03-02")
+    put(repo, "src/b.py", "y = 1\n")
+    put(repo, "docs/history/change-log.md", HEAD + "- **2026-03-03** Quick fix\n  **Trigger:** [cause:owner "
+        "files:src/b.py] quick fix\n\n" + (repo / "docs/history/change-log.md").read_text()[len(HEAD):])
+    commit(repo, "two", "2026-03-03")
+    planned = bits(row_for(repo, "Planned"), "plan")
+    assert planned == {"plan_cited": True, "approval_recorded": True, "required_sections": True,
+                       "acceptance_well_formed": True, "acceptance_settled": False}
+    assert bits(row_for(repo, "Quick fix"), "plan") == {"plan_cited": False}
+    put(repo, "docs/records/plans/p1-plan.md", plan.format("PASS"))                     # settled later, at HEAD
+    commit(repo, "settle", "2026-03-04")
+    assert bits(row_for(repo, "Planned"), "plan")["acceptance_settled"] is False        # the miss stays at its commit
+
+
+def test_the_librarian_duty_reads_the_catalogue_at_the_commit(repo):
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    put(repo, "docs/history/change-log.md", "---\nlibrarian:\n  class: living\n---\n" + HEAD)
+    put(repo, "docs/guide.md", "---\nlibrarian:\n  class: living\n---\n# Guide\n")
+    librarian.write(*config.load(repo))
+    commit(repo, "base", "2026-03-01")
+    put(repo, "docs/guide.md", "---\nlibrarian:\n  class: living\n---\n# Guide\n\n[gone](missing.md)\n")
+    put(repo, "docs/notes.md", "# Unclassified\n")
+    put(repo, "docs/history/change-log.md", "---\nlibrarian:\n  class: living\n---\n" + HEAD +
+        "- **2026-03-05** Docs\n  **Trigger:** [cause:planned files:docs/guide.md] wrote\n\n")
+    librarian.write(*config.load(repo))
+    commit(repo, "docs", "2026-03-05")
+    row = row_for(repo, "Docs")
+    assert bits(row, "librarian") == {"docs_classified": False, "records_have_as_of": None, "broken_links_not_up": False}
+    assert bits(row, "generated")["catalog_regenerated"] is True
+
+
+def test_rows_are_appended_once_and_records_are_gated(history):
+    root, cfg = config.load(history)
+    s = scorer(history)
+    for e in s.select(None, True):
+        row = s.collect(e)
+        assert scorecard.append_row(root, cfg, row) is True
+        assert scorecard.append_row(root, cfg, s.collect(e)) is False               # same fingerprint: a no-op
+        scorecard.write_record(root, cfg, row)
+    assert len(scorecard.load_series(root, cfg)) == 3 and scorecard.check(root, cfg) == []
+    out = scorecard.trend(scorecard.load_series(root, cfg)).splitlines()
+    assert out[1].startswith("2026-03-10   7/7  1.0") and "two_strike=4/4" in out[1] and out[2].startswith("2026-03-20   0/4")
+
+    record = scorecard.record_path(root, cfg, s.select("Third change", False)[0]["id"])
+    assert "| grammar (0/3) | cause | NO | no annotation |" in record.read_text()
+    record.write_text(record.read_text().replace("| NO |", "| yes |"))              # improve the score by hand
+    assert "differs from its series row" in scorecard.check(root, cfg)[0]
+    record.unlink()
+    put(history, "docs/records/scorecards/stray.md", "# Stray\n")
+    problems = scorecard.check(root, cfg)
+    assert any("is missing" in p for p in problems) and any("stray.md has no series row" in p for p in problems)
+
+
+def test_a_changed_row_is_appended_beside_the_old_one(history):
+    root, cfg = config.load(history)
+    s = scorer(history)
+    (e,) = s.select("Third change", False)
+    scorecard.append_row(root, cfg, s.collect(e))
+    history.configure(grammar={"adopted": "2026-06-01"}, compiler={"promotion_adopted": "2026-01-01"})
+    root, cfg = config.load(history)
+    s2 = scorer(history)
+    assert scorecard.append_row(root, cfg, s2.collect(s2.select("Third change", False)[0])) is True
+    rows = scorecard.load_series(root, cfg)
+    assert len(rows) == 2 and rows[0]["adherence"]["n"] == 4 and rows[1]["adherence"]["n"] == 1
+    assert scorecard.latest_rows(rows)[e["id"]]["fingerprint"] == rows[1]["fingerprint"]
+
+
+def test_the_command_line_scores_writes_and_checks(history):
+    env = {**os.environ, "PYTHONPATH": str(scorecard.Path(scorecard.__file__).resolve().parents[1])}
+    run = lambda *a: subprocess.run([sys.executable, "-m", "rig.scorecard", *a], cwd=history, env=env,   # noqa: E731
+                                    capture_output=True, text=True)
+    assert "scorecards current (0 unit(s))" in run("--check").stdout
+    out = run("--unit", "latest").stdout
+    assert "Third change" in out and "NO  cause: no annotation" in out
+    assert run("--all", "--write").stdout.count("appended") == 3
+    assert run("--all", "--write").stdout.count("unchanged") == 3 and run("--check").returncode == 0
+    assert run("--unit", "change").returncode == 1                            # two titles match
+    assert "no change-log entry matches" in run("--unit", "zebra").stdout
+
+
+# -------------------------------------------------------------------- oracles
+
+def names(found):
+    return sorted({f["oracle"] for f in found})
+
+
+def test_a_clean_repository_has_no_disagreements(repo):
+    put(repo, "docs/history/change-log.md", HEAD)
+    regen(repo)
+    assert oracles.sweep(*config.load(repo)) == []
+
+
+def test_each_oracle_reports_its_disagreement(history):
+    root, cfg = config.load(history)
+    found = oracles.sweep(root, cfg)
+    stale = [f for f in found if f["oracle"] == "generated_store_freshness"]
+    assert [(f["triage"], f["detail"]) for f in stale] == [("AUTO", "rig/records/causal-graph.json is behind its sources")]
+    called = [f for f in found if f["oracle"] == "called_deferral_unsettled"]
+    assert called[0]["detail"].startswith("D-1-1:") and "soak 7d elapsed" in called[0]["evidence"]
+
+    put(history, "rig/rules/guard-x.md", RULE.format(occ="2026-03-10, 2026-03-11",
+                                                     body="Strike 3 was the worst. See `other-rule` strike 9."))
+    found = oracles.sweep(root, cfg)
+    prose = [f for f in found if f["oracle"] == "prose_vs_data"]
+    assert prose[0]["detail"] == "guard-x: the prose states strike 3, occurrences lists 2"      # 9 is another rule's
+    due = [f for f in found if f["oracle"] == "rule_due_for_promotion"]
+    assert due[0]["triage"] == "ASK" and due[0]["detail"].startswith("guard-x: 2 strikes and still prose")
+
+
+def test_duty_misses_come_from_the_series_and_skip_the_run_log_duty(history):
+    root, cfg = config.load(history)
+    put(history, "rig/reports/checks.jsonl", json.dumps(
+        {"ts": "2026-03-01T00:00:00+00:00", "check": "x", "status": "pass", "seconds": 1}) + "\n")
+    s = scorer(history)
+    for e in s.select(None, True):
+        scorecard.append_row(root, cfg, s.collect(e))
+    missed = [f["detail"] for f in oracles.duty_vs_artifact(root, cfg)]
+    third = s.select("Third change", False)[0]["id"].removeprefix("entry:")
+    assert missed == [f"2026-03-20 {third}: grammar.{b}" for b in ("cause", "pattern", "files")] + \
+        [f"2026-03-20 {third}: generated.graph_regenerated"]
+
+
+def test_documented_examples_must_parse_and_placeholders_are_skipped(repo):
+    put(repo, "docs/grammar.md", "Write `[cause:incident pattern:x]` or `[cause:<class>]`, never `[cause:vibes]`.\n"
+        "`[D-1-1 blocked_by:soak=7d cat:ops]` and `[D-1-2 blocked_by:mood cat:ops]`.\n")
+    repo.configure(oracles={"example_docs": ["docs/grammar.md", "docs/absent.md"]})
+    found = [f["detail"] for f in oracles.documented_examples_parse(*config.load(repo))]
+    assert len(found) == 3 and "[cause:vibes] names a cause the grammar does not accept" in found[0]
+    assert "D-1-2 uses blocked_by:mood" in found[1] and "docs/absent.md: listed" in found[2]
+
+
+def test_a_project_command_that_fails_is_a_finding_and_a_crash_is_too(repo, monkeypatch):
+    ok = f'"{sys.executable}" -c "print(1)"'
+    bad = f'"{sys.executable}" -c "import sys; print(\'counts differ: 3 vs 4\'); sys.exit(2)"'
+    repo.configure(oracles={"commands": [{"name": "a", "cmd": ok}, {"name": "ledger-vs-db", "cmd": bad, "triage": "ASK"},
+                                         {"name": "gone", "cmd": "no-such-binary-xyz"}]})
+    root, cfg = config.load(repo)
+    found = oracles.project_commands(root, cfg)
+    assert [(f["oracle"], f["triage"], f["evidence"]) for f in found][0] == ("command:ledger-vs-db", "ASK", "counts differ: 3 vs 4")
+    assert found[1]["oracle"] == "command:gone" and "could not start" in found[1]["evidence"]
+
+    def boom(root, cfg):
+        raise RuntimeError("store unreadable")
+    monkeypatch.setattr(oracles, "ORACLES", (boom,))
+    assert oracles.sweep(root, cfg) == [oracles.finding("boom", "PROPOSE", "oracle crashed: RuntimeError: store unreadable")]
+
+
+def test_config_refuses_a_malformed_oracle_command(repo):
+    repo.configure(oracles={"commands": [{"name": "a", "cmd": "x", "triage": "MAYBE"}]})
+    with pytest.raises(config.ConfigError, match=r"oracles.commands\[0\]"):
+        config.load(repo)
+
+
+def test_the_clock_starts_at_first_sight_and_cannot_be_reset(history):
+    root, cfg = config.load(history)
+    found = oracles.sweep(root, cfg)
+    recs = oracles.record_findings(root, cfg, found, now="2026-04-01")
+    assert all(r["first_seen"] == "2026-04-01" for r in recs.values())
+    recs = oracles.record_findings(root, cfg, found, now="2026-04-06")                # sweeping again
+    assert all(r["first_seen"] == "2026-04-01" and r["last_seen"] == "2026-04-06" for r in recs.values())
+    assert oracles.stale(root, cfg, recs, now="2026-04-07") == []
+    rows = oracles.open_findings(root, cfg, recs, now="2026-04-07")
+    assert {r["days_left"] for r in rows} == {1} and len(rows) == len(found) == 2
+    assert len(oracles.stale(root, cfg, recs, now="2026-04-08")) == 2
+
+    regen(history)                                                                    # one finding is fixed
+    recs = oracles.record_findings(root, cfg, oracles.sweep(root, cfg), now="2026-04-08")
+    assert [r["oracle"] for r in recs.values()] == ["called_deferral_unsettled"]
+    put(history, "docs/history/change-log.md", (history / "docs/history/change-log.md").read_text() + "\n")
+    put(history, "docs/history/change-log.md", HEAD + "- **2026-04-09** New\n  **Trigger:** [cause:planned] x\n\n" + E3 + E2 + E1)
+    recs = oracles.record_findings(root, cfg, oracles.sweep(root, cfg), now="2026-04-09")
+    back = next(r for r in recs.values() if r["oracle"] == "generated_store_freshness")
+    assert back["first_seen"] == "2026-04-09"                                         # it came back: a new finding
+
+
+def test_an_acknowledged_finding_stays_in_the_sweep_and_leaves_the_deadline(history):
+    root, cfg = config.load(history)
+    recs = oracles.record_findings(root, cfg, oracles.sweep(root, cfg), now="2026-04-01")
+    key = next(k for k, r in recs.items() if r["oracle"] == "called_deferral_unsettled")
+    added, unknown = oracles.acknowledge(root, cfg, recs, [key, "feedfacefeedface"], "shipped record", now="2026-04-02")
+    assert (added, unknown) == (1, ["feedfacefeedface"])
+    ack = json.loads((history / "rig/records/oracle-acknowledgements.json").read_text())["acknowledged"][0]
+    assert ack["reason"] == "shipped record" and ack["first_seen"] == "2026-04-01" and ack["acknowledged_on"] == "2026-04-02"
+    assert [r["oracle"] for r in oracles.stale(root, cfg, recs, now="2026-05-01")] == ["generated_store_freshness"]
+    assert len(oracles.sweep(root, cfg)) == 2                                         # still reported
+    added, _ = oracles.acknowledge(root, cfg, recs, [], "all history", now="2026-05-01")   # no key: everything overdue
+    assert added == 1 and oracles.stale(root, cfg, recs, now="2026-06-01") == []
+    (history / "rig/records/oracle-acknowledgements.json").write_text("{broken")
+    with pytest.raises(json.JSONDecodeError):
+        oracles.load_acks(root, cfg)                                                  # never read as "none"
+
+
+def test_due_fails_past_the_deadline_and_the_waiver_is_loud(history, monkeypatch, capsys):
+    monkeypatch.chdir(history)
+    root, cfg = config.load(history)
+    assert oracles.main(["--due"], env={}) == 0 and "no oracle finding older than 7d (2 recorded)" in capsys.readouterr().out
+    ledger = history / "rig/reports/oracle-findings.jsonl"
+    ledger.write_text(ledger.read_text().replace(oracles._today(None), "2026-01-01"))
+    assert oracles.main(["--due"], env={}) == 1
+    assert "2 oracle finding(s) past the 7-day deadline" in capsys.readouterr().out
+    assert oracles.main(["--due"], env={"RIG_ALLOW_STALE_ORACLES": "1"}) == 0
+    assert "WAIVED by RIG_ALLOW_STALE_ORACLES=1" in capsys.readouterr().out
+    assert oracles.main(["--acknowledge"], env={}) == 1 and "needs --reason" in capsys.readouterr().out
+    assert oracles.main(["--open"], env={}) == 0 and "OVERDUE" in capsys.readouterr().out
+    assert oracles.main(["--acknowledge", "--reason", "history"], env={}) == 0
+    assert oracles.main(["--due"], env={}) == 0
+    assert oracles.main(["--acks"], env={}) == 0 and "2 acknowledged finding(s)" in capsys.readouterr().out
+    assert oracles.main([], env={}) == 0 and "2 disagreement(s) across 7 oracles" in capsys.readouterr().out
+
+
+def test_the_scorecard_carries_the_oracle_counts_as_observed_here(history):
+    row = row_for(history, "Guard fired")
+    assert row["B"]["observed_here"]["oracles_as_of_now"] == {
+        "disagreements": 2, "by_oracle": {"called_deferral_unsettled": 1, "generated_store_freshness": 1},
+        "by_triage": {"AUTO": 1, "PROPOSE": 1}}
+
+
+# ------------------------------------------------------------------- receipts
+
+def test_receipts_count_the_record_at_the_as_of_commit(history):
+    root, cfg = config.load(history)
+    s = scorer(history)
+    for e in s.select(None, True):
+        scorecard.append_row(root, cfg, s.collect(e))
+    put(history, "rig/records/rulings.json", json.dumps({"rulings": [
+        {"id": "r1", "date": "2026-03-15", "ruling": "x"}, {"id": "r2", "date": "2026-05-01", "ruling": "y"}]}))
+    commit(history, "rulings", "2026-03-21")
+    r = receipts.build(root, cfg)
+    assert (r["as_of"], r["changes"], r["releases"]) == ("2026-03-21", 4, 3)
+    assert (r["weeks_with_work"], r["weeks_spanned"]) == (3, 4) and r["percent"]["continuity"] == 75
+    assert r["rules"] == 1 and r["by_origin"] == {"ruled": 1} and r["corrections"] == 1 and r["rulings"] == 1
+    assert r["discipline"] == {"k": 11, "n": 15, "units": 3} and r["percent"]["discipline"] == 73
+    assert r["integrity"] is None and r["verification"] == {"passed": 0, "rows": 0}
+    assert r["score"] == 74 and r["score_excludes"] == ["integrity", "verification"]     # named, never zeroed
+    text = receipts.render(r)
+    assert "integrity     not measured: no run log on this machine" in text and "score         74%, excluding" in text
+
+    early = receipts.build(root, cfg, "2026-03-05")
+    assert (early["changes"], early["releases"], early["corrections"], early["rulings"]) == (1, 1, 0, 0)
+    assert early["discipline"]["units"] == 1
+    assert receipts.build(root, cfg, "2020-01-01")["commit"] is None
+
+
+def test_verification_and_integrity_are_measured_when_their_records_exist(history):
+    put(history, "docs/records/plans/p-plan.md", "# P\n\n## Acceptance\n\n| id | kind | status | workspace | steps | expected | evidence |\n"
+        "|---|---|---|---|---|---|---|\n| A1 | auto | PASS | ci | run | green | |\n| M1 | manual | PASS | app | click | ok | |\n"
+        "| M2 | manual | OPEN (looked fine, PASS on staging) | app | click | ok | |\n")
+    commit(history, "plan", "2026-03-22")
+    put(history, "rig/reports/checks.jsonl", "".join(json.dumps(
+        {"ts": ts, "check": "x", "status": "pass", "seconds": 1}) + "\n" for ts in
+        ("2026-03-10T12:00:30+00:00", "2026-03-22T12:04:00+00:00")))
+    r = receipts.build(*config.load(history))
+    assert r["verification"] == {"passed": 1, "rows": 2}                 # the exact cell, and blocking kinds only
+    assert r["integrity"] == {"covered": 2, "commits": 3}                # the first commit pre-dates the log
+    assert r["plans"] == 1 and r["score_excludes"] == ["discipline"]
