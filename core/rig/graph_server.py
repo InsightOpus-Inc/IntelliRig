@@ -26,7 +26,7 @@ if __package__ in (None, ""):                             # started by path, not
     __package__ = "rig"
     import rig                                            # noqa: F401
 
-from . import causal_graph as cg, config as rig_config, rules as rig_rules, settlement
+from . import causal_graph as cg, config as rig_config, memory, rules as rig_rules, settlement
 from .mcp_lifecycle import SourceGuard
 from .mcp_server import StdioServer, ToolError, schema
 
@@ -47,6 +47,9 @@ When to use each tool
   query_files     BEFORE editing a file: every past entry, open deferral and rule
                   that touched it. Pass every path you will touch. A path that
                   comes back "none" has no recorded history; record that too.
+  rules_for_task  AFTER a plan is approved and before the first edit: the rules that
+                  match the work. Describe the ACTION in verbs (what changes, what it
+                  touches, what you will assert), not the feature, and pass the files.
   query_rule      one rule: metadata, strikes, related rules, the entries that struck it
   find_rules      filter rules by transfer, origin, enforcement, applies_to or text
   rule_content    the full text of one rule, after query_files or find_rules named it
@@ -71,6 +74,12 @@ TOOLS = [
      "every past change-log entry, open deferral and rule that touched it, or 'none'. Run it before "
      "modifying a file, over EVERY path you will touch, and read the rules it names.",
      "inputSchema": schema({"paths": {"type": "array", "items": {"type": "string"}}}, ("paths",))},
+    {"name": "rules_for_task", "description": "Rules ranked for a description of the work, over each rule's "
+     "name, description, body and trigger phrases, with a boost for rules the record ties to the given "
+     "files. The wording dominates: describe the action in verbs, not the feature. A high score is "
+     "lexical overlap, not a judgement that the rule applies; read the rules it names.",
+     "inputSchema": schema({"work": {"type": "string"}, "files": {"type": "array", "items": {"type": "string"}},
+                            "limit": {"type": "integer"}}, ("work",))},
     {"name": "query_rule", "description": "One rule: description, transfer, origin, enforcement, strikes, "
      "related rules in both directions, and the entries that struck it.",
      "inputSchema": schema({"name": {"type": "string"}}, ("name",))},
@@ -252,6 +261,13 @@ class GraphServer:
             if not paths:
                 raise ToolError("query_files needs at least one path")
             return head + "\n".join(cg.query_files(graph, paths))
+        if name == "rules_for_task":
+            work = str(args.get("work") or "").strip()
+            if not work:
+                raise ToolError("rules_for_task needs a description of the work")
+            rows = memory.for_task(self.root, self.cfg, work, [str(f) for f in args.get("files") or []],
+                                   int(args.get("limit") or 8), graph)
+            return head + memory.render_ranked(rows, work)
         if name == "query_rule":
             return head + self.query_rule(graph, str(args.get("name") or ""))
         if name == "find_rules":

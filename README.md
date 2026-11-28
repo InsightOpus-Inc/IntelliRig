@@ -40,7 +40,8 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Harness surface and tool registry: the harness checks its own hooks, settings and server registrations, and catalogues its own tools | Implemented |
 | Librarian: every document classified as living, record, generated or template; one authority per topic; runtime state answered by a probe; an MCP server for both | Implemented; reports only until a project turns it on |
 | Self-evaluation: a scorecard per unit of work read at its own commit, differential oracles with a deadline on each finding, and judgment receipts | Implemented; figures that need session transcripts are pending |
-| Memory health, Codex adapter | Pending |
+| Memory: an append-only hash manifest of every rule version, a recall route per rule, rules ranked for a described task, a health check and a replay of past recall | Implemented; reports only until a project turns it on |
+| Codex adapter | Pending |
 
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).

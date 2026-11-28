@@ -136,7 +136,8 @@ Apply exactly the approved plan, in this order.
    requires that record.
    Build the generated stores once, so their gates have something to compare
    with: `PYTHONPATH=rig/tools python -m rig.causal_graph --write` and
-   `PYTHONPATH=rig/tools python -m rig.registry --write`.
+   `PYTHONPATH=rig/tools python -m rig.registry --write`. Hash the rules into
+   the manifest: `PYTHONPATH=rig/tools python -m rig.memory --write`.
 7. Install the harness's dependencies from `core/requirements.txt` into an
    environment that holds no product dependencies, where the target's setup
    allows it.
@@ -180,6 +181,10 @@ have the owner review the proposal, write it into the documents, regenerate
 the catalogue, and only then set `librarian.enforce` to true, in a commit of
 its own. Start the topic map (`rig/records/topics.json`) with the few topics
 the person names as most often confused; it grows as questions come up.
+
+The rule manifest was written during Step 5, so `memory.enforce` can be set to
+true at this point as well: from then on a rule cannot change or disappear
+without a manifest row or a ruling.
 
 Tell the person about the self-evaluation tools, which are run by hand: at
 the end of a unit of work, `python -m rig.scorecard --unit latest --write`

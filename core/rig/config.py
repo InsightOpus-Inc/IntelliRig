@@ -54,6 +54,20 @@ DEFAULTS: dict = {
         "oracle_ledger": "rig/reports/oracle-findings.jsonl",
         "oracle_acks": "rig/records/oracle-acknowledgements.json",
         "scorecards": "docs/records/scorecards",
+        # One row per rule version, append-only; and the rules the owner
+        # names as must-always-recall: {"canaries": [slug, ...]}.
+        "rules_manifest": "rig/records/rules-manifest.json",
+        "recall_canaries": "rig/records/recall-canaries.json",
+    },
+    "memory": {
+        # When true, the gate fails on a rule whose text is not its latest
+        # manifest row, a rule file that is gone, a rewritten manifest row and
+        # a recall route that does not resolve. When false it only reports.
+        "enforce": False,
+        # A commit. Rule files deleted after it, with no ruling, fail the health check.
+        "baseline": None,
+        # The task route delivers a rule when it ranks within this many.
+        "replay_top": 12,
     },
     "oracles": {
         # An unacknowledged finding older than this fails `--due`.

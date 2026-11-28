@@ -109,6 +109,12 @@ def build(root: Path, cfg: dict) -> dict:
         for rel in meta.get("relates") or []:
             if isinstance(rel, dict) and rel.get("to") in rule_files:
                 edges.add((f"rule:{slug}", f"relates:{rel.get('kind')}", f"rule:{rel['to']}"))
+        # A rule that declares `recall: {file: [...]}` is returned by the lookup
+        # for those files. Without this the route would be a promise nothing keeps.
+        recall = meta.get("recall")
+        if isinstance(recall, dict) and isinstance(recall.get("file"), list):
+            for f in recall["file"]:
+                touch(str(f), f"rule:{slug}")
 
     # Oldest first, so a deferral's first appearance is its declaration.
     log = changelog.read(root / cfg["paths"]["change_log"])

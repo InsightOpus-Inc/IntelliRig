@@ -38,7 +38,7 @@ def installed(repo):
     log.write_text(LOG)
     server = {"command": sys.executable, "args": ["{REPO}/rig/tools/rig/graph_server.py"],
               "tools": ["check_freshness", "query_files", "query_rule", "find_rules", "rule_content",
-                        "open_deferrals", "due", "graph_stats", "rebuild", "discover"]}
+                        "open_deferrals", "due", "graph_stats", "rebuild", "discover", "rules_for_task"]}
     repo.configure(mcp_servers={"rig-graph": server})
     return repo, config.load(repo)[1]["mcp_servers"]
 
@@ -52,7 +52,7 @@ def test_the_health_probe_passes_a_working_server(installed):
     repo, servers = installed
     up, line = mcp_health.probe("rig-graph", repo, servers)
     assert up, line
-    assert "up: 10 tools" in line and "canary ok" in line
+    assert "up: 11 tools" in line and "canary ok" in line
 
 
 def test_freshness_reports_stale_then_a_query_refreshes_the_store(installed):
@@ -172,6 +172,6 @@ def test_the_official_client_can_drive_the_server(installed):
                 return tools, result
 
     tools, result = asyncio.run(asyncio.wait_for(run(), 60))
-    assert "query_files" in tools and len(tools) == 10
+    assert "query_files" in tools and len(tools) == 11
     failed = getattr(result, "is_error", getattr(result, "isError", None))    # the name differs by SDK version
     assert failed is False and "[OPEN ] D-1-1" in result.content[0].text
