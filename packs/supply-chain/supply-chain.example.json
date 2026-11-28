@@ -13,6 +13,11 @@
   "blocking_fixable": ["CRITICAL", "HIGH", "MEDIUM"],
   "lockfile_root": ".",
 
+  "native": {
+    "dockerfiles": {},
+    "declarations": "rig/unpackaged-components.json"
+  },
+
   "liveness": {
     "stale_days": 730,
     "python_manifests": ["requirements.txt"],

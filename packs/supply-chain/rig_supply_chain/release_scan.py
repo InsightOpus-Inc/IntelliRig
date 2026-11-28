@@ -16,7 +16,18 @@ can act on it.
 
 Every other finding worth a decision is written into the scan record as a
 PROPOSED deferral for the owner to approve. The work that found it does not act
-on it.
+on it. A package that an open deferral or a manifest hold already names is not
+proposed again: deferral is the accept mechanism, and there is no suppression
+list.
+
+Native code no package manager installed (`native.py`) is inventoried for each
+service that names its Dockerfile in the settings. An undeclared file, or a
+declaration whose pin disagrees with the Dockerfile, is a showstopper.
+
+A deferral is a decision about a finding as the world rates it, and the rating
+is not ours: the same image rescanned a day later against an updated advisory
+database can rate an UNKNOWN as HIGH. So each scan re-reads the baseline
+release's proposals against its own findings and reports what moved.
 
 Exit codes: 0 PASS or OVERRIDDEN, 2 STOPPED (showstopper), 3 NOT SCANNED (an
 image, the engine or a pinned scanner was missing). A scan that did not happen
@@ -35,7 +46,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import pins as scanner_pins, settings as sc_settings
+from . import intent, native, pins as scanner_pins, settings as sc_settings
 
 RIG = {
     "scope": "harness", "block": "supply-chain", "role": "gate", "fires": ["release"],
@@ -97,6 +108,7 @@ class Scanner:
         self.root, self.cfg = root, cfg
         self.engine = cfg["engine"]
         self.pins = root / cfg["pins"]
+        self._base_inventories: dict = {}
 
     def run(self, *args: str) -> subprocess.CompletedProcess | None:
         """None when the engine itself cannot be started."""
@@ -136,6 +148,18 @@ class Scanner:
             return vulns(json.loads(r.stdout))
         except json.JSONDecodeError:
             return None
+
+    def native_files(self, svc: str, ref: str) -> list[str] | None:
+        """Unowned native files in the image beyond its Dockerfile's base, or
+        None when the Dockerfile, the base or an export could not be read."""
+        try:
+            text = (self.root / self.cfg["native"]["dockerfiles"][svc]).read_text(encoding="utf-8")
+        except (KeyError, OSError):
+            return None
+        base = native.base_image(text)
+        if not base or not self.ensure_local(base):
+            return None
+        return native.unpackaged(self.engine, ref, base, self._base_inventories)
 
     def lockfile_findings(self) -> list[dict] | None:
         """Vulnerabilities in what the repository declares, or None when not run."""
@@ -193,11 +217,13 @@ def showstoppers(new: list[dict], baseline: list[dict] | None, blocking: tuple) 
     return out
 
 
-def proposed(findings: list[dict], blocked_ids: set, baseline_ids: set | None) -> list[dict]:
+def proposed(findings: list[dict], blocked_ids: set, baseline_ids: set | None,
+             decided: set | None = None) -> list[dict]:
     """Non-blocking findings worth the owner's decision: fixable ones, ones this
     release introduced, and declared ones from the lockfile scan. Unfixable
     findings that are already live are counted, not proposed one by one, or a
-    hundred base-image rows bury the signal."""
+    hundred base-image rows bury the signal. A package in `decided` (named by
+    an open deferral or held in a manifest) is not proposed again."""
     by_pkg: dict[str, dict] = {}
     for v in findings:
         if v["id"] in blocked_ids:
@@ -205,12 +231,64 @@ def proposed(findings: list[dict], blocked_ids: set, baseline_ids: set | None) -
         new_here = baseline_ids is not None and v["id"] not in baseline_ids
         if not (v.get("fixed") or new_here or v.get("source")):
             continue
+        if intent.norm(v["pkg"] or "") in (decided or ()):
+            continue
         row = by_pkg.setdefault((v["pkg"] or "").lower(), {
             "pkg": v["pkg"], "installed": v.get("installed"), "fixed": v.get("fixed") or "",
             "ids": [], "where": set(), "severity": v.get("severity") or "-"})
         row["ids"].extend(v.get("aliases") or [v["id"]])
         row["where"].add(v.get("image") or v.get("source") or "-")
     return sorted(by_pkg.values(), key=lambda r: r["pkg"] or "")
+
+
+# ------------------------------------------------------------------- re-rating
+
+_PROP_ROW = re.compile(r"^\| (?P<pkg>[^|]+?) \| (?P<inst>[^|]+?) \| (?P<fixed>[^|]+?) \| (?P<sev>[^|]+?) \| "
+                       r"(?P<ids>[^|]+?) \| [^|]*\| [^|]*\|\s*$", re.M)
+
+
+def previous_proposals(record: Path) -> list[dict]:
+    """The proposed-deferral rows of an earlier scan record."""
+    if not record.is_file():
+        return []
+    sec = re.search(r"^## Proposed deferrals\s*$(.*?)(?=^## |\Z)", record.read_text(encoding="utf-8"), re.M | re.S)
+    rows = []
+    for r in _PROP_ROW.finditer(sec.group(1) if sec else ""):
+        if r["pkg"].strip() in ("package", "---"):
+            continue
+        rows.append({"pkg": r["pkg"].strip(), "installed": r["inst"].strip(), "fixed": r["fixed"].strip(),
+                     "severity": r["sev"].strip(),
+                     "ids": [i.strip() for i in r["ids"].replace("...", "").split(",") if i.strip()]})
+    return rows
+
+
+def rerate(prev_rows: list[dict], findings: list[dict]) -> list[str]:
+    """One line per earlier proposal whose rating moved or that is gone. An id
+    match first, then the same package at the same installed version: the same
+    advisory can come back under another id, and matching ids alone would read
+    that as "no longer present", which is exactly backwards."""
+    now: dict[str, dict] = {}
+    for v in findings:
+        for i in (v.get("aliases") or []) + [v.get("id")]:
+            if i:
+                now.setdefault(i, v)
+    by_pkg = {((v.get("pkg") or "").lower(), str(v.get("installed"))): v for v in findings}
+    out = []
+    for row in prev_rows:
+        hit = next((now[i] for i in row["ids"] if i in now), None) or by_pkg.get((row["pkg"].lower(), row["installed"]))
+        label = f"`{row['pkg']}` {row['installed']} ({', '.join(row['ids'][:2])})"
+        if hit is None:
+            out.append(f"- {label}: **no longer present** in this scan; the evidence a deferral closes on")
+            continue
+        moved = []
+        sev_now = hit.get("severity") or "-"
+        if sev_now not in ("-", row["severity"]):
+            moved.append(f"severity {row['severity']} -> **{sev_now}**")
+        if row["fixed"] in ("-", "") and hit.get("fixed"):
+            moved.append(f"a fix is now available ({hit['fixed']})")
+        if moved:
+            out.append(f"- {label}: " + "; ".join(moved))
+    return out
 
 
 # ------------------------------------------------------------------ the record
@@ -223,7 +301,7 @@ def history(path: Path) -> list[str]:
 
 
 def write_record(path: Path, block: dict, per_image: dict, stops: list[dict], props: list[dict],
-                 notes: list[str], runs: list[str], owner: str) -> None:
+                 notes: list[str], runs: list[str], owner: str, sections: list[str] | None = None) -> None:
     L = [f"# Release {block['tag']}: supply-chain scan", "",
          "> Generated by `python -m rig_supply_chain.release_scan`, run between build and push.",
          "> Do not edit by hand; re-run the scan.", "", render_block(block), "", "## Images", "",
@@ -250,6 +328,7 @@ def write_record(path: Path, block: dict, per_image: dict, stops: list[dict], pr
                      f"{', '.join(sorted(p['where']))} | `blocked_by:{owner}` |")
     else:
         L.append("None.")
+    L += sections or []
     if notes:
         L += ["", "## Notes", ""] + [f"- {n}" for n in notes]
     L += ["", "## Run history", ""] + runs + [""]
@@ -303,6 +382,8 @@ def scan(root: Path, cfg: dict, owner: str, tag: str, baseline: str | None = Non
             notes.append(f"scanner pin: {e}")
 
     per_image, all_new, all_stops = {}, [], []
+    native_lines: list[str] = []
+    stale_props: list[dict] = []
     base_ids: set = set()
     missing_base = False
     blocking = tuple(cfg["blocking_fixable"])
@@ -335,12 +416,60 @@ def scan(root: Path, cfg: dict, owner: str, tag: str, baseline: str | None = Non
         all_stops += stops
         echo(f"  scan {ref} ... {len(new)} findings, {per_image[svc]['fixable']} fixable, "
              f"{len(stops)} showstopper(s)")
+        if svc not in cfg["native"]["dockerfiles"]:
+            continue
+        files = sc.native_files(svc, ref)
+        got = native.assess(root, cfg, svc, files) if files is not None else None
+        if got is None:
+            echo(f"  inventory {ref} ... NOT SCANNED")
+            not_scanned.append(f"{svc}-native")
+            notes.append(f"`{svc}`: the native-code inventory could not be taken (the Dockerfile, the base "
+                         "image, the export or the declarations could not be read)")
+            continue
+        for f in got["undeclared"]:
+            all_stops.append({"image": svc, "pkg": f, "installed": "-", "fixed": "", "id": "UNDECLARED",
+                              "why": f"a native file no package manager installed, not declared in "
+                                     f"{cfg['native']['declarations']}"})
+        for p in got["pin_problems"]:
+            all_stops.append({"image": svc, "pkg": p.split(":", 1)[0], "installed": "-", "fixed": "",
+                              "id": "PIN-MISMATCH", "why": p.split(": ", 1)[-1]})
+        for name in got["stale"]:
+            stale_props.append({"pkg": name, "installed": "-", "fixed": "", "ids": ["STALE-DECLARATION"],
+                                "where": {svc}, "severity": "-"})
+        native_lines.append(f"- `{svc}`: {got['files']} unowned native file(s) beyond the base; "
+                            f"{got['files'] - len(got['undeclared'])} declared, {len(got['undeclared'])} undeclared"
+                            + "".join(f"\n  - **undeclared** `{f}`" for f in got["undeclared"])
+                            + "".join(f"\n  - `{n}`: declared, and none of its paths is in the image" for n in got["stale"]))
+        echo(f"  inventory {ref} ... {got['files']} unowned, {len(got['undeclared'])} undeclared")
 
     lock = sc.lockfile_findings() if "scanner-pins" not in not_scanned else None
     if lock is None:
         notes.append("the lockfile scan did not run: what the repository declares was NOT checked this release")
-    props = proposed(all_new + (lock or []), {v["id"] for v in all_stops},
-                     None if missing_base else base_ids)
+    decided: set = set()
+    try:
+        from rig import config as rig_config
+        decided = intent.ceilinged(root, cfg["liveness"]["python_manifests"]) | \
+            intent.deferred_words(root, rig_config.load(root)[1])
+    except Exception as e:                                # intent is a refinement; without it, propose everything
+        notes.append(f"recorded holds and open deferrals could not be read ({e.__class__.__name__}); "
+                     "every finding was proposed")
+    everything = all_new + (lock or [])
+    props = proposed(everything, {v["id"] for v in all_stops}, None if missing_base else base_ids, decided)
+    held = sorted({v["pkg"] for v in everything if v.get("pkg") and intent.norm(v["pkg"]) in decided})
+    if held:
+        notes.append(f"not proposed again, already decided by a manifest hold or an open deferral: {', '.join(held)}")
+    props += stale_props
+
+    sections: list[str] = []
+    if native_lines:
+        sections += ["", "## Native code no package manager installed", ""] + native_lines
+    base_tags = sorted({t for t in bases.values() if t})
+    prev = [r for t in base_tags for r in previous_proposals(root / cfg["records"] / f"release-{t}-scan.md")]
+    if prev:
+        moved = rerate(prev, everything)
+        sections += ["", f"## Re-rated since {', '.join(base_tags)}", "",
+                     f"The {len(prev)} proposal(s) of the baseline release, read against this scan.", ""]
+        sections += moved or ["Nothing moved: every earlier proposal is present at the same rating."]
 
     verdict = "NOT_SCANNED" if not_scanned else "STOPPED" if all_stops else "PASS"
     reason = None
@@ -356,7 +485,7 @@ def scan(root: Path, cfg: dict, owner: str, tag: str, baseline: str | None = Non
     path = out or root / cfg["records"] / f"release-{tag}-scan.md"
     runs = history(path) + [f"- {now} {verdict}" + (f" ({reason})" if reason else "")
                             + (f", {len(all_stops)} showstopper(s)" if all_stops else "")]
-    write_record(path, block, per_image, all_stops, props, notes, runs, owner)
+    write_record(path, block, per_image, all_stops, props, notes, runs, owner, sections)
 
     echo(f"\n  verdict: {verdict}   record: {path.relative_to(root).as_posix() if path.is_relative_to(root) else path}")
     for v in all_stops:

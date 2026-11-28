@@ -18,6 +18,11 @@ class FakeEngine(rs.Scanner):
         super().__init__(root, cfg)
         self.images, self.lock, self.engine_up, self.calls = images, lock, engine_up, []
 
+    native = {}                                             # service -> unowned native files, or None
+
+    def native_files(self, svc, ref):
+        return self.native[svc]
+
     def run(self, *args):
         self.calls.append(args)
         if not self.engine_up:
@@ -166,3 +171,58 @@ def test_settings_refuse_unknown_keys(project):
     write_settings(blocking_fixable=["SEVERE"])
     with pytest.raises(settings.SettingsError, match="'SEVERE' is not one of"):
         settings.load(root)
+
+
+# ------------------------------------------------- native code, holds, re-rating
+
+def test_an_undeclared_native_file_stops_the_release_and_a_failed_inventory_is_not_scanned(project, monkeypatch):
+    root, configure, _ = project
+    configure(images={"api": "proj-api:{tag}"}, native={"dockerfiles": {"api": "Dockerfile"}})
+    (root / "rig/unpackaged-components.json").write_text(json.dumps({"components": [
+        {"name": "libbuilt", "images": ["api"], "paths": ["/usr/local/lib/libbuilt.so*"]},
+        {"name": "libgone", "images": ["api"], "paths": ["/usr/local/lib/libgone.so*"]}]}))
+    monkeypatch.setattr(FakeEngine, "native", {"api": ["/usr/local/lib/libbuilt.so.1"]})
+    verdict, text, _ = run(project, {"proj-api:2.0": []})
+    assert verdict == "PASS" and "1 unowned native file(s) beyond the base; 1 declared, 0 undeclared" in text
+    assert "| libgone | - | - | - | STALE-DECLARATION | api |" in text            # proposed, not a stop
+
+    monkeypatch.setattr(FakeEngine, "native", {"api": ["/opt/tool", "/usr/local/lib/libbuilt.so.1"]})
+    verdict, text, _ = run(project, {"proj-api:2.0": []})
+    assert verdict == "STOPPED" and "| api | /opt/tool | - | - | UNDECLARED |" in text and "**undeclared** `/opt/tool`" in text
+
+    monkeypatch.setattr(FakeEngine, "native", {"api": None})
+    verdict, text, _ = run(project, {"proj-api:2.0": []})
+    assert verdict == "NOT_SCANNED" and "NOT SCANNED: api-native" in text
+
+
+def test_a_package_already_decided_is_not_proposed_again(project):
+    root, _, _ = project
+    (root / "requirements.txt").write_text("heldlib==1.0  # hold: 2.x drops our platform\n")
+    images = {"proj-api:2.0": [finding("CVE-1", "LOW", fixed="1.1", pkg="heldlib"), finding("CVE-2", "LOW", fixed="1.1", pkg="otherlib")],
+              "proj-web:2.0": []}
+    verdict, text, _ = run(project, images)
+    assert verdict == "PASS" and "| otherlib | 1.0 | 1.1 | LOW | CVE-2 |" in text and "| heldlib |" not in text
+    assert "not proposed again, already decided by a manifest hold or an open deferral: heldlib" in text
+
+
+def test_the_baseline_releases_proposals_are_re_rated(project):
+    root, _, _ = project
+    earlier = {"proj-api:1.0": [finding("TEMP-1", "UNKNOWN", pkg="libpcre"), finding("CVE-7", "LOW", fixed="1.1", pkg="gone"),
+                                finding("CVE-8", "LOW", fixed="1.1", pkg="same")], "proj-web:1.0": []}
+    cfg = settings.load(root)[1]
+    rs.scan(root, cfg, "owner", "1.0", None, scanner=FakeEngine(root, cfg, earlier, {"results": []}),
+            now="2026-06-01T00:00:00Z", echo=lambda *_: None)
+    rows = rs.previous_proposals(root / "docs/records/supply-chain/release-1.0-scan.md")
+    assert [(r["pkg"], r["severity"], r["ids"]) for r in rows] == [("gone", "LOW", ["CVE-7"]), ("same", "LOW", ["CVE-8"])]
+
+    # No baseline was given for 1.0, so an unfixable finding was not proposed. Propose it by hand-free means:
+    lines = rs.rerate([{"pkg": "libpcre", "installed": "1.0", "fixed": "-", "severity": "UNKNOWN", "ids": ["TEMP-1"]}, *rows],
+                      [{"id": "CVE-2026-1", "pkg": "libpcre", "installed": "1.0", "fixed": "1.2", "severity": "HIGH"},
+                       {"id": "CVE-8", "pkg": "same", "installed": "1.0", "fixed": "1.1", "severity": "LOW"}])
+    assert lines == ["- `libpcre` 1.0 (TEMP-1): severity UNKNOWN -> **HIGH**; a fix is now available (1.2)",    # a new id, same package
+                     "- `gone` 1.0 (CVE-7): **no longer present** in this scan; the evidence a deferral closes on"]
+
+    now = {**earlier, "proj-api:2.0": [finding("CVE-8", "MEDIUM", pkg="same")], "proj-web:2.0": []}
+    verdict, text, _ = run(project, now, baseline="1.0")
+    assert "## Re-rated since 1.0" in text and "The 2 proposal(s) of the baseline release" in text
+    assert "- `same` 1.0 (CVE-8): severity LOW -> **MEDIUM**" in text and "`gone` 1.0 (CVE-7): **no longer present**" in text

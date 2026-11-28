@@ -44,6 +44,8 @@ occurrences: []                     # one date per strike
 6. **Frontmatter that does not parse is an error**, never a skipped file.
 7. The metadata may sit under a `metadata:` key instead of at the top level,
    for agent runtimes that own the top-level keys.
+8. **A rule may declare how it is recalled** with an optional `recall:` field.
+   A rule that declares nothing is resident. See [memory.md](memory.md).
 
 ## In a bootstrapped project
 

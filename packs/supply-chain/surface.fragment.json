@@ -1,6 +1,7 @@
 {
-  "_about": "Merge into rig/surface.json when this pack is installed. A pin moves only with a change-log entry naming the pin file.",
+  "_about": "Merge into rig/surface.json when this pack is installed. A pin or a declared native component moves only with a change-log entry naming its file.",
   "record_required_for": [
-    "rig/scanner-pins.json"
+    "rig/scanner-pins.json",
+    "rig/unpackaged-components.json"
   ]
 }

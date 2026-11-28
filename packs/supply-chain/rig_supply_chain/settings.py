@@ -31,6 +31,12 @@ DEFAULTS: dict = {
     "blocking_fixable": ["CRITICAL", "HIGH", "MEDIUM"],
     # Directory whose lockfiles the declared-vulnerability scan reads.
     "lockfile_root": ".",
+    "native": {
+        # service -> its Dockerfile. A service listed here has its image
+        # inventoried for native files no package manager installed.
+        "dockerfiles": {},
+        "declarations": "rig/unpackaged-components.json",
+    },
     "liveness": {
         "stale_days": 730,
         "python_manifests": ["requirements.txt"],
@@ -58,11 +64,11 @@ def load(start: Path | None = None) -> tuple[Path, dict]:
             continue
         if key not in DEFAULTS:
             raise SettingsError(f"unknown key '{key}' in {SETTINGS}")
-        if key == "liveness":
-            unknown = set(val) - set(DEFAULTS["liveness"])
+        if key in ("liveness", "native"):
+            unknown = set(val) - set(DEFAULTS[key])
             if unknown:
-                raise SettingsError(f"unknown key 'liveness.{sorted(unknown)[0]}' in {SETTINGS}")
-            cfg["liveness"].update(val)
+                raise SettingsError(f"unknown key '{key}.{sorted(unknown)[0]}' in {SETTINGS}")
+            cfg[key].update(val)
         else:
             cfg[key] = val
     bad = [s for s in cfg["blocking_fixable"] if s not in SEVERITIES]
