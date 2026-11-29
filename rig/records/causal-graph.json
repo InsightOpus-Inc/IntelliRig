@@ -22,6 +22,16 @@
    "t": "rule:two-strike-compile"
   },
   {
+   "f": "rule:a-person-makes-the-ruling",
+   "kind": "relates:see-also",
+   "t": "rule:never-bypass-a-gate"
+  },
+  {
+   "f": "rule:a-person-makes-the-ruling",
+   "kind": "relates:sibling",
+   "t": "rule:never-assume-an-approval"
+  },
+  {
    "f": "rule:approval-to-build-is-not-approval-to-commit",
    "kind": "relates:sibling",
    "t": "rule:plan-approved-before-code"
@@ -387,6 +397,7 @@
    "entry:2026-11-29-96fff2"
   ],
   "adapters/claude-code/guard-rules.json": [
+   "entry:2026-11-29-a09581",
    "entry:2026-11-29-bd1797"
   ],
   "adapters/claude-code/settings.example.json": [
@@ -421,6 +432,9 @@
   ],
   "core/rig/command.py": [
    "entry:2026-11-29-199695"
+  ],
+  "core/rig/constitution.py": [
+   "entry:2026-11-29-a09581"
   ],
   "core/rig/contribute.py": [
    "entry:2026-11-29-96fff2"
@@ -467,7 +481,8 @@
    "entry:2026-11-28-2c534e",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-199695",
-   "entry:2026-11-29-47007b"
+   "entry:2026-11-29-47007b",
+   "entry:2026-11-29-a09581"
   ],
   "preflight.py": [
    "entry:2026-11-28-4bf902",
@@ -478,12 +493,21 @@
   "rig.config.json": [
    "entry:2026-11-28-510dcb"
   ],
+  "rig/constitution.md": [
+   "entry:2026-11-29-a09581"
+  ],
   "rig/surface.json": [
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-e38e0a"
   ],
+  "rules/practice/a-person-makes-the-ruling.md": [
+   "entry:2026-11-29-a09581"
+  ],
   "templates/README.md": [
    "entry:2026-11-29-5afa97"
+  ],
+  "templates/constitution.md": [
+   "entry:2026-11-29-a09581"
   ],
   "templates/log-entry.md": [
    "entry:2026-11-29-5afa97"
@@ -651,6 +675,21 @@
    "title": "A project can offer its rules back",
    "type": "entry"
   },
+  "entry:2026-11-29-a09581": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "adapters/claude-code/guard-rules.json",
+    "core/rig/constitution.py",
+    "install.py",
+    "rig/constitution.md",
+    "rules/practice/a-person-makes-the-ruling.md",
+    "templates/constitution.md"
+   ],
+   "plan": null,
+   "title": "A constitution, for this repository and for every project that bootstraps",
+   "type": "entry"
+  },
   "entry:2026-11-29-bd1797": {
    "cause": "owner",
    "date": "2026-11-29",
@@ -677,6 +716,14 @@
   },
   "rule:a-miss-stays-on-the-record": {
    "description": "Never edit history to improve a score; a failed duty stays recorded where it happened, and a later fix benefits the next unit of work, not the one being scored",
+   "enforcement": "prose",
+   "origin": "adopted",
+   "strikes": [],
+   "transfer": "practice",
+   "type": "rule"
+  },
+  "rule:a-person-makes-the-ruling": {
+   "description": "Ratifying the constitution, delegating authority to an outside enforcer and revoking it are rulings a person makes at a terminal; an agent prepares them and never runs them",
    "enforcement": "prose",
    "origin": "adopted",
    "strikes": [],

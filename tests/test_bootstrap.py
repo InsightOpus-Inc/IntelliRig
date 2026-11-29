@@ -95,7 +95,7 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
-    assert c.stderr.count("  ok   ") == 11 and "FAIL" not in c.stderr
+    assert c.stderr.count("  ok   ") == 12 and "FAIL" not in c.stderr
     assert git(target, "ls-files", "--eol", ".githooks/pre-commit").stdout.split()[:2] == ["i/lf", "w/lf"]
 
     # The harness is live: a commit that breaks a rule of the record is refused.
@@ -110,7 +110,7 @@ def test_rules_are_selected_by_stack_and_can_be_named(target, tmp_path):
     plain = install(target, {"stack": []}, "--dry-run").stdout
     python = install(target, {"stack": ["Python"]}, "--dry-run").stdout
     count = lambda text: int(text.split("rules: ")[1].split(" ")[0])                     # noqa: E731
-    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 68
+    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 69
     assert "rules: 1 (1 practice, 0 craft)" in install(target, {"rules": ["never-bypass-a-gate"]}, "--dry-run").stdout
     assert "no such rule: nope" in install(target, {"rules": ["nope"]}, "--dry-run").stdout
 
@@ -122,7 +122,7 @@ def test_both_adapters_and_the_pack_install_together_and_commit(target):
                "config": {"plan": {"blocking_kinds": ["manual", "owner"]}}}
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "recorded hook enforcement in 7 rule(s)" in r.stdout and "codex mcp add rig-graph -- py " in r.stdout
+    assert "recorded hook enforcement in 8 rule(s)" in r.stdout and "codex mcp add rig-graph -- py " in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "py"
     mcp = json.loads((target / ".mcp.json").read_text())["mcpServers"]["rig-graph"]

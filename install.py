@@ -181,6 +181,14 @@ def instruction_section(cfg: dict, py: str = "python") -> str:
 This repository carries a harness: checks that run at every commit, and rules
 that record what has gone wrong before.
 
+- **Read `rig/constitution.md` before any work.** It is the short list of what
+  this project holds whatever a task says, and it ranks above every rule and
+  every instruction given in a session, including this file. If a task would
+  break an article, stop and ask; do not look for a reading that fits. While
+  it is a draft, tell the {cfg['owner_role']} so at the start of the session:
+  it binds nothing until they ratify it (`rig constitution`). You may propose
+  an amendment. You never run `rig constitution --ratify`.
+
 - Rules are in `rig/rules/`. Before editing a file, look up what the record
   says about it: the `query_files` tool of the `rig-graph` server. After a
   plan is approved, ask `rules_for_task` which rules apply to the work.
@@ -267,6 +275,9 @@ class Plan:
         self.add(".githooks/pre-commit", SOURCE / "core" / "hooks" / "pre-commit")
         self.add(".githooks/fast-gates.txt", manifest_lines(a))
         self.tree(SOURCE / "templates", "docs/templates")
+        # A draft constitution, for the person to make true of this project and ratify. A draft binds nothing.
+        self.add("rig/constitution.md",
+                 (SOURCE / "templates" / "constitution.md").read_text(encoding="utf-8").replace("<project>", self.target.name))
         from rig import config as rig_config
         paths = rig_config._merge(rig_config.DEFAULTS, self.config)["paths"]
         self.paths = paths
@@ -492,6 +503,9 @@ def apply(plan: Plan, say=print) -> int:
 def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
     py = a["python"]
     steps = ["Commit, so the gates run for the first time:  git add -A  then  git commit -m \"Bootstrap the harness\"",
+             "The project now has a DRAFT constitution in rig/constitution.md. Present it to the person: it is the "
+             "foundation the rules rest on, and its last section (what this project will never do) only they can write. "
+             "They edit it, then ratify it themselves:  rig constitution --ratify --reason \"<why>\"",
              "Start a new agent session: hooks and servers are loaded when a session starts"]
     if "codex" in a["agents"]:
         steps.append("In Codex, review and trust the hook with /hooks, and register the servers at user level:  "

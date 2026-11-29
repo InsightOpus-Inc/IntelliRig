@@ -26,6 +26,7 @@ paper names them.
 | Record | Deferral ledger | [causal-grammar.md](causal-grammar.md) | `rig/causal_graph.py --open` | Implemented, with the settlement schedule in `rig/settlement.py` |
 | Measurement | Duty scorecard: one row per unit, read at its commit | [self-evaluation.md](self-evaluation.md) | `rig/scorecard.py` | Implemented; audit-record and pickup duties pending |
 | Measurement | Memory: an append-only rule manifest, recall routes, rules ranked for a task, health and replay | [memory.md](memory.md) | `rig/memory.py` | Implemented; off until a project turns it on |
+| Foundation | The constitution: articles, what holds each, ratification by signature | [constitution.md](constitution.md) | `rig/constitution.py` | Implemented; rules citing articles pending |
 | Checks | Leased enforcers: black-box gates from an outside authority, under a recorded delegation | [enforcers.md](enforcers.md) | `rig/enforcers.py` | Implemented; signed engines and proven delegation pending |
 | Measurement | The bench: depth per decision class, reversal rate per person | [bench.md](bench.md) | `rig/bench.py` | Implemented; shadow rulings and scoring pending |
 | Measurement | Judgment receipts | [self-evaluation.md](self-evaluation.md) | `rig/receipts.py` | Implemented; transcript-derived figures pending |

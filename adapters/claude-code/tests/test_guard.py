@@ -48,6 +48,9 @@ def test_a_gate_bypass_is_refused(command):
     "echo --no-verify",
     "rig join",
     "rig status",
+    "rig constitution",
+    "rig enforcers",
+    "rig constitution --check",
     "git config core.hooksPath .githooks",
     "git log | grep no-verify",
 ])
@@ -234,3 +237,13 @@ def test_a_settings_key_that_can_run_code_is_refused(project):
     settings.write_text(json.dumps(doc))
     decision, why = bash("ls")
     assert decision == "deny" and "hook event 'SessionStart' is not on the surface" in why and "(+1 more)" in why
+
+
+@pytest.mark.parametrize("command", [
+    "rig constitution --ratify --reason x",
+    "python rig/tools/rig enforcers --delegate acme.json --class ops --reason y",
+    "cd repo && rig enforcers --revoke acme --reason z",
+])
+def test_a_ruling_only_a_person_makes_is_refused_from_a_session(command):
+    decision, why = bash(command)
+    assert decision == "deny" and why.startswith("[a-person-makes-the-ruling]") and "let the person run it" in why

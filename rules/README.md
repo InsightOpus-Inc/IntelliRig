@@ -12,7 +12,7 @@ specific to the originating project removed. The format is in
 [`../spec/rule-format.md`](../spec/rule-format.md), and the bar for a new rule
 is in [`../CONTRIBUTING.md`](../CONTRIBUTING.md).
 
-There are 68 rules: 43 practice and 25 craft. All but three were distilled from
+There are 69 rules: 44 practice and 25 craft. All but three were distilled from
 the originating practice's rules tagged with those two transfer scopes. The
 other three, `never-bypass-a-gate`, `harness-surface-is-declared` and
 `one-authority-per-topic`, come from its gate, surface and librarian

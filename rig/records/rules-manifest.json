@@ -497,6 +497,13 @@
    "supersedes": null,
    "version": 1,
    "written_at": "2026-11-29T02:30:18Z"
+  },
+  {
+   "sha256": "f410cf8752a5dd3c37046026bfd29c44648aba48f589067ef2448f6a46ebef0a",
+   "slug": "a-person-makes-the-ruling",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-11-29T17:39:57Z"
   }
  ]
 }

@@ -32,7 +32,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
 | Preflight (`preflight.py`) and scripted install (`install.py`) | Implemented; tested end to end through a real commit on Linux, not yet on Windows |
-| Adoptable rules | 68: 43 practice, 25 craft |
+| Adoptable rules | 69: 44 practice, 25 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
 | Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented against the documented hook contract; not yet run in a live session |
@@ -49,6 +49,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
 | Memory is never kept only where an agent can purge it: bootstrap sets the agent to keep its session records, and a health check fails if that is undone | Implemented |
 | The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig help`. One launcher per person; it runs the harness of the project you are standing in. Installed by bootstrap and by `join`; never edits PATH | Implemented |
+| The constitution: a short, ratified file that ranks above every rule. Bootstrap writes a draft and the agent presents it; a person ratifies it; an unsigned amendment fails the commit (`rig constitution`) | Implemented |
 | Leased enforcers: a gate supplied by an outside authority plugs in with one command, under a recorded delegation. The engine is pinned, the policy is the project's, and it is revocable (`rig enforcers`) | Implemented; signed engines pending |
 | The bench: `rig bench` reports, per decision class, how many people have a qualifying record of ruling, and each person's reversal rate. Attribution comes from git and the plan approval record; nobody declares a role | Implemented |
 | Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |

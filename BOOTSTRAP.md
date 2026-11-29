@@ -210,6 +210,15 @@ bypass it.
 
 ## Step 7. Record and report
 
+**Present the constitution.** The install wrote a draft to
+`rig/constitution.md`. A constitution is the foundation an AI project stands
+on: an agent writes most of the code, and the only limits on it are the ones
+written down. Show the person the articles (`rig constitution`), ask what this
+project must never do whatever a customer or a task asks, and write their
+answers into the last section as articles. They ratify it; you never do:
+`rig constitution --ratify --reason "<why>"`. Until then it is a draft, and
+`rig status` says so.
+
 If the person chose plan enforcement, set `plan.enforce` to true now, in a
 commit of its own, after the bootstrap commit. Turning it on earlier would
 refuse the bootstrap itself.

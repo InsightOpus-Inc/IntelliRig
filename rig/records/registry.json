@@ -6,13 +6,13 @@
    "causality": 6,
    "compiler": 2,
    "gates": 2,
-   "integrity": 13,
+   "integrity": 14,
    "librarian": 2,
    "memory": 2,
    "self-eval": 5
   },
   "by_role": {
-   "gate": 12,
+   "gate": 13,
    "hook": 2,
    "library": 8,
    "mcp-server": 2,
@@ -20,8 +20,8 @@
    "report": 3,
    "tool": 6
   },
-  "harness_tools": 34,
-  "level1_gates": 11,
+  "harness_tools": 35,
+  "level1_gates": 12,
   "level1_gates_off": 0,
   "level2_runs": 1,
   "mcp_servers": 2,
@@ -60,6 +60,10 @@
   {
    "command": "python -m rig.separation",
    "tool": "core/rig/separation.py"
+  },
+  {
+   "command": "python -m rig.constitution --check",
+   "tool": "core/rig/constitution.py"
   },
   {
    "command": "python -m rig.enforcers --check",
@@ -241,6 +245,23 @@
    "role": "library",
    "scope": "harness",
    "summary": "the one reader of rig.config.json: defaults, merge, validation"
+  },
+  "core/rig/constitution.py": {
+   "block": "integrity",
+   "fires": [
+    "plan",
+    "commit-l1"
+   ],
+   "reads": [
+    "constitution",
+    "constitution-ratifications"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "the constitution is well formed, each article is held by something, and the text is the text that was ratified",
+   "writes": [
+    "constitution-ratifications"
+   ]
   },
   "core/rig/contribute.py": {
    "block": "compiler",

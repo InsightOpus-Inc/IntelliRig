@@ -50,6 +50,13 @@
         "rig-docs"
       ],
       "why": "the freshness check has not run for this server in this session, so an empty result proves nothing"
+    },
+    "person_only_rulings": {
+      "rule": "a-person-makes-the-ruling",
+      "kind": "command",
+      "decision": "deny",
+      "pattern": "(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?rig(?:\\.cmd)?\\s+(?:constitution\\b[^|;&]*--ratify\\b|enforcers\\b[^|;&]*--(?:delegate|revoke)\\b)",
+      "why": "ratifying the constitution, and delegating or revoking an enforcer's authority, are a person's rulings. State the command and the reason, and let the person run it"
     }
   }
 }

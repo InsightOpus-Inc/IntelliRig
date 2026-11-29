@@ -46,7 +46,16 @@ project before step 6.
 8. **Finish the record.** Add what you found and each question with its
    answer to `rig/BOOTSTRAP-RECORD.md`, and commit it.
 
-9. **Tell the person** the next steps the installer printed, and that they
+9. **Present the constitution.** The install wrote a draft to
+   `rig/constitution.md`. Show the person its articles (`rig constitution`)
+   and say plainly: a constitution is the foundation an AI project stands on,
+   because an agent writes most of the code and the only limits on it are the
+   ones written down. Ask them what this project must never do, whatever a
+   customer or a task asks, and write their answers into the last section as
+   articles. Do not ratify it. They do, with
+   `rig constitution --ratify --reason "<why>"`.
+
+10. **Tell the person** the next steps the installer printed, and that they
    must start a new session: hooks and tools load when a session starts.
 
 If step 2 lists `blockers`, or the dry run ends with `IN THE WAY`, the project

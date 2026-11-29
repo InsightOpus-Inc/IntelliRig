@@ -39,7 +39,7 @@ def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
     sys.path.insert(0, str(SOURCE))
     import install
     shipped = {p.stem for p in install.select_rules({"rules": "all", "stack": []})}
-    assert not shipped & set(local) and len(shipped) == 68
+    assert not shipped & set(local) and len(shipped) == 69
     log = (SOURCE / "docs/history/change-log.md").read_text()
     assert all(slug in log for slug in local)                           # each was compiled from a recorded entry
 

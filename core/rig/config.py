@@ -38,6 +38,8 @@ DEFAULTS: dict = {
         "harness_log": "docs/history/harness-log.md",
         # One delegation record per leased enforcer, and the policies the project owns.
         "enforcers": "rig/enforcers",
+        "constitution": "rig/constitution.md",
+        "constitution_ratifications": "rig/records/constitution-ratifications.json",
         "promotion_triage": "rig/records/promotion-triage.json",
         "causal_graph": "rig/records/causal-graph.json",
         "plans": "docs/records/plans",
@@ -75,6 +77,13 @@ DEFAULTS: dict = {
         # An agent that deletes its own session records must be set to keep
         # them at least this many days. The health check reads the setting.
         "retention_days": 3650,
+    },
+    "constitution": {
+        # When true, a commit fails while there is no ratified constitution.
+        # A ratified constitution is protected whatever this says.
+        "enforce": False,
+        # Different people who must ratify a text before it is in force.
+        "quorum": 1,
     },
     "enforcers": {
         # An engine that has not answered in this long has failed, and blocks.

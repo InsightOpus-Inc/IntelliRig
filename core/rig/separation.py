@@ -47,7 +47,7 @@ def machinery_globs(cfg: dict) -> list[str]:
     manifest = cfg["paths"]["gates_manifest"]
     hooks_dir = manifest.rsplit("/", 1)[0] if "/" in manifest else ""
     out = [*cfg["registry"]["scope"], manifest, "rig.config.json", cfg["paths"]["surface"],
-           f"{cfg['registry']['tools_dir']}/**", *(f"{d}/**" for d in AGENT_DIRS), f"{cfg['paths']['enforcers']}/**", *cfg["separation"]["harness"]]
+           f"{cfg['registry']['tools_dir']}/**", *(f"{d}/**" for d in AGENT_DIRS), f"{cfg['paths']['enforcers']}/**", cfg["paths"]["constitution"], *cfg["separation"]["harness"]]
     return out + ([f"{hooks_dir}/**"] if hooks_dir else [])
 
 

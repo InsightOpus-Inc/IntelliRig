@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import causal_graph as cg
-from . import bench, changelog, compiler, enforcers, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
+from . import bench, changelog, compiler, constitution, enforcers, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
 from . import rules as rig_rules
 
 RIG = {
@@ -199,6 +199,11 @@ def s_scorecard(root, cfg, _):
             "series": [{"unit": r["unit"], "date": r["date"], "ratio": r["adherence"]["ratio"]} for r in rows[-12:]]}
 
 
+def s_constitution(root, cfg, _):
+    st = constitution.state(root, cfg)
+    return {**st, "blocking": constitution.problems(root, cfg, st)}
+
+
 def s_enforcers(root, cfg, _):
     word = {"active": OK, "revoked": OFF, "invalid": FAIL, "refused": FAIL, "unavailable": FAIL}
     return {"rows": [{**s, "chip": word[s["state"]]} for s in enforcers.states(root, cfg)]}
@@ -249,7 +254,7 @@ def s_components(root, cfg, ctx):
 
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
-            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("enforcers", s_enforcers), ("bench", s_bench),
+            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
             ("changes", s_changes),
             ("components", s_components))
 
@@ -302,6 +307,15 @@ def findings(s: dict) -> tuple[list[str], list[str]]:
         (fail if c["state"] == FAIL else attn if c["state"] == ATTN else []).append(
             f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
+    c = s.get("constitution", {})
+    fail += [f"constitution: {p}" for p in c.get("blocking", [])]
+    if c.get("state") == constitution.NONE:
+        attn.append("this project has no constitution: nothing says what it will never do (rig constitution --init)")
+    elif c.get("state") == constitution.DRAFT:
+        attn.append("the constitution is a draft: it binds nothing until a person ratifies it (rig constitution)")
+        attn += [f"constitution draft: {p}" for p in c.get("problems", [])]
+    if c.get("judgment_only") and c.get("state") == constitution.RATIFIED:
+        attn.append(f"constitution: article(s) {', '.join(map(str, c['judgment_only']))} are held by judgment only; nothing checks them")
     for r in s.get("enforcers", {}).get("rows", []):
         if r["chip"] == FAIL:
             fail.append(f"leased enforcer {r['name']}: {r['state']}. {r['detail']}")
@@ -463,7 +477,22 @@ def render(st: dict) -> str:
         return note + classes + '<div style="height:10px"></div>' + people
 
     simple = lambda head, key, cells, empty: (lambda sec: table(head, [cells(r) for r in sec[key]], empty))   # noqa: E731
+    def constitution_html(sec):
+        word = {constitution.NONE: (ATTN, "None written"), constitution.DRAFT: (ATTN, "Draft, not ratified"),
+                constitution.RATIFIED: (OK, "Ratified"), constitution.CHANGED: (FAIL, "Changed since ratified")}[sec["state"]]
+        who = (f" by {E(', '.join(sec['signers']))}" if sec["signers"] else "") + \
+              (f" &middot; quorum {sec['quorum']}" if sec["quorum"] > 1 else "")
+        head = f'<div class="sub">{chip(*word)}{who} &middot; <code>{E(sec["path"])}</code>. It ranks above every rule and every instruction given in a session.</div>'
+        rows = [[f"Article {a['n']}", E(a["title"]), "<br>".join(f"<code>{E(h)}</code>" for h in a["held"]) or chip(FAIL, "Nothing"),
+                 chip(ATTN, "Judgment only") if a["judgment_only"] else chip(OK, "Checked")] for a in sec["articles"]]
+        probs = "".join(f'<div class="sub">{chip(FAIL if sec["state"] != constitution.DRAFT else ATTN, "Problem")} {E(p)}</div>'
+                        for p in sec["problems"])
+        return head + probs + table(["", "Article", "Held by", ""], rows,
+                                    "A constitution is the short list of things the project holds whatever a task says. "
+                                    "Start one: rig constitution --init")
+
     body = "".join([
+        section("Constitution", s["constitution"], constitution_html),
         section("Where each component fires", s["components"], comps),
         section("Gates", s["gates"], gates),
         section("Enforcement switches", s["switches"], simple(
@@ -535,6 +564,10 @@ def summary(st: dict) -> str:
         worst = FAIL if any(c["state"] == FAIL for c in s["memory"]["checks"]) else \
             ATTN if any(c["state"] == ATTN for c in s["memory"]["checks"]) else OK
         out.append(f"  memory      {WORD[worst].lower()} ({len(s['memory']['checks'])} checks)")
+    if "state" in s.get("constitution", {}):
+        c = s["constitution"]
+        out.append(f"  constitution {c['state']}" + (f", {len(c['articles'])} article(s)" if c["articles"] else "")
+                   + (f", ratified by {', '.join(c['signers'])}" if c["state"] == constitution.RATIFIED else ""))
     if "classes" in s.get("bench", {}):
         b = s["bench"]
         out.append(f"  bench       {len(b['classes']) - len(b['shallow'])} of {len(b['classes'])} decision classes have two or more "

@@ -4,6 +4,14 @@ The harness exists to make judgment survive. A team accumulates lessons that
 would otherwise live in someone's head. The harness turns each into an
 artifact that outlives the session, and enforces the ones that cost something.
 
+## The constitution
+
+Every project an agent works on needs one: a short, ratified list of what the
+project holds whatever a task says, ranking above every rule. This
+repository's own is `rig/constitution.md`; the seed every bootstrapped
+project starts from is `templates/constitution.md`; the mechanism is in
+`spec/constitution.md`.
+
 ## The invariant core
 
 Every variant of the harness is expected to keep these. They come from the

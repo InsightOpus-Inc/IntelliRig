@@ -31,6 +31,7 @@ a person says about themselves:
     approved   a plan's approval record              decision       `approved.by`
     ruled      a rule ruled to stay prose            harness        whoever wrote the ruling
     delegated  an enforcer leased from an authority  its class      `delegated.by`
+    ratified   a signature on the constitution       decision       the signer
 
 A ruling is overturned by a log entry that says so:
 
@@ -49,7 +50,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import causal_graph as cg, changelog, config as rig_config, enforcers, plan_gate
+from . import causal_graph as cg, changelog, config as rig_config, constitution, enforcers, plan_gate
 from . import rules as rig_rules
 from .causal_grammar import Grammar
 
@@ -149,6 +150,11 @@ def rulings(root: Path, cfg: dict, graph: dict | None = None) -> tuple[list[dict
         if d and d.get("by") and d.get("at"):
             out.append({"kind": "delegated", "cls": rec.get("class"), "ref": f"enforcer:{name}", "date": str(d["at"])[:10],
                         "who": people.parse(str(d["by"]))})
+
+    for row in constitution.ratifications(root, cfg):
+        if row.get("by") and row.get("at"):
+            out.append({"kind": "ratified", "cls": PLAN_CLASS, "ref": f"constitution:{str(row.get('sha256'))[:12]}",
+                        "date": str(row["at"])[:10], "who": people.parse(str(row["by"]))})
 
     rules_dir = root / cfg["paths"]["rules"]
     for path in sorted(rules_dir.rglob("*.md")) if rules_dir.is_dir() else []:
