@@ -64,7 +64,8 @@ a deferral or a strike recorded in either is seen everywhere.
    empty project is one commit.
 
 What counts as machinery: the registry's scope, the tools folder, the gates
-manifest and its folder, `rig.config.json`, the surface file, and any globs a
+manifest and its folder, `rig.config.json`, the surface file, the agents' own
+folders (`.claude/`, `.codex/`, `.cursor/`, `.agents/`), and any globs a
 project adds in `separation.harness`. A project whose product is itself a
 harness turns the gate off (`separation.enforce`), as this repository does.
 

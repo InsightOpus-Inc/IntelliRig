@@ -63,7 +63,7 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
         row(not bad, f"{len(files)} rules well formed", "; ".join(bad[:3]))
 
     log = root / cfg["paths"]["run_log"]
-    ignored = subprocess.run(["git", "check-ignore", "-q", str(log)], cwd=root,
+    ignored = subprocess.run(["git", "check-ignore", "-q", str(log)], cwd=root, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL).returncode == 0
     row(ignored, "run log is gitignored",
         f"add {log.relative_to(root).as_posix()} to .gitignore", advisory=True)

@@ -348,3 +348,14 @@ def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     assert "rule manifest: 1 new version(s)" in tool(clone, "regen").stdout
     git(clone, "add", "-A")
     assert git(clone, "commit", "-m", "a rule").returncode == 0
+
+
+def test_a_project_with_history_bootstraps_in_one_commit(target):
+    """The common case: the repository already has commits when the harness arrives."""
+    git(target, "init", "-q")
+    git(target, "add", "-A")
+    assert git(target, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "the product so far").returncode == 0
+    assert install(target, {"agents": ["claude-code", "codex", "cursor"]}).returncode == 0
+    git(target, "add", "-A")
+    c = git(target, "commit", "-m", "Bootstrap the harness")
+    assert c.returncode == 0 and "FAIL" not in c.stderr, c.stderr

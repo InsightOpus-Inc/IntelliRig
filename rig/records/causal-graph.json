@@ -408,7 +408,8 @@
    "entry:2026-11-28-6fd52a"
   ],
   "core/rig/separation.py": [
-   "entry:2026-11-28-2c534e"
+   "entry:2026-11-28-2c534e",
+   "entry:2026-11-29-45f36e"
   ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
@@ -431,6 +432,9 @@
   ],
   "rig/surface.json": [
    "entry:2026-11-28-510dcb"
+  ],
+  "tests/test_bootstrap.py": [
+   "entry:2026-11-29-45f36e"
   ]
  },
  "nodes": {
@@ -483,6 +487,17 @@
    ],
    "plan": null,
    "title": "Every plan pays down deferred work",
+   "type": "entry"
+  },
+  "entry:2026-11-29-45f36e": {
+   "cause": "audit",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/separation.py",
+    "tests/test_bootstrap.py"
+   ],
+   "plan": null,
+   "title": "A project with history can be bootstrapped in one commit",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

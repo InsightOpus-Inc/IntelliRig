@@ -37,11 +37,17 @@ RIG = {
 }
 
 
+# Where the agents keep the hooks, settings and skills a harness installs.
+AGENT_DIRS = (".claude", ".codex", ".cursor", ".agents")
+# Git's own bookkeeping belongs to neither side.
+NEUTRAL = (".gitattributes", ".gitignore")
+
+
 def machinery_globs(cfg: dict) -> list[str]:
     manifest = cfg["paths"]["gates_manifest"]
     hooks_dir = manifest.rsplit("/", 1)[0] if "/" in manifest else ""
     out = [*cfg["registry"]["scope"], manifest, "rig.config.json", cfg["paths"]["surface"],
-           f"{cfg['registry']['tools_dir']}/**", *cfg["separation"]["harness"]]
+           f"{cfg['registry']['tools_dir']}/**", *(f"{d}/**" for d in AGENT_DIRS), *cfg["separation"]["harness"]]
     return out + ([f"{hooks_dir}/**"] if hooks_dir else [])
 
 
@@ -52,7 +58,8 @@ def is_machinery(path: str, cfg: dict) -> bool:
 
 def problems(staged: list[str], log_added: str, cfg: dict, first_commit: bool = False) -> list[str]:
     machinery = sorted(p for p in staged if is_machinery(p, cfg))
-    product = sorted(p for p in staged if plan_gate.is_code(p, cfg) and not is_machinery(p, cfg))
+    product = sorted(p for p in staged if plan_gate.is_code(p, cfg) and not is_machinery(p, cfg)
+                     and plan_gate.norm(p) not in NEUTRAL)
     if first_commit or not machinery:
         return []
     show = lambda xs: ", ".join(xs[:3]) + (f" (+{len(xs) - 3} more)" if len(xs) > 3 else "")       # noqa: E731

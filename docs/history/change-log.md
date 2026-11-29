@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A project with history can be bootstrapped in one commit
+  **Trigger:** [cause:audit files:core/rig/separation.py,tests/test_bootstrap.py] Generating a status page in a scratch project showed that the bootstrap commit was refused whenever the repository already had a commit: the separation gate counted the agent settings and the git attributes file as product code. Every test had installed into a repository with no history. The agents' folders are now machinery, git's own bookkeeping files belong to neither side, and a test installs into a repository that has history.
+
 - **2026-11-28** Teams: join, regen, and harness changes kept apart from product changes
   **Trigger:** [cause:owner files:core/rig/separation.py,core/rig/join.py,core/rig/changelog.py,install.py] The owner asked how a group shares rules on check-in, and for the separation his own platform keeps between harness changes and product changes. A fresh clone is set up with one command, every generated store is rebuilt with one command, and a commit that mixes the harness machinery with product code is refused. Harness changes are recorded in a log of their own, which feeds the same causal graph.
 
