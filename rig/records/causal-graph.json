@@ -449,6 +449,7 @@
   "core/rig/constitution.py": [
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
+   "entry:2026-11-29-bc30fc",
    "entry:2026-11-29-d3f1ed"
   ],
   "core/rig/contribute.py": [
@@ -534,7 +535,8 @@
    "entry:2026-11-29-704ad0"
   ],
   "rig/constitution.md": [
-   "entry:2026-11-29-a09581"
+   "entry:2026-11-29-a09581",
+   "entry:2026-11-29-bc30fc"
   ],
   "rig/surface.json": [
    "entry:2026-11-28-510dcb",
@@ -552,6 +554,7 @@
   "templates/constitution.md": [
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
+   "entry:2026-11-29-bc30fc",
    "entry:2026-11-29-d3f1ed"
   ],
   "templates/log-entry.md": [
@@ -785,6 +788,18 @@
    ],
    "plan": null,
    "title": "The rig command on Windows passes on the exit code",
+   "type": "entry"
+  },
+  "entry:2026-11-29-bc30fc": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/constitution.py",
+    "rig/constitution.md",
+    "templates/constitution.md"
+   ],
+   "plan": null,
+   "title": "Ratifying removes the draft note",
    "type": "entry"
   },
   "entry:2026-11-29-bd1797": {

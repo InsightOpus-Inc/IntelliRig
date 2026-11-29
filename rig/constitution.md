@@ -3,8 +3,8 @@
 > **This is a draft**, written by the agent that built the repository from
 > the owner's stated constraints. It binds nothing until the owner has read
 > it, changed what is wrong, and ratified it:
-> `python core/rig constitution --ratify --reason "<why>"`. Delete this note
-> first.
+> `python core/rig constitution --ratify --reason "<why>"`. Ratifying removes
+> this note.
 
 IntelliRig is a harness other projects install. Its constitution is therefore
 a promise to them. It ranks above every rule here, every specification, and

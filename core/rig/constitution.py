@@ -191,6 +191,23 @@ def problems(root: Path, cfg: dict, st: dict | None = None) -> list[str]:
     return out
 
 
+def without_draft_note(text: str) -> str:
+    """The text with the quoted block that marks it as a draft removed. Nothing else is touched."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    hit = next((i for i, ln in enumerate(lines) if DRAFT_NOTE.search(ln)), None)
+    if hit is None:
+        return text
+    quoted = lambda i: lines[i].lstrip().startswith(">")          # noqa: E731
+    start = end = hit
+    while start > 0 and quoted(start - 1):
+        start -= 1
+    while end + 1 < len(lines) and quoted(end + 1):
+        end += 1
+    if end + 1 < len(lines) and not lines[end + 1].strip():      # the blank line that followed the note
+        end += 1
+    return "\n".join(lines[:start] + lines[end + 1:])
+
+
 def ratify(root: Path, cfg: dict, reason: str, say=print) -> int:
     st = state(root, cfg)
     if st["state"] == NONE:
@@ -204,9 +221,12 @@ def ratify(root: Path, cfg: dict, reason: str, say=print) -> int:
         return 1
     text = path_of(root, cfg).read_text(encoding="utf-8")
     if DRAFT_NOTE.search(text):
-        say(f"not ratified: {st['path']} still carries the note that says it is a draft. A signature covers the exact text, "
-            "so remove the note first (anyone may: it is not an amendment), then ratify")
-        return 1
+        # Signing is what ends the draft, so signing removes the note that says it is one. The signature
+        # then covers the text without it.
+        text = without_draft_note(text)
+        path_of(root, cfg).write_text(text, encoding="utf-8", newline="\n")
+        say(f"removed the draft note from {st['path']}: ratifying it is what makes it no longer a draft")
+        st = state(root, cfg)
     if OWNER_PROMPT.search(text):
         say("note: the section \"What this project will never do\" still holds the template's prompt and nothing of yours. "
             "You can ratify without it and amend later; it is the part only you can write")

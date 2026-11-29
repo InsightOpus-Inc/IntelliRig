@@ -29,7 +29,9 @@ below it.
 4. **A draft binds nothing and blocks nothing.** Bootstrap writes a draft
    from the template and the agent presents it to the person. Status shows
    it as a draft until it is ratified.
-5. **Ratifying is a person's signature**: `rig constitution --ratify
+5. **Ratifying ends the draft.** It removes the template's draft note itself
+   and signs what is left; the person is not asked to edit the file first.
+   **It is a person's signature**: `rig constitution --ratify
    --reason "<why>"`. It appends a row (text hash, who, when, why) to
    `rig/records/constitution-ratifications.json`. The signature is the vote;
    it is not recorded after the fact somewhere else.

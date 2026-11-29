@@ -173,14 +173,28 @@ def test_the_shipped_template_is_a_well_formed_draft():
     assert "What this project will never do" in text and "What this project will never do" not in arts[-1]["body"]
 
 
-def test_a_text_still_marked_as_a_draft_is_not_signed(repo):
-    """A signature covers the exact text: signing first and deleting the note after would need a second signature."""
-    write(repo, TEXT.replace("# Constitution of demo\n", "# Constitution of demo\n\n> **This is a draft.** Delete this note first.\n"))
+def test_ratifying_removes_the_draft_note_and_signs_what_is_left(repo):
+    """Signing is what ends the draft. The person is not asked to delete the note that says it is one."""
+    note = "> **This is a draft.** It binds nothing until ratified.\n> Delete this note first.\n\n"
+    write(repo, TEXT.replace("# Constitution of demo\n\n", "# Constitution of demo\n\n" + note))
     code, out = ratify(repo)
-    assert code == 1 and "still carries the note that says it is a draft" in out and c.ratifications(repo, load(repo)) == []
+    assert code == 0 and "removed the draft note" in out and "It is in force" in out
+    text = (repo / "rig/constitution.md").read_text()
+    assert text == TEXT                                                   # the note is gone and nothing else changed
+    st = c.state(repo, load(repo))
+    assert st["state"] == c.RATIFIED and c.problems(repo, load(repo)) == []
     write(repo, TEXT + "\n> Write this section yourself, as articles numbered on from the last one.\n")
-    code, out = ratify(repo)
+    code, out = ratify(repo, "with the prompt left in")
     assert code == 0 and "still holds the template's prompt and nothing of yours" in out
+
+
+def test_the_shipped_draft_ratifies_cleanly(repo, tmp_path):
+    from pathlib import Path
+    template = Path(__file__).resolve().parents[2] / "templates/constitution.md"
+    text = template.read_text(encoding="utf-8")
+    assert c.DRAFT_NOTE.search(text) and not c.DRAFT_NOTE.search(c.without_draft_note(text))
+    assert c.without_draft_note(text).startswith("# Constitution of")
+    assert len(c.parse(c.without_draft_note(text))) == 8
 
 
 def test_a_judgment_may_be_a_sentence_with_commas(repo):

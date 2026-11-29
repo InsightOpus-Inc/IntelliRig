@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** Ratifying removes the draft note
+  **Trigger:** [cause:owner files:core/rig/constitution.py,templates/constitution.md,rig/constitution.md] The owner ran the ratify command on a draft and was told to delete the draft note first. He asked why: ratifying is the act that ends the draft. The earlier fix had refused to sign a text still marked as a draft, which was correct about what a signature covers and wrong about who should do the editing. Ratifying now removes the note itself and signs what is left.
+
 - **2026-11-29** A policy choice made at bootstrap is applied by the install
   **Trigger:** [cause:incident files:install.py,core/rig/plan_gate.py,core/rig/verify.py,core/rig/status.py] In his second bootstrap the owner chose to require plans and to classify documents, and neither was switched on: the installer left both as a closing step for the agent, and the agent did not do them. A choice the person made must not depend on an agent remembering it. Requiring plans is now set by the install, and the plan gate exempts the one commit that installs the harness, provided it adds files and changes no existing code. Classifying documents still needs the person to review each class, so the install records that it was asked for and the status page shows it as chosen and not yet on. The same run raised a doubt about guard files that git ignores, which proved unfounded there; the verifier now checks it, because a guard that an ignore rule catches works on one machine and is absent in every clone.
 
