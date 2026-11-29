@@ -1,0 +1,28 @@
+"""Shards for this repository's own suite.
+
+A release commit runs the whole suite inside the hook. The gate runner starts
+it several times at once, each with `RIG_SHARD=i/N`, and this hook gives each
+start its share: a test belongs to the shard its id hashes to, so every test
+is in exactly one shard and a new test needs no bookkeeping. With the
+variable unset, everything runs.
+"""
+import os
+import zlib
+
+
+def shard_of(nodeid: str, n: int) -> int:
+    """1-based, stable across machines and Python versions."""
+    return zlib.crc32(nodeid.replace("\\", "/").encode("utf-8")) % n + 1
+
+
+def pytest_collection_modifyitems(config, items):
+    spec = os.environ.get("RIG_SHARD", "")
+    if "/" not in spec:
+        return
+    i, n = (int(x) for x in spec.split("/", 1))
+    keep, drop = [], []
+    for item in items:
+        (keep if shard_of(item.nodeid, n) == i else drop).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep

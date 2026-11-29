@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A release commit runs the suite in four shards at once
+  **Trigger:** [cause:performance files:core/rig/gates.py,conftest.py,rig.config.json] A release commit took about four and a half minutes on the owner's Windows machine and about three in the build machine, long enough to invite skipping it, and past the limit of the session that makes commits here. Level-2 runs can now go several at once, and a run can be split into shards, each started with its share named in a variable. This repository's suite takes its share by hashing each test's id, so every test is in exactly one shard and a new test needs no bookkeeping. Nothing is checked less: each shard is recorded as its own run, and a failure in one does not cancel the others.
+
 - **2026-11-29** Bootstrap walks the person through each policy choice
   **Trigger:** [cause:owner files:install.py,skills/intellirig-bootstrap/SKILL.md,BOOTSTRAP.md] After his first bootstrap the owner found three settings off on the status page and said he had expected to be asked. Two of them had been asked, as the last of seven questions in one batch, and a single reply of defaults answered them without his weighing either. A policy choice is now a question of its own kind: the inspection gives each option a label and what it means, the agent is told to put each to the person separately and never to pick one, and a reply of defaults does not answer it. What is left off is listed again when the install finishes, with how to turn it on.
 

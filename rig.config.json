@@ -15,9 +15,10 @@
                  ".gitignore", ".gitattributes", "LICENSE*"]
   },
   "release": {
+    "parallel": 4,
     "level2": [
       {"label": "tests", "cmd": "python -m pytest core adapters packs tests -q -p no:cacheprovider",
-       "set": {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"},
+       "set": {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}, "shards": 4,
        "requires": [{"check": "python -m pytest --version",
                      "unavailable": "pytest is not installed for the interpreter the hook uses. Install it: python -m pip install pytest"}]}
     ]

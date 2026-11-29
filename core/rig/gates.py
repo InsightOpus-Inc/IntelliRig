@@ -14,6 +14,12 @@ claim that a suite passed is backed by a machine record. A record that cannot
 say where it ran is worth nothing: a suite can be green for months on an
 interpreter the product does not ship on.
 
+Level-2 runs can be made shorter, because a release check that takes minutes
+gets skipped. `release.parallel` is how many level-2 runs go at once. A run
+with `"shards": N` is started N times, each with `RIG_SHARD` set to `i/N`
+(1-based); the command must run only its share, and the shares must add up to
+everything. Each shard is recorded as a run of its own.
+
 A level-2 run may fix variables for its command in `set` (for example
 `{"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}`, so that a broken plugin installed
 for some other project cannot fail this one's suite).
@@ -36,7 +42,9 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -99,16 +107,30 @@ def host_runtime() -> str:
     return f"host: py{sys.version.split()[0]}"
 
 
+def expand(runs: list[dict]) -> list[dict]:
+    """Level-2 runs with each sharded run written out as its shards."""
+    out = []
+    for run in runs:
+        n = int(run.get("shards") or 1)
+        if n <= 1:
+            out.append(run)
+            continue
+        out += [{**run, "label": f"{run['label']} [{i}/{n}]", "set": {**(run.get("set") or {}), "RIG_SHARD": f"{i}/{n}"}}
+                for i in range(1, n + 1)]
+    return out
+
+
 class Runner:
     def __init__(self, root: Path, cfg: dict):
         self.root = root
         self.cfg = cfg
         self.report = root / cfg["paths"]["run_log"]
+        self.lock = threading.Lock()          # runs in parallel share the terminal and the run log
 
     def record(self, check: str, status: str, seconds: float, detail: str,
                environment: str, runtime: str) -> None:
         self.report.parent.mkdir(parents=True, exist_ok=True)
-        with self.report.open("a", encoding="utf-8") as f:
+        with self.lock, self.report.open("a", encoding="utf-8") as f:
             f.write(json.dumps({
                 "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "check": check, "status": status, "seconds": round(seconds, 2),
@@ -129,9 +151,10 @@ class Runner:
         dt = time.time() - t0
         self.record(label, "pass" if ok else "fail", dt,
                     tail[-1] if tail else "", environment, runtime)
-        print(f"  {'ok  ' if ok else 'FAIL'} {label}  ({runtime})  {dt:.1f}s")
-        if not ok:
-            print("\n".join("       " + ln for ln in tail[-15:]))
+        with self.lock:
+            print(f"  {'ok  ' if ok else 'FAIL'} {label}  ({runtime})  {dt:.1f}s")
+            if not ok:
+                print("\n".join("       " + ln for ln in tail[-15:]))
         return ok
 
     def blocked(self, run: dict) -> str | None:
@@ -150,7 +173,8 @@ class Runner:
         why = self.blocked(run)
         if why:
             self.record(label, "fail", 0.0, why.splitlines()[0], env, "unavailable")
-            print(f"  FAIL {label}\n       {why}\n       There is no fallback to another environment.")
+            with self.lock:
+                print(f"  FAIL {label}\n       {why}\n       There is no fallback to another environment.")
             return False
         runtime = ""
         if run.get("runtime_cmd"):
@@ -172,8 +196,13 @@ class Runner:
         # Run every gate and report every failure; stopping at the first hides the rest.
         ok = all([self.gate(label, cmd) for label, cmd in read_manifest(manifest)])
         if full:
-            for run in rel["level2"]:
-                ok = self.level2(run) and ok
+            runs, workers = expand(rel["level2"]), max(1, int(rel.get("parallel") or 1))
+            if workers == 1 or len(runs) < 2:
+                results = [self.level2(run) for run in runs]
+            else:
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    results = list(pool.map(self.level2, runs))       # every run finishes; none is cancelled by a failure
+            ok = all(results) and ok
         if not ok:
             print("\ncommit blocked: fix the failing gate (do not --no-verify past it)")
             return 1

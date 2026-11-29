@@ -200,6 +200,9 @@ DEFAULTS: dict = {
         # Level-2 runs. Each: {"label", "cmd", "environment", "runtime_cmd",
         # "requires": [{"check": cmd, "unavailable": message}]}.
         "level2": [],
+        # How many level-2 runs go at once. A run with "shards": N is started
+        # N times with RIG_SHARD=i/N; its command must run only its share.
+        "parallel": 1,
     },
     "grammar": {
         # Entries dated on or after this must carry annotations. Earlier
@@ -291,6 +294,8 @@ def validate(cfg: dict) -> list[str]:
         if not isinstance(run, dict) or not run.get("label") or not run.get("cmd"):
             out.append(f"{where}: needs a label and a cmd")
             continue
+        if not (isinstance(run.get("shards", 1), int) and not isinstance(run.get("shards", 1), bool) and run.get("shards", 1) >= 1):
+            out.append(f"{where}: `shards` is a whole number, 1 or more")
         if not isinstance(run.get("set", {}), dict):
             out.append(f"{where}: `set` is a map of environment variables to values")
         env = run.get("environment", "host")

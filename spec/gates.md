@@ -27,6 +27,14 @@ The commit hook is the harness's only enforcement trigger. Reference:
 9. **No bypass.** `--no-verify` is not a remedy. A waiver is an explicit
    decision by the owner, recorded in the commit message.
 
+10. **Level 2 can be shortened without checking less.** `release.parallel`
+    is how many level-2 runs go at once. A run with `"shards": N` is started
+    N times, each with `RIG_SHARD` set to `i/N`; its command runs only its
+    share. Each shard is recorded as its own run, every run finishes even
+    when another fails, and the shares must add up to everything. A release
+    check that takes minutes gets skipped, so this is part of the contract
+    and not a convenience.
+
 ## What varies
 
 The manifest's contents, the release trigger, the level-2 runs and their

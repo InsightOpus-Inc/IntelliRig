@@ -205,3 +205,34 @@ def test_a_level_2_run_can_fix_variables_for_its_command_and_its_requirement(tmp
     plain = {"label": "plain", "cmd": [sys.executable, "-c", probe]}
     fixed = {**plain, "label": "fixed", "set": {"RIG_TEST_MARK": "on"}, "requires": [{"check": [sys.executable, "-c", probe]}]}
     assert runner.level2(plain) is False and runner.level2(fixed) is True
+
+
+def test_a_sharded_run_is_started_once_per_shard_and_each_is_recorded(tmp_path):
+    runner = gates.Runner(tmp_path, {"paths": {"run_log": "rig/reports/run.jsonl"}})
+    probe = "import os,sys; i,n=os.environ['RIG_SHARD'].split('/'); sys.exit(0 if (i,n) != ('2','3') else 1)"
+    runs = gates.expand([{"label": "suite", "cmd": [sys.executable, "-c", probe], "shards": 3, "set": {"KEEP": "1"}},
+                         {"label": "other", "cmd": [sys.executable, "-c", "pass"]}])
+    assert [r["label"] for r in runs] == ["suite [1/3]", "suite [2/3]", "suite [3/3]", "other"]
+    assert runs[1]["set"] == {"KEEP": "1", "RIG_SHARD": "2/3"} and "set" not in runs[3]
+    assert [runner.level2(r) for r in runs] == [True, False, True, True]
+    log = [json.loads(ln) for ln in (tmp_path / "rig/reports/run.jsonl").read_text().splitlines()]
+    assert [(r["check"], r["status"]) for r in log] == [("suite [1/3]", "pass"), ("suite [2/3]", "fail"),
+                                                        ("suite [3/3]", "pass"), ("other", "pass")]
+
+
+def test_level_2_runs_go_at_once_and_one_failure_does_not_cancel_the_others(repo, capsys, monkeypatch):
+    """Three runs that each wait: together they take about as long as one, and all three are reported."""
+    wait = [sys.executable, "-c", "import time; time.sleep(1.2)"]
+    repo.configure(release={"force_env": "RIG_FULL", "parallel": 3, "level2": [
+        {"label": "a", "cmd": wait}, {"label": "b", "cmd": [sys.executable, "-c", "import sys; sys.exit(3)"]},
+        {"label": "c", "cmd": wait, "shards": 2}]})
+    (repo / ".githooks/fast-gates.txt").write_text("")
+    root, cfg = gates.rig_config.load(repo)
+    import time
+    t0 = time.time()
+    monkeypatch.setenv("RIG_FULL", "1")
+    code = gates.Runner(root, cfg).main()
+    took = time.time() - t0
+    out = capsys.readouterr().out
+    assert code == 1 and took < 3.0, took                                # four runs of 1.2s in series would be over 3.6s
+    assert all(f"ok   {x}" in out for x in ("a", "c [1/2]", "c [2/2]")) and "FAIL b" in out

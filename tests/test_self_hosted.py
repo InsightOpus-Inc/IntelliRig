@@ -93,3 +93,19 @@ def test_a_local_rule_and_a_shipped_rule_never_share_a_name():
     shipped = {p.stem for d in ("practice", "craft") for p in (SOURCE / "rules" / d).glob("*.md")}
     local = {p.stem for p in (SOURCE / "rules" / "local").glob("*.md") if p.name != "README.md"}
     assert not shipped & local
+
+
+def test_the_shards_of_this_suite_are_a_partition():
+    """Every test is in exactly one shard, whatever its name, so sharding cannot lose one."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rig_root_conftest", SOURCE / "conftest.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    ids = [f"tests/test_x.py::test_{i}" for i in range(400)] + ["core\\tests\\test_y.py::test_a", "core/tests/test_y.py::test_a"]
+    for n in (1, 2, 4, 7):
+        shards = [mod.shard_of(i, n) for i in ids]
+        assert all(1 <= s <= n for s in shards) and len(set(shards)) == n
+    assert mod.shard_of(ids[-1], 4) == mod.shard_of(ids[-2], 4)          # the same test on Windows and elsewhere
+    cfg = json.loads((SOURCE / "rig.config.json").read_text())
+    run = cfg["release"]["level2"][0]
+    assert run["shards"] == cfg["release"]["parallel"] and "RIG_SHARD" not in run.get("set", {})

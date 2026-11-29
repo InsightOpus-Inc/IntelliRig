@@ -415,6 +415,9 @@
   "adapters/cursor/tests/test_cursor_guard.py": [
    "entry:2026-11-29-c90400"
   ],
+  "conftest.py": [
+   "entry:2026-11-29-704ad0"
+  ],
   "core/hooks/fast-gates.txt": [
    "entry:2026-11-29-3ed800"
   ],
@@ -456,7 +459,8 @@
   ],
   "core/rig/gates.py": [
    "entry:2026-11-28-510dcb",
-   "entry:2026-11-29-2fcdff"
+   "entry:2026-11-29-2fcdff",
+   "entry:2026-11-29-704ad0"
   ],
   "core/rig/join.py": [
    "entry:2026-11-28-2c534e",
@@ -520,7 +524,8 @@
   ],
   "rig.config.json": [
    "entry:2026-11-28-510dcb",
-   "entry:2026-11-29-2fcdff"
+   "entry:2026-11-29-2fcdff",
+   "entry:2026-11-29-704ad0"
   ],
   "rig/constitution.md": [
    "entry:2026-11-29-a09581"
@@ -703,6 +708,18 @@
    ],
    "plan": null,
    "title": "What the first real bootstrap showed",
+   "type": "entry"
+  },
+  "entry:2026-11-29-704ad0": {
+   "cause": "performance",
+   "date": "2026-11-29",
+   "files": [
+    "conftest.py",
+    "core/rig/gates.py",
+    "rig.config.json"
+   ],
+   "plan": null,
+   "title": "A release commit runs the suite in four shards at once",
    "type": "entry"
   },
   "entry:2026-11-29-7b5178": {
