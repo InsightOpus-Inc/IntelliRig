@@ -29,7 +29,7 @@ RULE = "---\nname: {n}\ndescription: d\ntransfer: craft\norigin: induced\nenforc
 TODAY = date(2026, 5, 1)
 
 
-def setup(repo, probes=(), rulings=None):
+def prepare(repo, probes=(), rulings=None):
     repo.configure(grammar={"adopted": "2027-01-01"})
     (repo / "src").mkdir()
     (repo / "src" / "a.py").write_text("x\n")
@@ -49,7 +49,7 @@ def setup(repo, probes=(), rulings=None):
 
 
 def test_each_constraint_kind_without_evidence(repo):
-    rows, _ = setup(repo)
+    rows, _ = prepare(repo)
     assert (rows["D-1-1"]["status"], rows["D-1-1"]["since"]) == ("called", "2026-03-08")
     assert rows["D-1-2"]["status"] == "waiting" and "days left" in rows["D-1-2"]["evidence"]
     assert rows["D-1-3"]["status"] == "waiting" and "no flag snapshots" in rows["D-1-3"]["evidence"]
@@ -64,7 +64,7 @@ def test_each_constraint_kind_without_evidence(repo):
 
 
 def test_probe_snapshots_and_rulings_call_their_deferrals(repo):
-    rows, _ = setup(repo, probes=[
+    rows, _ = prepare(repo, probes=[
         ("flags-2026-02-20.json", {"NEW_FLOW": False}), ("flags-2026-04-01-api.json", {"NEW_FLOW": True}),
         ("signups-2026-03-20.json", {"value": 0}), ("signups-2026-04-02.json", {"value": 37}),
         ("broken-2026-04-02.json", "{nope")],
@@ -76,7 +76,7 @@ def test_probe_snapshots_and_rulings_call_their_deferrals(repo):
 
 
 def test_a_model_change_in_commit_trailers_calls_the_deferral(repo):
-    setup(repo)
+    prepare(repo)
     env = {"GIT_COMMITTER_DATE": "2026-02-01T00:00:00Z", "GIT_AUTHOR_DATE": "2026-02-01T00:00:00Z"}
     import os
     import subprocess
@@ -95,7 +95,7 @@ def test_a_model_change_in_commit_trailers_calls_the_deferral(repo):
 
 
 def test_order_scope_and_rendering(repo, monkeypatch, capsys):
-    _, (root, cfg) = setup(repo, probes=[("bad-2026-04-02.json", "{nope")])
+    _, (root, cfg) = prepare(repo, probes=[("bad-2026-04-02.json", "{nope")])
     rows = settlement.due(root, cfg, TODAY)
     statuses = [r["status"] for r in rows]
     assert statuses == sorted(statuses, key=["called", "waiting", "listed", "unconstrained"].index)

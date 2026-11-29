@@ -34,7 +34,7 @@ Preamble that is not an entry.
 """
 
 
-def setup(repo, log=LOG, occ='"2026-03-05", "2026-03-10"'):
+def prepare(repo, log=LOG, occ='"2026-03-05", "2026-03-10"'):
     repo.configure(grammar={"adopted": "2026-03-01"})
     (repo / "src").mkdir(exist_ok=True)
     (repo / "src" / "a.py").write_text("x = 1\n")
@@ -77,7 +77,7 @@ def test_identical_title_lines_are_refused():
 
 
 def test_graph_nodes_edges_and_file_index(repo):
-    graph = causal_graph.build(*setup(repo))
+    graph = causal_graph.build(*prepare(repo))
     n = graph["nodes"]
     assert {k for k, v in n.items() if v["type"] == "deferral"} == {"D-1-1", "D-1-2", "D-2-1"}
     assert n["D-1-1"]["open"] and not n["D-1-2"]["open"] and n["D-2-1"]["open"]
@@ -93,7 +93,7 @@ def test_graph_nodes_edges_and_file_index(repo):
 
 
 def test_build_is_deterministic_and_check_detects_drift(repo, monkeypatch, capsys):
-    root, cfg = setup(repo)
+    root, cfg = prepare(repo)
     assert causal_graph.to_text(causal_graph.build(root, cfg)) == causal_graph.to_text(causal_graph.build(root, cfg))
     monkeypatch.chdir(repo)
     assert causal_graph.main(["--check"]) == 1 and "missing" in capsys.readouterr().out
@@ -108,7 +108,7 @@ def test_build_is_deterministic_and_check_detects_drift(repo, monkeypatch, capsy
 
 
 def test_query_lists_every_path_asked_including_the_empty_ones(repo):
-    graph = causal_graph.build(*setup(repo))
+    graph = causal_graph.build(*prepare(repo))
     lines = causal_graph.query_files(graph, ["src/a.py", "./src/b.py", "src\\never.py"])
     text = "\n".join(lines)
     assert "src/a.py:" in lines
@@ -119,12 +119,12 @@ def test_query_lists_every_path_asked_including_the_empty_ones(repo):
 
 
 def test_a_resolved_deferral_leaves_the_lookup(repo):
-    graph = causal_graph.build(*setup(repo, LOG.replace("resolves:D-1-2", "resolves:D-1-1,D-1-2")))
+    graph = causal_graph.build(*prepare(repo, LOG.replace("resolves:D-1-2", "resolves:D-1-1,D-1-2")))
     assert "D-1-1" not in "\n".join(causal_graph.query_files(graph, ["src/a.py"]))
 
 
 def test_a_commit_message_settles_a_deferral_only_on_its_own_line(repo):
-    root, cfg = setup(repo)
+    root, cfg = prepare(repo)
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "explain\n\nthe bracket [cause:audit resolves:D-2-1] quoted mid-sentence is prose")
     graph = causal_graph.with_commits(causal_graph.build(root, cfg), root, cfg)
@@ -140,18 +140,18 @@ def test_a_commit_message_settles_a_deferral_only_on_its_own_line(repo):
 
 
 def test_a_clean_log_passes(repo):
-    assert causal_lint.lint(*setup(repo)) == ([], [])
+    assert causal_lint.lint(*prepare(repo)) == ([], [])
 
 
 def test_a_strike_must_reach_its_rule(repo):
-    failures, _ = causal_lint.lint(*setup(repo, occ='"2026-03-05"'))
+    failures, _ = causal_lint.lint(*prepare(repo, occ='"2026-03-05"'))
     assert len(failures) == 1
     assert 'pattern:fallback is a strike on 2026-03-10' in failures[0] and 'add "2026-03-10"' in failures[0]
 
 
 def test_grammar_problems_name_their_entry(repo):
     bad = LOG.replace("[cause:customer]", "[cause:vibes]").replace("from:D-1-1", "from:D-9-9")
-    failures, _ = causal_lint.lint(*setup(repo, bad))
+    failures, _ = causal_lint.lint(*prepare(repo, bad))
     text = "\n".join(failures)
     assert "2026-03-01 (line 12): unknown cause class 'vibes'" in text
     assert "2026-03-10 (line 5): from:D-9-9 does not resolve" in text
@@ -159,19 +159,19 @@ def test_grammar_problems_name_their_entry(repo):
 
 def test_a_deferral_id_is_never_declared_twice(repo):
     bad = LOG.replace("[D-2-1 blocked_by:owner cat:decision]", "[D-1-1 blocked_by:owner cat:decision]")
-    failures, _ = causal_lint.lint(*setup(repo, bad))
+    failures, _ = causal_lint.lint(*prepare(repo, bad))
     assert any("D-1-1 is declared again" in f and f.startswith("2026-03-05") for f in failures)
 
 
 def test_entries_before_adoption_are_reported_not_failed(repo):
     log = LOG + "\n- **2026-01-15** Before the grammar\n  **Trigger:** [cause:planned pattern:nosuchrule] x\n"
-    failures, legacy = causal_lint.lint(*setup(repo, log))
+    failures, legacy = causal_lint.lint(*prepare(repo, log))
     assert failures == []
     assert legacy == ["2026-01-15 (line 17): pattern:nosuchrule matches no rule"]
 
 
 def test_the_gate_exit_code(repo, monkeypatch, capsys):
-    setup(repo, occ='"2026-03-05"')
+    prepare(repo, occ='"2026-03-05"')
     monkeypatch.chdir(repo)
     assert causal_lint.main([]) == 1
     assert "FAIL: 2026-03-10" in capsys.readouterr().out

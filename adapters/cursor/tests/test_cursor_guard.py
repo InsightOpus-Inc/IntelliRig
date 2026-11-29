@@ -2,9 +2,12 @@ import json
 import subprocess
 import sys
 import uuid
+from pathlib import Path
 
 import pytest
-from conftest import ROOT
+# Computed here, not imported from conftest: with several conftest.py files in one run, older pytest
+# gives the name `conftest` to whichever loaded first.
+ROOT = Path(__file__).resolve().parents[3]
 
 from rig import config, registry, surface
 

@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** The suite runs under older pytest
+  **Trigger:** [cause:incident files:adapters/codex/tests/test_codex_guard.py,adapters/cursor/tests/test_cursor_guard.py,core/tests/test_settlement.py,core/tests/test_causal_graph.py] The owner's first run under Python 3.10 stopped at collection: two test files imported a constant from conftest, and with several conftest files in one run an older pytest gives that name to whichever loaded first. Reproducing with pytest 7.4 found a second fault of the same kind: two test files had a helper named setup, which pytest before version 8 calls as a module hook. The suite had only ever run under one recent pytest. The constant is now computed in each file and the helpers are renamed; the suite passes under pytest 6.2, 7.4 and 9.1.
+
 - **2026-11-29** The release run cannot be failed by another project's pytest plugin
   **Trigger:** [cause:incident files:core/rig/gates.py,rig.config.json] On the owner's machine pytest crashed before running a test: a plugin installed globally for another project could not import, and pytest loads every installed plugin. The suite uses none. A release commit made there would have been refused for a fault that is not in this repository. A level-2 run can now fix environment variables for its command and its requirement check, and this repository's run turns plugin auto-loading off.
 

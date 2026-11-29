@@ -406,6 +406,12 @@
   "adapters/claude-code/transcripts.py": [
    "entry:2026-11-29-47007b"
   ],
+  "adapters/codex/tests/test_codex_guard.py": [
+   "entry:2026-11-29-c90400"
+  ],
+  "adapters/cursor/tests/test_cursor_guard.py": [
+   "entry:2026-11-29-c90400"
+  ],
   "core/hooks/fast-gates.txt": [
    "entry:2026-11-29-3ed800"
   ],
@@ -473,6 +479,9 @@
    "entry:2026-11-29-89ad20",
    "entry:2026-11-29-e38e0a"
   ],
+  "core/tests/test_causal_graph.py": [
+   "entry:2026-11-29-c90400"
+  ],
   "core/tests/test_command.py": [
    "entry:2026-11-29-aa954d"
   ],
@@ -481,6 +490,9 @@
    "rule:check-the-environment-the-person-runs",
    "rule:normalise-before-converting-a-fixture",
    "rule:read-back-what-a-tool-wrote"
+  ],
+  "core/tests/test_settlement.py": [
+   "entry:2026-11-29-c90400"
   ],
   "install.py": [
    "entry:2026-11-28-2c534e",
@@ -728,6 +740,19 @@
    ],
    "plan": null,
    "title": "rig leave",
+   "type": "entry"
+  },
+  "entry:2026-11-29-c90400": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "adapters/codex/tests/test_codex_guard.py",
+    "adapters/cursor/tests/test_cursor_guard.py",
+    "core/tests/test_causal_graph.py",
+    "core/tests/test_settlement.py"
+   ],
+   "plan": null,
+   "title": "The suite runs under older pytest",
    "type": "entry"
   },
   "entry:2026-11-29-e38e0a": {
