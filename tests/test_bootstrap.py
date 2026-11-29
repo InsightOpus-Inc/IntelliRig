@@ -404,3 +404,40 @@ def test_the_rig_command_runs_the_project_you_are_standing_in(target, tmp_path):
     nowhere = cmd("status", cwd=tmp_path)
     assert nowhere.returncode == 2 and "no harness here" in nowhere.stderr
     assert cmd("nonsense", cwd=target).returncode == 2
+
+
+def test_leave_undoes_join_and_touches_nothing_committed(target, tmp_path):
+    assert install(target, {"agents": ["claude-code"]}).returncode == 0
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    mcp = target / ".mcp.json"
+    doc = json.loads(mcp.read_text())
+    doc["mcpServers"]["mine"] = {"command": "x"}                        # a server of the person's own
+    mcp.write_text(json.dumps(doc))
+    bin_dir = tmp_path / "bin"
+    env = {**ENV, "RIG_COMMAND_DIR": str(bin_dir)}
+    rig = lambda *a: subprocess.run([sys.executable, "rig/tools/rig", *a], cwd=target, capture_output=True, text=True, env=env)   # noqa: E731
+    assert rig("join").returncode == 0 and (bin_dir / "rig").is_file()
+
+    left = rig("leave")
+    assert left.returncode == 0, left.stdout + left.stderr
+    assert "git no longer runs the hooks in .githooks" in left.stdout
+    assert "removed rig-docs, rig-graph from .mcp.json; what else it holds was kept" in left.stdout.replace("rig-graph, rig-docs", "rig-docs, rig-graph")
+    assert "the rig command was kept" in left.stdout and (bin_dir / "rig").is_file()
+    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == ""
+    assert list(json.loads(mcp.read_text())["mcpServers"]) == ["mine"]
+    assert git(target, "status", "--porcelain").stdout.strip() == ""    # nothing committed was touched
+    assert "git was not running this project's hooks" in rig("leave").stdout          # safe to repeat
+
+    assert rig("join").returncode == 0
+    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == ".githooks"
+    gone = rig("leave", "--command")
+    assert "removed" in gone.stdout and not (bin_dir / "rig").exists() and "python rig/tools/rig join" in gone.stdout
+
+
+def test_leave_does_not_unset_a_hooks_setting_join_did_not_make(target):
+    assert install(target).returncode == 0
+    git(target, "config", "core.hooksPath", "elsewhere")
+    out = tool(target, "leave").stdout
+    assert "points at elsewhere, which join did not set: left alone" in out
+    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == "elsewhere"

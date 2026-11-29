@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** rig leave
+  **Trigger:** [cause:owner files:core/rig/join.py,core/rig/__main__.py,adapters/claude-code/guard-rules.json] The owner asked whether join can be undone, and for a command that does it. leave unsets the hooks setting when it is the one join made, removes the harness's servers from this machine's registration files and keeps anything else in them, and keeps the rig command unless asked to remove it. Nothing committed is touched. The session guard refuses it from an agent, with unsetting the hooks setting by hand, because switching the gates off for a clone is a person's decision.
+
 - **2026-11-29** join registers the servers in this repository, and status says what would
   **Trigger:** [cause:incident files:core/rig/join.py,core/rig/status.py,rig/surface.json] The owner ran join here and the status page still showed both servers as not registered, with the advice to run join. Join wrote the registration only when an agent folder existed, and this repository has an instruction file and no such folder, so it wrote nothing and said nothing. Join now also treats the instruction file as the agent being in use; the status page names the file join will write, and says so plainly when no agent is set up instead of advising a command that cannot help. The registration file is declared on this repository's surface in rig/surface.json and is gitignored.
 

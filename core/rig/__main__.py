@@ -20,11 +20,13 @@ RIG = {
 
 TOOLS = Path(__file__).resolve().parents[1]
 # Short names for the two things done most often.
-ALIASES = {"regen": ("join", ["--regen"]), "status": ("status", ["--open"])}
+ALIASES = {"regen": ("join", ["--regen"]), "leave": ("join", ["--leave"]), "status": ("status", ["--open"])}
+ALIAS_HELP = {"regen": "rebuild every generated store; run before a commit",
+              "leave": "undo join in this clone; --command also removes the rig command"}
 
 
 # Shown first by `rig help`: what a person runs by hand.
-COMMON = ("status", "join", "regen", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
+COMMON = ("status", "join", "regen", "leave", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
 
 
 def _summary(path: Path) -> str:
@@ -40,7 +42,7 @@ def _summary(path: Path) -> str:
 
 def usage(names: list[str]) -> str:
     here = Path(__file__).resolve().parent
-    line = lambda n: f"  {n:<18} {_summary(here / (ALIASES.get(n, (n,))[0] + '.py')) if n != 'regen' else 'rebuild every generated store; run before a commit'}"   # noqa: E731
+    line = lambda n: f"  {n:<18} {_summary(here / (ALIASES.get(n, (n,))[0] + '.py')) if n not in ALIAS_HELP else ALIAS_HELP[n]}"   # noqa: E731
     common = [n for n in COMMON if n in names or n in ALIASES]
     rest = [n for n in names if n not in common and not n.endswith("_server")]
     return "\n".join(["usage: rig <tool> [arguments]      (or: python rig/tools/rig <tool> [arguments])", "",

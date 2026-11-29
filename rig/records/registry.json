@@ -298,7 +298,7 @@
    ],
    "role": "tool",
    "scope": "harness",
-   "summary": "join: point a fresh clone at the hooks and write this machine's server registrations; regen: rebuild every store",
+   "summary": "set up this clone: point git at the hooks, register the servers for this machine, install the rig command",
    "writes": [
     "git-config",
     "mcp-registrations",

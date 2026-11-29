@@ -17,8 +17,8 @@
       "rule": "never-bypass-a-gate",
       "kind": "command",
       "decision": "deny",
-      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b",
-      "why": "a failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag"
+      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b|\\bgit\\b[^|;&]*\\bconfig\\b[^|;&]*--unset(?:-all)?\\s+core\\.hooksPath\\b|(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?rig(?:\\.cmd)?\\s+(?:leave\\b|join\\s+--leave\\b)",
+      "why": "a failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag. Switching the hooks off for a clone (rig leave) is the owner's to do, in a terminal"
     },
     "gate_output_truncated": {
       "rule": "never-truncate-a-gate",

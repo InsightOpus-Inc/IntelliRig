@@ -386,6 +386,9 @@
   "CONTRIBUTING.md": [
    "entry:2026-11-29-96fff2"
   ],
+  "adapters/claude-code/guard-rules.json": [
+   "entry:2026-11-29-bd1797"
+  ],
   "adapters/claude-code/settings.example.json": [
    "entry:2026-11-29-47007b"
   ],
@@ -396,7 +399,8 @@
    "entry:2026-11-28-510dcb"
   ],
   "core/rig/__main__.py": [
-   "entry:2026-11-29-199695"
+   "entry:2026-11-29-199695",
+   "entry:2026-11-29-bd1797"
   ],
   "core/rig/causal_grammar.py": [
    "entry:2026-11-28-6fd52a"
@@ -419,6 +423,7 @@
   "core/rig/join.py": [
    "entry:2026-11-28-2c534e",
    "entry:2026-11-29-199695",
+   "entry:2026-11-29-bd1797",
    "entry:2026-11-29-e38e0a"
   ],
   "core/rig/memory.py": [
@@ -606,6 +611,18 @@
    ],
    "plan": null,
    "title": "A project can offer its rules back",
+   "type": "entry"
+  },
+  "entry:2026-11-29-bd1797": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "adapters/claude-code/guard-rules.json",
+    "core/rig/__main__.py",
+    "core/rig/join.py"
+   ],
+   "plan": null,
+   "title": "rig leave",
    "type": "entry"
   },
   "entry:2026-11-29-e38e0a": {

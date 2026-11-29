@@ -30,6 +30,18 @@ long form, `python rig/tools/rig <tool>`, always works without it.
 
 Then it runs the verifier and reports anything missing.
 
+### Leaving
+
+`rig leave` undoes `join` in one clone: git stops running the project's
+hooks, and the harness's servers are removed from this machine's
+registration files (anything else in those files is kept). The `rig` command
+stays, because it serves every project on the machine; `rig leave --command`
+removes it too. Nothing committed is touched, and `rig join` comes back.
+
+It unsets the hooks setting only when the setting is the one `join` made. A
+session guard refuses `rig leave` from an agent: switching the gates off for
+a clone is a person's decision, made in a terminal.
+
 ## Generated files and merges
 
 The files under `rig/records/` are generated. Two people who each commit will

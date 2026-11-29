@@ -32,6 +32,10 @@ def bash(command):
     "git commit --no-verify -m x",
     "git -c user.name=x commit -m 'wip' --no-verify",
     "cd repo && git push --no-verify",
+    "rig leave",
+    "python rig/tools/rig leave --command",
+    "py core/rig join --leave",
+    "git config --unset core.hooksPath",
 ])
 def test_a_gate_bypass_is_refused(command):
     decision, why = bash(command)
@@ -42,6 +46,9 @@ def test_a_gate_bypass_is_refused(command):
     "git commit -m 'explain why --no-verify is never used'",      # the flag quoted in a message... see below
     "git commit -m x",
     "echo --no-verify",
+    "rig join",
+    "rig status",
+    "git config core.hooksPath .githooks",
     "git log | grep no-verify",
 ])
 def test_ordinary_commands_pass(command):
