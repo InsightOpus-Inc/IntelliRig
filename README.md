@@ -52,6 +52,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | The constitution: a short, ratified file that ranks above every rule. Bootstrap writes a draft and the agent presents it; a person ratifies it; an unsigned amendment fails the commit (`rig constitution`) | Implemented |
 | Leased enforcers: a gate supplied by an outside authority plugs in with one command, under a recorded delegation. The engine is pinned, the policy is the project's, and it is revocable (`rig enforcers`) | Implemented; signed engines pending |
 | The bench: `rig bench` reports, per decision class, how many people have a qualifying record of ruling, and each person's reversal rate. Attribution comes from git and the plan approval record; nobody declares a role | Implemented |
+| Updating an installed harness: `install.py --update` replaces the machinery, adds new gates and rules, and keeps the project's settings, constitution, logs, own rules and recorded strikes | Implemented |
 | Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
 | Contributing a rule back: `python rig/tools/rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
 | Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |

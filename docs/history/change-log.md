@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** An installed harness can be brought up to a newer source
+  **Trigger:** [cause:owner files:update.py,install.py,BOOTSTRAP.md] Three test projects in one day each kept the tools of the commit they were bootstrapped from, and every fix made since had no way to reach them. The owner agreed an update command was next. An update replaces the machinery, adds the gates, rules and templates the project lacks, and leaves alone everything the project decided: its settings, constitution, logs, plans, own rules and recorded strikes. A shipped rule or template is replaced only when the project never changed it, which is known from the source commit the bootstrap record names; when that cannot be looked up, a differing file is kept and listed. The update records itself in the harness log, and where plans are required it drafts one for the owner.
+
 - **2026-11-29** A finished unit of work is closed before the next is committed
   **Trigger:** [cause:incident files:core/rig/plan_gate.py,core/rig/status.py,core/rig/receipts.py] The owner ran the receipts on his test project and asked why discipline read zero of zero. Two units had been built and committed under approved plans, and neither had a log entry citing its plan, so neither was closed and nothing had been scored. Nothing required the entry. Looking further, a plan for a harness change could not be closed at all: only the change log was read for citations, and a harness change is recorded in the harness log. Both logs are now read. A commit of code is refused while another plan is approved, accepted and uncited. The status page lists every open plan with where it stands, and the receipts say that no unit has been closed yet in place of zero over zero.
 

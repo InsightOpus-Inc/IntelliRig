@@ -7,6 +7,7 @@ agent writes the answers to a JSON file and runs:
 
     python install.py --target <repository> --inspect                    # what is there, and what to ask
     python install.py --target <repository> --answers <file> --dry-run   # the plan: what would be written
+    python install.py --target <repository> --update --dry-run           # an installed harness: what an update would change
     python install.py --target <repository> --answers <file>             # apply it
     python install.py --install-skill                                    # add the bootstrap skill to this machine
 
@@ -79,7 +80,10 @@ def git(target: Path, *args: str) -> str:
 
 
 def load_answers(path: Path | None) -> dict:
-    a = json.loads(path.read_text(encoding="utf-8")) if path else {}
+    return load_answers_dict(json.loads(path.read_text(encoding="utf-8")) if path else {})
+
+
+def load_answers_dict(a: dict) -> dict:
     if not isinstance(a, dict):
         raise InstallError("the answers file must hold a JSON object")
     unknown = sorted(set(a) - ANSWER_KEYS)
@@ -245,8 +249,8 @@ that record what has gone wrong before.
 class Plan:
     """What the install would do. Built without writing; applied in order."""
 
-    def __init__(self, target: Path, answers: dict):
-        self.target, self.answers = target, answers
+    def __init__(self, target: Path, answers: dict, updating: bool = False):
+        self.target, self.answers, self.updating = target, answers, updating
         self.config = build_config(answers, target)
         self.rules = select_rules(answers)
         self.files: list[tuple[str, Path | str]] = []      # (destination, source path or text)
@@ -256,7 +260,7 @@ class Plan:
 
     def add(self, rel: str, src: Path | str) -> None:
         self.files.append((rel, src))
-        if (self.target / rel).exists():
+        if (self.target / rel).exists() and not self.updating:
             self.conflicts.append(f"{rel} already exists")
 
     def tree(self, src: Path, rel: str) -> None:
@@ -266,15 +270,17 @@ class Plan:
 
     def _collect(self) -> None:
         a, t = self.answers, self.target
-        if (t / "rig.config.json").exists():
-            raise InstallError("rig.config.json exists: a harness is already installed. See Updating in BOOTSTRAP.md")
-        hooks_path = git(t, "config", "--get", "core.hooksPath")
-        if hooks_path and hooks_path != ".githooks":
-            self.conflicts.append(f"git core.hooksPath is already set to {hooks_path}")
-        self.conflicts += [f"a hook manager is present ({m})" for m in HOOK_MANAGERS if (t / m).exists()]
-        live = [p.name for p in (t / ".git" / "hooks").glob("*") if p.is_file() and not p.name.endswith(".sample")] \
-            if (t / ".git" / "hooks").is_dir() else []
-        self.conflicts += [f"an existing git hook would stop running: .git/hooks/{n}" for n in sorted(live)]
+        if (t / "rig.config.json").exists() and not self.updating:
+            raise InstallError("rig.config.json exists: a harness is already installed. To bring it up to this source: "
+                               "python install.py --target <repository> --update --dry-run")
+        if not self.updating:
+            hooks_path = git(t, "config", "--get", "core.hooksPath")
+            if hooks_path and hooks_path != ".githooks":
+                self.conflicts.append(f"git core.hooksPath is already set to {hooks_path}")
+            self.conflicts += [f"a hook manager is present ({m})" for m in HOOK_MANAGERS if (t / m).exists()]
+            live = [p.name for p in (t / ".git" / "hooks").glob("*") if p.is_file() and not p.name.endswith(".sample")] \
+                if (t / ".git" / "hooks").is_dir() else []
+            self.conflicts += [f"an existing git hook would stop running: .git/hooks/{n}" for n in sorted(live)]
 
         self.tree(SOURCE / "core" / "rig", "rig/tools/rig")
         self.add("rig.config.json", json.dumps(self.config, indent=2) + "\n")
@@ -370,8 +376,14 @@ def write_log(log: Path, header: str, entry: str) -> None:
     """Add an entry at the top of a log, creating the log when it is absent."""
     if log.is_file():
         lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
-        at = next((i + 1 for i, ln in enumerate(lines) if ln.startswith("# ")), 0)
-        lines[at:at] = ["\n", entry]
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        # Newest first: above the first entry, below the title and whatever introduces the log.
+        at = next((i for i, ln in enumerate(lines) if ln.startswith("- **")), None)
+        if at is None:
+            lines += ["\n", entry]
+        else:
+            lines[at:at] = [entry, "\n"]
         log.write_text("".join(lines), encoding="utf-8", newline="\n")
     else:
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -609,7 +621,8 @@ def inspect(target: Path) -> dict:
         if (target / ".git" / "hooks").is_dir() else []
     blockers = []
     if (target / "rig.config.json").exists():
-        blockers.append("rig.config.json exists: a harness is already installed. Follow Updating in BOOTSTRAP.md")
+        blockers.append("rig.config.json exists: a harness is already installed. Do not install over it. To bring it "
+                        "up to this source, show the person:  python install.py --target <repository> --update --dry-run")
     if hooks_path and hooks_path != ".githooks":
         blockers.append(f"git core.hooksPath is already set to {hooks_path}")
     blockers += [f"a hook manager is present ({m})" for m in HOOK_MANAGERS if (target / m).exists()]
@@ -711,6 +724,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--install-skill", action="store_true", help="add the bootstrap skill to this machine's agents")
     ap.add_argument("--answers", help="a JSON file of answers; omit for the defaults")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
+    ap.add_argument("--update", action="store_true",
+                    help="bring an installed harness up to this source, keeping everything the project decided")
     a = ap.parse_args(argv)
     try:
         import yaml                                       # noqa: F401
@@ -740,6 +755,9 @@ def main(argv: list[str] | None = None) -> int:
         if target == SOURCE or SOURCE in target.parents:
             raise InstallError("the target is the intellirig source itself; point --target at the person's "
                                "repository. This repository runs its own harness from core/: see CONTRIBUTING.md")
+        if a.update:
+            import update
+            return update.main(target, a.dry_run)
         plan = Plan(target, load_answers(Path(a.answers) if a.answers else None))
     except (InstallError, OSError, json.JSONDecodeError) as e:
         print(f"install: {e}")

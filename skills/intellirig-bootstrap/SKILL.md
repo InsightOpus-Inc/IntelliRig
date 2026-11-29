@@ -65,6 +65,12 @@ project before step 6.
 10. **Tell the person** the next steps the installer printed, and that they
    must start a new session: hooks and tools load when a session starts.
 
+**If the project already has a harness** (step 2 says `rig.config.json`
+exists), do not install. Offer an update instead:
+`python {SOURCE}/install.py --target . --update --dry-run`, show the person
+what it prints, and on their yes run it again without `--dry-run`. It keeps
+everything the project decided and prints what to do next.
+
 If step 2 lists `blockers`, or the dry run ends with `IN THE WAY`, the project
 has hooks or files of its own that the installer will not touch. Stop and
 follow "Applying by hand" in `{SOURCE}/BOOTSTRAP.md`.

@@ -274,15 +274,37 @@ changed.
 
 ## Updating
 
-For a target that already has `rig.config.json`:
+For a target that already has a harness. Get the newer source first (pull it,
+or clone it again), then from the target's folder:
 
-1. Read `rig/BOOTSTRAP-RECORD.md` for the source commit it was installed from.
-2. Compare that commit with the current source: changed core modules, new or
-   changed rules, new adapters and packs.
-3. Propose the update as a plan, as in Step 3. Rules in `rig/rules/local/` and
-   any rule the project has edited or recorded strikes against are never
-   overwritten: show the difference and let the person decide.
-4. Wait for approval, apply, verify, and append to the bootstrap record.
+```
+python <source>/install.py --target . --update --dry-run
+```
+
+Show the person what it prints, and wait for a yes. Then run it again without
+`--dry-run`. It prints what to do next; the last step is a commit on its own.
+
+What an update does, and never does:
+
+| | |
+|---|---|
+| Replaced | The harness's machinery: the tools, the commit hook, each agent's guard. A local change to one of these is reported when it is replaced. |
+| Added | Gates, rules and templates the source has and the project lacks. The project's own gate lines, and any gate it switched off, stay as they are. |
+| Reconciled | A shipped rule or template both sides have. Unchanged by the project: it takes the new text. Changed by the project (a strike recorded, its own wording): kept, and listed. |
+| Never touched | `rig.config.json`, the constitution, both logs, the plans, `rig/rules/local/`, and every recorded strike. |
+
+Telling "unchanged by the project" from "changed" needs the commit the project
+installed from, which `rig/BOOTSTRAP-RECORD.md` records. When this source is
+not a git checkout that still holds that commit, every differing rule and
+template is kept and listed; none is overwritten on a guess.
+
+The update writes its own entry in the harness log and a line in the bootstrap
+record. Where plans are required, it also drafts a plan for the update: present
+it to the person, record their approval in it in their own words, then commit.
+New settings take their defaults; the update does not turn anything on.
+
+A project that was not installed by the installer has no bootstrap record. Do
+it by hand: compare the folders, and apply the table above yourself.
 
 ## Contributing back
 
