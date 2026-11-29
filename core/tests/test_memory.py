@@ -206,7 +206,7 @@ def test_health_passes_a_sound_corpus_and_names_each_failure(corpus):
     (corpus / "rig/records/recall-canaries.json").write_text(json.dumps({"canaries": ["a", "utc-timestamps"]}))
     memory.write(*load(corpus))
     results = memory.health(*load(corpus))
-    assert [r.status for r in results] == ["PASS"] * 5, memory.render_health(results)
+    assert [r.status for r in results] == ["PASS"] * 6, memory.render_health(results)
     assert "routes: always 3, file 1, task 1" in results[2].lines[0] and "2 canaries exercised" in results[4].lines[0]
 
     # A task-routed rule whose triggers no longer distinguish it is not delivered.
@@ -217,7 +217,7 @@ def test_health_passes_a_sound_corpus_and_names_each_failure(corpus):
     (corpus / "rig/records/recall-canaries.json").write_text(json.dumps({"canaries": ["a", "nope"]}))
     results = memory.health(*load(corpus))
     text = memory.render_health(results)
-    assert [r.status for r in results] == ["FAIL", "PASS", "PASS", "FAIL", "FAIL"], text
+    assert [r.status for r in results] == ["FAIL", "PASS", "PASS", "FAIL", "FAIL", "PASS"], text
     assert "b: ranking rules for its own triggers does not put it in the top 1" in text
     assert "nope is named as a canary and no such rule exists" in text and text.endswith("memory health: FAIL")
 
@@ -280,3 +280,52 @@ def test_replay_judges_each_route_against_the_corpus_as_it_stood(corpus):
                               "guard-matches-the-call": "missed by every route: stays resident"}   # one miss is enough
     text = memory.render_replay(res)
     assert "BIRTH: the rule did not exist yet" in text and "file no  task n/a mechanism no" in text
+
+
+# ------------------------------------------- nothing kept only where it can be purged
+
+def _six(root, cfg, home):
+    return memory.outside_the_repository(root, cfg, home)
+
+
+def test_an_agent_left_at_its_default_retention_fails_the_health_check(corpus, tmp_path):
+    root, cfg = load(corpus)
+    home = tmp_path / "home"
+    home.mkdir()
+    assert _six(root, cfg, home).status == "PASS"                       # no agent here deletes its records
+    (root / ".claude").mkdir()
+    r = _six(root, cfg, home)
+    assert r.status == "FAIL" and "deletes session transcripts after 30 days by default" in r.lines[0]
+    (root / ".claude/settings.json").write_text('{"cleanupPeriodDays": 30}')
+    r = _six(root, cfg, home)
+    assert r.status == "FAIL" and "sets cleanupPeriodDays to 30" in r.lines[0]
+    (root / ".claude/settings.json").write_text('{"cleanupPeriodDays": 36500}')
+    r = _six(root, cfg, home)
+    assert r.status == "PASS" and "session transcripts are kept 36500 days (settings.json)" in r.lines[0]
+    assert "was not measured" in r.lines[-1]                            # no agent folder for this project
+
+
+def test_the_users_own_setting_counts_and_a_project_setting_overrides_it(corpus, tmp_path):
+    root, cfg = load(corpus)
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    (root / ".claude").mkdir()
+    (home / ".claude/settings.json").write_text('{"cleanupPeriodDays": 99999}')
+    assert _six(root, cfg, home).status == "PASS"
+    (root / ".claude/settings.local.json").write_text('{"cleanupPeriodDays": 7}')
+    assert _six(root, cfg, home).status == "FAIL"
+
+
+def test_agent_memory_outside_the_repository_is_reported_with_where_it_is(corpus, tmp_path):
+    root, cfg = load(corpus)
+    home = tmp_path / "home"
+    (root / ".claude").mkdir()
+    (root / ".claude/settings.json").write_text('{"cleanupPeriodDays": 36500}')
+    mem = memory._claude_project_dir(root, home) / "memory"
+    mem.mkdir(parents=True)
+    r = _six(root, cfg, home)
+    assert r.status == "PASS" and "keeps no memory of its own" in r.lines[-1]
+    (mem / "MEMORY.md").write_text("- prefers tabs\n")
+    r = _six(root, cfg, home)
+    assert r.status == "WARN" and "1 file(s) of agent memory are kept outside the repository" in r.lines[-1]
+    assert "Compile what matters into a rule" in r.lines[-1]

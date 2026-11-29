@@ -16,6 +16,7 @@
   "settings_files": {
     ".claude/settings.json": {
       "allowed_keys": [
+        "cleanupPeriodDays",
         "hooks",
         "permissions"
       ],
@@ -28,6 +29,7 @@
     },
     ".claude/settings.local.json": {
       "allowed_keys": [
+        "cleanupPeriodDays",
         "permissions"
       ]
     }

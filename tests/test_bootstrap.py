@@ -359,3 +359,20 @@ def test_a_project_with_history_bootstraps_in_one_commit(target):
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0 and "FAIL" not in c.stderr, c.stderr
+
+
+def test_bootstrap_stops_the_agent_from_deleting_its_session_records(target):
+    """Claude Code deletes transcripts after 30 days by default; a plan's approval is proven from them."""
+    assert install(target, {"agents": ["claude-code"]}).returncode == 0
+    assert json.loads((target / ".claude/settings.json").read_text())["cleanupPeriodDays"] == 36500
+    health = tool(target, "memory", "--health")
+    assert "[PASS] 6 outside the repository" in health.stdout and "kept 36500 days" in health.stdout, health.stdout
+
+
+def test_bootstrap_keeps_a_retention_the_owner_already_set(target):
+    (target / ".claude").mkdir()
+    (target / ".claude/settings.json").write_text(json.dumps({"cleanupPeriodDays": 90}))
+    assert install(target, {"agents": ["claude-code"]}).returncode == 0
+    assert json.loads((target / ".claude/settings.json").read_text())["cleanupPeriodDays"] == 90
+    health = tool(target, "memory", "--health")
+    assert health.returncode == 1 and "sets cleanupPeriodDays to 90" in health.stdout

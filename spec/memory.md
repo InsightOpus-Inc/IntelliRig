@@ -71,7 +71,7 @@ lexical overlap. It is not a judgement that the rule applies.
 ```
 python -m rig.memory --check     the gate
 python -m rig.memory --write     append a manifest row for every changed rule
-python -m rig.memory --health    five read-only checks; any FAIL exits 1
+python -m rig.memory --health    six read-only checks; any FAIL exits 1
 python -m rig.memory --replay    would each route have delivered each needed rule
 ```
 
@@ -84,9 +84,32 @@ python -m rig.memory --replay    would each route have delivered each needed rul
 | 3 | completeness | A recall route that does not resolve |
 | 4 | live recall | A route that, exercised now, does not deliver the rule, or delivers a copy with the wrong hash |
 | 5 | canaries | A rule the owner named as must-always-recall that is missing, altered or not delivered |
+| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`. Warns on agent memory kept outside the repository |
 
 Canaries are named by the owner in `rig/records/recall-canaries.json`
 (`{"canaries": ["slug", ...]}`). An agent never adds one.
+
+### Nothing is kept only where an agent can purge it
+
+An agent keeps records of its own on the machine: session transcripts, and
+sometimes a memory folder. They are outside the repository, so they are not
+shared with the team and not hash-checked, and the agent's own cleanup can
+delete them. One agent deletes session transcripts after 30 days unless a
+setting says otherwise.
+
+1. **Everything the harness recalls is a file in the repository**: the rules,
+   their manifest, the logs, the plans. A clone carries all of it.
+2. **An approval is recorded in the plan**, in the repository. The session
+   transcript is the proof that a person typed it, so the transcripts are
+   kept: bootstrap sets the agent's retention to 100 years, and never lowers
+   a value the owner already set.
+3. **Check 6 reads the setting on every run.** A retention shorter than
+   `memory.retention_days` (default ten years) fails.
+4. **Agent memory outside the repository is reported**, with where it is.
+   What matters in it is compiled into a rule; the harness never reads it as
+   a source.
+5. **When the agent's folder for the project cannot be found, the check says
+   it was not measured.**
 
 ### Replay
 

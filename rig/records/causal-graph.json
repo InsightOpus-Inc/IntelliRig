@@ -386,6 +386,12 @@
   "CONTRIBUTING.md": [
    "entry:2026-11-29-96fff2"
   ],
+  "adapters/claude-code/settings.example.json": [
+   "entry:2026-11-29-47007b"
+  ],
+  "adapters/claude-code/transcripts.py": [
+   "entry:2026-11-29-47007b"
+  ],
   "core/hooks/pre-commit": [
    "entry:2026-11-28-510dcb"
   ],
@@ -406,6 +412,9 @@
   ],
   "core/rig/join.py": [
    "entry:2026-11-28-2c534e"
+  ],
+  "core/rig/memory.py": [
+   "entry:2026-11-29-47007b"
   ],
   "core/rig/plan_gate.py": [
    "entry:2026-11-28-6fd52a"
@@ -428,7 +437,8 @@
   ],
   "install.py": [
    "entry:2026-11-28-2c534e",
-   "entry:2026-11-28-510dcb"
+   "entry:2026-11-28-510dcb",
+   "entry:2026-11-29-47007b"
   ],
   "preflight.py": [
    "entry:2026-11-28-4bf902",
@@ -522,6 +532,19 @@
    ],
    "plan": null,
    "title": "A project with history can be bootstrapped in one commit",
+   "type": "entry"
+  },
+  "entry:2026-11-29-47007b": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "adapters/claude-code/settings.example.json",
+    "adapters/claude-code/transcripts.py",
+    "core/rig/memory.py",
+    "install.py"
+   ],
+   "plan": null,
+   "title": "Memory is never kept only where an agent can purge it",
    "type": "entry"
   },
   "entry:2026-11-29-5afa97": {

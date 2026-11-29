@@ -202,6 +202,10 @@ that record what has gone wrong before.
   format is in `rig/tools/rig/causal_grammar.py`.
 - A plan takes up to three open deferrals on the files it changes, or the
   {cfg['owner_role']} leaves them in words.
+- What is worth remembering goes in the repository: a rule in
+  `rig/rules/local/`, or a log entry. The agent's own memory folder is outside
+  the repository; it is not shared, and the agent can delete it.
+  `{py} rig/tools/rig memory --health` checks that nothing has been lost.
 - `{py} rig/tools/rig status` shows the state of the whole rig in a browser.
 - The formats for a plan, a test case of each kind, a release runbook, a log
   entry and a rule are in `docs/templates/`; start from `README.md` there.
@@ -388,6 +392,9 @@ def apply(plan: Plan, say=print) -> int:
         settings_path = t / ".claude" / "settings.json"
         settings = read_json(settings_path)
         ours = json.loads((SOURCE / "adapters" / "claude-code" / "settings.example.json").read_text(encoding="utf-8"))
+        # Claude Code deletes session transcripts after 30 days unless told otherwise, and
+        # a plan's approval is proven from them. An existing value is the owner's: kept.
+        settings.setdefault("cleanupPeriodDays", ours["cleanupPeriodDays"])
         have = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
         have += [g for g in ours["hooks"]["PreToolUse"] if g not in have]
         write(t, ".claude/settings.json", json.dumps(settings, indent=2) + "\n")

@@ -70,6 +70,9 @@ DEFAULTS: dict = {
         "baseline": None,
         # The task route delivers a rule when it ranks within this many.
         "replay_top": 12,
+        # An agent that deletes its own session records must be set to keep
+        # them at least this many days. The health check reads the setting.
+        "retention_days": 3650,
     },
     "contribute": {
         # Where a rule is offered: the repository this harness was bootstrapped

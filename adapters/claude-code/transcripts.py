@@ -81,4 +81,6 @@ def find_approval(transcript_dir: Path, message: str, at: str) -> tuple[bool, st
                     elsewhere = True
     if elsewhere:
         return False, f"the approval message appears in the transcripts, but not in a user turn timestamped {at}"
-    return False, "the approval message is in no user turn of this project's transcripts"
+    return False, ("the approval message is in no user turn of this project's transcripts. Claude Code deletes "
+                   "transcripts older than cleanupPeriodDays (30 by default): if the approval is older than that, "
+                   "raise the setting in .claude/settings.json and ask for the approval again")

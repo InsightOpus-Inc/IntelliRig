@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** Memory is never kept only where an agent can purge it
+  **Trigger:** [cause:owner files:core/rig/memory.py,install.py,adapters/claude-code/settings.example.json,adapters/claude-code/transcripts.py] The owner reported that in his own project the agent deleted its records every 30 days, and asked that nobody who bootstraps loses memory. The rules, logs and plans were already files in the repository. What was exposed was the session transcript that proves a plan's approval: once it was deleted, work under that plan would have been refused. Bootstrap now sets the agent to keep its session records and never lowers a value already set; a sixth health check fails when the retention is short and reports agent memory held outside the repository; and the refusal says that a deleted transcript is a possible cause.
+
 - **2026-11-29** Formats for the artifacts of a unit of work
   **Trigger:** [cause:owner files:templates/README.md,templates/runbook.md,templates/test-cases.md,templates/log-entry.md,templates/rule.md] The owner asked that adopters inherit good practice for plans, runbooks and test cases of each kind. The templates folder gains a release runbook, a guide to choosing and writing each kind of test case, a log-entry format and a rule template, and its guide now shows the order the artifacts are written in and how they connect. Tests hold the examples to the grammar and the kinds to the acceptance table.
 

@@ -24,7 +24,7 @@ the rule stays in what every session reads.
     python -m rig.memory --check                 # the gate (inert until memory.enforce)
     python -m rig.memory --write                 # append a manifest row for every changed rule
     python -m rig.memory --for-task "..." [--files a b]   # rules ranked for described work
-    python -m rig.memory --health                # five read-only checks; any FAIL exits 1
+    python -m rig.memory --health                # six read-only checks; any FAIL exits 1
     python -m rig.memory --replay                # would each route have delivered each needed rule?
 
 See spec/memory.md.
@@ -468,7 +468,55 @@ def health(root: Path, cfg: dict) -> list[Result]:
     else:
         r.note(f"{len(canaries)} canaries exercised, never sampled")
     results.append(r)
+    results.append(outside_the_repository(root, cfg))
     return results
+
+
+# What an agent keeps on the machine, outside the repository. It is not shared
+# with the team, not hash-checked, and the agent's own cleanup can delete it.
+def _claude_project_dir(root: Path, home: Path) -> Path:
+    return home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root.resolve()))
+
+
+def _json_or_none(path: Path) -> dict | None:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def outside_the_repository(root: Path, cfg: dict, home: Path | None = None) -> Result:
+    """Check 6. Nothing the harness relies on may live only where an agent can purge it."""
+    r, home, want = Result(6, "outside the repository"), home or Path.home(), cfg["memory"]["retention_days"]
+    if not (root / ".claude").is_dir():
+        r.note("no agent in use here is known to delete its own session records")
+        return r
+    found = None
+    for path in (root / ".claude/settings.local.json", root / ".claude/settings.json", home / ".claude/settings.json"):
+        doc = _json_or_none(path)
+        if doc is not None and "cleanupPeriodDays" in doc:
+            found = (path, doc["cleanupPeriodDays"])
+            break
+    if found is None:
+        r.fail("Claude Code deletes session transcripts after 30 days by default, and no settings file sets "
+               f"cleanupPeriodDays. A plan's approval is proven from them. Set it to {want} or more in .claude/settings.json")
+    elif not isinstance(found[1], int) or isinstance(found[1], bool) or found[1] < want:
+        r.fail(f"{found[0].name} sets cleanupPeriodDays to {found[1]!r}: session transcripts, which prove a plan's "
+               f"approval, are deleted after that many days. Set it to {want} or more")
+    else:
+        r.note(f"session transcripts are kept {found[1]} days ({found[0].name})")
+    mem = _claude_project_dir(root, home) / "memory"
+    notes = sorted(p for p in mem.rglob("*") if p.is_file()) if mem.is_dir() else []
+    if notes:
+        r.warn(f"{len(notes)} file(s) of agent memory are kept outside the repository ({mem}). They are not shared "
+               "with the team, not checked, and the agent can delete them. Compile what matters into a rule "
+               f"under {cfg['paths']['rules']}")
+    elif mem.is_dir() or _claude_project_dir(root, home).is_dir():
+        r.note("the agent keeps no memory of its own for this project outside the repository")
+    else:
+        r.note("the agent's own folder for this project was not found on this machine: its memory was not measured")
+    return r
 
 
 def render_health(results: list[Result]) -> str:
