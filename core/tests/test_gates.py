@@ -195,3 +195,13 @@ def test_a_level2_run_does_not_inherit_the_commit_in_progress(repo, monkeypatch)
     level1, level2 = log(repo)
     assert "index=none" not in level1["detail"] and "who=someone" in level1["detail"]   # a gate inspects the commit
     assert level2["check"] == "suite" and level2["detail"] == "index=none cfg=none who=none"
+
+
+def test_a_level_2_run_can_fix_variables_for_its_command_and_its_requirement(tmp_path, monkeypatch):
+    """So a plugin or setting from some other project on the machine cannot fail this one's suite."""
+    monkeypatch.delenv("RIG_TEST_MARK", raising=False)
+    probe = "import os,sys; sys.exit(0 if os.environ.get('RIG_TEST_MARK') == 'on' else 1)"
+    runner = gates.Runner(tmp_path, {"paths": {"run_log": "rig/reports/run.jsonl"}})
+    plain = {"label": "plain", "cmd": [sys.executable, "-c", probe]}
+    fixed = {**plain, "label": "fixed", "set": {"RIG_TEST_MARK": "on"}, "requires": [{"check": [sys.executable, "-c", probe]}]}
+    assert runner.level2(plain) is False and runner.level2(fixed) is True

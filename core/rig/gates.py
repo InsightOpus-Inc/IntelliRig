@@ -14,6 +14,10 @@ claim that a suite passed is backed by a machine record. A record that cannot
 say where it ran is worth nothing: a suite can be green for months on an
 interpreter the product does not ship on.
 
+A level-2 run may fix variables for its command in `set` (for example
+`{"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}`, so that a broken plugin installed
+for some other project cannot fail this one's suite).
+
 A level-2 run that needs something (a container engine, a test image) declares
 it in `requires`. When the requirement is missing the run FAILS with the
 operator's next action. It never falls back to another environment, because a
@@ -56,11 +60,13 @@ COMMIT_BINDINGS = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "
 COMMIT_PREFIXES = ("GIT_CONFIG_", "GIT_AUTHOR_", "GIT_COMMITTER_")
 
 
-def _run(cmd: list[str], cwd: Path, detached: bool = False) -> subprocess.CompletedProcess:
+def _run(cmd: list[str], cwd: Path, detached: bool = False, extra: dict | None = None) -> subprocess.CompletedProcess:
     # stdin is closed on purpose: a child that inherits the hook's stdin can
     # hang waiting on it.
     env = {k: v for k, v in os.environ.items()
            if k not in COMMIT_BINDINGS and not k.startswith(COMMIT_PREFIXES)} if detached else None
+    if extra:
+        env = {**(os.environ if env is None else env), **{str(k): str(v) for k, v in extra.items()}}
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", env=env,
                           stdin=subprocess.DEVNULL)
@@ -111,11 +117,11 @@ class Runner:
             }) + "\n")
 
     def gate(self, label: str, cmd: list[str], environment: str = "host",
-             runtime: str = "", detached: bool = False) -> bool:
+             runtime: str = "", detached: bool = False, extra: dict | None = None) -> bool:
         runtime = runtime or host_runtime()
         t0 = time.time()
         try:
-            r = _run(cmd, self.root, detached)
+            r = _run(cmd, self.root, detached, extra)
             ok, tail = r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()
         except OSError as e:
             # A missing binary is a named failure, not a traceback.
@@ -132,7 +138,7 @@ class Runner:
         """The operator's next action when a requirement is missing, else None."""
         for req in run.get("requires") or []:
             try:
-                met = _run(as_argv(req["check"]), self.root).returncode == 0
+                met = _run(as_argv(req["check"]), self.root, extra=run.get("set")).returncode == 0
             except OSError:
                 met = False
             if not met:
@@ -153,7 +159,7 @@ class Runner:
             except OSError:
                 out = ""
             runtime = f"{env}: {out.splitlines()[0][:80] if out else 'unknown'}"
-        return self.gate(label, as_argv(run["cmd"]), env, runtime, detached=True)
+        return self.gate(label, as_argv(run["cmd"]), env, runtime, detached=True, extra=run.get("set"))
 
     def main(self) -> int:
         rel = self.cfg["release"]

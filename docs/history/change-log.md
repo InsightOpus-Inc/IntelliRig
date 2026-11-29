@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** The release run cannot be failed by another project's pytest plugin
+  **Trigger:** [cause:incident files:core/rig/gates.py,rig.config.json] On the owner's machine pytest crashed before running a test: a plugin installed globally for another project could not import, and pytest loads every installed plugin. The suite uses none. A release commit made there would have been refused for a fault that is not in this repository. A level-2 run can now fix environment variables for its command and its requirement check, and this repository's run turns plugin auto-loading off.
+
 - **2026-11-29** The rig command on Windows passes on the exit code
   **Trigger:** [cause:incident files:core/rig/command.py,core/tests/test_command.py] The first run of the suite on Windows since the command was added failed one test: rig status outside any project printed the right error and exited 0. The Windows launcher ended with goto :eof after a chained command, which loses the exit code, so a script or a gate calling rig would have read every failure as success. It had never been run on Windows. The launcher now picks the interpreter first, runs the tool on a line of its own, and exits with its code.
 

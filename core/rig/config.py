@@ -291,6 +291,8 @@ def validate(cfg: dict) -> list[str]:
         if not isinstance(run, dict) or not run.get("label") or not run.get("cmd"):
             out.append(f"{where}: needs a label and a cmd")
             continue
+        if not isinstance(run.get("set", {}), dict):
+            out.append(f"{where}: `set` is a map of environment variables to values")
         env = run.get("environment", "host")
         if env != "host" and not run.get("runtime_cmd"):
             # A check that cannot say where it ran is worth nothing.

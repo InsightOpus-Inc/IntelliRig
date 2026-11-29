@@ -135,6 +135,10 @@ The format is in [`spec/rule-format.md`](spec/rule-format.md), and
 python -m pytest core adapters packs tests -q
 ```
 
+The suite uses no pytest plugins. If pytest fails before it runs a test, a
+plugin installed for some other project is broken; set
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` and run again.
+
 Read your change once for anything that identifies an organization or a
 person. Maintainers will ask you to remove it.
 

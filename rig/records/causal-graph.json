@@ -444,7 +444,8 @@
    "entry:2026-11-29-3ed800"
   ],
   "core/rig/gates.py": [
-   "entry:2026-11-28-510dcb"
+   "entry:2026-11-28-510dcb",
+   "entry:2026-11-29-2fcdff"
   ],
   "core/rig/join.py": [
    "entry:2026-11-28-2c534e",
@@ -495,7 +496,8 @@
    "rule:read-back-what-a-tool-wrote"
   ],
   "rig.config.json": [
-   "entry:2026-11-28-510dcb"
+   "entry:2026-11-28-510dcb",
+   "entry:2026-11-29-2fcdff"
   ],
   "rig/constitution.md": [
    "entry:2026-11-29-a09581"
@@ -593,6 +595,17 @@
    ],
    "plan": null,
    "title": "The rig command",
+   "type": "entry"
+  },
+  "entry:2026-11-29-2fcdff": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/gates.py",
+    "rig.config.json"
+   ],
+   "plan": null,
+   "title": "The release run cannot be failed by another project's pytest plugin",
    "type": "entry"
   },
   "entry:2026-11-29-3ed800": {
