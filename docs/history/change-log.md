@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** The rig command on Windows passes on the exit code
+  **Trigger:** [cause:incident files:core/rig/command.py,core/tests/test_command.py] The first run of the suite on Windows since the command was added failed one test: rig status outside any project printed the right error and exited 0. The Windows launcher ended with goto :eof after a chained command, which loses the exit code, so a script or a gate calling rig would have read every failure as success. It had never been run on Windows. The launcher now picks the interpreter first, runs the tool on a line of its own, and exits with its code.
+
 - **2026-11-29** A constitution, for this repository and for every project that bootstraps
   **Trigger:** [cause:owner files:core/rig/constitution.py,templates/constitution.md,rig/constitution.md,rules/practice/a-person-makes-the-ruling.md,adapters/claude-code/guard-rules.json,install.py] The owner asked that IntelliRig have a constitution, as the project it was distilled from does, and that the rig present one to any project it works on, because a constitution is foundational for an AI project. The constitution is one file of numbered articles, each naming what holds it. Bootstrap writes a draft from a seed of eight articles and the agent presents it; a person ratifies it by signature; after that an unsigned amendment fails the commit, and a quorum can require two people. An agent may propose and never ratify: the session guard refuses the signing commands, with those that delegate or revoke an enforcer. This repository's own constitution is a draft of nine articles awaiting the owner.
 

@@ -431,7 +431,8 @@
    "entry:2026-11-28-2c534e"
   ],
   "core/rig/command.py": [
-   "entry:2026-11-29-199695"
+   "entry:2026-11-29-199695",
+   "entry:2026-11-29-aa954d"
   ],
   "core/rig/constitution.py": [
    "entry:2026-11-29-a09581"
@@ -470,6 +471,9 @@
    "entry:2026-11-29-7b5178",
    "entry:2026-11-29-89ad20",
    "entry:2026-11-29-e38e0a"
+  ],
+  "core/tests/test_command.py": [
+   "entry:2026-11-29-aa954d"
   ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
@@ -688,6 +692,17 @@
    ],
    "plan": null,
    "title": "A constitution, for this repository and for every project that bootstraps",
+   "type": "entry"
+  },
+  "entry:2026-11-29-aa954d": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/command.py",
+    "core/tests/test_command.py"
+   ],
+   "plan": null,
+   "title": "The rig command on Windows passes on the exit code",
    "type": "entry"
   },
   "entry:2026-11-29-bd1797": {

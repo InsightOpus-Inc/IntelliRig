@@ -38,6 +38,7 @@ def test_on_windows_it_writes_a_cmd_with_windows_line_endings_and_a_sh_for_git_b
     assert command.install(env, home, windows=True, say=lambda _: None) == 0
     raw = (apps / "rig.cmd").read_bytes()
     assert raw.startswith(b"@echo off\r\n") and b"1>nul 2>nul" in raw and b"/dev/null" not in raw
+    assert raw.rstrip().endswith(b"exit /b 127") and b"exit /b %ERRORLEVEL%" in raw      # the tool's exit code is passed on
     assert b"%~dp0rig-launcher.py" in raw and b"\r\n" not in (apps / "rig").read_bytes()
 
 

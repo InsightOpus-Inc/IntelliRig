@@ -74,10 +74,17 @@ exit 127
 
 WINDOWS = f'''@echo off
 rem {MARK}
-python -c "{PROBE}" 1>nul 2>nul && (python "%~dp0rig-launcher.py" %* & goto :eof)
-py -3 -c "{PROBE}" 1>nul 2>nul && (py -3 "%~dp0rig-launcher.py" %* & goto :eof)
-python3 -c "{PROBE}" 1>nul 2>nul && (python3 "%~dp0rig-launcher.py" %* & goto :eof)
-echo rig: no Python 3.10 or newer found (tried python, py, python3) 1>&2
+setlocal
+set "RIGPY="
+python -c "{PROBE}" 1>nul 2>nul && set "RIGPY=python"
+if not defined RIGPY py -3 -c "{PROBE}" 1>nul 2>nul && set "RIGPY=py -3"
+if not defined RIGPY python3 -c "{PROBE}" 1>nul 2>nul && set "RIGPY=python3"
+if not defined RIGPY goto :nopython
+rem The tool's exit code is the command's: a gate or a script that calls rig must see a failure.
+%RIGPY% "%~dp0rig-launcher.py" %*
+exit /b %ERRORLEVEL%
+:nopython
+1>&2 echo rig: no Python 3.10 or newer found. Tried python, py and python3.
 exit /b 127
 '''
 
