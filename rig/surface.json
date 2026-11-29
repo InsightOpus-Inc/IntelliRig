@@ -1,0 +1,16 @@
+{
+  "_about": "What IntelliRig's own harness files may consist of. The live hook directory is core/hooks: the files adopters receive are the files that run here.",
+  "directories": {
+    "core/hooks": [
+      "fast-gates.txt",
+      "pre-commit"
+    ]
+  },
+  "git_hooks_path": "core/hooks",
+  "settings_files": {},
+  "mcp_files": {},
+  "folder_open_tasks": false,
+  "record_required_for": [
+    "rig/surface.json"
+  ]
+}

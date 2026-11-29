@@ -104,7 +104,9 @@ def select_rules(answers: dict) -> list[Path]:
     of its tags is in the stack."""
     from rig import rules as rig_rules
 
-    files = sorted(p for p in (SOURCE / "rules").rglob("*.md") if p.name.lower() != "readme.md")
+    # rules/local holds this repository's own rules. They are not shipped.
+    files = sorted(p for p in (SOURCE / "rules").rglob("*.md")
+                   if p.name.lower() != "readme.md" and p.parent.name != "local")
     choice = answers["rules"]
     if choice == "all":
         return files
@@ -637,7 +639,8 @@ def main(argv: list[str] | None = None) -> int:
         if not target.is_dir():
             raise InstallError(f"{target} is not a directory")
         if target == SOURCE or SOURCE in target.parents:
-            raise InstallError("the target is the intellirig source itself; point --target at the person's repository")
+            raise InstallError("the target is the intellirig source itself; point --target at the person's "
+                               "repository. This repository runs its own harness from core/: see CONTRIBUTING.md")
         plan = Plan(target, load_answers(Path(a.answers) if a.answers else None))
     except (InstallError, OSError, json.JSONDecodeError) as e:
         print(f"install: {e}")

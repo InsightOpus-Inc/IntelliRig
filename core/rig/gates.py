@@ -45,11 +45,24 @@ RIG = {
 }
 
 
-def _run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess:
+# What git exports to a hook to bind it to the commit in progress. A level-1
+# gate needs them: it inspects that commit. A level-2 run is the project's own
+# test suite, and a test that calls git in a scratch repository while these
+# are set would read, or write, the index of the commit being made.
+# The same goes for what the committing command passed along: an identity or a
+# setting given with `git -c` reaches every git a test starts.
+COMMIT_BINDINGS = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY",
+                   "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_REFLOG_ACTION")
+COMMIT_PREFIXES = ("GIT_CONFIG_", "GIT_AUTHOR_", "GIT_COMMITTER_")
+
+
+def _run(cmd: list[str], cwd: Path, detached: bool = False) -> subprocess.CompletedProcess:
     # stdin is closed on purpose: a child that inherits the hook's stdin can
     # hang waiting on it.
+    env = {k: v for k, v in os.environ.items()
+           if k not in COMMIT_BINDINGS and not k.startswith(COMMIT_PREFIXES)} if detached else None
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace",
+                          encoding="utf-8", errors="replace", env=env,
                           stdin=subprocess.DEVNULL)
 
 
@@ -98,11 +111,11 @@ class Runner:
             }) + "\n")
 
     def gate(self, label: str, cmd: list[str], environment: str = "host",
-             runtime: str = "") -> bool:
+             runtime: str = "", detached: bool = False) -> bool:
         runtime = runtime or host_runtime()
         t0 = time.time()
         try:
-            r = _run(cmd, self.root)
+            r = _run(cmd, self.root, detached)
             ok, tail = r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()
         except OSError as e:
             # A missing binary is a named failure, not a traceback.
@@ -140,7 +153,7 @@ class Runner:
             except OSError:
                 out = ""
             runtime = f"{env}: {out.splitlines()[0][:80] if out else 'unknown'}"
-        return self.gate(label, as_argv(run["cmd"]), env, runtime)
+        return self.gate(label, as_argv(run["cmd"]), env, runtime, detached=True)
 
     def main(self) -> int:
         rel = self.cfg["release"]

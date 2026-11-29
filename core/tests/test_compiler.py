@@ -137,7 +137,8 @@ def test_a_corrupt_triage_file_is_an_error_not_empty(repo):
 
 
 def test_every_shipped_rule_is_well_formed_and_adoptable():
-    files = rules.load_all(ROOT / "rules")
+    files = {slug: m for slug, m in rules.load_all(ROOT / "rules").items()
+             if not (ROOT / "rules" / "local" / f"{slug}.md").exists()}       # local rules are this repository's own
     assert files, "the repo ships rules"
     problems = [p for slug, m in files.items() for p in rules.check(slug, m)]
     assert problems == []

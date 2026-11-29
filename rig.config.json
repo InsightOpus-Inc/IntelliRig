@@ -1,0 +1,39 @@
+{
+  "_about": "IntelliRig under its own harness. Nothing is copied: the commit hook, the gates manifest and the tools are the ones in core/, so a change to a gate is checked by that same change. Set the hook once per clone: git config core.hooksPath core/hooks",
+  "owner_role": "owner",
+  "work_unit": "change",
+  "paths": {
+    "rules": "rules",
+    "gates_manifest": "core/hooks/fast-gates.txt"
+  },
+  "registry": {
+    "scope": ["core/rig/*.py", "core/hooks/pre-commit"],
+    "tools_dir": "core"
+  },
+  "code": {
+    "not_code": ["docs/**", "**/*.md", "*.md", "rules/**", "rig/records/**", "rig/reports/**", "paper/**",
+                 ".gitignore", ".gitattributes", "LICENSE*"]
+  },
+  "release": {
+    "level2": [
+      {"label": "tests", "cmd": "python -m pytest core adapters packs tests -q -p no:cacheprovider",
+       "requires": [{"check": "python -m pytest --version",
+                     "unavailable": "pytest is not installed for the interpreter the hook uses. Install it: python -m pip install pytest"}]}
+    ]
+  },
+  "grammar": {"adopted": "2026-11-28"},
+  "compiler": {"promotion_adopted": "2026-11-28"},
+  "memory": {"enforce": true},
+  "mcp_servers": {
+    "rig-graph": {
+      "command": "python",
+      "args": ["{REPO}/core/rig/graph_server.py"],
+      "tools": ["check_freshness", "query_files", "rules_for_task", "query_rule", "find_rules", "rule_content", "open_deferrals"]
+    },
+    "rig-docs": {
+      "command": "python",
+      "args": ["{REPO}/core/rig/docs_server.py"],
+      "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]
+    }
+  }
+}

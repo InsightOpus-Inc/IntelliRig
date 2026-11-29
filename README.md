@@ -44,6 +44,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Memory: an append-only hash manifest of every rule version, a recall route per rule, rules ranked for a described task, a health check and a replay of past recall | Implemented; reports only until a project turns it on |
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
 | Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session |
+| Self-hosting: this repository runs its own gates from `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; three rules of its own so far, in `rules/local/` |
 | Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; not yet invoked in a live session |
 
 The full component map, with each item's status, is in

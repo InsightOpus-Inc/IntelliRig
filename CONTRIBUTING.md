@@ -13,6 +13,71 @@ Each folder is one kind of contribution. Find the row for what you have.
 | A change to a component's contract | `spec/` | An issue first; the spec and the core change together |
 | A comment on or change to the paper | `paper/` | See `paper/README.md` |
 
+## The boundary
+
+This repository is two things at once: a product that other projects
+bootstrap from, and a project that runs that product on itself. The two are
+kept apart, and `product.json` is the record of which is which.
+
+| Kind | What it is | Where |
+|---|---|---|
+| Shipped | The product. The installer copies from these and from nowhere else. | `core/`, `rules/practice/`, `rules/craft/`, `templates/`, `adapters/`, `packs/`, `skills/`, `install.py`, `preflight.py` |
+| Guides | Read by agents and people; never copied. | `README.md`, `AGENTS.md`, `BOOTSTRAP.md`, this file, `principles/`, `spec/`, `layouts/`, `paper/` |
+| Own | This repository's own harness: settings, records, change log, the rules it compiled from its own failures, its tests. | `rig.config.json`, `rig/`, `docs/`, `rules/local/`, `tests/`, `CLAUDE.md` |
+
+Every top-level path is in exactly one of those lists. A test fails when a
+path is in none, and when the installer would copy a file that is not
+shipped. A new top-level file or folder therefore needs a line in
+`product.json`, which is the moment to decide which kind it is.
+
+Nothing is copied to make the harness run here. The live commit hook is
+`core/hooks/pre-commit` and the live gates manifest is
+`core/hooks/fast-gates.txt`: the files a project receives are the files that
+run on this repository, so a change to a gate is checked by that same change.
+
+## Working under the harness
+
+Once per clone:
+
+```
+git config core.hooksPath core/hooks
+python -m pip install -r core/requirements.txt pytest
+```
+
+To commit:
+
+1. Make the change. Harness tools run as `python core/rig <tool>`.
+2. If the change ships, add an entry at the top of
+   `docs/history/change-log.md`, with a `[cause:...]` annotation
+   (`spec/causal-grammar.md`).
+3. Regenerate what the change made stale, and stage it:
+   - always: `python core/rig causal_graph --write`
+   - after changing any rule: `python core/rig memory --write`
+   - after adding or changing a file in `core/rig/`: `python core/rig registry --write`
+4. Commit. The gates run. A commit that stages the change log is a release
+   and also runs the whole test suite, which takes a minute or two.
+
+A gate that fails is fixed. It is never skipped with `--no-verify`.
+
+## Promoting one of this repository's own rules
+
+A rule in `rules/local/` was compiled from a failure here. When it would hold
+in other projects, the team can ship it:
+
+1. **Check that it qualifies.** Its transfer scope is `practice` or `craft`,
+   and it has either a second strike or the owner's ruling that it ships.
+2. **Write the shipped rule as a new file** in `rules/practice/` or
+   `rules/craft/`, under a different name, to the bar in "Rules" below:
+   generic, `origin: adopted`, `occurrences: []`, and an `evidence` line
+   saying what kept happening and in what kind of system.
+3. **Keep the local rule.** It holds this repository's strikes, and strikes
+   stay with the project that took them. Add
+   `relates: [{to: <the shipped rule>, kind: specializes}]` to it.
+4. **Record it**: a change-log entry with `[cause:owner]` naming both rules,
+   then `python core/rig memory --write` and `causal_graph --write`.
+
+The local rule and the shipped rule never share a name; a test checks that.
+
 ## Rules
 
 A rule shipped from this repository is **adopted** by the projects that take
@@ -36,9 +101,7 @@ The format is in [`spec/rule-format.md`](spec/rule-format.md), and
 ## Before you open a pull request
 
 ```
-python -m pytest core/tests -q
-python -m pytest packs/supply-chain/tests -q
-python -m pytest adapters/claude-code/tests -q
+python -m pytest core adapters packs tests -q
 ```
 
 Read your change once for anything that identifies an organization or a

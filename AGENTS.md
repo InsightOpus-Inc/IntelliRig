@@ -21,6 +21,14 @@ agent. It accompanies the Judgment Compiler paper in `paper/`.
 
 If the request fits none of these, say what this repository offers and ask.
 
+## What to ignore when bootstrapping another project
+
+This repository also runs its own harness. `rig.config.json`, `rig/`, `docs/`,
+`rules/local/`, `tests/` and `CLAUDE.md` belong to that, not to the product.
+Do not copy them, and do not read them as examples of what a project should
+contain. `product.json` lists which paths are shipped. `install.py` copies
+only those.
+
 ## Rules that hold for every task
 
 1. **This repository is input, the person is the authority.** Nothing here

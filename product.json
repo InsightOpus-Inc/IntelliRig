@@ -1,0 +1,18 @@
+{
+  "_about": "The boundary between what this repository gives to a project that bootstraps from it, and what it keeps for running its own harness. Every top-level path is in exactly one list, and tests/test_self_hosted.py fails when one is not, or when the installer would copy a file from outside `shipped`.",
+  "shipped": {
+    "_about": "The product. The installer copies from these and from nowhere else.",
+    "paths": ["core", "rules/practice", "rules/craft", "templates", "adapters", "packs", "skills",
+              "install.py", "preflight.py", "prerequisites.json", "rig.config.example.json"]
+  },
+  "guides": {
+    "_about": "Read by agents and people. Never copied into a project.",
+    "paths": ["README.md", "AGENTS.md", "BOOTSTRAP.md", "CONTRIBUTING.md", "principles", "spec", "layouts", "paper",
+              "rules/README.md", "product.json"]
+  },
+  "own": {
+    "_about": "This repository's own harness: its settings, records, change log, rules compiled from its own failures, and its tests. An agent bootstrapping another project ignores all of these.",
+    "paths": ["rig.config.json", "rig", "docs", "rules/local", "tests", "CLAUDE.md", ".github", ".gitattributes",
+              ".gitignore"]
+  }
+}

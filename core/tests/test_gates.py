@@ -179,3 +179,19 @@ def test_verify_names_what_is_missing(repo):
     missing = {r[1] for r in verify.checks(root, cfg) if r[0] == "MISSING"}
     assert {"core.hooksPath points at the hooks directory", "pre-commit hook present",
             "gates manifest present"} <= missing
+
+
+def test_a_level2_run_does_not_inherit_the_commit_in_progress(repo, monkeypatch):
+    """A test suite run from the hook must not see the index of the commit being made."""
+    show = ("import os; print('index=' + os.environ.get('GIT_INDEX_FILE', 'none') + ' cfg=' + "
+            "os.environ.get('GIT_CONFIG_PARAMETERS', 'none') + ' who=' + os.environ.get('GIT_AUTHOR_NAME', 'none'))")
+    manifest(repo, f'python -c "{show}"')
+    repo.configure(release={"level2": [{"label": "suite", "cmd": ["python", "-c", show]}]})
+    monkeypatch.setenv("GIT_INDEX_FILE", str(repo / ".git" / "index"))
+    monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'user.name=someone'")       # what `git -c user.name=...` exports
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "someone")
+    monkeypatch.setenv("RIG_FULL", "1")
+    assert run(repo) == 0
+    level1, level2 = log(repo)
+    assert "index=none" not in level1["detail"] and "who=someone" in level1["detail"]   # a gate inspects the commit
+    assert level2["check"] == "suite" and level2["detail"] == "index=none cfg=none who=none"

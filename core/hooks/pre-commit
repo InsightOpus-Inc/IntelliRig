@@ -21,4 +21,8 @@ case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) sep=";" ;;
   *) sep=":" ;;
 esac
-PYTHONPATH="$root/rig/tools${PYTHONPATH:+$sep$PYTHONPATH}" exec "$py" -m rig.gates
+# An adopting project holds the tools in rig/tools. The intellirig repository
+# itself runs them from core/, where they are written.
+tools="$root/rig/tools"
+[ -d "$tools/rig" ] || tools="$root/core"
+PYTHONPATH="$tools${PYTHONPATH:+$sep$PYTHONPATH}" exec "$py" -m rig.gates

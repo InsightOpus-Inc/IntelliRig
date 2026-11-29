@@ -1,0 +1,95 @@
+"""IntelliRig runs under its own harness, from core/, with nothing copied."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SOURCE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SOURCE / "core"))
+
+from rig import config, gates, rules, surface                # noqa: E402
+
+
+def tool(*args):
+    return subprocess.run([sys.executable, "core/rig", *args], cwd=SOURCE, capture_output=True, text=True)
+
+
+def test_the_live_hook_and_manifest_are_the_ones_adopters_receive():
+    root, cfg = config.load(SOURCE)
+    assert cfg["paths"]["gates_manifest"] == "core/hooks/fast-gates.txt" and cfg["registry"]["tools_dir"] == "core"
+    assert json.loads((SOURCE / "rig/surface.json").read_text())["git_hooks_path"] == "core/hooks"
+    assert not (SOURCE / "rig" / "tools").exists()                       # no second copy of the core to fall behind
+    assert "rig.memory --check" in " ".join(label for label, _ in gates.read_manifest(root / cfg["paths"]["gates_manifest"]))
+    # Everything on the surface holds, apart from the hook path, which each clone sets for itself.
+    assert [p for p in surface.surface_problems(root, cfg) if "hooksPath" not in p] == []
+
+
+@pytest.mark.parametrize("gate", ["compiler --check", "causal_lint", "causal_graph --check", "registry --check",
+                                  "librarian --check", "memory --check", "scorecard --check", "plan_gate"])
+def test_every_commit_gate_passes_on_this_repository(gate):
+    r = tool(*gate.split())
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
+    local = rules.load_all(SOURCE / "rules" / "local")
+    assert len(local) >= 3 and all(m["origin"] != "adopted" and m["occurrences"] for m in local.values())
+    sys.path.insert(0, str(SOURCE))
+    import install
+    shipped = {p.stem for p in install.select_rules({"rules": "all", "stack": []})}
+    assert not shipped & set(local) and len(shipped) == 68
+    log = (SOURCE / "docs/history/change-log.md").read_text()
+    assert all(slug in log for slug in local)                           # each was compiled from a recorded entry
+
+
+def test_a_release_here_runs_the_test_suite():
+    cfg = config.load(SOURCE)[1]
+    (run,) = cfg["release"]["level2"]
+    assert "pytest core adapters packs tests" in run["cmd"] and run["requires"]
+    assert cfg["grammar"]["adopted"] == cfg["compiler"]["promotion_adopted"] and cfg["memory"]["enforce"] is True
+
+
+# --------------------------------------------- product and own files stay apart
+
+PRODUCT = json.loads((SOURCE / "product.json").read_text())
+SCRATCH = {".git", "__pycache__", ".pytest_cache", ".venv", "venv"}
+
+
+def owner_of(rel: str) -> list[str]:
+    return [kind for kind in ("shipped", "guides", "own")
+            if any(rel == p or rel.startswith(p + "/") for p in PRODUCT[kind]["paths"])]
+
+
+def test_every_path_is_shipped_a_guide_or_this_repositorys_own():
+    top = [p.name for p in SOURCE.iterdir() if p.name not in SCRATCH and p.name != "rules"]
+    top += [f"rules/{p.name}" for p in (SOURCE / "rules").iterdir() if p.name not in SCRATCH]
+    unclaimed = sorted(t for t in top if len(owner_of(t)) != 1)
+    assert unclaimed == [], f"not in exactly one list of product.json: {unclaimed}"
+    for kind in ("shipped", "guides"):                    # an own path, such as .github, may be absent in a checkout
+        missing = [p for p in PRODUCT[kind]["paths"] if not (SOURCE / p).exists()]
+        assert missing == [], f"product.json lists paths that do not exist: {missing}"
+
+
+def test_the_installer_copies_only_what_is_shipped(tmp_path):
+    sys.path.insert(0, str(SOURCE))
+    import install
+    answers = install.load_answers(None)
+    answers.update(agents=list(install.AGENTS), packs=list(install.PACKS), rules="all")
+    target = tmp_path / "project"
+    target.mkdir()
+    plan = install.Plan(target, answers)
+    copied = [src.relative_to(SOURCE).as_posix() for _, src in plan.files if isinstance(src, Path)]
+    assert len(copied) > 100
+    assert [c for c in copied if owner_of(c) != ["shipped"]] == []
+    # And nothing of this repository's own harness has a place in a project.
+    written = {rel for rel, _ in plan.files}
+    assert not any(rel.startswith("rig/rules/local/") and rel.endswith(".md") for rel in written)
+    assert not {"product.json", "CLAUDE.md"} & written
+
+
+def test_a_local_rule_and_a_shipped_rule_never_share_a_name():
+    shipped = {p.stem for d in ("practice", "craft") for p in (SOURCE / "rules" / d).glob("*.md")}
+    local = {p.stem for p in (SOURCE / "rules" / "local").glob("*.md") if p.name != "README.md"}
+    assert not shipped & local
