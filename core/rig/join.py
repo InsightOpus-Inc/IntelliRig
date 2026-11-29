@@ -31,8 +31,13 @@ RIG = {
     "summary": "join: point a fresh clone at the hooks and write this machine's server registrations; regen: rebuild every store",
 }
 
-# Where each agent reads a project's server registrations, when it is in use here.
-REGISTRATIONS = ((".claude", ".mcp.json"), (".cursor", ".cursor/mcp.json"))
+# Where each agent reads a project's server registrations, and what shows it is in use here.
+REGISTRATIONS = (((".claude", "CLAUDE.md"), ".mcp.json"), ((".cursor",), ".cursor/mcp.json"))
+
+
+def agents_here(root: Path) -> list[str]:
+    """The registration files this project's agents read."""
+    return [rel for markers, rel in REGISTRATIONS if any((root / m).exists() for m in markers)]
 
 
 def join(root: Path, cfg: dict, say=print) -> int:
@@ -40,9 +45,7 @@ def join(root: Path, cfg: dict, say=print) -> int:
     hooks = manifest.rsplit("/", 1)[0] if "/" in manifest else "."
     subprocess.run(["git", "-C", str(root), "config", "core.hooksPath", hooks], check=True, stdin=subprocess.DEVNULL)
     say(f"git now runs the hooks in {hooks}")
-    for marker, rel in REGISTRATIONS:
-        if not (root / marker).is_dir() or not cfg["mcp_servers"]:
-            continue
+    for rel in agents_here(root) if cfg["mcp_servers"] else []:
         path = root / rel
         doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         for name, srv in cfg["mcp_servers"].items():

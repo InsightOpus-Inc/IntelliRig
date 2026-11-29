@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import causal_graph as cg
-from . import changelog, compiler, config as rig_config, memory, oracles, registry, scorecard, settlement, surface, verify
+from . import changelog, compiler, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
 from . import rules as rig_rules
 
 RIG = {
@@ -171,10 +171,16 @@ def s_servers(root, cfg, ctx):
                     registered.setdefault(name, []).append(rel)
             except ValueError:
                 pass
-    return {"rows": [{"name": name, "tools": len(reg.get(name, {}).get("tools", [])),
-                      "state": OK if name in registered else ATTN,
-                      "detail": "registered in " + ", ".join(registered[name]) if name in registered
-                      else "not registered on this machine: run join"} for name in sorted(cfg["mcp_servers"])]}
+    expected = join.agents_here(root)
+
+    def row(name):
+        if name in registered:
+            return OK, "registered in " + ", ".join(registered[name]) + ". An agent loads it when a new session starts"
+        if expected:
+            return ATTN, f"not registered on this machine: run join, which writes {', '.join(expected)}"
+        return OFF, "no agent that reads a project registration is set up here, so there is nowhere to register it"
+    return {"rows": [{"name": name, "tools": len(reg.get(name, {}).get("tools", [])), "state": row(name)[0],
+                      "detail": row(name)[1]} for name in sorted(cfg["mcp_servers"])]}
 
 
 def s_agents(root, cfg, _):
@@ -215,7 +221,7 @@ def s_components(root, cfg, ctx):
             word = "Passed" if state == OK else None
         elif rel in by_file and by_file[rel] in servers:
             state, detail = servers[by_file[rel]]["state"], servers[by_file[rel]]["detail"]
-            word = "Registered" if state == OK else "Not registered"
+            word = "Registered" if state == OK else "Not registered" if state == ATTN else "No agent set up"
         elif not (root / rel).is_file():
             state, detail, word = FAIL, "declared in the registry, missing on disk", "Missing"
         item = {"name": "rig (launcher)" if rel.endswith("__main__.py") else Path(rel).stem if rel.endswith(".py") else Path(rel).name, "word": word, "file": rel, "role": d.get("role"),
@@ -285,7 +291,7 @@ def findings(s: dict) -> tuple[list[str], list[str]]:
         (fail if c["state"] == FAIL else attn if c["state"] == ATTN else []).append(
             f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
-    attn += [f"server {r['name']}: {r['detail']}" for r in s["servers"].get("rows", []) if r["state"] != OK]
+    attn += [f"server {r['name']}: {r['detail']}" for r in s["servers"].get("rows", []) if r["state"] == ATTN]
     return attn, fail
 
 

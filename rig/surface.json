@@ -8,7 +8,9 @@
   },
   "git_hooks_path": "core/hooks",
   "settings_files": {},
-  "mcp_files": {},
+  "mcp_files": {
+    ".mcp.json": "mcpServers"
+  },
   "folder_open_tasks": false,
   "record_required_for": [
     "rig/surface.json"

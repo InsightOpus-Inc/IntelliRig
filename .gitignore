@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 venv/
 rig/reports/
+.mcp.json

@@ -418,7 +418,8 @@
   ],
   "core/rig/join.py": [
    "entry:2026-11-28-2c534e",
-   "entry:2026-11-29-199695"
+   "entry:2026-11-29-199695",
+   "entry:2026-11-29-e38e0a"
   ],
   "core/rig/memory.py": [
    "entry:2026-11-29-47007b"
@@ -435,7 +436,8 @@
   ],
   "core/rig/status.py": [
    "entry:2026-11-29-199695",
-   "entry:2026-11-29-7b5178"
+   "entry:2026-11-29-7b5178",
+   "entry:2026-11-29-e38e0a"
   ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
@@ -459,7 +461,8 @@
    "entry:2026-11-28-510dcb"
   ],
   "rig/surface.json": [
-   "entry:2026-11-28-510dcb"
+   "entry:2026-11-28-510dcb",
+   "entry:2026-11-29-e38e0a"
   ],
   "templates/README.md": [
    "entry:2026-11-29-5afa97"
@@ -603,6 +606,18 @@
    ],
    "plan": null,
    "title": "A project can offer its rules back",
+   "type": "entry"
+  },
+  "entry:2026-11-29-e38e0a": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/join.py",
+    "core/rig/status.py",
+    "rig/surface.json"
+   ],
+   "plan": null,
+   "title": "join registers the servers in this repository, and status says what would",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** join registers the servers in this repository, and status says what would
+  **Trigger:** [cause:incident files:core/rig/join.py,core/rig/status.py,rig/surface.json] The owner ran join here and the status page still showed both servers as not registered, with the advice to run join. Join wrote the registration only when an agent folder existed, and this repository has an instruction file and no such folder, so it wrote nothing and said nothing. Join now also treats the instruction file as the agent being in use; the status page names the file join will write, and says so plainly when no agent is set up instead of advising a command that cannot help. The registration file is declared on this repository's surface in rig/surface.json and is gitignored.
+
 - **2026-11-29** The rig command
   **Trigger:** [cause:owner files:core/rig/command.py,core/rig/__main__.py,core/rig/join.py,core/rig/status.py,install.py] The owner asked that no one type the Python path: every tool should run as a short cross-platform command, such as rig status. Bootstrap and join now install one launcher per person, in a folder of theirs that is already on PATH. It looks upward for the project's configuration and runs that project's own tools, so it works from any folder and across projects on different versions. PATH is never edited and a different program of the same name is never replaced. rig help lists every tool with what it does, and rig status prints its summary in the terminal as well as writing the page.
 

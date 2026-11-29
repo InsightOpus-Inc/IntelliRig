@@ -91,3 +91,18 @@ def test_the_command_prints_the_verdict_and_where_the_page_is(repo, monkeypatch,
     assert "rig status: " in out and "status.html" in out
     assert status.main(["--json"]) == 0
     assert json.loads(capsys.readouterr().out)["project"] == root.name
+
+
+def test_an_unregistered_server_says_what_would_register_it(repo):
+    root, cfg = repo
+    cfg["mcp_servers"] = {"rig-graph": {"command": "python", "args": ["{REPO}/x.py"], "tools": []}}
+    row = lambda: status.collect(root, cfg)["sections"]["servers"]["rows"][0]   # noqa: E731
+    assert row()["state"] == status.OFF and "no agent that reads a project registration" in row()["detail"]
+    (root / "CLAUDE.md").write_text("x")
+    assert row()["state"] == status.ATTN and "run join, which writes .mcp.json" in row()["detail"]
+    from rig import join
+    import os
+    os.environ["RIG_COMMAND_DIR"] = "-"
+    join.join(root, cfg, say=lambda _: None)
+    assert row()["state"] == status.OK and "registered in .mcp.json" in row()["detail"]
+    assert json.loads((root / ".mcp.json").read_text())["mcpServers"]["rig-graph"]["args"] == [f"{root.as_posix()}/x.py"]
