@@ -169,3 +169,13 @@ def test_the_shipped_template_is_a_well_formed_draft():
     arts = c.parse(text)
     assert [a["n"] for a in arts] == list(range(1, 9)) and all(a["held"] and a["body"] for a in arts)
     assert "What this project will never do" in text and "What this project will never do" not in arts[-1]["body"]
+
+
+def test_a_text_still_marked_as_a_draft_is_not_signed(repo):
+    """A signature covers the exact text: signing first and deleting the note after would need a second signature."""
+    write(repo, TEXT.replace("# Constitution of demo\n", "# Constitution of demo\n\n> **This is a draft.** Delete this note first.\n"))
+    code, out = ratify(repo)
+    assert code == 1 and "still carries the note that says it is a draft" in out and c.ratifications(repo, load(repo)) == []
+    write(repo, TEXT + "\n> Write this section yourself, as articles numbered on from the last one.\n")
+    code, out = ratify(repo)
+    assert code == 0 and "still holds the template's prompt and nothing of yours" in out

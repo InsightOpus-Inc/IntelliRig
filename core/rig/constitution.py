@@ -56,6 +56,10 @@ ARTICLE = re.compile(r"^##\s+Article\s+(\d+)\s*[:.]\s*(.+?)\s*$", re.M)
 HELD = re.compile(r"^\*\*Held by:\*\*\s*(.+?)\s*$", re.M)
 KINDS = ("rule", "gate", "test", "file", "judgment")
 NONE, DRAFT, RATIFIED, CHANGED = "none", "draft", "ratified", "changed"
+# The template's own notes to the owner. A text that still carries the first is not finished;
+# one that still carries the second has nothing of the owner's in its last section.
+DRAFT_NOTE = re.compile(r"\*\*This is a draft")
+OWNER_PROMPT = re.compile(r"^>\s*Write this section yourself", re.M)
 _MAIL = re.compile(r"<([^<>]+)>\s*$")
 
 
@@ -194,6 +198,14 @@ def ratify(root: Path, cfg: dict, reason: str, say=print) -> int:
     if not reason.strip():
         say("a ratification records why: --reason \"<what was decided, or what this amendment changes>\"")
         return 1
+    text = path_of(root, cfg).read_text(encoding="utf-8")
+    if DRAFT_NOTE.search(text):
+        say(f"not ratified: {st['path']} still carries the note that says it is a draft. A signature covers the exact text, "
+            "so remove the note first (anyone may: it is not an amendment), then ratify")
+        return 1
+    if OWNER_PROMPT.search(text):
+        say("note: the section \"What this project will never do\" still holds the template's prompt and nothing of yours. "
+            "You can ratify without it and amend later; it is the part only you can write")
     by = plan_gate.git_identity(root)
     if signer(by) in st["signers"]:
         say(f"{by} has already ratified this text" + (f"; it needs {st['quorum'] - len(st['signers'])} more signature(s) from "

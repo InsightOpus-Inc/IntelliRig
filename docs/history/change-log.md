@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A constitution still marked as a draft cannot be signed
+  **Trigger:** [cause:incident files:core/rig/constitution.py,templates/constitution.md] In the owner's first bootstrap of a real project he ratified the constitution with the template's draft note still at the top. The note said to delete it first and nothing held him to it. Because a signature covers the exact text, removing the note afterwards needs a second signature. Ratifying now refuses while the note is present, and says when the owner's own section still holds only the template's prompt.
+
 - **2026-11-29** The suite runs under older pytest
   **Trigger:** [cause:incident files:adapters/codex/tests/test_codex_guard.py,adapters/cursor/tests/test_cursor_guard.py,core/tests/test_settlement.py,core/tests/test_causal_graph.py] The owner's first run under Python 3.10 stopped at collection: two test files imported a constant from conftest, and with several conftest files in one run an older pytest gives that name to whichever loaded first. Reproducing with pytest 7.4 found a second fault of the same kind: two test files had a helper named setup, which pytest before version 8 calls as a module hook. The suite had only ever run under one recent pytest. The constant is now computed in each file and the helpers are renamed; the suite passes under pytest 6.2, 7.4 and 9.1.
 

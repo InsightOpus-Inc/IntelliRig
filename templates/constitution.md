@@ -2,7 +2,8 @@
 
 > **This is a draft.** It binds nothing until the person who owns the project
 > has read it, changed it until it is true of this project, and ratified it:
-> `rig constitution --ratify --reason "<why>"`. Delete this note first.
+> `rig constitution --ratify --reason "<why>"`. Delete this note first: the
+> signature covers the exact text, and it is refused while this note is here.
 >
 > Keep it short. An article belongs here only if it should hold however a
 > task is worded and whoever asks. Everything learned from a failure is a

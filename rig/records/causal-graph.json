@@ -441,7 +441,8 @@
    "entry:2026-11-29-aa954d"
   ],
   "core/rig/constitution.py": [
-   "entry:2026-11-29-a09581"
+   "entry:2026-11-29-a09581",
+   "entry:2026-11-29-d3f1ed"
   ],
   "core/rig/contribute.py": [
    "entry:2026-11-29-96fff2"
@@ -525,7 +526,8 @@
    "entry:2026-11-29-5afa97"
   ],
   "templates/constitution.md": [
-   "entry:2026-11-29-a09581"
+   "entry:2026-11-29-a09581",
+   "entry:2026-11-29-d3f1ed"
   ],
   "templates/log-entry.md": [
    "entry:2026-11-29-5afa97"
@@ -753,6 +755,17 @@
    ],
    "plan": null,
    "title": "The suite runs under older pytest",
+   "type": "entry"
+  },
+  "entry:2026-11-29-d3f1ed": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/constitution.py",
+    "templates/constitution.md"
+   ],
+   "plan": null,
+   "title": "A constitution still marked as a draft cannot be signed",
    "type": "entry"
   },
   "entry:2026-11-29-e38e0a": {
