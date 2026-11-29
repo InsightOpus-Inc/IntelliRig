@@ -14,7 +14,8 @@ IntelliRig runs under its own harness. Read these before changing anything:
 
 The short version:
 
-- Once per clone: `python core/rig join`.
+- Once per clone: `python core/rig join`. It also installs the `rig` command,
+  so after it `rig status`, `rig regen` and `rig help` work here.
 - Harness tools run as `python core/rig <tool>`. `python core/rig status`
   shows the state of the rig in a browser.
 - Before a commit: `python core/rig regen`. Stage what it wrote under

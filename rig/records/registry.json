@@ -6,7 +6,7 @@
    "causality": 6,
    "compiler": 2,
    "gates": 2,
-   "integrity": 11,
+   "integrity": 12,
    "librarian": 2,
    "memory": 2,
    "self-eval": 4
@@ -18,9 +18,9 @@
    "mcp-server": 2,
    "oracle": 1,
    "report": 2,
-   "tool": 5
+   "tool": 6
   },
-  "harness_tools": 31,
+  "harness_tools": 32,
   "level1_gates": 10,
   "level1_gates_off": 0,
   "level2_runs": 1,
@@ -190,6 +190,18 @@
    "role": "library",
    "scope": "harness",
    "summary": "the one reader of the change log: splits it into dated entries"
+  },
+  "core/rig/command.py": {
+   "block": "integrity",
+   "fires": [
+    "on-demand"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "installs the `rig` command on this machine, so tools run as `rig status`, `rig join`, `rig regen`",
+   "writes": [
+    "user-command"
+   ]
   },
   "core/rig/compiler.py": {
    "block": "compiler",

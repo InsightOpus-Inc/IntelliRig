@@ -9,6 +9,9 @@ fresh clone the gates do not run until it is set. And the files that tell an
 agent how to start the harness's servers hold absolute paths, so they are
 written per machine and never committed.
 
+It also installs the `rig` command for this person (see `command.py`), so the
+tools run as `rig status` and `rig regen` from then on.
+
 `regen` runs the store builders in the order they depend on each other. It is
 also the answer to a merge conflict in a generated file: take either side,
 run `regen`, and stage the result. A generated file is never merged by hand.
@@ -20,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import causal_graph, config as rig_config, memory, registry, verify
+from . import causal_graph, command, config as rig_config, memory, registry, verify
 
 RIG = {
     "scope": "harness", "block": "integrity", "role": "tool", "fires": ["on-demand"],
@@ -48,6 +51,7 @@ def join(root: Path, cfg: dict, say=print) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
         say(f"wrote {rel} for this machine")
+    command.install(say=say)
     rows = verify.checks(root, cfg)
     for verdict, name, detail in rows:
         if verdict != "ok":

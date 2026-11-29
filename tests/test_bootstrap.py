@@ -10,7 +10,8 @@ import pytest
 
 SOURCE = Path(__file__).resolve().parents[1]
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+       "RIG_COMMAND_DIR": "-"}        # no test writes a command into the home folder of whoever runs the suite
 
 
 def run(*args, cwd=None):
@@ -88,7 +89,7 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     assert "rig/tools/rig regen" in (target / "AGENTS.md").read_text()
     assert "Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
     assert "Harness bootstrapped" not in (target / "docs/history/change-log.md").read_text()
-    assert "usage: python rig/tools/rig <tool>" in tool(target, "nope").stdout and tool(target, "verify").returncode == 0
+    assert "rig: no tool named nope" in tool(target, "nope").stdout and tool(target, "verify").returncode == 0
     record = (target / "rig/BOOTSTRAP-RECORD.md").read_text()
     assert "## Answers" in record and "0 missing" in record
     git(target, "add", "-A")
@@ -376,3 +377,30 @@ def test_bootstrap_keeps_a_retention_the_owner_already_set(target):
     assert json.loads((target / ".claude/settings.json").read_text())["cleanupPeriodDays"] == 90
     health = tool(target, "memory", "--health")
     assert health.returncode == 1 and "sets cleanupPeriodDays to 90" in health.stdout
+
+
+# ------------------------------------------------------------ the rig command
+
+def test_the_rig_command_runs_the_project_you_are_standing_in(target, tmp_path):
+    """Installed once per person; finds the nearest harness upward, from any folder inside it."""
+    assert install(target).returncode == 0
+    bin_dir = tmp_path / "bin"
+    env = {**ENV, "RIG_COMMAND_DIR": str(bin_dir), "PATH": f"{bin_dir}{os.pathsep}{ENV['PATH']}"}
+    joined = subprocess.run([sys.executable, "rig/tools/rig", "join"], cwd=target, capture_output=True, text=True, env=env)
+    assert f"installed the rig command in {bin_dir}" in joined.stdout and "rig status, rig join, rig regen" in joined.stdout
+    rig = "rig.cmd" if os.name == "nt" else "rig"
+    assert (bin_dir / rig).is_file() and (bin_dir / "rig-launcher.py").is_file()
+
+    def cmd(*args, cwd):
+        return subprocess.run([str(bin_dir / rig), *args], cwd=cwd, capture_output=True, text=True, env=env)
+    deep = target / "src"
+    r = cmd("status", "--no-open", cwd=deep)                            # from a subfolder
+    assert r.returncode == 0 and r.stdout.startswith("rig status: ") and "  gates       " in r.stdout, r.stdout + r.stderr
+    assert (target / "rig/reports/status.html").is_file()
+    assert "rebuilt" in cmd("regen", cwd=deep).stdout
+    helped = cmd("help", cwd=target)
+    assert helped.returncode == 0 and "Run by hand:" in helped.stdout and "  status  " in helped.stdout
+    assert cmd("verify", cwd=target).returncode == 0
+    nowhere = cmd("status", cwd=tmp_path)
+    assert nowhere.returncode == 2 and "no harness here" in nowhere.stderr
+    assert cmd("nonsense", cwd=target).returncode == 2

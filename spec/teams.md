@@ -20,6 +20,14 @@ python rig/tools/rig join
 | The setting that points git at the project's hooks | Git never copies it | Sets `core.hooksPath`. Until then the gates do not run in that clone. |
 | The files that tell an agent how to start the harness's servers | They hold absolute paths | Writes them for this machine. They are gitignored. |
 
+It also installs the `rig` command for that person, so every tool runs as
+`rig <tool>` from any folder of the project (`rig status`, `rig regen`,
+`rig help`). The command is one launcher per person: it looks upward for
+`rig.config.json` and runs that project's own tools. It is written to a
+folder of the person's that is already on PATH; PATH and shell profiles are
+never edited, and a different program named `rig` is never replaced. The
+long form, `python rig/tools/rig <tool>`, always works without it.
+
 Then it runs the verifier and reports anything missing.
 
 ## Generated files and merges

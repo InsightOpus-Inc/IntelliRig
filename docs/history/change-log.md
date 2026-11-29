@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** The rig command
+  **Trigger:** [cause:owner files:core/rig/command.py,core/rig/__main__.py,core/rig/join.py,core/rig/status.py,install.py] The owner asked that no one type the Python path: every tool should run as a short cross-platform command, such as rig status. Bootstrap and join now install one launcher per person, in a folder of theirs that is already on PATH. It looks upward for the project's configuration and runs that project's own tools, so it works from any folder and across projects on different versions. PATH is never edited and a different program of the same name is never replaced. rig help lists every tool with what it does, and rig status prints its summary in the terminal as well as writing the page.
+
 - **2026-11-29** Memory is never kept only where an agent can purge it
   **Trigger:** [cause:owner files:core/rig/memory.py,install.py,adapters/claude-code/settings.example.json,adapters/claude-code/transcripts.py] The owner reported that in his own project the agent deleted its records every 30 days, and asked that nobody who bootstraps loses memory. The rules, logs and plans were already files in the repository. What was exposed was the session transcript that proves a plan's approval: once it was deleted, work under that plan would have been refused. Bootstrap now sets the agent to keep its session records and never lowers a value already set; a sixth health check fails when the retention is short and reports agent memory held outside the repository; and the refusal says that a deleted transcript is a possible cause.
 

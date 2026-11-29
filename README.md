@@ -48,7 +48,8 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), and a gate that keeps harness changes and product changes in separate commits and separate logs | Implemented |
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
 | Memory is never kept only where an agent can purge it: bootstrap sets the agent to keep its session records, and a health check fails if that is undone | Implemented |
-| Status page: `python rig/tools/rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
+| The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig help`. One launcher per person; it runs the harness of the project you are standing in. Installed by bootstrap and by `join`; never edits PATH | Implemented |
+| Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
 | Contributing a rule back: `python rig/tools/rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
 | Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |
 | Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; not yet invoked in a live session |

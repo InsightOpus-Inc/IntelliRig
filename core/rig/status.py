@@ -1,8 +1,10 @@
 """The rig's status as one HTML page: every component, where it fires, and its state.
 
-    python rig/tools/rig status            # write the page and open it in the browser
-    python rig/tools/rig status --no-open  # write it and print where it is
-    python rig/tools/rig status --json     # the same facts, for a program
+    rig status              # print the summary, write the page, open it in the browser
+    rig status --no-open    # the summary in the terminal only; the page is still written
+    rig status --json       # the same facts, for a program
+
+(`rig` is `python rig/tools/rig` when the command is not installed.)
 
 The page is one self-contained file (no network, no script) in the reports
 folder, which is gitignored: it describes this clone on this machine at this
@@ -463,6 +465,33 @@ Gate results come from this machine's run log; a gate that has not run here show
 """
 
 
+def summary(st: dict) -> str:
+    """The same verdict for a terminal: one line per fact, no colour needed."""
+    s = st["sections"]
+    g1 = s["gates"].get("level1", [])
+    n = lambda state: sum(1 for g in g1 if g["state"] == state)   # noqa: E731
+    card = s["scorecard"].get("latest")
+    out = [f"rig status: {WORD[st['verdict']].lower()}"
+           + (f" ({len(st['failing'])} failing, {len(st['attention'])} need a look)" if st["verdict"] != OK else ""),
+           f"  project     {st['project']}  {st['branch'] or 'no branch'} @ {st['commit'] or 'no commit'}"]
+    if "level1" in s["gates"]:
+        out.append(f"  gates       {len(g1) - n(OFF)} on: {n(OK)} passed last run, {n(FAIL)} failed, {n(UNKNOWN)} not run here, {n(OFF)} off")
+    if "total" in s["rules"]:
+        out.append(f"  rules       {s['rules']['total']}, {len(s['rules']['due'])} due for promotion")
+    if "deferrals" in s["ledgers"]:
+        out.append(f"  deferrals   {len(s['ledgers']['deferrals'])} open, {len(s['ledgers']['ideas'])} roadmap idea(s)")
+    if "findings" in s["oracles"]:
+        out.append(f"  oracles     {len(s['oracles']['findings'])} finding(s)")
+    if "checks" in s["memory"]:
+        worst = FAIL if any(c["state"] == FAIL for c in s["memory"]["checks"]) else \
+            ATTN if any(c["state"] == ATTN for c in s["memory"]["checks"]) else OK
+        out.append(f"  memory      {WORD[worst].lower()} ({len(s['memory']['checks'])} checks)")
+    out.append(f"  adherence   {card['adherence']['k']}/{card['adherence']['n']} ({card['title']})" if card
+               else "  adherence   not measured: no unit of work has been scored yet")
+    out += [f"  FAILING     {x}" for x in st["failing"]] + [f"  look at     {x}" for x in st["attention"]]
+    return "\n".join(out)
+
+
 def write(root: Path, cfg: dict, out: Path | None = None, now: str | None = None) -> tuple[Path, dict]:
     state = collect(root, cfg, now)
     path = out or (root / cfg["paths"]["run_log"]).parent / PAGE_NAME
@@ -483,9 +512,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(collect(root, cfg), indent=2))
         return 0
     path, state = write(root, cfg, Path(a.out).resolve() if a.out else None)
-    print(f"rig status: {WORD[state['verdict']].lower()}"
-          + (f" ({len(state['failing'])} failing, {len(state['attention'])} need a look)" if state["verdict"] != OK else ""))
-    print(f"page: {path}")
+    print(summary(state))
+    print(f"\npage: {path}")
     if a.open and not a.no_open:
         try:
             opened = webbrowser.open(path.as_uri())

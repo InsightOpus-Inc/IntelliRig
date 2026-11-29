@@ -188,7 +188,9 @@ that record what has gone wrong before.
   is never skipped with `--no-verify`.
 - The second time a failure of the same shape occurs, write a rule for it in
   `rig/rules/local/`.
-- Harness tools run as `{py} rig/tools/rig <tool>`, in any shell.
+- Harness tools run as `rig <tool>` once the `rig` command is installed
+  (`join` installs it): `rig status`, `rig regen`, `rig help`. The long form
+  `{py} rig/tools/rig <tool>` is the same thing and needs nothing installed.
 - In a fresh clone, run `{py} rig/tools/rig join` once. Git does not carry the
   setting that makes the gates run.
 - To commit: stage the change, run `{py} rig/tools/rig regen`, stage what it
@@ -305,7 +307,8 @@ class Plan:
         out += ["", "files added to, never replaced:"] + [f"  {m}" for m in self.merges]
         out += ["", "gates at every commit:"] + [f"  {ln}" for ln in manifest_lines(a).splitlines()
                                                   if ln.strip() and not ln.startswith("# ") or ln.startswith("# off:")]
-        out += ["", "also: git config core.hooksPath .githooks"]
+        out += ["", "also: git config core.hooksPath .githooks",
+                "also: the rig command, in a folder of yours that is already on PATH (PATH itself is never edited)"]
         if self.conflicts:
             out += ["", "IN THE WAY (nothing will be written):"] + [f"  {c}" for c in self.conflicts]
         return "\n".join(out)
@@ -453,6 +456,7 @@ def apply(plan: Plan, say=print) -> int:
             return 1
     say("built the rule manifest, the causal graph and the registry")
 
+    say(run_tool(t, "command")[1])
     code, verify = run_tool(t, "verify")
     record = [f"# Bootstrap record", "", f"- date: {date.today().isoformat()}",
               f"- source: intellirig @ {git(SOURCE, 'rev-parse', 'HEAD') or 'not a git checkout'}",
