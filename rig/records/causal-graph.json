@@ -447,6 +447,7 @@
    "entry:2026-11-29-aa954d"
   ],
   "core/rig/constitution.py": [
+   "entry:2026-11-29-287389",
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-bc30fc",
@@ -488,6 +489,7 @@
   ],
   "core/rig/status.py": [
    "entry:2026-11-29-199695",
+   "entry:2026-11-29-287389",
    "entry:2026-11-29-3ed800",
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-7b5178",
@@ -640,6 +642,17 @@
    ],
    "plan": null,
    "title": "The rig command",
+   "type": "entry"
+  },
+  "entry:2026-11-29-287389": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/constitution.py",
+    "core/rig/status.py"
+   ],
+   "plan": null,
+   "title": "The status page says how firmly each article is held, in plain counts",
    "type": "entry"
   },
   "entry:2026-11-29-2fcdff": {

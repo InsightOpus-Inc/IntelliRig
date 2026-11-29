@@ -30,7 +30,7 @@ def test_a_gate_with_no_run_on_this_machine_is_not_shown_as_passing(repo):
     gates = {g["name"]: g for g in st["sections"]["gates"]["level1"]}
     assert gates["python -m rig.causal_lint"]["state"] == status.UNKNOWN
     assert gates["python -m rig.surface"]["state"] == status.OFF and gates["python -m rig.surface"]["detail"] == "no surface declared yet"
-    assert any("have not run on this machine" in a for a in st["optional"])
+    assert any("not run on this machine yet" in a for a in st["optional"])
     assert any("switched off: python -m rig.surface" in a for a in st["attention"])     # a gate someone disabled is not a choice to ignore
 
 
@@ -119,3 +119,8 @@ def test_choices_and_next_steps_are_not_counted_as_things_wrong(repo):
     assert not any("switch" in a or "bench" in a for a in st["attention"])
     page, text = status.render(st), status.summary(st)
     assert "None of these is a fault" in page and "optional    choices and next steps; none is a fault:" in text
+
+
+def test_counts_read_as_a_person_would_say_them():
+    assert status.plural(1, "thing needs", "things need") == "1 thing needs" and status.plural(3, "problem") == "3 problems"
+    assert status.listed([9]) == "9" and status.listed([3, 9]) == "3 and 9" and status.listed([1, 3, 9]) == "1, 3 and 9"

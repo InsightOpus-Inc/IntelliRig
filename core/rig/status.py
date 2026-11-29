@@ -48,6 +48,17 @@ STAGES = (("Plan", ("plan",)), ("Edit", ("edit", "tool-call")), ("Commit", ("com
 AGENTS = ((".claude", "Claude Code"), (".codex", "Codex"), (".cursor", "Cursor"))
 
 
+def plural(n: int, one: str, many: str | None = None) -> str:
+    """`1 thing`, `3 things`: a page a person reads does not say thing(s)."""
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def listed(items: list) -> str:
+    """`9`, `3 and 9`, `1, 3 and 9`."""
+    items = [str(i) for i in items]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
 def _git(root: Path, *args: str) -> str:
     try:
         r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8",
@@ -310,7 +321,7 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     attn += [f"gate is switched off: {g['name']} ({g['detail']})" for g in gates if g["state"] == OFF]
     never = [g for g in s["gates"].get("level1", []) if g["state"] == UNKNOWN]
     if never:
-        opt.append(f"{len(never)} commit gate(s) have not run on this machine yet: they run at the next commit")
+        opt.append(f"{plural(len(never), 'commit gate')} {'has' if len(never) == 1 else 'have'} not run on this machine yet, and will at the next commit")
     wanted = bool(s["switches"].get("asked_for"))
     opt += [f"switch you can turn on: {r['name']} ({r['what']})" for r in s["switches"].get("rows", [])
             if r["state"] == OFF and not (wanted and r["name"] == "librarian.enforce")]
@@ -332,7 +343,11 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
         attn.append("the constitution is a draft: it binds nothing until a person ratifies it (rig constitution)")
         attn += [f"constitution draft: {p}" for p in c.get("problems", [])]
     if c.get("judgment_only") and c.get("state") == constitution.RATIFIED:
-        opt.append(f"constitution: article(s) {', '.join(map(str, c['judgment_only']))} are kept by people; no program checks them yet")
+        ones = c["judgment_only"]
+        opt.append((f"constitution: Article {ones[0]} is a promise kept by people, with no rule or test behind it yet"
+                    if len(ones) == 1 else
+                    f"constitution: Articles {listed(ones)} are promises kept by people, with no rule or test behind them yet")
+                   + " (the table below shows how each article is held)")
     for r in s.get("enforcers", {}).get("rows", []):
         if r["chip"] == FAIL:
             fail.append(f"leased enforcer {r['name']}: {r['state']}. {r['detail']}")
@@ -370,7 +385,7 @@ main{max-width:1180px;margin:0 auto;padding:28px 20px 60px}h1{font-size:24px;mar
 .lane{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
 .lane h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
 .comp{border-top:1px solid var(--line);padding:7px 0}.comp:first-of-type{border-top:0}
-.comp .t{display:flex;justify-content:space-between;gap:6px;align-items:baseline}.comp .s{font-size:12px;color:var(--mute)}
+.comp .t{display:flex;justify-content:space-between;gap:6px;align-items:baseline}.comp .s{font-size:12px;color:var(--mute)}td .s{color:var(--mute)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 14px;overflow-x:auto}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top;font-size:14px}
 tr:first-child th{border-top:0;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
@@ -436,8 +451,8 @@ def render(st: dict) -> str:
     if choices:
         issues += (f'</ul><div class="sub" style="margin-top:10px">Choices and next steps. None of these is a fault, and '
                    f'none has to be done:</div><ul>{choices}')
-    headline = {OK: "The rig is working.", ATTN: f"The rig is working. {len(st['attention'])} thing(s) need a look.",
-                FAIL: f"The rig is not fully working: {len(st['failing'])} problem(s)."}[st["verdict"]]
+    headline = {OK: "The rig is working.", ATTN: f"The rig is working. {plural(len(st['attention']), 'thing needs', 'things need')} a look.",
+                FAIL: f"The rig is not fully working: {plural(len(st['failing']), 'problem')}."}[st["verdict"]]
 
     def comps(sec):
         lanes = ""
@@ -495,7 +510,7 @@ def render(st: dict) -> str:
         note = (f'<div class="sub">A person counts toward a class after {sec["qualifying_rulings"]} rulings in it. Depth one is a '
                 "concentration. A low reversal rate is not proof of sound rulings: one nobody examined may hold an error "
                 "nobody has found."
-                + (f" {sec['unattributed']} ruling(s) could not be attributed." if sec["unattributed"] else "") + "</div>")
+                + (f" {plural(sec['unattributed'], 'ruling')} could not be attributed." if sec["unattributed"] else "") + "</div>")
         return note + classes + '<div style="height:10px"></div>' + people
 
     simple = lambda head, key, cells, empty: (lambda sec: table(head, [cells(r) for r in sec[key]], empty))   # noqa: E731
@@ -504,12 +519,18 @@ def render(st: dict) -> str:
                 constitution.RATIFIED: (OK, "Ratified"), constitution.CHANGED: (FAIL, "Changed since ratified")}[sec["state"]]
         who = (f" by {E(', '.join(sec['signers']))}" if sec["signers"] else "") + \
               (f" &middot; quorum {sec['quorum']}" if sec["quorum"] > 1 else "")
-        head = f'<div class="sub">{chip(*word)}{who} &middot; <code>{E(sec["path"])}</code>. It ranks above every rule and every instruction given in a session. Checked means a rule, a gate or a test holds the article. Kept by people means it is a promise no program can check yet; that is normal for some articles, and the article says who keeps it.</div>'
-        rows = [[f"Article {a['n']}", E(a["title"]), "<br>".join(f"<code>{E(h)}</code>" for h in a["held"]) or chip(FAIL, "Nothing"),
-                 chip(OFF, "Kept by people") if a["judgment_only"] else chip(OK, "Checked")] for a in sec["articles"]]
+        head = f'<div class="sub">{chip(*word)}{who} &middot; <code>{E(sec["path"])}</code>. It ranks above every rule and every instruction given in a session. <b>Enforced</b>: a gate, a test or an enforced rule refuses a breach. <b>Written rule</b>: agents read the rule and are expected to follow it; nothing stops a breach. <b>Kept by people</b>: a promise with no rule or check behind it yet. To strengthen an article, add a rule or a test and name it in the article.</div>'
+        def held(h):
+            kind, _, ref = h.partition(":")
+            if kind == "judgment":                    # a promise people keep reads as a sentence, not as code
+                return f'<span class="s">People: {E(ref[:1].upper() + ref[1:])}</span>'
+            return f'{E(kind.capitalize())} <code>{E(ref)}</code>'
+        rows = [[f"Article&nbsp;{a['n']}", E(a["title"]), "<br>".join(held(h) for h in a["held"]) or chip(FAIL, "Nothing"),
+                 {constitution.ENFORCED: chip(OK, "Enforced"), constitution.WRITTEN: chip(OFF, "Written rule"),
+                  constitution.PEOPLE: chip(OFF, "Kept by people")}[a["strength"]]] for a in sec["articles"]]
         probs = "".join(f'<div class="sub">{chip(FAIL if sec["state"] != constitution.DRAFT else ATTN, "Problem")} {E(p)}</div>'
                         for p in sec["problems"])
-        return head + probs + table(["", "Article", "Held by", ""], rows,
+        return head + probs + table(["", "Article", "What holds it", ""], rows,
                                     "A constitution is the short list of things the project holds whatever a task says. "
                                     "Start one: rig constitution --init")
 
@@ -572,23 +593,23 @@ def summary(st: dict) -> str:
     n = lambda state: sum(1 for g in g1 if g["state"] == state)   # noqa: E731
     card = s["scorecard"].get("latest")
     out = [f"rig status: {WORD[st['verdict']].lower()}"
-           + (f" ({len(st['failing'])} failing, {len(st['attention'])} need a look)" if st["verdict"] != OK else ""),
+           + (f" ({len(st['failing'])} failing, {plural(len(st['attention']), 'needs', 'need')} a look)" if st["verdict"] != OK else ""),
            f"  project     {st['project']}  {st['branch'] or 'no branch'} @ {st['commit'] or 'no commit'}"]
     if "level1" in s["gates"]:
         out.append(f"  gates       {len(g1) - n(OFF)} on: {n(OK)} passed last run, {n(FAIL)} failed, {n(UNKNOWN)} not run here, {n(OFF)} off")
     if "total" in s["rules"]:
         out.append(f"  rules       {s['rules']['total']}, {len(s['rules']['due'])} due for promotion")
     if "deferrals" in s["ledgers"]:
-        out.append(f"  deferrals   {len(s['ledgers']['deferrals'])} open, {len(s['ledgers']['ideas'])} roadmap idea(s)")
+        out.append(f"  deferrals   {len(s['ledgers']['deferrals'])} open, {plural(len(s['ledgers']['ideas']), 'roadmap idea')}")
     if "findings" in s["oracles"]:
-        out.append(f"  oracles     {len(s['oracles']['findings'])} finding(s)")
+        out.append(f"  oracles     {plural(len(s['oracles']['findings']), 'finding')}")
     if "checks" in s["memory"]:
         worst = FAIL if any(c["state"] == FAIL for c in s["memory"]["checks"]) else \
             ATTN if any(c["state"] == ATTN for c in s["memory"]["checks"]) else OK
         out.append(f"  memory      {WORD[worst].lower()} ({len(s['memory']['checks'])} checks)")
     if "state" in s.get("constitution", {}):
         c = s["constitution"]
-        out.append(f"  constitution {c['state']}" + (f", {len(c['articles'])} article(s)" if c["articles"] else "")
+        out.append(f"  constitution {c['state']}" + (f", {plural(len(c['articles']), 'article')}" if c["articles"] else "")
                    + (f", ratified by {', '.join(c['signers'])}" if c["state"] == constitution.RATIFIED else ""))
     if "classes" in s.get("bench", {}):
         b = s["bench"]

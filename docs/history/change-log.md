@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** The status page says how firmly each article is held, in plain counts
+  **Trigger:** [cause:owner files:core/rig/status.py,core/rig/constitution.py] Reading the status page of his third test project, the owner found the line about his own article odd: it said article(s) 9 are kept by people. The page now writes counts as a person would say them. Looking at the table beside it showed a larger fault: every article held by any rule was marked checked, though a rule an agent merely reads refuses nothing. Each article now shows the strongest thing that holds it: enforced, when a gate, a test or an enforced rule refuses a breach; written rule, when agents read it and nothing stops a breach; kept by people, when it is a promise with nothing behind it yet.
+
 - **2026-11-29** Ratifying removes the draft note
   **Trigger:** [cause:owner files:core/rig/constitution.py,templates/constitution.md,rig/constitution.md] The owner ran the ratify command on a draft and was told to delete the draft note first. He asked why: ratifying is the act that ends the draft. The earlier fix had refused to sign a text still marked as a draft, which was correct about what a signature covers and wrong about who should do the editing. Ratifying now removes the note itself and signs what is left.
 

@@ -201,3 +201,16 @@ def test_a_judgment_may_be_a_sentence_with_commas(repo):
     write(repo, TEXT.replace("judgment: no check sees this yet", "rule:never-assume-an-approval, judgment: people read it, and nothing checks it"))
     a = c.state(repo, load(repo))["articles"][1]
     assert a["held"] == ["rule:never-assume-an-approval", "judgment:people read it, and nothing checks it"] and not a["judgment_only"]
+
+
+def test_an_article_says_how_firmly_it_is_held(repo):
+    """A rule an agent merely reads is not the same as a check that refuses. The page must not call both checked."""
+    (repo / "rig/rules/enforced-one.md").write_text(
+        "---\ndescription: d\ntransfer: practice\norigin: adopted\nevidence: e\n"
+        "enforcement: {kind: hook, ref: \"guard:x\"}\noccurrences: []\n---\nbody\n")
+    write(repo, TEXT.replace("rule:never-assume-an-approval, gate:rig.plan_gate", "rule:never-assume-an-approval")
+          + "\n## Article 3: By hook\nx\n**Held by:** rule:enforced-one\n\n## Article 4: By gate\nx\n**Held by:** gate:rig.plan_gate, judgment: and people\n")
+    got = [a["strength"] for a in c.state(repo, load(repo))["articles"]]
+    assert got == [c.WRITTEN, c.PEOPLE, c.ENFORCED, c.ENFORCED]
+    text = c.render(c.state(repo, load(repo)))
+    assert "[written rule]" in text and "[kept by people]" in text and "nothing stops a" in text
