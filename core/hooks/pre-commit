@@ -3,9 +3,17 @@
 # The harness enforcement trigger. Logic lives in Python (testable, recorded);
 # this shim only locates it. Add a gate in fast-gates.txt, never here.
 root="$(git rev-parse --show-toplevel)"
-py="$(command -v python3 || command -v python)"
+# A name can exist and not work (on Windows, python3 is often a stub), so each
+# candidate is run, not just found.
+py=""
+for c in python3 python py; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+    py="$c"
+    break
+  fi
+done
 if [ -z "$py" ]; then
-  echo "rig gates: no python on PATH; commit blocked until the harness can run" >&2
+  echo "rig gates: no Python 3.10 or later on PATH; commit blocked until the harness can run" >&2
   exit 1
 fi
 PYTHONPATH="$root/rig/tools${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m rig.gates

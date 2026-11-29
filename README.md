@@ -31,6 +31,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Causal graph: generated from the change log and rules, with a per-file lookup of past entries, open deferrals and rules | Implemented |
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
+| Preflight (`preflight.py`) and scripted install (`install.py`) | Implemented; tested end to end through a real commit on Linux, not yet on Windows |
 | Adoptable rules | 68: 43 practice, 25 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
@@ -46,10 +47,23 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).
 
+## Quick start
+
+Open your project in your coding agent and say:
+
+> Read `AGENTS.md` and `BOOTSTRAP.md` in `<path to your copy of intellirig>`
+> and bootstrap the harness into this project. Check the prerequisites
+> first and install what is missing. Show me the plan before you change
+> anything.
+
+The agent checks your machine, asks a few questions, shows you a plan and
+waits for your yes. After it finishes, start a new session so the hooks load.
+
 ## Requirements
 
 Git, and Python 3.10 or later for the reference core. The core depends on
-PyYAML only.
+PyYAML only. `prerequisites.json` lists them with the install command for
+each operating system, and `python preflight.py` checks a machine.
 
 ## Run the tests
 

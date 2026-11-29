@@ -2,11 +2,37 @@
 
 The protocol a coding agent follows to install a harness, tailored to one
 repository. The person points you at this repository and asks you to bootstrap.
-You work through seven steps in order. Steps 1 to 3 change nothing.
+You work through the steps below in order. Steps 1 to 3 change nothing in
+the target.
+
+The short version: check the machine (Step 0), look at the target and ask the
+person a few questions (Steps 1 and 2), show them the plan that
+`install.py --dry-run` prints (Step 3), wait for their yes (Step 4), run
+`install.py` (Step 5), commit (Step 6), and finish the record (Step 7).
 
 "The target" below means the person's repository. "The source" means your copy
 of intellirig. Record the source's commit hash before you start; it goes in the
 bootstrap record.
+
+## Step 0. Preflight
+
+From the source, run:
+
+```
+python preflight.py --target <the target>
+```
+
+If `python` is not found, try `python3`, then `py`. If none exists, Python is
+the first thing to install: `prerequisites.json` has the command for each
+operating system.
+
+Preflight checks each prerequisite and prints the install command for any
+that is missing. Tell the person what you are about to install on their
+machine, get a yes, install it, and run preflight again until it prints
+`ready to bootstrap`. Do not go on while anything is marked MISSING.
+
+Note the `python command` it prints. That is the name a working interpreter
+has on this machine, and it goes in the answers file in Step 5.
 
 ## Step 1. Inspect (read-only)
 
@@ -23,7 +49,6 @@ can determine yourself.
 | Existing agent instructions | `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.github/copilot-instructions.md`, and similar |
 | Documentation layout | `docs/`, a change log, decision records, runbooks |
 | Operating system and shell | the environment you are running in |
-| Is Python 3.10 or later available? | `python3 --version`. The reference core needs it. |
 | Is a harness already installed? | `rig.config.json` at the root |
 
 Then classify the target:
@@ -33,9 +58,7 @@ Then classify the target:
 
 If `rig.config.json` already exists, stop and go to "Updating".
 
-If Python 3.10 or later is unavailable, say so. The person either installs it
-or you stop: do not reimplement the core in another language on your own
-initiative.
+Do not reimplement the core in another language on your own initiative.
 
 ## Step 2. Ask
 
@@ -72,7 +95,22 @@ Skip any question the inspection already answered.
 
 ## Step 3. Propose
 
-Write one plan and show it to the person. It contains:
+Write the answers file (its keys are listed at the top of `install.py`) and
+run the installer as a dry run. It writes nothing:
+
+```
+python install.py --target <the target> --answers <answers.json> --dry-run
+```
+
+Show the person its output, with a sentence on each thing it lists that they
+may not know: what a gate is, what the rules are, what the session guard
+does. For a new or simple target that output is the whole plan.
+
+If the dry run ends with `IN THE WAY`, the target has hooks or files of its
+own that the installer will not touch. Write the plan by hand instead, as
+below, and apply it with "Applying by hand".
+
+A plan written by hand contains:
 
 1. **What you found**: the inspection results in a short table.
 2. **The configuration**: the complete `rig.config.json` you will write.
@@ -108,6 +146,24 @@ Stop. Do not write anything until the person approves the plan in their own
 words. If they change the plan, show the changed plan and wait again.
 
 ## Step 5. Apply
+
+Run the installer with the approved answers:
+
+```
+python install.py --target <the target> --answers <answers.json>
+```
+
+It copies the core, the selected rules, the templates and the commit hook;
+writes `rig.config.json`; installs each chosen adapter and pack; declares the
+harness's own surface; writes the first change-log entry; builds the
+generated stores; runs the verifier; and writes `rig/BOOTSTRAP-RECORD.md`. It
+never overwrites a file, and it does not commit.
+
+If it stops with `IN THE WAY`, or the approved plan includes something the
+answers file cannot express (folder moves, an existing hook manager, level-2
+release runs in a container), apply by hand.
+
+### Applying by hand
 
 Apply exactly the approved plan, in this order.
 
@@ -158,7 +214,8 @@ and ask.
 
 ## Step 6. Verify
 
-Run, from the target's root:
+The installer ran the verifier and printed its output. After applying by
+hand, run it yourself from the target's root:
 
 ```
 PYTHONPATH=rig/tools python -m rig.verify
@@ -191,9 +248,14 @@ the end of a unit of work, `python -m rig.scorecard --unit latest --write`
 scores it; `python -m rig.oracles --open` lists what disagrees. Nothing is
 scored during bootstrap.
 
-Write `rig/BOOTSTRAP-RECORD.md` in the target: the date, the source commit
-hash, the inspection results, each question with the person's answer, the
-approved plan, and the verify output. Commit it.
+Complete `rig/BOOTSTRAP-RECORD.md` in the target. The installer wrote the
+date, the source commit, the answers, what was installed and the verify
+output. Add what you found in Step 1 and each question with the person's
+answer. After applying by hand, write the whole record yourself. Commit it.
+
+Tell the person to start a new agent session. Hooks and MCP servers are
+loaded when a session starts, so the session that ran the bootstrap is not
+guarded by it.
 
 Report to the person: what was installed, what was skipped and why, every
 advisory, and what they do next (the first change-log entry with a

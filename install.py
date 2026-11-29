@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""Install a harness into a repository from an answers file.
+
+This is Step 5 of BOOTSTRAP.md as one command. The agent still inspects the
+repository, asks the person and shows a plan. Once the plan is approved, the
+agent writes the answers to a JSON file and runs:
+
+    python install.py --target <repository> --answers <file> --dry-run   # the plan: what would be written
+    python install.py --target <repository> --answers <file>             # apply it
+
+Answers (every key is optional; an unknown key is refused):
+
+    {
+      "owner_role": "owner",            who approves and rules
+      "work_unit": "phase",             what a unit of planned work is called
+      "agents": ["claude-code"],        adapters to install: claude-code, codex
+      "packs": [],                      packs to install: supply-chain
+      "stack": ["python"],              selects craft rules by their applies_to tags
+      "rules": "auto",                  "auto", "all", or a list of rule names
+      "adopted": "2026-11-29",          the grammar and the promotion gate apply from this date
+      "python": "python",               interpreter command for the servers; see preflight.py
+      "gates": [],                      extra lines for the level-1 gates manifest
+      "config": {}                      anything else for rig.config.json, merged over the above
+    }
+
+It never overwrites a file. If anything it would write already exists, or the
+repository already has git hooks of its own, it stops before writing anything
+and says what is in the way; that repository is installed by hand, following
+"Applying by hand" in BOOTSTRAP.md.
+
+It does not commit. The first commit is how the person sees the gates fire.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parent
+sys.path.insert(0, str(SOURCE / "core"))
+
+AGENTS = ("claude-code", "codex")
+PACKS = ("supply-chain",)
+ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "rules", "adopted", "python", "gates", "config"}
+GUARD_FILES = ("rig_guard.py", "guard-rules.json", "guard_lint.py")
+MARK = "<!-- intellirig: harness section -->"
+INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md"}
+IGNORES = ("rig/reports/", "__pycache__/", ".mcp.json")
+HOOK_MANAGERS = (".husky", ".pre-commit-config.yaml", "lefthook.yml", "lefthook.yaml")
+
+
+class InstallError(Exception):
+    pass
+
+
+def git(target: Path, *args: str) -> str:
+    r = subprocess.run(["git", "-C", str(target), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def load_answers(path: Path | None) -> dict:
+    a = json.loads(path.read_text(encoding="utf-8")) if path else {}
+    if not isinstance(a, dict):
+        raise InstallError("the answers file must hold a JSON object")
+    unknown = sorted(set(a) - ANSWER_KEYS)
+    if unknown:
+        raise InstallError(f"unknown answer {unknown[0]!r}; known: {', '.join(sorted(ANSWER_KEYS))}")
+    out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "rules": "auto",
+           "adopted": date.today().isoformat(), "python": "python", "gates": [], "config": {}, **a}
+    for key, known in (("agents", AGENTS), ("packs", PACKS)):
+        bad = [x for x in out[key] if x not in known]
+        if bad:
+            raise InstallError(f"unknown {key[:-1]} {bad[0]!r}; known: {', '.join(known)}")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(out["adopted"])):
+        raise InstallError("adopted must be a YYYY-MM-DD date")
+    return out
+
+
+# ------------------------------------------------------------------- the plan
+
+def select_rules(answers: dict) -> list[Path]:
+    """Every practice rule; a craft rule when it has no applies_to tag or one
+    of its tags is in the stack."""
+    from rig import rules as rig_rules
+
+    files = sorted(p for p in (SOURCE / "rules").rglob("*.md") if p.name.lower() != "readme.md")
+    choice = answers["rules"]
+    if choice == "all":
+        return files
+    if isinstance(choice, list):
+        missing = sorted(set(choice) - {p.stem for p in files})
+        if missing:
+            raise InstallError(f"no such rule: {missing[0]}")
+        return [p for p in files if p.stem in choice]
+    stack = {str(s).lower() for s in answers["stack"]}
+    out = []
+    for p in files:
+        meta = rig_rules.parse(p.read_text(encoding="utf-8"), str(p))[0]
+        tags = {str(t).lower() for t in meta.get("applies_to") or []}
+        if meta.get("transfer") == "practice" or not tags or tags & stack:
+            out.append(p)
+    return out
+
+
+def build_config(answers: dict, target: Path) -> dict:
+    from rig import config as rig_config
+
+    py = answers["python"]
+    cfg = {
+        "owner_role": answers["owner_role"], "work_unit": answers["work_unit"],
+        "grammar": {"adopted": answers["adopted"]}, "compiler": {"promotion_adopted": answers["adopted"]},
+        "mcp_servers": {
+            "rig-graph": {"command": py, "args": ["{REPO}/rig/tools/rig/graph_server.py"],
+                          "tools": ["check_freshness", "query_files", "rules_for_task", "query_rule", "find_rules",
+                                    "rule_content", "open_deferrals"]},
+            "rig-docs": {"command": py, "args": ["{REPO}/rig/tools/rig/docs_server.py"],
+                         "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]}},
+    }
+    if "codex" in answers["agents"] and "claude-code" not in answers["agents"]:
+        cfg["registry"] = {"guard_rules": ".codex/hooks/guard-rules.json"}
+    for key, val in answers["config"].items():
+        cfg[key] = {**cfg[key], **val} if isinstance(val, dict) and isinstance(cfg.get(key), dict) else val
+    try:
+        problems = rig_config.validate(rig_config._merge(rig_config.DEFAULTS, cfg))
+    except rig_config.ConfigError as e:
+        problems = [str(e)]
+    if problems:
+        raise InstallError("the configuration is not valid: " + "; ".join(problems))
+    return cfg
+
+
+def manifest_lines(answers: dict) -> str:
+    text = (SOURCE / "core" / "hooks" / "fast-gates.txt").read_text(encoding="utf-8").rstrip("\n") + "\n"
+    extra = []
+    if "claude-code" in answers["agents"]:
+        extra += ["# The session guard's entries and the rule files agree.", "python .claude/hooks/guard_lint.py"]
+    if "codex" in answers["agents"]:
+        extra += ["# The Codex guard's entries and the rule files agree.", "python .codex/hooks/guard_lint.py"]
+    if "supply-chain" in answers["packs"]:
+        extra += ["# Scanner images are pinned by digest. Switch this on once rig/scanner-pins.json has pins.",
+                  "# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet"]
+    extra += [str(g) for g in answers["gates"]]
+    return text + "".join(line + "\n" for line in extra)
+
+
+def instruction_section(cfg: dict) -> str:
+    return f"""{MARK}
+## Harness
+
+This repository carries a harness: checks that run at every commit, and rules
+that record what has gone wrong before.
+
+- Rules are in `rig/rules/`. Before editing a file, look up what the record
+  says about it: the `query_files` tool of the `rig-graph` server. After a
+  plan is approved, ask `rules_for_task` which rules apply to the work.
+- A failing gate is fixed, or waived by the {cfg['owner_role']} in words. It
+  is never skipped with `--no-verify`.
+- The second time a failure of the same shape occurs, write a rule for it in
+  `rig/rules/local/`.
+- To commit: stage the change, run
+  `PYTHONPATH=rig/tools python -m rig.causal_graph --write`, stage
+  `rig/records/causal-graph.json`, then commit. After changing a rule, also
+  run `python -m rig.memory --write`. After adding or changing a harness
+  tool, also run `python -m rig.registry --write`.
+- Each release gets an entry in `docs/history/change-log.md` with a
+  `[cause:...]` annotation. The format is in `rig/tools/rig/causal_grammar.py`.
+"""
+
+
+class Plan:
+    """What the install would do. Built without writing; applied in order."""
+
+    def __init__(self, target: Path, answers: dict):
+        self.target, self.answers = target, answers
+        self.config = build_config(answers, target)
+        self.rules = select_rules(answers)
+        self.files: list[tuple[str, Path | str]] = []      # (destination, source path or text)
+        self.merges: list[str] = []                        # files that are added to, never replaced
+        self.conflicts: list[str] = []
+        self._collect()
+
+    def add(self, rel: str, src: Path | str) -> None:
+        self.files.append((rel, src))
+        if (self.target / rel).exists():
+            self.conflicts.append(f"{rel} already exists")
+
+    def tree(self, src: Path, rel: str) -> None:
+        for p in sorted(src.rglob("*")):
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
+                self.add(f"{rel}/{p.relative_to(src).as_posix()}", p)
+
+    def _collect(self) -> None:
+        a, t = self.answers, self.target
+        if (t / "rig.config.json").exists():
+            raise InstallError("rig.config.json exists: a harness is already installed. See Updating in BOOTSTRAP.md")
+        hooks_path = git(t, "config", "--get", "core.hooksPath")
+        if hooks_path and hooks_path != ".githooks":
+            self.conflicts.append(f"git core.hooksPath is already set to {hooks_path}")
+        self.conflicts += [f"a hook manager is present ({m})" for m in HOOK_MANAGERS if (t / m).exists()]
+        live = [p.name for p in (t / ".git" / "hooks").glob("*") if p.is_file() and not p.name.endswith(".sample")] \
+            if (t / ".git" / "hooks").is_dir() else []
+        self.conflicts += [f"an existing git hook would stop running: .git/hooks/{n}" for n in sorted(live)]
+
+        self.tree(SOURCE / "core" / "rig", "rig/tools/rig")
+        self.add("rig.config.json", json.dumps(self.config, indent=2) + "\n")
+        for p in self.rules:
+            self.add(f"rig/rules/{p.relative_to(SOURCE / 'rules').as_posix()}", p)
+        self.add("rig/rules/local/.gitkeep", "")
+        self.add(".githooks/pre-commit", SOURCE / "core" / "hooks" / "pre-commit")
+        self.add(".githooks/fast-gates.txt", manifest_lines(a))
+        self.tree(SOURCE / "templates", "docs/templates")
+        from rig import config as rig_config
+        paths = rig_config._merge(rig_config.DEFAULTS, self.config)["paths"]
+        self.paths = paths
+        self.add(f"{paths['plans']}/.gitkeep", "")
+        self.add(paths["surface"], "")                     # content is built at apply time, from the fragments
+        if (t / paths["change_log"]).exists():
+            self.merges.append(paths["change_log"])
+        else:
+            self.add(paths["change_log"], "")
+        self.merges.append(".gitignore")
+        if "claude-code" in a["agents"]:
+            for name in (*GUARD_FILES, "transcripts.py"):
+                self.add(f".claude/hooks/{name}", SOURCE / "adapters" / "claude-code" / name)
+            self.merges += [".claude/settings.json", ".mcp.json"]
+        if "codex" in a["agents"]:
+            for name in GUARD_FILES:
+                self.add(f".codex/hooks/{name}", SOURCE / "adapters" / "claude-code" / name)
+            self.add(".codex/hooks/codex_guard.py", SOURCE / "adapters" / "codex" / "codex_guard.py")
+            self.add(".codex/hooks.json", SOURCE / "adapters" / "codex" / "hooks.example.json")
+        if "supply-chain" in a["packs"]:
+            self.tree(SOURCE / "packs" / "supply-chain" / "rig_supply_chain", "rig/tools/rig_supply_chain")
+            self.add("rig/supply-chain.json", SOURCE / "packs" / "supply-chain" / "supply-chain.example.json")
+        self.merges += sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"})
+        self.add("rig/BOOTSTRAP-RECORD.md", "")
+
+    def render(self) -> str:
+        a = self.answers
+        out = [f"target: {self.target}", f"source: {SOURCE} @ {git(SOURCE, 'rev-parse', '--short', 'HEAD') or 'not a git checkout'}",
+               f"owner role: {a['owner_role']}; unit of work: {a['work_unit']}; adopted from {a['adopted']}",
+               f"adapters: {', '.join(a['agents']) or 'none'}; packs: {', '.join(a['packs']) or 'none'}",
+               f"rules: {len(self.rules)} ({sum(1 for p in self.rules if p.parent.name == 'practice')} practice, "
+               f"{sum(1 for p in self.rules if p.parent.name == 'craft')} craft)",
+               "", f"{len(self.files)} files to add:"]
+        groups: dict[str, int] = {}
+        for rel, _ in self.files:
+            key = "/".join(rel.split("/")[:3]) if rel.startswith(("rig/", "docs/")) else rel.split("/")[0]
+            groups[key] = groups.get(key, 0) + 1
+        out += [f"  {k}{'/' if n > 1 else ''}  ({n})" if n > 1 else f"  {k}" for k, n in sorted(groups.items())]
+        out += ["", "files added to, never replaced:"] + [f"  {m}" for m in self.merges]
+        out += ["", "gates at every commit:"] + [f"  {ln}" for ln in manifest_lines(a).splitlines()
+                                                  if ln.strip() and not ln.startswith("# ") or ln.startswith("# off:")]
+        out += ["", "also: git config core.hooksPath .githooks"]
+        if self.conflicts:
+            out += ["", "IN THE WAY (nothing will be written):"] + [f"  {c}" for c in self.conflicts]
+        return "\n".join(out)
+
+
+# ---------------------------------------------------------------------- apply
+
+def write(target: Path, rel: str, src: Path | str) -> None:
+    dst = target / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(src, Path):
+        shutil.copyfile(src, dst)
+    else:
+        dst.write_text(src, encoding="utf-8", newline="\n")
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def append_block(path: Path, block: str) -> bool:
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if MARK in text:
+        return False
+    path.write_text((text.rstrip("\n") + "\n\n" if text.strip() else "") + block, encoding="utf-8", newline="\n")
+    return True
+
+
+def promote_guarded_rules(target: Path, guard_rules: Path) -> list[str]:
+    """Record, in each rule a guard entry enforces, that a hook now enforces it."""
+    done = []
+    for rid, entry in json.loads(guard_rules.read_text(encoding="utf-8"))["rules"].items():
+        for path in (target / "rig" / "rules").rglob(f"{entry['rule']}.md"):
+            text = path.read_text(encoding="utf-8")
+            new, n = re.subn(r"^enforcement:\n(?:[ \t]+.*\n)+", f'enforcement:\n  kind: hook\n  ref: "guard:{rid}"\n',
+                             text, count=1, flags=re.M)
+            if n and new != text:
+                path.write_text(new, encoding="utf-8", newline="\n")
+                done.append(entry["rule"])
+    return sorted(set(done))
+
+
+def run_tool(target: Path, *args: str) -> tuple[int, str]:
+    env = {**__import__("os").environ, "PYTHONPATH": str(target / "rig" / "tools")}
+    r = subprocess.run([sys.executable, "-m", *args], cwd=target, env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def apply(plan: Plan, say=print) -> int:
+    t, a, paths = plan.target, plan.answers, plan.paths
+    from rig import surface as rig_surface
+
+    if not git(t, "rev-parse", "--git-dir"):
+        subprocess.run(["git", "-C", str(t), "init", "-q"], check=True, stdin=subprocess.DEVNULL)
+        say("ran git init")
+    deferred = {paths["surface"], paths["change_log"], "rig/BOOTSTRAP-RECORD.md"}
+    for rel, src in plan.files:
+        if rel not in deferred:
+            write(t, rel, src)
+    say(f"copied the core, {len(plan.rules)} rules, the templates and the commit hook")
+
+    # The surface: the base, plus what each adapter and pack may consist of.
+    surface = json.loads((SOURCE / "core" / "surface.example.json").read_text(encoding="utf-8"))
+    fragments = [SOURCE / "adapters" / x / "surface.fragment.json" for x in a["agents"]]
+    fragments += [SOURCE / "packs" / x / "surface.fragment.json" for x in a["packs"]]
+    for frag in fragments:
+        surface = rig_surface.merge(surface, json.loads(frag.read_text(encoding="utf-8")))
+    write(t, paths["surface"], json.dumps(surface, indent=2) + "\n")
+
+    if "claude-code" in a["agents"]:
+        settings_path = t / ".claude" / "settings.json"
+        settings = read_json(settings_path)
+        ours = json.loads((SOURCE / "adapters" / "claude-code" / "settings.example.json").read_text(encoding="utf-8"))
+        have = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
+        have += [g for g in ours["hooks"]["PreToolUse"] if g not in have]
+        write(t, ".claude/settings.json", json.dumps(settings, indent=2) + "\n")
+        mcp = read_json(t / ".mcp.json")
+        for name, srv in plan.config["mcp_servers"].items():
+            mcp.setdefault("mcpServers", {})[name] = {
+                "command": srv["command"], "args": [x.replace("{REPO}", t.as_posix()) for x in srv["args"]]}
+        write(t, ".mcp.json", json.dumps(mcp, indent=2) + "\n")
+        say("registered the session guard in .claude/settings.json and the servers in .mcp.json")
+    guard_dir = ".claude/hooks" if "claude-code" in a["agents"] else ".codex/hooks" if "codex" in a["agents"] else None
+    if guard_dir:
+        promoted = promote_guarded_rules(t, t / guard_dir / "guard-rules.json")
+        say(f"recorded hook enforcement in {len(promoted)} rule(s)")
+
+    ignore = t / ".gitignore"
+    have = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
+    missing = [x for x in IGNORES if x not in have]
+    if missing:
+        ignore.write_text("\n".join(have + missing) + "\n", encoding="utf-8", newline="\n")
+
+    entry = (f"- **{a['adopted']}** Harness bootstrapped\n"
+             f"  **Trigger:** [cause:planned] the harness was installed from intellirig; what its own files may "
+             f"consist of is declared in `{paths['surface']}`\n")
+    log = t / paths["change_log"]
+    if log.is_file():
+        lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
+        at = next((i + 1 for i, ln in enumerate(lines) if ln.startswith("# ")), 0)
+        lines[at:at] = ["\n", entry]
+        log.write_text("".join(lines), encoding="utf-8", newline="\n")
+    else:
+        write(t, paths["change_log"], "# Change log\n\nOne entry per release, newest first.\n\n" + entry)
+
+    section = instruction_section({**plan.config})
+    for name in sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"}):
+        if append_block(t / name, section):
+            say(f"added the harness section to {name}")
+
+    subprocess.run(["git", "-C", str(t), "config", "core.hooksPath", ".githooks"], check=True, stdin=subprocess.DEVNULL)
+    subprocess.run(["git", "-C", str(t), "add", ".githooks/pre-commit"], check=True, stdin=subprocess.DEVNULL)
+    subprocess.run(["git", "-C", str(t), "update-index", "--chmod=+x", ".githooks/pre-commit"], check=True,
+                   stdin=subprocess.DEVNULL)
+    try:
+        (t / ".githooks" / "pre-commit").chmod(0o755)
+    except OSError:
+        pass
+
+    for module in ("rig.memory", "rig.causal_graph", "rig.registry"):
+        code, out = run_tool(t, module, "--write")
+        if code:
+            say(f"FAILED {module} --write:\n{out}")
+            return 1
+    say("built the rule manifest, the causal graph and the registry")
+
+    code, verify = run_tool(t, "rig.verify")
+    record = [f"# Bootstrap record", "", f"- date: {date.today().isoformat()}",
+              f"- source: intellirig @ {git(SOURCE, 'rev-parse', 'HEAD') or 'not a git checkout'}",
+              f"- installed by: `python install.py` on {sys.platform}, Python {sys.version.split()[0]}", "",
+              "## Answers", "", "```json", json.dumps(a, indent=2), "```", "",
+              "## What was installed", "", "```", plan.render(), "```", "",
+              "## Verify", "", "```", verify, "```", "",
+              "## Inspection and decisions", "",
+              "(The agent that ran the bootstrap adds here: what it found in the repository, each question it "
+              "asked with the answer, and anything it set aside.)", ""]
+    write(t, "rig/BOOTSTRAP-RECORD.md", "\n".join(record))
+    say("")
+    say(verify)
+    say("")
+    if code:
+        say("verify reports something missing: fix what it names before committing")
+        return 1
+    say("Installed. Next:")
+    say("  1. Commit, so the gates run for the first time:  git add -A  then  git commit -m \"Bootstrap the harness\"")
+    say("  2. Start a new agent session: hooks and servers are loaded when a session starts")
+    if "codex" in a["agents"]:
+        say("  3. In Codex, review and trust the hook with /hooks, and register the servers at user level:")
+        say(f"       codex mcp add rig-graph -- {a['python']} {t.as_posix()}/rig/tools/rig/graph_server.py")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--target", required=True, help="the repository to install into")
+    ap.add_argument("--answers", help="a JSON file of answers; omit for the defaults")
+    ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
+    a = ap.parse_args(argv)
+    try:
+        import yaml                                       # noqa: F401
+    except ImportError:
+        print("install: PyYAML is missing. Run `python preflight.py` and install what it names.")
+        return 1
+    target = Path(a.target).resolve()
+    try:
+        if not target.is_dir():
+            raise InstallError(f"{target} is not a directory")
+        if target == SOURCE or SOURCE in target.parents:
+            raise InstallError("the target is the intellirig source itself; point --target at the person's repository")
+        plan = Plan(target, load_answers(Path(a.answers) if a.answers else None))
+    except (InstallError, OSError, json.JSONDecodeError) as e:
+        print(f"install: {e}")
+        return 1
+    print(plan.render())
+    if plan.conflicts:
+        print("\nNothing was written. This repository needs the steps in \"Applying by hand\" in BOOTSTRAP.md.")
+        return 2
+    if a.dry_run:
+        print("\nDry run: nothing was written.")
+        return 0
+    print()
+    return apply(plan)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

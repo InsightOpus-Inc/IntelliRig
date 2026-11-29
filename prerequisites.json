@@ -1,0 +1,44 @@
+{
+  "_about": "What a machine needs before a harness can be bootstrapped from this repository. An agent reads this file, or runs `python preflight.py`, which checks each item and prints the install command for whatever is missing. Installing software changes the person's machine: say what you will install and get a yes first.",
+  "required": [
+    {
+      "name": "git",
+      "why": "the gates run as a git pre-commit hook, and scores are read from commits",
+      "check": "git --version",
+      "install": {
+        "windows": "winget install --id Git.Git -e",
+        "macos": "brew install git",
+        "linux": "sudo apt-get install -y git   (or the distribution's own package manager)"
+      }
+    },
+    {
+      "name": "python",
+      "minimum": "3.10",
+      "why": "the reference core is Python",
+      "check": "python --version   (also try python3, and py on Windows)",
+      "install": {
+        "windows": "winget install --id Python.Python.3.12 -e",
+        "macos": "brew install python@3.12",
+        "linux": "sudo apt-get install -y python3 python3-pip   (or the distribution's own package manager)"
+      }
+    },
+    {
+      "name": "PyYAML",
+      "why": "rules carry YAML frontmatter; it is the core's only dependency",
+      "check": "<python> -c \"import yaml\"",
+      "install": {
+        "any": "<python> -m pip install -r <source>/core/requirements.txt"
+      }
+    }
+  ],
+  "optional": [
+    {
+      "name": "pytest",
+      "why": "only to run this repository's own tests",
+      "check": "<python> -m pytest --version",
+      "install": {
+        "any": "<python> -m pip install pytest"
+      }
+    }
+  ]
+}
