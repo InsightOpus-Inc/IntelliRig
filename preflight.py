@@ -43,9 +43,13 @@ def _run(cmd: list[str]) -> tuple[int, str]:
 def interpreter(name: str) -> tuple[int, ...] | None:
     """The version behind a command name, or None. A name can exist and not
     work: on Windows `python3` is often a stub that opens the app store."""
-    if not shutil.which(name):
+    path = shutil.which(name)
+    if not path:
         return None
-    code, out = _run([name, "-c", _PROBE])
+    # Run the file a shell would run. Given a bare name, Windows looks first in
+    # the folder of the interpreter running this script, so `python` would
+    # always seem to work, whatever the person's terminal would start.
+    code, out = _run([path, "-c", _PROBE])
     try:
         return tuple(int(x) for x in out.split(".")) if code == 0 else None
     except ValueError:
@@ -82,9 +86,10 @@ def check(target: Path | None = None) -> dict:
         f"`{py}` is {seen[py]}" if py else f"no interpreter at {'.'.join(map(str, MINIMUM))} or later "
         f"(found: {', '.join(f'{n}={v}' for n, v in seen.items() if v) or 'none'})")
     if py:
-        code, _ = _run([py, "-c", "import yaml"])
+        exe = shutil.which(py) or py
+        code, _ = _run([exe, "-c", "import yaml"])
         row("PyYAML", code == 0, "importable" if code == 0 else f"`{py}` cannot import yaml")
-        code, _ = _run([py, "-m", "pytest", "--version"])
+        code, _ = _run([exe, "-m", "pytest", "--version"])
         row("pytest", code == 0, "available" if code == 0 else "not installed", required=False)
     else:
         row("PyYAML", False, "needs python first")

@@ -88,7 +88,8 @@ def test_a_card_carries_class_title_headings_links_and_inbound(corpus):
 def test_the_build_is_the_same_under_windows_line_endings(corpus):
     before = lb.to_text(lb.build(*load(corpus)))
     for p in (corpus / "docs").rglob("*.md"):
-        p.write_bytes(p.read_bytes().replace(b"\n", b"\r\n"))
+        # On Windows the fixture already wrote CRLF; converting again would make \r\r\n.
+        p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     assert lb.to_text(lb.build(*load(corpus))) == before
 
 
