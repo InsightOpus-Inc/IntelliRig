@@ -38,6 +38,7 @@ from . import settings as sc_settings
 RIG = {
     "scope": "harness", "block": "supply-chain", "role": "report", "fires": ["on-demand"],
     "reads": ["manifests"], "writes": ["dependency-report"],
+    "network": "reads public package registries for each dependency's status; sends dependency names only, as any install does",
     "summary": "dependency liveness: abandonment, inactive markers, yanked pins; a report, never a gate",
 }
 

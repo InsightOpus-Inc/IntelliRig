@@ -1,4 +1,4 @@
-# Release runbook: <unit of work>
+# Release runbook: \<unit of work>
 
 > Copy to the project's records as `<unit>-runbook.md`, **when the code is
 > complete and not on release day**. On release day the person running it is
@@ -33,7 +33,7 @@ Each row is checked, not assumed. A blank Result means it was not checked.
 | 1 | The full gates passed on this commit | `git log -1` and the run log | level 2, every line `ok` | |
 | 2 | Every blocking acceptance row is settled | `python rig/tools/rig acceptance_table <plan> --check` | no `OPEN` or `FAIL` in a blocking kind | |
 | 3 | Someone with authority to roll back is reachable | ask | a name | |
-| 4 | <a backup, a quiet period, a dependency's status> | | | |
+| 4 | \<a backup, a quiet period, a dependency's status> | | | |
 
 ## Order of steps
 
@@ -42,9 +42,9 @@ changes first, the switch that exposes them last.
 
 | # | Step | Command or gesture | Must see | Result |
 |---|---|---|---|---|
-| 1 | <data change that the old code tolerates> | | | |
-| 2 | <deploy the code, dark> | | | |
-| 3 | <turn the feature on> | | | |
+| 1 | \<data change that the old code tolerates> | | | |
+| 2 | \<deploy the code, dark> | | | |
+| 3 | \<turn the feature on> | | | |
 
 **Stop conditions.** State them before starting: what observation means stop
 and roll back, with no discussion. For example: any step's "Must see" is not
@@ -58,8 +58,8 @@ order to run them. Record each verdict in the plan's table with
 
 | id | Check | Must see | Result |
 |---|---|---|---|
-| P1 | <read-only query in production> | <the row> | |
-| M9 | <the screen and the gesture> | <what is on screen, quoted> | |
+| P1 | \<read-only query in production> | \<the row> | |
+| M9 | \<the screen and the gesture> | \<what is on screen, quoted> | |
 
 ## Rollback
 
@@ -67,10 +67,10 @@ Written and, where it can be, rehearsed before the release.
 
 | # | Step | Command or gesture | Must see |
 |---|---|---|---|
-| 1 | <turn the feature off> | | |
-| 2 | <restore the previous version> | | |
+| 1 | \<turn the feature off> | | |
+| 2 | \<restore the previous version> | | |
 
-**What rollback does not undo:** <data already written, messages already sent>.
+**What rollback does not undo:** \<data already written, messages already sent>.
 If that list is not empty, say what is done about each item.
 
 ## Afterwards

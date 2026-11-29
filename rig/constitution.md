@@ -15,9 +15,10 @@ every instruction given in a session.
 Everything the harness records for a project lives in that project's
 repository. No tool sends rules, rulings, logs, plans or measurements
 anywhere. Offering a rule back is a file written for a person to read and
-send; the harness never sends it.
+send; the harness never sends it. A tool that opens a network connection
+declares what it reaches, or the commit fails.
 
-**Held by:** test:core/tests/test_contribute.py, test:core/tests/test_status.py, judgment: a new tool that opened a connection would have to be caught in review
+**Held by:** gate:rig.registry --check, test:core/tests/test_contribute.py, test:core/tests/test_status.py
 
 ## Article 2: Only what is generic ships
 

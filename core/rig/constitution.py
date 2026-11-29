@@ -81,9 +81,13 @@ def parse(text: str) -> list[dict]:
         body = text[m.end():m.end() + nxt.start() if nxt else end].strip()
         held = []
         for line in HELD.findall(body):
-            for part in (p.strip() for p in line.split(",") if p.strip()):
+            # `judgment:` is prose and may hold commas: it takes the rest of the line.
+            refs, _, prose = re.match(r"(.*?)(\bjudgment\s*:\s*)(.*)$", line).group(1, 2, 3) if "judgment" in line else (line, "", "")
+            for part in (p.strip() for p in refs.split(",") if p.strip()):
                 kind, _, ref = part.partition(":")
                 held.append((kind.strip().strip("`"), ref.strip().strip("`")))
+            if prose or "judgment" in line:
+                held.append(("judgment", prose.strip()))
         out.append({"n": int(m.group(1)), "title": m.group(2), "held": held,
                     "body": HELD.sub("", body).strip()})
     return out
@@ -238,7 +242,7 @@ def init(root: Path, cfg: dict, template: Path | None, say=print) -> int:
             "statement, and a `**Held by:**` line for each article")
         return 1
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(source.read_text(encoding="utf-8").replace("<project>", root.name), encoding="utf-8", newline="\n")
+    path.write_text(source.read_text(encoding="utf-8").replace("\\<project>", root.name).replace("<project>", root.name), encoding="utf-8", newline="\n")
     say(f"wrote a draft to {cfg['paths']['constitution']}. It is a starting point, not this project's constitution yet:\n"
         "read it with the person who owns the project, change it until it is true of this project, and they ratify it")
     return 0
@@ -257,7 +261,7 @@ def render(st: dict) -> str:
     out = [f"constitution: {st['path']}", head, ""]
     for a in st["articles"]:
         out.append(f"  Article {a['n']}: {a['title']}")
-        out.append(f"      held by: {', '.join(a['held']) or 'NOTHING'}" + ("   (judgment only: nothing checks it)" if a["judgment_only"] else ""))
+        out.append(f"      held by: {', '.join(a['held']) or 'NOTHING'}" + ("   (kept by people: no program checks it yet)" if a["judgment_only"] else ""))
     out += [""] + [f"  problem: {p}" for p in st["problems"]]
     return "\n".join(out).rstrip()
 

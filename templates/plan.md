@@ -5,7 +5,7 @@ approved:
   at: null
   message: null
 ---
-# <Unit of work>: <title in a phrase>
+# \<Unit of work>: \<title in a phrase>
 
 > Copy to the project's plans folder (config `paths.plans`) as `<unit>-plan.md`.
 >
@@ -76,12 +76,12 @@ What must not happen in this unit. **Each entry names the rule it comes from.**
 This section is the lookup made binding: the lookup produces evidence, and
 without this nothing carries it into the work.
 
-- Do not <concrete action>: `<rule-name>`
+- Do not \<concrete action>: `<rule-name>`
 
 Write actions, not principles. "Do not add a fallback downstream of the strip"
 can be checked at review; "be careful with fallbacks" cannot.
 
-## A: <first piece of work>
+## A: \<first piece of work>
 
 The change, with file and line anchors. Repeat as `## B`, `## C` as needed.
 
@@ -93,10 +93,10 @@ with `python -m rig.acceptance_table`.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
-| A1 | auto | OPEN | n/a | <the test file> | <the assertion> | |
-| L1 | local | OPEN | <where> | <the command> | <its expected output> | |
-| P1 | probe | OPEN | <local or production, read-only> | <the query> | <the row it must return> | |
-| M1 | manual | OPEN | <account> | <the SCREEN and the GESTURE> | <what must be seen> | |
+| A1 | auto | OPEN | n/a | \<the test file> | \<the assertion> | |
+| L1 | local | OPEN | \<where> | \<the command> | \<its expected output> | |
+| P1 | probe | OPEN | \<local or production, read-only> | \<the query> | \<the row it must return> | |
+| M1 | manual | OPEN | \<account> | \<the SCREEN and the GESTURE> | \<what must be seen> | |
 
 Every capability a person can reach gets a `manual` row naming the screen and
 the gesture, confirmed in code to be rendered there.

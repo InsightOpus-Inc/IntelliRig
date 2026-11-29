@@ -132,6 +132,9 @@ def build_config(answers: dict, target: Path) -> dict:
     cfg = {
         "owner_role": answers["owner_role"], "work_unit": answers["work_unit"],
         "grammar": {"adopted": answers["adopted"]}, "compiler": {"promotion_adopted": answers["adopted"]},
+        # On from the first commit: a rule changed, lost or no longer recalled fails the commit. The rules a
+        # bootstrap installs are all recorded, so there is nothing to clean up first.
+        "memory": {"enforce": True},
         "mcp_servers": {
             "rig-graph": {"command": py, "args": ["{REPO}/rig/tools/rig/graph_server.py"],
                           "tools": ["check_freshness", "query_files", "rules_for_task", "query_rule", "find_rules",
@@ -277,7 +280,7 @@ class Plan:
         self.tree(SOURCE / "templates", "docs/templates")
         # A draft constitution, for the person to make true of this project and ratify. A draft binds nothing.
         self.add("rig/constitution.md",
-                 (SOURCE / "templates" / "constitution.md").read_text(encoding="utf-8").replace("<project>", self.target.name))
+                 (SOURCE / "templates" / "constitution.md").read_text(encoding="utf-8").replace("\\<project>", self.target.name))
         from rig import config as rig_config
         paths = rig_config._merge(rig_config.DEFAULTS, self.config)["paths"]
         self.paths = paths

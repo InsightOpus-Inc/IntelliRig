@@ -1,4 +1,4 @@
-# Constitution of <project>
+# Constitution of \<project>
 
 > **This is a draft.** It binds nothing until the person who owns the project
 > has read it, changed it until it is true of this project, and ratified it:
@@ -17,9 +17,11 @@ asks. It does not look for a reading of the task that fits.
 
 The rules, the rulings, the record of what changed and why, and this
 constitution are the project's own. Models, agents and tools can be replaced;
-these cannot be handed to one. Nothing in the harness sends them anywhere.
+these cannot be handed to one. Nothing in the harness sends them anywhere: a
+harness tool that opens a network connection must declare what it reaches,
+and one that does not declare it fails the commit.
 
-**Held by:** judgment: nothing here transmits the record; a tool that would is refused at review
+**Held by:** gate:rig.registry --check
 
 ## Article 2: Allow, deny, or ask
 
@@ -70,7 +72,7 @@ Nobody, person or agent, is trusted with a class of decision because of a
 title or a claim. Trust in a class follows a record of rulings in it that
 held, and a lapse returns the class to a person's judgment.
 
-**Held by:** judgment: the bench reports the record (`rig bench`); nothing yet withholds a class from someone without one
+**Held by:** rule:a-person-makes-the-ruling, judgment: the bench reports each person's record (`rig bench`); people read it before trusting a ruling, and no program withholds a class yet
 
 ## Article 8: Who may change this constitution
 

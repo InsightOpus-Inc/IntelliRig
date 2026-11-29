@@ -168,6 +168,8 @@ def test_the_shipped_template_is_a_well_formed_draft():
     text = (Path(__file__).resolve().parents[2] / "templates/constitution.md").read_text(encoding="utf-8")
     arts = c.parse(text)
     assert [a["n"] for a in arts] == list(range(1, 9)) and all(a["held"] and a["body"] for a in arts)
+    assert all(kind in c.KINDS and ref for a in arts for kind, ref in a["held"])
+    assert not any(all(k == "judgment" for k, _ in a["held"]) for a in arts)      # a new project starts with every article checked
     assert "What this project will never do" in text and "What this project will never do" not in arts[-1]["body"]
 
 
@@ -179,3 +181,9 @@ def test_a_text_still_marked_as_a_draft_is_not_signed(repo):
     write(repo, TEXT + "\n> Write this section yourself, as articles numbered on from the last one.\n")
     code, out = ratify(repo)
     assert code == 0 and "still holds the template's prompt and nothing of yours" in out
+
+
+def test_a_judgment_may_be_a_sentence_with_commas(repo):
+    write(repo, TEXT.replace("judgment: no check sees this yet", "rule:never-assume-an-approval, judgment: people read it, and nothing checks it"))
+    a = c.state(repo, load(repo))["articles"][1]
+    assert a["held"] == ["rule:never-assume-an-approval", "judgment:people read it, and nothing checks it"] and not a["judgment_only"]

@@ -39,6 +39,7 @@ from . import settings as sc_settings
 RIG = {
     "scope": "harness", "block": "supply-chain", "role": "gate", "fires": ["commit-l1", "release"],
     "reads": ["pins"], "writes": ["pins"],
+    "network": "reads release metadata for the pinned scanners from the public registry; sends nothing of the project's",
     "summary": "the scanners that judge a release are pinned by digest, past a release-age floor",
 }
 

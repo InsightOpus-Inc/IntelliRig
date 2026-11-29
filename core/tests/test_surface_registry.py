@@ -199,3 +199,32 @@ def test_a_gate_is_switched_off_on_the_record_with_a_reason(installed):
     manifest.write_text(text.replace("# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet", ""))
     _, found = registry.build(*config.load(installed))
     assert found == ["rig/tools/rig_supply_chain/pins.py declares a commit gate but is not in the gates manifest"]
+
+
+# ------------------------------------------------ nothing leaves without saying so
+
+def _tool(root, name, imports, extra=""):
+    p = root / "rig/tools/rig" / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(f'{imports}\nRIG = {{"scope": "harness", "block": "integrity", "role": "tool", "fires": ["on-demand"], '
+                 f'{extra}"summary": "x"}}\n')
+
+
+def test_a_harness_tool_that_opens_a_connection_must_declare_it(tmp_path):
+    (tmp_path / "rig.config.json").write_text("{}")
+    cfg = config.load(tmp_path)[1]
+    _tool(tmp_path, "quiet.py", "import json\nfrom urllib.parse import quote")
+    _tool(tmp_path, "phones_home.py", "import urllib.request")
+    _tool(tmp_path, "also.py", "from http import client\nimport requests")
+    _tool(tmp_path, "says_so.py", "import socket", '"network": "reads the public registry; sends nothing of the project\'s", ')
+    _tool(tmp_path, "claims.py", "import json", '"network": "none really", ')
+    found = registry.build(tmp_path, cfg)[1]
+    assert any("phones_home.py: imports urllib.request and declares no `network`" in p for p in found)
+    assert any("also.py: imports http.client, requests" in p for p in found)
+    assert any("claims.py: declares `network` and imports nothing that opens a connection" in p for p in found)
+    assert not any("quiet.py" in p or "says_so.py" in p for p in found)
+
+
+def test_no_tool_in_this_repositorys_core_opens_a_connection():
+    core = Path(__file__).resolve().parents[1] / "rig"
+    assert {p.name: registry.network_imports(p) for p in core.glob("*.py") if registry.network_imports(p)} == {}

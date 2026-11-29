@@ -1,13 +1,13 @@
-# <Unit of work>: <title>: audit
+# \<Unit of work>: \<title>: audit
 
 > Copy to the project's records folder and cite it from the change-log entry
 > (`audit:<path>`, when the project requires that token). Every section below
 > is pasted evidence, not a summary: a green line with no command under it is a
 > claim. Delete these notes from the copy.
 
-**Date:** <YYYY-MM-DD>
-**Scope:** <one sentence: what changed>
-**Verdict:** <CLEAN | N findings fixed in this change | N awaiting the owner>
+**Date:** \<YYYY-MM-DD>
+**Scope:** \<one sentence: what changed>
+**Verdict:** \<CLEAN | N findings fixed in this change | N awaiting the owner>
 
 ## Pass 0: freshness and lookups
 
@@ -40,13 +40,13 @@ counts, because work grows after planning.
 python -m rig.causal_graph --query-files <every changed path>
 ```
 
-<paste the output, including the paths that returned "none">
+\<paste the output, including the paths that returned "none">
 
 Each rule the lookup named, and what it changed about the approach:
 
 | rule | applied how |
 |---|---|
-| `<rule-name>` | <one line, or "read: not applicable because ..."> |
+| `<rule-name>` | \<one line, or "read: not applicable because ..."> |
 
 ## Parallel paths
 

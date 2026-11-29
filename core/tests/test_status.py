@@ -30,8 +30,8 @@ def test_a_gate_with_no_run_on_this_machine_is_not_shown_as_passing(repo):
     gates = {g["name"]: g for g in st["sections"]["gates"]["level1"]}
     assert gates["python -m rig.causal_lint"]["state"] == status.UNKNOWN
     assert gates["python -m rig.surface"]["state"] == status.OFF and gates["python -m rig.surface"]["detail"] == "no surface declared yet"
-    assert any("have not run on this machine" in a for a in st["attention"])
-    assert any("switched off: python -m rig.surface" in a for a in st["attention"])
+    assert any("have not run on this machine" in a for a in st["optional"])
+    assert any("switched off: python -m rig.surface" in a for a in st["attention"])     # a gate someone disabled is not a choice to ignore
 
 
 def test_the_last_run_of_each_gate_is_what_is_shown(repo):
@@ -106,3 +106,16 @@ def test_an_unregistered_server_says_what_would_register_it(repo):
     join.join(root, cfg, say=lambda _: None)
     assert row()["state"] == status.OK and "registered in .mcp.json" in row()["detail"]
     assert json.loads((root / ".mcp.json").read_text())["mcpServers"]["rig-graph"]["args"] == [f"{root.as_posix()}/x.py"]
+
+
+def test_choices_and_next_steps_are_not_counted_as_things_wrong(repo):
+    """A new project has switches off, no canaries and a bench of one. None of that is a fault."""
+    root, cfg = repo
+    (root / ".githooks/fast-gates.txt").write_text("python -m rig.causal_lint\n")
+    (root / "rig/rules/a-rule.md").unlink()
+    st = status.collect(root, cfg)
+    assert any("switch you can turn on: plan.enforce" in o for o in st["optional"])
+    assert any("bench:" in o and "one-person project" in o for o in st["optional"])
+    assert not any("switch" in a or "bench" in a for a in st["attention"])
+    page, text = status.render(st), status.summary(st)
+    assert "None of these is a fault" in page and "optional    choices and next steps; none is a fault:" in text

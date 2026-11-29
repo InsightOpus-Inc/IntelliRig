@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** What the first real bootstrap showed
+  **Trigger:** [cause:incident files:core/rig/status.py,templates/plan.md,templates/constitution.md,core/rig/registry.py,core/rig/constitution.py,install.py] The owner bootstrapped a new web project and reported four things. The status page listed seven items under attention on a healthy install: switches left off, canaries not yet named and a bench of one are choices and next steps, and are now shown as that, apart from what needs a look. The plan template would not render in a preview: a placeholder beginning with the word title is an HTML tag to a renderer and swallowed the page, so placeholders outside code are now escaped in every template. Two seed articles of the constitution were held by judgment alone: the first is now held by a registry check that a harness tool which opens a network connection declares what it reaches, the second also by a rule, and an article no program checks is labelled as kept by people. The memory gate was off by default, so a lost rule would not have failed a commit: bootstrap now turns it on.
+
 - **2026-11-29** A constitution still marked as a draft cannot be signed
   **Trigger:** [cause:incident files:core/rig/constitution.py,templates/constitution.md] In the owner's first bootstrap of a real project he ratified the constitution with the template's draft note still at the top. The note said to delete it first and nothing held him to it. Because a signature covers the exact text, removing the note afterwards needs a second signature. Ratifying now refuses while the note is present, and says when the owner's own section still holds only the template's prompt.
 

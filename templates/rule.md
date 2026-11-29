@@ -17,12 +17,12 @@ occurrences: [<the date of the failure this rule was compiled from>]
 > Write a rule when something went wrong, or when the owner rules. One fact
 > per rule. Format: `spec/rule-format.md` in the harness's source.
 
-**The rule.** <What is done, stated so that someone can tell whether they did it.>
+**The rule.** \<What is done, stated so that someone can tell whether they did it.>
 
-**Why.** <What happened. Describe the incident by its shape: what was assumed,
+**Why.** \<What happened. Describe the incident by its shape: what was assumed,
 what was true, what it cost.>
 
-**How to apply.** <The concrete action at the moment in `trigger`. If there is
+**How to apply.** \<The concrete action at the moment in `trigger`. If there is
 a command, give it.>
 
 > **Fields to change later**

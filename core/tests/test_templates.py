@@ -48,3 +48,17 @@ def test_the_runbook_carries_the_parts_a_release_needs():
     for part in ("## What ships", "## Before you start", "## Order of steps", "**Stop conditions.**",
                  "## Checks after release", "## Rollback", "What rollback does not undo"):
         assert part in text
+
+
+def test_no_template_has_a_placeholder_a_markdown_preview_would_read_as_html():
+    """`<title in a phrase>` is an HTML title tag to a renderer: it swallowed the rest of the plan template.
+    Outside code, a placeholder's bracket is escaped."""
+    import re
+    span = re.compile(r"(`+)(?:(?!\1).)+?\1", re.S)
+    for p in TEMPLATES.glob("*.md"):
+        text = p.read_text(encoding="utf-8")
+        body = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)             # metadata is not rendered as markdown
+        body = re.sub(r"^\s*(?:>\s*)*(```|~~~).*?^\s*(?:>\s*)*\1", "", body, flags=re.S | re.M)
+        body = span.sub("", body)
+        bare = re.findall(r"(?<!\\)<[A-Za-z][^>\n]*>?", body)
+        assert bare == [], f"{p.name}: {bare[:3]} would be read as HTML; write \\< outside code"

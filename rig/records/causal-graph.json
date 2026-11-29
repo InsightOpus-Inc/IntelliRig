@@ -441,6 +441,7 @@
    "entry:2026-11-29-aa954d"
   ],
   "core/rig/constitution.py": [
+   "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-d3f1ed"
   ],
@@ -466,6 +467,9 @@
   "core/rig/plan_gate.py": [
    "entry:2026-11-28-6fd52a"
   ],
+  "core/rig/registry.py": [
+   "entry:2026-11-29-685f7c"
+  ],
   "core/rig/scorecard.py": [
    "entry:2026-11-28-6fd52a"
   ],
@@ -476,6 +480,7 @@
   "core/rig/status.py": [
    "entry:2026-11-29-199695",
    "entry:2026-11-29-3ed800",
+   "entry:2026-11-29-685f7c",
    "entry:2026-11-29-7b5178",
    "entry:2026-11-29-89ad20",
    "entry:2026-11-29-e38e0a"
@@ -500,6 +505,7 @@
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-199695",
    "entry:2026-11-29-47007b",
+   "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581"
   ],
   "preflight.py": [
@@ -526,11 +532,15 @@
    "entry:2026-11-29-5afa97"
   ],
   "templates/constitution.md": [
+   "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-d3f1ed"
   ],
   "templates/log-entry.md": [
    "entry:2026-11-29-5afa97"
+  ],
+  "templates/plan.md": [
+   "entry:2026-11-29-685f7c"
   ],
   "templates/rule.md": [
    "entry:2026-11-29-5afa97"
@@ -671,6 +681,21 @@
    ],
    "plan": null,
    "title": "Formats for the artifacts of a unit of work",
+   "type": "entry"
+  },
+  "entry:2026-11-29-685f7c": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/constitution.py",
+    "core/rig/registry.py",
+    "core/rig/status.py",
+    "install.py",
+    "templates/constitution.md",
+    "templates/plan.md"
+   ],
+   "plan": null,
+   "title": "What the first real bootstrap showed",
    "type": "entry"
   },
   "entry:2026-11-29-7b5178": {

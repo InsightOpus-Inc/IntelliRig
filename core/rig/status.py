@@ -152,8 +152,13 @@ def s_oracles(root, cfg, _):
 
 
 def s_memory(root, cfg, _):
-    return {"checks": [{"name": f"{r.n} {r.name}", "state": {"PASS": OK, "WARN": ATTN, "FAIL": FAIL}[r.status],
-                        "lines": [ln.strip().removeprefix("WARN ").removeprefix("FAIL ") for ln in r.lines][:8]} for r in memory.health(root, cfg)]}
+    rows = [{"name": f"{r.n} {r.name}", "state": {"PASS": OK, "WARN": ATTN, "FAIL": FAIL}[r.status],
+             "lines": [ln.strip().removeprefix("WARN ").removeprefix("FAIL ") for ln in r.lines][:8]} for r in memory.health(root, cfg)]
+    for r in rows:
+        # Naming canaries is an invitation to the owner. Until they do, the check has nothing to test: off, not a fault.
+        if r["state"] == ATTN and any("no canaries are named" in ln for ln in r["lines"]):
+            r["state"] = OFF
+    return {"checks": rows}
 
 
 def s_surface(root, cfg, _):
@@ -279,32 +284,36 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
     state = {"project": root.name, "root": root.as_posix(), "commit": _git(root, "rev-parse", "--short", "HEAD"),
              "branch": _git(root, "rev-parse", "--abbrev-ref", "HEAD"),
              "generated": now or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), "sections": out}
-    state["attention"], state["failing"] = findings(out)
+    state["attention"], state["failing"], state["optional"] = findings(out)
     state["verdict"] = FAIL if state["failing"] else ATTN if state["attention"] else OK
     return state
 
 
-def findings(s: dict) -> tuple[list[str], list[str]]:
-    """What needs a look, and what is broken, in one sentence each."""
-    attn, fail = [], []
+def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
+    """(what needs a look, what is broken, what is a choice or a next step), a sentence each.
+
+    The third list is not a list of problems. It holds settings the project chose to leave
+    off, steps nobody has to take, and facts that are simply true of a new or one-person
+    project. A freshly bootstrapped project has several, and nothing wrong with it."""
+    attn, fail, opt = [], [], []
     for name, sec in s.items():
         if "unreadable" in sec:
             fail.append(f"{name} could not be read: {sec['unreadable']}")
     for r in s["setup"].get("rows", []):
-        (fail if r["state"] == FAIL else attn if r["state"] == ATTN else []).append(f"setup: {r['name']}" + (f" ({r['detail']})" if r["detail"] else ""))
+        (fail if r["state"] == FAIL else opt if r["state"] == ATTN else []).append(f"setup: {r['name']}" + (f" ({r['detail']})" if r["detail"] else ""))
     gates = s["gates"].get("level1", []) + s["gates"].get("level2", [])
     fail += [f"gate failed on its last run: {g['name']}" for g in gates if g["state"] == FAIL]
     attn += [f"gate is switched off: {g['name']} ({g['detail']})" for g in gates if g["state"] == OFF]
     never = [g for g in s["gates"].get("level1", []) if g["state"] == UNKNOWN]
     if never:
-        attn.append(f"{len(never)} commit gate(s) have not run on this machine yet")
-    attn += [f"switch off: {r['name']} ({r['what']})" for r in s["switches"].get("rows", []) if r["state"] == OFF]
+        opt.append(f"{len(never)} commit gate(s) have not run on this machine yet: they run at the next commit")
+    opt += [f"switch you can turn on: {r['name']} ({r['what']})" for r in s["switches"].get("rows", []) if r["state"] == OFF]
     attn += [f"rule due for promotion: {slug}" for slug in s["rules"].get("due", [])]
     called = [d for d in s["ledgers"].get("deferrals", []) if d["status"] == settlement.CALLED]
     attn += [f"deferral called and not settled: {d['id']}" for d in called]
     attn += [f"oracle: {f['detail']}" for f in s["oracles"].get("findings", [])]
     for c in s["memory"].get("checks", []):
-        (fail if c["state"] == FAIL else attn if c["state"] == ATTN else []).append(
+        (fail if c["state"] == FAIL else opt if c["state"] == OFF else attn if c["state"] == ATTN else []).append(
             f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
     c = s.get("constitution", {})
@@ -315,7 +324,7 @@ def findings(s: dict) -> tuple[list[str], list[str]]:
         attn.append("the constitution is a draft: it binds nothing until a person ratifies it (rig constitution)")
         attn += [f"constitution draft: {p}" for p in c.get("problems", [])]
     if c.get("judgment_only") and c.get("state") == constitution.RATIFIED:
-        attn.append(f"constitution: article(s) {', '.join(map(str, c['judgment_only']))} are held by judgment only; nothing checks them")
+        opt.append(f"constitution: article(s) {', '.join(map(str, c['judgment_only']))} are kept by people; no program checks them yet")
     for r in s.get("enforcers", {}).get("rows", []):
         if r["chip"] == FAIL:
             fail.append(f"leased enforcer {r['name']}: {r['state']}. {r['detail']}")
@@ -323,9 +332,10 @@ def findings(s: dict) -> tuple[list[str], list[str]]:
     fail_or = [f"bench: {c} has deferrals owed and nobody who qualifies to rule on it" for c in b.get("critical", [])]
     attn += fail_or
     if b.get("shallow"):
-        attn.append(f"bench: {len(b['shallow'])} of {len(b['classes'])} decision classes rest on one person or none (rig bench)")
+        opt.append(f"bench: {len(b['shallow'])} of {len(b['classes'])} decision classes rest on one person or none, as they do in "
+                   "any new or one-person project (rig bench)")
     attn += [f"server {r['name']}: {r['detail']}" for r in s["servers"].get("rows", []) if r["state"] == ATTN]
-    return attn, fail
+    return attn, fail, opt
 
 
 # ------------------------------------------------------------------ rendering
@@ -414,6 +424,10 @@ def render(st: dict) -> str:
 
     issues = "".join(f"<li>{chip(FAIL)} {E(x)}</li>" for x in st["failing"]) + \
              "".join(f"<li>{chip(ATTN)} {E(x)}</li>" for x in st["attention"])
+    choices = "".join(f"<li>{chip(OFF, 'Optional')} {E(x)}</li>" for x in st["optional"])
+    if choices:
+        issues += (f'</ul><div class="sub" style="margin-top:10px">Choices and next steps. None of these is a fault, and '
+                   f'none has to be done:</div><ul>{choices}')
     headline = {OK: "The rig is working.", ATTN: f"The rig is working. {len(st['attention'])} thing(s) need a look.",
                 FAIL: f"The rig is not fully working: {len(st['failing'])} problem(s)."}[st["verdict"]]
 
@@ -482,9 +496,9 @@ def render(st: dict) -> str:
                 constitution.RATIFIED: (OK, "Ratified"), constitution.CHANGED: (FAIL, "Changed since ratified")}[sec["state"]]
         who = (f" by {E(', '.join(sec['signers']))}" if sec["signers"] else "") + \
               (f" &middot; quorum {sec['quorum']}" if sec["quorum"] > 1 else "")
-        head = f'<div class="sub">{chip(*word)}{who} &middot; <code>{E(sec["path"])}</code>. It ranks above every rule and every instruction given in a session.</div>'
+        head = f'<div class="sub">{chip(*word)}{who} &middot; <code>{E(sec["path"])}</code>. It ranks above every rule and every instruction given in a session. Checked means a rule, a gate or a test holds the article. Kept by people means it is a promise no program can check yet; that is normal for some articles, and the article says who keeps it.</div>'
         rows = [[f"Article {a['n']}", E(a["title"]), "<br>".join(f"<code>{E(h)}</code>" for h in a["held"]) or chip(FAIL, "Nothing"),
-                 chip(ATTN, "Judgment only") if a["judgment_only"] else chip(OK, "Checked")] for a in sec["articles"]]
+                 chip(OFF, "Kept by people") if a["judgment_only"] else chip(OK, "Checked")] for a in sec["articles"]]
         probs = "".join(f'<div class="sub">{chip(FAIL if sec["state"] != constitution.DRAFT else ATTN, "Problem")} {E(p)}</div>'
                         for p in sec["problems"])
         return head + probs + table(["", "Article", "Held by", ""], rows,
@@ -575,6 +589,8 @@ def summary(st: dict) -> str:
     out.append(f"  adherence   {card['adherence']['k']}/{card['adherence']['n']} ({card['title']})" if card
                else "  adherence   not measured: no unit of work has been scored yet")
     out += [f"  FAILING     {x}" for x in st["failing"]] + [f"  look at     {x}" for x in st["attention"]]
+    if st["optional"]:
+        out += ["  optional    choices and next steps; none is a fault:"] + [f"              - {x}" for x in st["optional"]]
     return "\n".join(out)
 
 

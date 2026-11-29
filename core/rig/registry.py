@@ -43,7 +43,27 @@ BLOCKS = ("gates", "session", "causality", "memory", "librarian", "self-eval", "
           "supply-chain", "integrity", "compiler")
 ROLES = ("gate", "hook", "oracle", "mcp-server", "library", "tool", "report", "viewer", "test")
 FIRES = ("plan", "edit", "tool-call", "commit-msg", "commit-l1", "commit-l2", "release", "learn", "on-demand")
-HARNESS_KEYS = {"scope", "block", "role", "fires", "reads", "writes", "requires", "summary"}
+HARNESS_KEYS = {"scope", "block", "role", "fires", "reads", "writes", "requires", "summary", "network"}
+# Modules that open a connection. A harness tool that imports one must say, in its
+# declaration's `network` key, what it reaches and that the project's record is not sent.
+NETWORK_MODULES = ("socket", "ssl", "http.client", "http.server", "urllib.request", "ftplib", "smtplib", "poplib",
+                   "imaplib", "telnetlib", "xmlrpc", "requests", "httpx", "aiohttp", "urllib3", "websocket", "websockets",
+                   "paramiko", "boto3", "grpc")
+
+
+def network_imports(path: Path) -> list[str]:
+    """The connection-opening modules a Python file imports, by static reading."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return []
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names |= {node.module} | {f"{node.module}.{a.name}" for a in node.names}
+    return sorted({m for m in NETWORK_MODULES for n in names if n == m or n.startswith(m + ".")})
 PRODUCT_KEYS = {"scope", "summary"}
 _STORE = re.compile(r"^[a-z][a-z0-9-]*$")
 _HEADER = re.compile(r"^\s*(?:#|//)\s*RIG:\s*(\{.*\})\s*$")
@@ -175,6 +195,15 @@ def build(root: Path, cfg: dict) -> tuple[dict, list[str]]:
             continue
         found = validate(rel, d)
         problems += found
+        if rel.endswith(".py"):
+            # Nothing the harness records leaves the project. A tool that reaches the network says so, and why.
+            net = network_imports(root / rel)
+            declared = isinstance(d, dict) and str(d.get("network") or "").strip()
+            if net and not declared:
+                problems.append(f"{rel}: imports {', '.join(net)} and declares no `network`. A harness tool that opens a "
+                                "connection says what it reaches and that the project's record is not sent")
+            if declared and not net:
+                problems.append(f"{rel}: declares `network` and imports nothing that opens a connection")
         if isinstance(d, dict):
             tools[rel] = d
 
