@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** Formats for the artifacts of a unit of work
+  **Trigger:** [cause:owner files:templates/README.md,templates/runbook.md,templates/test-cases.md,templates/log-entry.md,templates/rule.md] The owner asked that adopters inherit good practice for plans, runbooks and test cases of each kind. The templates folder gains a release runbook, a guide to choosing and writing each kind of test case, a log-entry format and a rule template, and its guide now shows the order the artifacts are written in and how they connect. Tests hold the examples to the grammar and the kinds to the acceptance table.
+
 - **2026-11-29** A project can offer its rules back
   **Trigger:** [cause:owner files:core/rig/contribute.py,CONTRIBUTING.md] The owner asked that whoever uses the harness have an easy way to contribute rules, so that the shipped rules become the judgment of many projects. `contribute` checks that a project's own rule qualifies, writes it in the form other projects adopt, and lists by line everything that may identify the project. It sends nothing; a person finishes the evidence line and opens the pull request. The contributing guide says what maintainers look for, and that a rule several projects earned independently is the strongest kind.
 

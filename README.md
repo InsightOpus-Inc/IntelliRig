@@ -47,6 +47,9 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Self-hosting: this repository runs its own gates from `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; three rules of its own so far, in `rules/local/` |
 | Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), and a gate that keeps harness changes and product changes in separate commits and separate logs | Implemented |
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
+| Status page: `python rig/tools/rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
+| Contributing a rule back: `python rig/tools/rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
+| Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |
 | Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; not yet invoked in a live session |
 
 The full component map, with each item's status, is in

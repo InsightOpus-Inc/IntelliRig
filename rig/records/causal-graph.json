@@ -442,6 +442,21 @@
   "rig/surface.json": [
    "entry:2026-11-28-510dcb"
   ],
+  "templates/README.md": [
+   "entry:2026-11-29-5afa97"
+  ],
+  "templates/log-entry.md": [
+   "entry:2026-11-29-5afa97"
+  ],
+  "templates/rule.md": [
+   "entry:2026-11-29-5afa97"
+  ],
+  "templates/runbook.md": [
+   "entry:2026-11-29-5afa97"
+  ],
+  "templates/test-cases.md": [
+   "entry:2026-11-29-5afa97"
+  ],
   "tests/test_bootstrap.py": [
    "entry:2026-11-29-45f36e"
   ]
@@ -507,6 +522,20 @@
    ],
    "plan": null,
    "title": "A project with history can be bootstrapped in one commit",
+   "type": "entry"
+  },
+  "entry:2026-11-29-5afa97": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "templates/README.md",
+    "templates/log-entry.md",
+    "templates/rule.md",
+    "templates/runbook.md",
+    "templates/test-cases.md"
+   ],
+   "plan": null,
+   "title": "Formats for the artifacts of a unit of work",
    "type": "entry"
   },
   "entry:2026-11-29-7b5178": {

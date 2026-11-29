@@ -201,8 +201,12 @@ that record what has gone wrong before.
   never beside product code. Both carry a `[cause:...]` annotation; the
   format is in `rig/tools/rig/causal_grammar.py`.
 - A plan takes up to three open deferrals on the files it changes, or the
-  {cfg['owner_role']} leaves them in words. `{py} rig/tools/rig status` shows
-  the state of the whole rig in a browser.
+  {cfg['owner_role']} leaves them in words.
+- `{py} rig/tools/rig status` shows the state of the whole rig in a browser.
+- The formats for a plan, a test case of each kind, a release runbook, a log
+  entry and a rule are in `docs/templates/`; start from `README.md` there.
+- A rule compiled here that would hold elsewhere can be offered back:
+  `{py} rig/tools/rig contribute <rule>`.
 """
 
 
