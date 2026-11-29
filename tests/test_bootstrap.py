@@ -153,7 +153,7 @@ def test_both_adapters_and_the_pack_install_together_and_commit(target):
                             input=json.dumps({"hook_event_name": "beforeShellExecution", "command": "git commit --no-verify"}))
     assert json.loads(cursor.stdout)["permission"] == "deny", cursor.stdout + cursor.stderr
     assert json.loads((target / ".cursor/mcp.json").read_text())["mcpServers"]["rig-docs"]["command"] == "py"
-    assert "set plan.enforce to true" in r.stdout and "librarian --classify" in r.stdout
+    assert "it is already on (plan.enforce)" in r.stdout and "librarian --classify" in r.stdout
 
 
 def test_existing_files_are_added_to_and_never_replaced(target):
@@ -458,3 +458,41 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     assert "Left off by the person's choice: plans are not required" in done.stdout
     assert "Left off by the person's choice: documents are not classified" in done.stdout
     assert "name the few rules that must never be lost" in done.stdout
+
+
+def test_a_guard_file_that_git_ignores_is_reported_because_a_clone_would_not_get_it(target):
+    """Works on this machine, silently absent everywhere else: the worst kind of partial install."""
+    assert install(target, {"agents": ["claude-code"]}).returncode == 0
+    assert "ok        the harness's shared files are not gitignored" in tool(target, "verify").stdout
+    with (target / ".gitignore").open("a") as f:
+        f.write(".claude/settings.json\n.claude/hooks/\n")
+    out = tool(target, "verify")
+    assert out.returncode == 1 and "MISSING   the harness's shared files are not gitignored" in out.stdout
+    assert ".claude/hooks/guard_lint.py is ignored by `.claude/hooks/` (.gitignore line" in out.stdout
+    assert "a clone would not get it" in out.stdout
+    assert any("shared files are not gitignored" in f for f in
+               json.loads(tool(target, "status", "--json").stdout)["failing"])
+
+
+def test_a_policy_choice_is_applied_by_the_install_and_not_left_for_an_agent_to_remember(target):
+    git(target, "init", "-q")
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "the product so far").returncode == 0
+    done = install(target, {"plan_enforce": True, "classify_documents": True})
+    assert done.returncode == 0, done.stdout + done.stderr
+    cfg = json.loads((target / "rig.config.json").read_text())
+    assert cfg["plan"]["enforce"] is True and cfg["librarian"]["adopt_requested"] is True
+    assert "it is already on (plan.enforce)" in done.stdout
+
+    git(target, "add", "-A")
+    first = git(target, "commit", "-m", "Bootstrap the harness")
+    assert first.returncode == 0, first.stderr                           # the install itself needs no plan
+
+    (target / "src/app.py").write_text("x = 2\n")
+    git(target, "add", "-A")
+    refused = git(target, "commit", "-m", "a change with no plan")
+    assert refused.returncode != 0 and "plan" in refused.stderr.lower()   # and from the next commit, it does
+
+    st = json.loads(tool(target, "status", "--json").stdout)
+    assert any("chosen at bootstrap and not on yet: classifying documents" in a for a in st["attention"])
+    assert not any("librarian.enforce" in o for o in st["optional"])

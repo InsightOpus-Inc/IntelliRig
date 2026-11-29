@@ -102,7 +102,11 @@ def s_switches(root, cfg, _):
     def sw(name, on, what, value=None):
         return {"name": name, "state": OK if on else OFF, "value": value if value is not None else ("on" if on else "off"),
                 "what": what}
-    return {"rows": [
+    asked = []
+    if cfg["librarian"]["adopt_requested"] and not cfg["librarian"]["enforce"]:
+        asked.append("classifying documents. Run rig librarian --classify, review each proposed class, then set "
+                     "librarian.enforce to true")
+    return {"asked_for": asked, "rows": [
         sw("grammar.adopted", bool(cfg["grammar"]["adopted"]), "log entries must carry a cause annotation",
            cfg["grammar"]["adopted"] or "not adopted"),
         sw("compiler.promotion_adopted", bool(cfg["compiler"]["promotion_adopted"]),
@@ -307,7 +311,9 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     never = [g for g in s["gates"].get("level1", []) if g["state"] == UNKNOWN]
     if never:
         opt.append(f"{len(never)} commit gate(s) have not run on this machine yet: they run at the next commit")
-    opt += [f"switch you can turn on: {r['name']} ({r['what']})" for r in s["switches"].get("rows", []) if r["state"] == OFF]
+    wanted = bool(s["switches"].get("asked_for"))
+    opt += [f"switch you can turn on: {r['name']} ({r['what']})" for r in s["switches"].get("rows", [])
+            if r["state"] == OFF and not (wanted and r["name"] == "librarian.enforce")]
     attn += [f"rule due for promotion: {slug}" for slug in s["rules"].get("due", [])]
     called = [d for d in s["ledgers"].get("deferrals", []) if d["status"] == settlement.CALLED]
     attn += [f"deferral called and not settled: {d['id']}" for d in called]
@@ -316,6 +322,8 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
         (fail if c["state"] == FAIL else opt if c["state"] == OFF else attn if c["state"] == ATTN else []).append(
             f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
+    if s["switches"].get("asked_for"):
+        attn += [f"chosen at bootstrap and not on yet: {x}" for x in s["switches"]["asked_for"]]
     c = s.get("constitution", {})
     fail += [f"constitution: {p}" for p in c.get("blocking", [])]
     if c.get("state") == constitution.NONE:

@@ -316,7 +316,19 @@ def main(argv: list[str] | None = None) -> int:
     if not cfg["plan"]["enforce"]:
         print("rig.plan_gate: plan.enforce is false, so nothing is required")
         return 0
-    failures, notes = decide(root, cfg, staged_code(root, cfg))
+    added = subprocess.run(["git", "-C", str(root), "diff", "--cached", "--name-only", "--diff-filter=A"],
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.split()
+    code = staged_code(root, cfg)
+    if "rig.config.json" in added:
+        # The harness cannot be planned under itself: this commit is what brings the plan gate into being.
+        # It is exempt only while it adds files and changes no code that was already there.
+        from . import separation
+        new = {norm(p) for p in added}
+        if all(norm(p) in new or norm(p) in separation.NEUTRAL or separation.is_machinery(p, cfg) for p in code):
+            print("rig.plan_gate: this commit installs the harness, the one change no plan can precede. "
+                  "Plans are required from the next commit")
+            return 0
+    failures, notes = decide(root, cfg, code)
     for n in notes:
         print(f"rig.plan_gate: {n}")
     for f in failures:

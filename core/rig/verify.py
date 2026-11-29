@@ -8,6 +8,7 @@ repairs, because a verifier that fixes what it finds hides what was broken.
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -62,6 +63,11 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
         bad = [p for slug, m in files.items() for p in rig_rules.check(slug, m)]
         row(not bad, f"{len(files)} rules well formed", "; ".join(bad[:3]))
 
+    lost = ignored_shared_files(root, cfg)
+    row(not lost, "the harness's shared files are not gitignored",
+        "; ".join(f"{path} is ignored by {rule}" for path, rule in lost[:3])
+        + ": a clone would not get it, and a teammate's gates or guard would be missing or fail")
+
     log = root / cfg["paths"]["run_log"]
     ignored = subprocess.run(["git", "check-ignore", "-q", str(log)], cwd=root, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL).returncode == 0
@@ -74,6 +80,35 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
     row(bool(_git(root, "remote")), "git remote configured",
         "no remote: this machine holds the only copy of the record", advisory=True)
     return rows
+
+
+def ignored_shared_files(root: Path, cfg: dict) -> list[tuple[str, str]]:
+    """[(path, the ignore rule responsible)] for harness files a clone must receive and git would not carry.
+
+    The gates, the tools, the configuration and each agent's guard are shared by being committed. A file
+    of theirs that an ignore rule catches works on this machine and is silently absent everywhere else."""
+    import glob as _glob
+    paths = {cfg["paths"]["gates_manifest"], cfg["paths"]["surface"], "rig.config.json"}
+    paths.add(cfg["paths"]["gates_manifest"].rsplit("/", 1)[0] + "/pre-commit" if "/" in cfg["paths"]["gates_manifest"] else "pre-commit")
+    for pattern in cfg["registry"]["scope"]:
+        paths |= {Path(p).relative_to(root).as_posix() for p in _glob.glob(str(root / pattern))}
+    try:
+        declared = json.loads((root / cfg["paths"]["surface"]).read_text(encoding="utf-8"))
+        paths |= {p for p in declared.get("settings_files", {}) if ".local." not in p}
+    except (OSError, ValueError):
+        pass
+    present = sorted(p for p in paths if (root / p).is_file())
+    if not present:
+        return []
+    r = subprocess.run(["git", "check-ignore", "-v", "--no-index", "--", *present], cwd=root, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    out = []
+    for line in r.stdout.splitlines():
+        rule, _, path = line.partition("\t")
+        source, lineno, pattern = (rule.split(":", 2) + ["", ""])[:3]
+        if not pattern.startswith("!"):
+            out.append((path.strip().strip('"'), f"`{pattern}` ({source or 'an ignore file'} line {lineno})"))
+    return out
 
 
 def main() -> int:

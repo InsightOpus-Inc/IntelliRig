@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A policy choice made at bootstrap is applied by the install
+  **Trigger:** [cause:incident files:install.py,core/rig/plan_gate.py,core/rig/verify.py,core/rig/status.py] In his second bootstrap the owner chose to require plans and to classify documents, and neither was switched on: the installer left both as a closing step for the agent, and the agent did not do them. A choice the person made must not depend on an agent remembering it. Requiring plans is now set by the install, and the plan gate exempts the one commit that installs the harness, provided it adds files and changes no existing code. Classifying documents still needs the person to review each class, so the install records that it was asked for and the status page shows it as chosen and not yet on. The same run raised a doubt about guard files that git ignores, which proved unfounded there; the verifier now checks it, because a guard that an ignore rule catches works on one machine and is absent in every clone.
+
 - **2026-11-29** A release commit runs the suite in four shards at once
   **Trigger:** [cause:performance files:core/rig/gates.py,conftest.py,rig.config.json] A release commit took about four and a half minutes on the owner's Windows machine and about three in the build machine, long enough to invite skipping it, and past the limit of the session that makes commits here. Level-2 runs can now go several at once, and a run can be split into shards, each started with its share named in a variable. This repository's suite takes its share by hashing each test's id, so every test is in exactly one shard and a new test needs no bookkeeping. Nothing is checked less: each shard is recorded as its own run, and a failure in one does not cancel the others.
 

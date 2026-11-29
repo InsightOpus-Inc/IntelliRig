@@ -135,6 +135,9 @@ def build_config(answers: dict, target: Path) -> dict:
         # On from the first commit: a rule changed, lost or no longer recalled fails the commit. The rules a
         # bootstrap installs are all recorded, so there is nothing to clean up first.
         "memory": {"enforce": True},
+        # The person's policy choices are applied here, not left as a step an agent may drop.
+        "plan": {"enforce": bool(answers["plan_enforce"])},
+        "librarian": {"adopt_requested": bool(answers["classify_documents"])},
         "mcp_servers": {
             "rig-graph": {"command": py, "args": ["{REPO}/rig/tools/rig/graph_server.py"],
                           "tools": ["check_freshness", "query_files", "rules_for_task", "query_rule", "find_rules",
@@ -514,8 +517,8 @@ def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
         steps.append("In Codex, review and trust the hook with /hooks, and register the servers at user level:  "
                      f"codex mcp add rig-graph -- {py} {t.as_posix()}/rig/tools/rig/graph_server.py")
     if a["plan_enforce"]:
-        steps.append("The person asked for plans to be enforced. After the first commit, set plan.enforce to true in "
-                     "rig.config.json and commit that on its own")
+        steps.append("Plans are required, as the person chose: it is already on (plan.enforce). The bootstrap commit "
+                     "itself is exempt; from the next commit, a code change needs a plan they approved")
     else:
         steps.append("Left off by the person's choice: plans are not required. To turn it on later, set "
                      "\"plan\": {\"enforce\": true} in rig.config.json and commit that on its own")
@@ -527,8 +530,10 @@ def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
                  "each one on every run")
     steps.append("See the state of everything, and every choice that is off:  rig status")
     if a["classify_documents"]:
-        steps.append(f"The person asked for documents to be classified. After the first commit:  {py} rig/tools/rig "
-                     "librarian --classify,  have them review the proposal, then follow spec/librarian.md in the source")
+        steps.append(f"The person chose to classify documents. This one needs them: after the first commit run  {py} "
+                     "rig/tools/rig librarian --classify,  have them review the class proposed for each document, apply "
+                     "it, then set \"librarian\": {\"enforce\": true} in rig.config.json and commit that on its own. "
+                     "Until then rig status shows it as asked for and not yet on")
     return steps
 
 
@@ -649,7 +654,7 @@ def inspect(target: Path) -> dict:
               "means": "Before any code is written the agent writes a plan and stops. Nothing is committed until you "
                        "approve it in your own words. Each plan also takes on the deferred work that touches the "
                        "files it changes. Slower for small changes; the strictest control over what an agent builds."},
-             {"value": False, "label": "No plan required for now",
+             {"value": False, "label": "No plan required for now (the default)",
               "means": "The agent may change code without an approved plan. The other gates still run on every "
                        "commit. Turn it on later with plan.enforce in rig.config.json."}]},
         {"key": "classify_documents", "kind": "choice", "default": False,
@@ -659,7 +664,7 @@ def inspect(target: Path) -> dict:
               "means": "Each document is marked current, a dated record, generated, or a template, and one document "
                        "is the authority on each topic. A commit that adds an unclassified document is refused. On an "
                        "existing project you first review a proposed class for every document."},
-             {"value": False, "label": "Leave documents alone for now",
+             {"value": False, "label": "Leave documents alone for now (the default)",
               "means": "Documents are not checked. An agent may read a stale document as current. Turn it on later "
                        "with librarian.enforce in rig.config.json, after classifying."}]},
     ]
@@ -671,7 +676,7 @@ def inspect(target: Path) -> dict:
                 "Then put each question of kind `choice` to the person ON ITS OWN, after the batch. Show the question, "
                 "then every option with its label and what it means, in the words given. Use a multiple-choice prompt "
                 "if you have one. The person picks; a reply of \"defaults\" to the batch does not answer a choice, "
-                "and you do not pick for them. Say which option is the default only after showing both.",
+                "and you do not pick for them. Show the labels and meanings as given, adding nothing.",
                 "This looked only for what it was written to look for. If you see something in the repository that "
                 "bears on the install and is not listed under facts, say so to the person before the plan.",
                 "Write the answers to a JSON file with the keys under suggested_answers, then run --dry-run and show "

@@ -472,7 +472,8 @@
    "entry:2026-11-29-47007b"
   ],
   "core/rig/plan_gate.py": [
-   "entry:2026-11-28-6fd52a"
+   "entry:2026-11-28-6fd52a",
+   "entry:2026-11-29-df39ad"
   ],
   "core/rig/registry.py": [
    "entry:2026-11-29-685f7c"
@@ -490,7 +491,11 @@
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-7b5178",
    "entry:2026-11-29-89ad20",
+   "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e38e0a"
+  ],
+  "core/rig/verify.py": [
+   "entry:2026-11-29-df39ad"
   ],
   "core/tests/test_causal_graph.py": [
    "entry:2026-11-29-c90400"
@@ -514,6 +519,7 @@
    "entry:2026-11-29-47007b",
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
+   "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e43c9f"
   ],
   "preflight.py": [
@@ -815,6 +821,19 @@
    ],
    "plan": null,
    "title": "A constitution still marked as a draft cannot be signed",
+   "type": "entry"
+  },
+  "entry:2026-11-29-df39ad": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/plan_gate.py",
+    "core/rig/status.py",
+    "core/rig/verify.py",
+    "install.py"
+   ],
+   "plan": null,
+   "title": "A policy choice made at bootstrap is applied by the install",
    "type": "entry"
   },
   "entry:2026-11-29-e38e0a": {

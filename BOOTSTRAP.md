@@ -218,6 +218,12 @@ bypass it.
 
 ## Step 7. Record and report
 
+The person's policy choices are applied by the installer. "Plans required" is
+on from the install (the bootstrap commit itself is exempt). "Classify
+documents" needs the person: the installer's closing steps say how, and
+`rig status` shows it as asked for and not yet on until it is done. Do not
+leave it undone without telling them.
+
 **Present the constitution.** The install wrote a draft to
 `rig/constitution.md`. A constitution is the foundation an AI project stands
 on: an agent writes most of the code, and the only limits on it are the ones

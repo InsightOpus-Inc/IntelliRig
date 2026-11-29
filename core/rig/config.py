@@ -148,6 +148,10 @@ DEFAULTS: dict = {
         # authority for a topic, a broken link in a living document, and a
         # catalogue that is not a fresh build. When false it only reports.
         "enforce": False,
+        # Set by bootstrap when the person chose to classify documents. It
+        # cannot be turned on in the install itself, because each existing
+        # document's class is theirs to review; until it is, status says so.
+        "adopt_requested": False,
         # The documentation corpus: globs from the repository root.
         "include": ["docs/**/*.md", "*.md"],
         "exclude": [],

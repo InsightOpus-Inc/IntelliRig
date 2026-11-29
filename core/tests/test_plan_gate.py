@@ -149,6 +149,8 @@ def test_a_plan_closes_when_a_committed_entry_cites_it(project):
 
 def test_the_gate_is_off_until_enforced_and_status_reports(project, monkeypatch, capsys):
     monkeypatch.chdir(project)
+    project.git("add", "rig.config.json")                     # the harness is already installed: only the commit
+    project.git("commit", "-qm", "the harness")               # that installs it is exempt from needing a plan
     project.git("add", "-A")
     assert plan_gate.main([]) == 1 and "there is no open plan" in capsys.readouterr().out
     project.write_plan(plan_text(m1="OPEN", ev=""))
