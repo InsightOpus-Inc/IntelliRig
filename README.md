@@ -49,15 +49,26 @@ The full component map, with each item's status, is in
 
 ## Quick start
 
-Open your project in your coding agent and say:
+You need a coding agent (Claude Code, Codex or similar) and this repository's
+address. Nothing else has to be installed first: the agent checks your
+machine and installs what is missing, after asking you.
 
-> Read `AGENTS.md` and `BOOTSTRAP.md` in `<path to your copy of intellirig>`
-> and bootstrap the harness into this project. Check the prerequisites
-> first and install what is missing. Show me the plan before you change
-> anything.
+1. Open your project folder in your coding agent. An empty folder is fine.
+2. Say:
 
-The agent checks your machine, asks a few questions, shows you a plan and
-waits for your yes. After it finishes, start a new session so the hooks load.
+   > Bootstrap a harness into this project from `<this repository's URL>`.
+   > Clone it to a folder outside this project, then follow its `AGENTS.md`
+   > and `BOOTSTRAP.md`. Check the prerequisites first and install what is
+   > missing. Show me the plan before you change anything.
+
+3. Answer its questions. There are a few: who approves changes, which coding
+   agents you use, what your project is written in.
+4. Read the plan it shows you and say yes, or say what to change.
+5. When it finishes, start a new session. The hooks and tools it installed
+   are loaded when a session starts.
+
+If you already have a copy of this repository on your machine, give the agent
+its folder path in place of the URL and drop the sentence about cloning.
 
 ## Requirements
 

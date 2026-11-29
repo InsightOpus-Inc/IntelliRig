@@ -11,7 +11,10 @@ person a few questions (Steps 1 and 2), show them the plan that
 `install.py` (Step 5), commit (Step 6), and finish the record (Step 7).
 
 "The target" below means the person's repository. "The source" means your copy
-of intellirig. Record the source's commit hash before you start; it goes in the
+of intellirig. If the person gave you a URL and not a folder, clone it first,
+to a folder OUTSIDE the target (beside it, or in the person's home folder):
+the source is never copied into the target whole, and the installer refuses a
+target inside the source. Record the source's commit hash before you start; it goes in the
 bootstrap record.
 
 ## Step 0. Preflight
