@@ -280,3 +280,26 @@ def test_what_a_plan_took_must_be_resolved_by_the_entry_that_closes_it(project):
     log.write_text(log.read_text().replace("resolves:D-1-1 ", "resolves:D-1-1,D-1-2 "))
     project.git("add", "-A")
     assert decide(project)[0] == []
+
+
+def test_a_finished_unit_is_closed_before_the_next_is_committed(project):
+    """Seen live: phase 2 was committed while phase 1 sat approved, accepted and uncited, and neither was scored."""
+    import os
+    plans = project / "docs/records/plans"
+    project.write_plan(plan_text(m1="PASS"), name="unit-6-plan.md")                    # finished, never closed
+    project.write_plan(plan_text(m1="PASS"), name="unit-7-plan.md")                    # the work being committed
+    os.utime(plans / "unit-6-plan.md", (1_000_000_000, 1_000_000_000))                 # older
+    failures, _ = decide(project)
+    assert len(failures) == 1 and "docs/records/plans/unit-6-plan.md is finished and not closed" in failures[0]
+    assert "plan:docs/records/plans/unit-6-plan.md" in failures[0]
+    # Closing it is one log entry, in either log, committed.
+    log = project / "docs/history/harness-log.md"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("# Harness log\n\n- **2026-03-03** Unit 6\n  **Trigger:** [cause:planned plan:docs/records/plans/unit-6-plan.md] done\n")
+    project.git("add", "-A")
+    project.git("commit", "-qm", "close unit 6")
+    assert decide(project)[0] == []
+    # A unit still being verified does not block another.
+    project.write_plan(plan_text(m1="OPEN", ev=""), name="unit-5-plan.md")
+    os.utime(plans / "unit-5-plan.md", (1_000_000_000, 1_000_000_000))
+    assert decide(project)[0] == []

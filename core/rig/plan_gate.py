@@ -103,18 +103,20 @@ def staged_code(root: Path, cfg: dict) -> list[str]:
 # ------------------------------------------------------------------ open plans
 
 def cited_plans(root: Path, cfg: dict) -> set[str]:
-    """Plans cited by the change log AS COMMITTED. The entry that closes a plan
+    """Plans cited by either log AS COMMITTED. The entry that closes a plan
     is often staged together with the plan's last code, and that commit must
-    still count as being under the plan."""
+    still count as being under the plan. A plan for a change to the harness
+    is closed by its entry in the harness log."""
     grammar = Grammar(cfg["grammar"])
     out = set()
-    r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{cfg['paths']['change_log']}"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       stdin=subprocess.DEVNULL)
-    for e in changelog.entries(r.stdout if r.returncode == 0 else ""):
-        ann = grammar.parse_annotation(e["text"]) or {}
-        if ann.get("plan"):
-            out.add(norm(ann["plan"]))
+    for log in (cfg["paths"]["change_log"], cfg["paths"]["harness_log"]):
+        r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{log}"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL)
+        for e in changelog.entries(r.stdout if r.returncode == 0 else ""):
+            ann = grammar.parse_annotation(e["text"]) or {}
+            if ann.get("plan"):
+                out.add(norm(ann["plan"]))
     return out
 
 
@@ -252,6 +254,17 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
     if failures or plan is None:
         return failures, notes
     rel = plan.relative_to(root).as_posix()
+    # A finished unit is closed before the next one is committed. Left open, it is never scored, and an
+    # approved plan with nothing left to verify would go on allowing code.
+    for other in open_plans(root, cfg):
+        if other == plan:
+            continue
+        text = other.read_text(encoding="utf-8", errors="replace")
+        rec = approval_record(text)
+        if rec and not record_problems(rec) and not at.unsettled(text, cfg["plan"]["blocking_kinds"]):
+            o = other.relative_to(root).as_posix()
+            return [f"{o} is finished and not closed: it is approved, its acceptance is settled, and no log entry cites it. "
+                    f"Write the entry for that work with plan:{o} in its annotation, commit it, then commit this"], notes
     pending = at.unsettled(plan.read_text(encoding="utf-8", errors="replace"), cfg["plan"]["blocking_kinds"])
     if pending:
         line = (f"{rel}: acceptance still open for {', '.join(pending)}. The work is unverified by its own "

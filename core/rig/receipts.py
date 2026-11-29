@@ -205,8 +205,10 @@ def render(r: dict) -> str:
         f"  rulings       {r['rulings']}",
         f"  rules         {r['rules']} " + ", ".join(f"{k} {v}" for k, v in r["by_origin"].items()),
         f"  corrections   {r['corrections']} dated strikes",
-        f"  discipline    {r['discipline']['k']}/{r['discipline']['n']} duty bits over the last "
-        f"{r['discipline']['units']} scored unit(s) ({show(p['discipline'])})",
+        (f"  discipline    {r['discipline']['k']}/{r['discipline']['n']} duty bits over the last "
+         f"{r['discipline']['units']} scored unit(s) ({show(p['discipline'])})" if r["discipline"]["units"] else
+         "  discipline    not measured: no unit of work has been closed yet. A unit closes, and is scored, when a "
+         "change-log entry cites its plan (rig status lists plans waiting to be closed)"),
         f"  verification  {r['verification']['passed']}/{r['verification']['rows']} blocking acceptance rows passed "
         f"({show(p['verification'])})",
         "  integrity     " + (f"{integ['covered']}/{integ['commits']} commits with a gate run beside them "

@@ -478,7 +478,11 @@
   ],
   "core/rig/plan_gate.py": [
    "entry:2026-11-28-6fd52a",
+   "entry:2026-11-29-c79009",
    "entry:2026-11-29-df39ad"
+  ],
+  "core/rig/receipts.py": [
+   "entry:2026-11-29-c79009"
   ],
   "core/rig/registry.py": [
    "entry:2026-11-29-685f7c"
@@ -497,6 +501,7 @@
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-7b5178",
    "entry:2026-11-29-89ad20",
+   "entry:2026-11-29-c79009",
    "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e38e0a"
   ],
@@ -840,6 +845,18 @@
    ],
    "plan": null,
    "title": "rig leave",
+   "type": "entry"
+  },
+  "entry:2026-11-29-c79009": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/plan_gate.py",
+    "core/rig/receipts.py",
+    "core/rig/status.py"
+   ],
+   "plan": null,
+   "title": "A finished unit of work is closed before the next is committed",
    "type": "entry"
   },
   "entry:2026-11-29-c90400": {

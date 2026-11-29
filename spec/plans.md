@@ -45,6 +45,22 @@ Whether the gate is enforced (`plan.enforce`, off by default), the not-code
 globs, the required sections, which acceptance kinds block a commit, and where
 plans live.
 
+## Closing a unit
+
+A unit of work is closed by its log entry: the entry cites the plan inside
+its annotation (`plan:<path>`), in the change log for the product or the
+harness log for a change to the harness. Until then the plan is open.
+
+1. **Naming the plan in the sentence does not close it.** The lint refuses an
+   entry that names a plan file without citing it.
+2. **A finished unit is closed before the next is committed.** A commit of
+   code is refused while another plan is approved, has its acceptance
+   settled, and is cited by no entry. An unclosed unit is never scored, and
+   an approved plan with nothing left to verify would go on allowing code.
+3. **A unit still being verified blocks nothing.**
+4. **The status page lists every open plan** as awaiting approval, in
+   progress, or not closed.
+
 ## The pickup duty
 
 Deferred work is debt, and a ledger that only records debt lets it grow. So

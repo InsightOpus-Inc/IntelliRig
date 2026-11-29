@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A finished unit of work is closed before the next is committed
+  **Trigger:** [cause:incident files:core/rig/plan_gate.py,core/rig/status.py,core/rig/receipts.py] The owner ran the receipts on his test project and asked why discipline read zero of zero. Two units had been built and committed under approved plans, and neither had a log entry citing its plan, so neither was closed and nothing had been scored. Nothing required the entry. Looking further, a plan for a harness change could not be closed at all: only the change log was read for citations, and a harness change is recorded in the harness log. Both logs are now read. A commit of code is refused while another plan is approved, accepted and uncited. The status page lists every open plan with where it stands, and the receipts say that no unit has been closed yet in place of zero over zero.
+
 - **2026-11-29** A plan named in prose is not closed, and the lint now says so
   **Trigger:** [cause:incident files:core/rig/causal_lint.py,install.py] In the first live run with plans required, the agent finished a unit of work and wrote its log entry with the plan's path in the sentence and not in the annotation. The plan stayed open. An open approved plan goes on allowing code, so a later unit could have been committed under it. The lint now refuses an entry that names a plan file without citing it, and says where the citation goes; the installed instructions say the same. Open at the same time, and not fixed here: when several plans are open the newest by file time is used, which a fresh clone does not preserve.
 

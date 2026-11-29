@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import causal_graph as cg
-from . import bench, changelog, compiler, constitution, enforcers, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
+from . import acceptance_table, bench, changelog, compiler, constitution, enforcers, plan_gate, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
 from . import rules as rig_rules
 
 RIG = {
@@ -219,6 +219,27 @@ def s_scorecard(root, cfg, _):
             "series": [{"unit": r["unit"], "date": r["date"], "ratio": r["adherence"]["ratio"]} for r in rows[-12:]]}
 
 
+def s_plans(root, cfg, _):
+    """Each open plan and where it stands. A plan whose work is done and which no log entry cites is a
+    unit that was never closed: it is not scored, and it goes on allowing code."""
+    rows = []
+    for p in plan_gate.open_plans(root, cfg):
+        rel, text = p.relative_to(root).as_posix(), p.read_text(encoding="utf-8", errors="replace")
+        rec = plan_gate.approval_record(text)
+        if rec is None or plan_gate.record_problems(rec):
+            rows.append({"plan": rel, "state": "awaiting approval", "chip": OFF, "detail": "no code may be changed under it yet"})
+            continue
+        pending = acceptance_table.unsettled(text, cfg["plan"]["blocking_kinds"])
+        if pending:
+            rows.append({"plan": rel, "state": "in progress", "chip": OK,
+                         "detail": f"approved {rec['at']}; acceptance open: {', '.join(pending)}"})
+        else:
+            rows.append({"plan": rel, "state": "not closed", "chip": ATTN,
+                         "detail": f"approved {rec['at']}, acceptance settled, and no log entry cites it. Write the entry for "
+                                   f"this work with plan:{rel} in its annotation"})
+    return {"rows": rows, "enforce": cfg["plan"]["enforce"]}
+
+
 def s_constitution(root, cfg, _):
     st = constitution.state(root, cfg)
     return {**st, "blocking": constitution.problems(root, cfg, st)}
@@ -274,7 +295,7 @@ def s_components(root, cfg, ctx):
 
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
-            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
+            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("plans", s_plans), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
             ("changes", s_changes),
             ("components", s_components))
 
@@ -335,6 +356,9 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
     if s["switches"].get("asked_for"):
         attn += [f"chosen at bootstrap and not on yet: {x}" for x in s["switches"]["asked_for"]]
+    attn += [f"{r['plan']} is not closed: its work is approved and accepted, and no log entry cites it. Until one does, the "
+             f"unit is not scored and the plan goes on allowing code" for r in s.get("plans", {}).get("rows", [])
+             if r["state"] == "not closed"]
     c = s.get("constitution", {})
     fail += [f"constitution: {p}" for p in c.get("blocking", [])]
     if c.get("state") == constitution.NONE:
@@ -541,6 +565,10 @@ def render(st: dict) -> str:
         section("Enforcement switches", s["switches"], simple(
             ["Switch", "State", "When on"], "rows",
             lambda r: [f"<code>{E(r['name'])}</code>", chip(r["state"], str(r["value"])), E(r["what"])], "")),
+        section("Plans", s["plans"], simple(
+            ["Open plan", "State", "Detail"], "rows",
+            lambda r: [f"<code>{E(r['plan'])}</code>", chip(r["chip"], r["state"].capitalize()), E(r["detail"])],
+            "No plan is open." + ("" if s["plans"].get("enforce") else " Plans are not required in this project."))),
         section("Rules", s["rules"], rules),
         section("Deferral ledger (work owed)", s["ledgers"], ledgers),
         section("Oracle findings", s["oracles"], simple(
@@ -615,6 +643,11 @@ def summary(st: dict) -> str:
         b = s["bench"]
         out.append(f"  bench       {len(b['classes']) - len(b['shallow'])} of {len(b['classes'])} decision classes have two or more "
                    f"people who can rule; {len(b['people'])} with rulings on the record")
+    if s.get("plans", {}).get("rows"):
+        ps = s["plans"]["rows"]
+        out.append(f"  plans       {len(ps)} open: " + ", ".join(f"{sum(1 for r in ps if r['state'] == k)} {k}"
+                                                               for k in ("awaiting approval", "in progress", "not closed")
+                                                               if any(r["state"] == k for r in ps)))
     out.append(f"  adherence   {card['adherence']['k']}/{card['adherence']['n']} ({card['title']})" if card
                else "  adherence   not measured: no unit of work has been scored yet")
     out += [f"  FAILING     {x}" for x in st["failing"]] + [f"  look at     {x}" for x in st["attention"]]

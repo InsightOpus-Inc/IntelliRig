@@ -124,3 +124,38 @@ def test_choices_and_next_steps_are_not_counted_as_things_wrong(repo):
 def test_counts_read_as_a_person_would_say_them():
     assert status.plural(1, "thing needs", "things need") == "1 thing needs" and status.plural(3, "problem") == "3 problems"
     assert status.listed([9]) == "9" and status.listed([3, 9]) == "3 and 9" and status.listed([1, 3, 9]) == "1, 3 and 9"
+
+
+PLAN = """---
+approved:
+  by: "t <t@example.com>"
+  at: "2026-03-01T10:00:00Z"
+  message: "go"
+---
+# Plan
+
+| id | kind | status | workspace | steps | expected | evidence |
+|---|---|---|---|---|---|---|
+| M1 | manual | {m1} | a | b | c | d |
+"""
+
+
+def test_a_plan_whose_work_is_done_and_uncited_is_shown_as_not_closed(repo):
+    """Seen live: code committed under an approved plan, no log entry, and the unit was never scored."""
+    root, cfg = repo
+    plans = root / cfg["paths"]["plans"]
+    plans.mkdir(parents=True)
+    (plans / "draft-plan.md").write_text("---\napproved:\n  by: null\n  at: null\n  message: null\n---\n# x\n")
+    (plans / "doing-plan.md").write_text(PLAN.format(m1="OPEN"))
+    (plans / "done-plan.md").write_text(PLAN.format(m1="PASS"))
+    st = status.collect(root, cfg)
+    states = {r["plan"].rsplit("/", 1)[1]: r["state"] for r in st["sections"]["plans"]["rows"]}
+    assert states == {"draft-plan.md": "awaiting approval", "doing-plan.md": "in progress", "done-plan.md": "not closed"}
+    assert sum("is not closed" in a for a in st["attention"]) == 1
+    assert "plans       3 open: 1 awaiting approval, 1 in progress, 1 not closed" in status.summary(st)
+    # A plan for a harness change is closed by the harness log; one for the product by the change log.
+    (root / "docs/history/harness-log.md").write_text(
+        f"# Harness log\n\n- **2026-03-02** Done\n  **Trigger:** [cause:planned plan:{cfg['paths']['plans']}/done-plan.md] x\n")
+    for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "close"]):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    assert "done-plan.md" not in {r["plan"].rsplit("/", 1)[1] for r in status.collect(root, cfg)["sections"]["plans"]["rows"]}
