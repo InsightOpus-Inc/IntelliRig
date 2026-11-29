@@ -395,6 +395,9 @@
   "adapters/claude-code/transcripts.py": [
    "entry:2026-11-29-47007b"
   ],
+  "core/hooks/fast-gates.txt": [
+   "entry:2026-11-29-3ed800"
+  ],
   "core/hooks/pre-commit": [
    "entry:2026-11-28-510dcb"
   ],
@@ -403,6 +406,7 @@
    "entry:2026-11-29-bd1797"
   ],
   "core/rig/bench.py": [
+   "entry:2026-11-29-3ed800",
    "entry:2026-11-29-89ad20"
   ],
   "core/rig/causal_grammar.py": [
@@ -420,6 +424,9 @@
   ],
   "core/rig/contribute.py": [
    "entry:2026-11-29-96fff2"
+  ],
+  "core/rig/enforcers.py": [
+   "entry:2026-11-29-3ed800"
   ],
   "core/rig/gates.py": [
    "entry:2026-11-28-510dcb"
@@ -445,6 +452,7 @@
   ],
   "core/rig/status.py": [
    "entry:2026-11-29-199695",
+   "entry:2026-11-29-3ed800",
    "entry:2026-11-29-7b5178",
    "entry:2026-11-29-89ad20",
    "entry:2026-11-29-e38e0a"
@@ -557,6 +565,19 @@
    ],
    "plan": null,
    "title": "The rig command",
+   "type": "entry"
+  },
+  "entry:2026-11-29-3ed800": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/hooks/fast-gates.txt",
+    "core/rig/bench.py",
+    "core/rig/enforcers.py",
+    "core/rig/status.py"
+   ],
+   "plan": null,
+   "title": "Leased enforcers: gates from an outside authority, under a recorded delegation",
    "type": "entry"
   },
   "entry:2026-11-29-45f36e": {

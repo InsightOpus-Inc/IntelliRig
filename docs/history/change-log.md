@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** Leased enforcers: gates from an outside authority, under a recorded delegation
+  **Trigger:** [cause:owner files:core/rig/enforcers.py,core/hooks/fast-gates.txt,core/rig/bench.py,core/rig/status.py] The owner asked how a black-box gate distributed by an authority with delegated powers plugs into the harness, as the paper's antivirus model describes, and for a plug-and-play interface. Until now the only way was a line in the gates file, with no record of who trusted what. An authority ships a descriptor; a person delegates with one command; the record names the authority, the scope, the decision class, who delegated and why, and pins the engine and the policy. The gate refuses an engine or a policy that is not the one delegated, fails closed on a missing engine or an incomplete record, and a revoked enforcer is kept on record and not run. The engine answers allow, deny or escalate by exit code.
+
 - **2026-11-29** The bench: who can rule on what
   **Trigger:** [cause:owner files:core/rig/bench.py,core/rig/causal_grammar.py,core/rig/status.py] The owner asked how each contributor's judgment is attributed when several people work under the harness, as the paper's bench describes, and chose the deferral categories as the decision classes. A deferral declared, a deferral settled, a plan approved and a rule ruled to stay prose are each a ruling, attributed from git and from the approval record. Nobody declares a role. bench reports the depth of each class and each person's reversal rate, and a log entry reverses an earlier ruling with overturns: and because:judgment or because:world. Only a reversal on judgment counts against the person who ruled.
 

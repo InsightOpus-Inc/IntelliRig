@@ -95,7 +95,7 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
-    assert c.stderr.count("  ok   ") == 10 and "FAIL" not in c.stderr
+    assert c.stderr.count("  ok   ") == 11 and "FAIL" not in c.stderr
     assert git(target, "ls-files", "--eol", ".githooks/pre-commit").stdout.split()[:2] == ["i/lf", "w/lf"]
 
     # The harness is live: a commit that breaks a rule of the record is refused.

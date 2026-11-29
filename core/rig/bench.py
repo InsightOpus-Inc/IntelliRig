@@ -30,6 +30,7 @@ a person says about themselves:
     settled    a log entry that resolves a deferral  its category   the entry's author
     approved   a plan's approval record              decision       `approved.by`
     ruled      a rule ruled to stay prose            harness        whoever wrote the ruling
+    delegated  an enforcer leased from an authority  its class      `delegated.by`
 
 A ruling is overturned by a log entry that says so:
 
@@ -48,7 +49,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import causal_graph as cg, changelog, config as rig_config, plan_gate
+from . import causal_graph as cg, changelog, config as rig_config, enforcers, plan_gate
 from . import rules as rig_rules
 from .causal_grammar import Grammar
 
@@ -142,6 +143,12 @@ def rulings(root: Path, cfg: dict, graph: dict | None = None) -> tuple[list[dict
         if rec and not plan_gate.record_problems(rec):
             out.append({"kind": "approved", "cls": PLAN_CLASS, "ref": p.relative_to(root).as_posix(),
                         "date": rec["at"][:10], "who": people.parse(rec["by"])})
+
+    for name, rec, _ in enforcers.load(root, cfg):
+        d = (rec or {}).get("delegated") if isinstance((rec or {}).get("delegated"), dict) else None
+        if d and d.get("by") and d.get("at"):
+            out.append({"kind": "delegated", "cls": rec.get("class"), "ref": f"enforcer:{name}", "date": str(d["at"])[:10],
+                        "who": people.parse(str(d["by"]))})
 
     rules_dir = root / cfg["paths"]["rules"]
     for path in sorted(rules_dir.rglob("*.md")) if rules_dir.is_dir() else []:

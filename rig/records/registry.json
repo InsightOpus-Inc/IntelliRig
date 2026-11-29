@@ -6,13 +6,13 @@
    "causality": 6,
    "compiler": 2,
    "gates": 2,
-   "integrity": 12,
+   "integrity": 13,
    "librarian": 2,
    "memory": 2,
    "self-eval": 5
   },
   "by_role": {
-   "gate": 11,
+   "gate": 12,
    "hook": 2,
    "library": 8,
    "mcp-server": 2,
@@ -20,8 +20,8 @@
    "report": 3,
    "tool": 6
   },
-  "harness_tools": 33,
-  "level1_gates": 10,
+  "harness_tools": 34,
+  "level1_gates": 11,
   "level1_gates_off": 0,
   "level2_runs": 1,
   "mcp_servers": 2,
@@ -60,6 +60,10 @@
   {
    "command": "python -m rig.separation",
    "tool": "core/rig/separation.py"
+  },
+  {
+   "command": "python -m rig.enforcers --check",
+   "tool": "core/rig/enforcers.py"
   },
   {
    "command": "python -m rig.scorecard --check",
@@ -273,6 +277,23 @@
    "summary": "MCP: the documentation as query tools, one authority per topic",
    "writes": [
     "doc-catalog"
+   ]
+  },
+  "core/rig/enforcers.py": {
+   "block": "integrity",
+   "fires": [
+    "commit-l1",
+    "commit-l2"
+   ],
+   "reads": [
+    "enforcer-delegations",
+    "enforcer-policies"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "runs each leased enforcer under its recorded delegation: engine pinned, policy owned, revocable",
+   "writes": [
+    "run-log"
    ]
   },
   "core/rig/gates.py": {

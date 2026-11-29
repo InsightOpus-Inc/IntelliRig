@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import causal_graph as cg
-from . import bench, changelog, compiler, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
+from . import bench, changelog, compiler, enforcers, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
 from . import rules as rig_rules
 
 RIG = {
@@ -199,6 +199,11 @@ def s_scorecard(root, cfg, _):
             "series": [{"unit": r["unit"], "date": r["date"], "ratio": r["adherence"]["ratio"]} for r in rows[-12:]]}
 
 
+def s_enforcers(root, cfg, _):
+    word = {"active": OK, "revoked": OFF, "invalid": FAIL, "refused": FAIL, "unavailable": FAIL}
+    return {"rows": [{**s, "chip": word[s["state"]]} for s in enforcers.states(root, cfg)]}
+
+
 def s_bench(root, cfg, ctx):
     rep = bench.report(root, cfg, ctx["graph"])
     return {k: rep[k] for k in ("qualifying_rulings", "classes", "people", "unattributed", "shallow", "critical")}
@@ -244,7 +249,7 @@ def s_components(root, cfg, ctx):
 
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
-            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("bench", s_bench),
+            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("enforcers", s_enforcers), ("bench", s_bench),
             ("changes", s_changes),
             ("components", s_components))
 
@@ -297,6 +302,9 @@ def findings(s: dict) -> tuple[list[str], list[str]]:
         (fail if c["state"] == FAIL else attn if c["state"] == ATTN else []).append(
             f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
+    for r in s.get("enforcers", {}).get("rows", []):
+        if r["chip"] == FAIL:
+            fail.append(f"leased enforcer {r['name']}: {r['state']}. {r['detail']}")
     b = s.get("bench", {})
     fail_or = [f"bench: {c} has deferrals owed and nobody who qualifies to rule on it" for c in b.get("critical", [])]
     attn += fail_or
@@ -483,6 +491,11 @@ def render(st: dict) -> str:
             ["Agent", "State", "Detail"], "rows", lambda r: [E(r["name"]), chip(r["state"], "Installed" if r["state"] == OK else "Not installed"),
                                                              E(r["detail"])], "")),
         "</div></div>",
+        section("Leased enforcers", s["enforcers"], simple(
+            ["Enforcer", "Authority", "State", "May judge", "Class", "Delegated by", "Detail"], "rows",
+            lambda r: [f"<code>{E(r['name'])}</code>", E(r["authority"]), chip(r["chip"], r["state"].capitalize()), E(r["scope"]),
+                       E(r["class"]), E(f"{r['delegated_by']} {r['delegated_at']}"), E(r["detail"])],
+            "No gate is leased from an outside authority. rig enforcers says how to lease one.")),
         section("Bench: who can rule on what", s["bench"], bench_html),
         section("Recent changes", s["changes"], simple(
             ["Date", "Change", "Log"], "rows", lambda r: [E(str(r["date"])), E(r["title"]), E(r["log"])], "No entries yet.")),

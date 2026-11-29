@@ -20,6 +20,9 @@ python -m rig.memory --check
 # A commit changes the harness's machinery or the product, never both, and a
 # change to the machinery has an entry in the harness log.
 python -m rig.separation
+# Each enforcer leased from an outside authority runs under its recorded
+# delegation: engine pinned, policy owned by this project. Passes with none leased.
+python -m rig.enforcers --check
 # Every committed scorecard record matches its row in the series. Passes with
 # nothing scored; scoring is run by hand at the end of a unit of work.
 python -m rig.scorecard --check

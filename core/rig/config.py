@@ -36,6 +36,8 @@ DEFAULTS: dict = {
         "change_log": "docs/history/change-log.md",
         # Changes to the harness itself are recorded here, apart from the product's.
         "harness_log": "docs/history/harness-log.md",
+        # One delegation record per leased enforcer, and the policies the project owns.
+        "enforcers": "rig/enforcers",
         "promotion_triage": "rig/records/promotion-triage.json",
         "causal_graph": "rig/records/causal-graph.json",
         "plans": "docs/records/plans",
@@ -73,6 +75,10 @@ DEFAULTS: dict = {
         # An agent that deletes its own session records must be set to keep
         # them at least this many days. The health check reads the setting.
         "retention_days": 3650,
+    },
+    "enforcers": {
+        # An engine that has not answered in this long has failed, and blocks.
+        "timeout_seconds": 60,
     },
     "bench": {
         # Rulings in a decision class before a person counts toward its depth.

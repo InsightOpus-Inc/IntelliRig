@@ -208,6 +208,9 @@ that record what has gone wrong before.
   `rig/rules/local/`, or a log entry. The agent's own memory folder is outside
   the repository; it is not shared, and the agent can delete it.
   `{py} rig/tools/rig memory --health` checks that nothing has been lost.
+- A gate supplied by an outside authority is leased, never pasted into the
+  gates file: `rig enforcers --delegate <descriptor.json> --class <class>
+  --reason "<why>"`, run by a person. `rig enforcers` lists them.
 - `rig bench` shows who has ruled on each class of decision and how often
   they were reversed. A ruling is attributed from git and from a plan's
   approval record, so commit your own log entries under your own identity. To
