@@ -402,8 +402,12 @@
    "entry:2026-11-29-199695",
    "entry:2026-11-29-bd1797"
   ],
+  "core/rig/bench.py": [
+   "entry:2026-11-29-89ad20"
+  ],
   "core/rig/causal_grammar.py": [
-   "entry:2026-11-28-6fd52a"
+   "entry:2026-11-28-6fd52a",
+   "entry:2026-11-29-89ad20"
   ],
   "core/rig/causal_graph.py": [
    "entry:2026-11-28-6fd52a"
@@ -442,6 +446,7 @@
   "core/rig/status.py": [
    "entry:2026-11-29-199695",
    "entry:2026-11-29-7b5178",
+   "entry:2026-11-29-89ad20",
    "entry:2026-11-29-e38e0a"
   ],
   "core/tests/test_librarian.py": [
@@ -600,6 +605,18 @@
    ],
    "plan": null,
    "title": "A status page for the rig",
+   "type": "entry"
+  },
+  "entry:2026-11-29-89ad20": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/bench.py",
+    "core/rig/causal_grammar.py",
+    "core/rig/status.py"
+   ],
+   "plan": null,
+   "title": "The bench: who can rule on what",
    "type": "entry"
   },
   "entry:2026-11-29-96fff2": {

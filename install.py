@@ -208,6 +208,12 @@ that record what has gone wrong before.
   `rig/rules/local/`, or a log entry. The agent's own memory folder is outside
   the repository; it is not shared, and the agent can delete it.
   `{py} rig/tools/rig memory --health` checks that nothing has been lost.
+- `rig bench` shows who has ruled on each class of decision and how often
+  they were reversed. A ruling is attributed from git and from a plan's
+  approval record, so commit your own log entries under your own identity. To
+  reverse an earlier ruling, say so in a log entry:
+  `overturns:<deferral id | plan path | rule:name>` with `because:judgment`
+  or `because:world`.
 - `{py} rig/tools/rig status` shows the state of the whole rig in a browser.
 - The formats for a plan, a test case of each kind, a release runbook, a log
   entry and a rule are in `docs/templates/`; start from `README.md` there.

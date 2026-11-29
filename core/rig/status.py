@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import causal_graph as cg
-from . import changelog, compiler, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
+from . import bench, changelog, compiler, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
 from . import rules as rig_rules
 
 RIG = {
@@ -199,6 +199,11 @@ def s_scorecard(root, cfg, _):
             "series": [{"unit": r["unit"], "date": r["date"], "ratio": r["adherence"]["ratio"]} for r in rows[-12:]]}
 
 
+def s_bench(root, cfg, ctx):
+    rep = bench.report(root, cfg, ctx["graph"])
+    return {k: rep[k] for k in ("qualifying_rulings", "classes", "people", "unattributed", "shallow", "critical")}
+
+
 def s_changes(root, cfg, _):
     entries = sorted(changelog.read_all(root, cfg), key=lambda e: str(e.get("date", "")), reverse=True)
     return {"rows": [{"date": e.get("date", ""), "title": e.get("title", ""), "log": e.get("log", "")} for e in entries[:8]]}
@@ -239,7 +244,8 @@ def s_components(root, cfg, ctx):
 
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
-            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("changes", s_changes),
+            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("bench", s_bench),
+            ("changes", s_changes),
             ("components", s_components))
 
 
@@ -291,6 +297,11 @@ def findings(s: dict) -> tuple[list[str], list[str]]:
         (fail if c["state"] == FAIL else attn if c["state"] == ATTN else []).append(
             f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
+    b = s.get("bench", {})
+    fail_or = [f"bench: {c} has deferrals owed and nobody who qualifies to rule on it" for c in b.get("critical", [])]
+    attn += fail_or
+    if b.get("shallow"):
+        attn.append(f"bench: {len(b['shallow'])} of {len(b['classes'])} decision classes rest on one person or none (rig bench)")
     attn += [f"server {r['name']}: {r['detail']}" for r in s["servers"].get("rows", []) if r["state"] == ATTN]
     return attn, fail
 
@@ -425,6 +436,24 @@ def render(st: dict) -> str:
                                                for r in sec["ideas"]], "No roadmap ideas recorded.")
         return d + '<h2>Roadmap ledger (ideas, never scored)</h2>' + i
 
+    def bench_html(sec):
+        word = {bench.DEEP: OK, bench.CONCENTRATION: ATTN, bench.CRITICAL: FAIL, bench.NONE: OFF}
+        who = lambda rows: ", ".join(f"{E(b['name'])} ({b['rulings']})" for b in rows)   # noqa: E731
+        classes = table(["Decision class", "Depth", "State", "Rulings", "Can rule", "Building a record", "Owed"],
+                        [[f"<code>{E(c['class'])}</code>", str(c["depth"]), chip(word[c["state"]], c["state"].capitalize()),
+                          str(c["rulings"]), who(c["bench"]) or "nobody yet", who(c["building"]),
+                          str(c["open_deferrals"]) if c["open_deferrals"] else ""] for c in sec["classes"]], "")
+        people = table(["Person", "Rulings", "Reversed on judgment", "Rate", "Overturned by the world", "On the bench for"],
+                       [[E(p["name"]), str(p["rulings"]), str(p["reversed_on_judgment"]),
+                         f"{p['reversal_rate']:.0%}" if p["reversal_rate"] is not None else "",
+                         str(p["overturned_by_the_world"]), E(", ".join(p["on_bench_for"]) or "none yet")]
+                        for p in sec["people"]], "No rulings on the record yet.")
+        note = (f'<div class="sub">A person counts toward a class after {sec["qualifying_rulings"]} rulings in it. Depth one is a '
+                "concentration. A low reversal rate is not proof of sound rulings: one nobody examined may hold an error "
+                "nobody has found."
+                + (f" {sec['unattributed']} ruling(s) could not be attributed." if sec["unattributed"] else "") + "</div>")
+        return note + classes + '<div style="height:10px"></div>' + people
+
     simple = lambda head, key, cells, empty: (lambda sec: table(head, [cells(r) for r in sec[key]], empty))   # noqa: E731
     body = "".join([
         section("Where each component fires", s["components"], comps),
@@ -454,6 +483,7 @@ def render(st: dict) -> str:
             ["Agent", "State", "Detail"], "rows", lambda r: [E(r["name"]), chip(r["state"], "Installed" if r["state"] == OK else "Not installed"),
                                                              E(r["detail"])], "")),
         "</div></div>",
+        section("Bench: who can rule on what", s["bench"], bench_html),
         section("Recent changes", s["changes"], simple(
             ["Date", "Change", "Log"], "rows", lambda r: [E(str(r["date"])), E(r["title"]), E(r["log"])], "No entries yet.")),
     ])
@@ -492,6 +522,10 @@ def summary(st: dict) -> str:
         worst = FAIL if any(c["state"] == FAIL for c in s["memory"]["checks"]) else \
             ATTN if any(c["state"] == ATTN for c in s["memory"]["checks"]) else OK
         out.append(f"  memory      {WORD[worst].lower()} ({len(s['memory']['checks'])} checks)")
+    if "classes" in s.get("bench", {}):
+        b = s["bench"]
+        out.append(f"  bench       {len(b['classes']) - len(b['shallow'])} of {len(b['classes'])} decision classes have two or more "
+                   f"people who can rule; {len(b['people'])} with rulings on the record")
     out.append(f"  adherence   {card['adherence']['k']}/{card['adherence']['n']} ({card['title']})" if card
                else "  adherence   not measured: no unit of work has been scored yet")
     out += [f"  FAILING     {x}" for x in st["failing"]] + [f"  look at     {x}" for x in st["attention"]]

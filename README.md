@@ -49,6 +49,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
 | Memory is never kept only where an agent can purge it: bootstrap sets the agent to keep its session records, and a health check fails if that is undone | Implemented |
 | The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig help`. One launcher per person; it runs the harness of the project you are standing in. Installed by bootstrap and by `join`; never edits PATH | Implemented |
+| The bench: `rig bench` reports, per decision class, how many people have a qualifying record of ruling, and each person's reversal rate. Attribution comes from git and the plan approval record; nobody declares a role | Implemented |
 | Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
 | Contributing a rule back: `python rig/tools/rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
 | Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |

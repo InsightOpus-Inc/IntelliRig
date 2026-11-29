@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** The bench: who can rule on what
+  **Trigger:** [cause:owner files:core/rig/bench.py,core/rig/causal_grammar.py,core/rig/status.py] The owner asked how each contributor's judgment is attributed when several people work under the harness, as the paper's bench describes, and chose the deferral categories as the decision classes. A deferral declared, a deferral settled, a plan approved and a rule ruled to stay prose are each a ruling, attributed from git and from the approval record. Nobody declares a role. bench reports the depth of each class and each person's reversal rate, and a log entry reverses an earlier ruling with overturns: and because:judgment or because:world. Only a reversal on judgment counts against the person who ruled.
+
 - **2026-11-29** rig leave
   **Trigger:** [cause:owner files:core/rig/join.py,core/rig/__main__.py,adapters/claude-code/guard-rules.json] The owner asked whether join can be undone, and for a command that does it. leave unsets the hooks setting when it is the one join made, removes the harness's servers from this machine's registration files and keeps anything else in them, and keeps the rig command unless asked to remove it. Nothing committed is touched. The session guard refuses it from an agent, with unsetting the hooks setting by hand, because switching the gates off for a clone is a person's decision.
 

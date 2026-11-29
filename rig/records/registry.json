@@ -9,7 +9,7 @@
    "integrity": 12,
    "librarian": 2,
    "memory": 2,
-   "self-eval": 4
+   "self-eval": 5
   },
   "by_role": {
    "gate": 11,
@@ -17,10 +17,10 @@
    "library": 8,
    "mcp-server": 2,
    "oracle": 1,
-   "report": 2,
+   "report": 3,
    "tool": 6
   },
-  "harness_tools": 32,
+  "harness_tools": 33,
   "level1_gates": 10,
   "level1_gates_off": 0,
   "level2_runs": 1,
@@ -141,6 +141,22 @@
    "writes": [
     "plans"
    ]
+  },
+  "core/rig/bench.py": {
+   "block": "self-eval",
+   "fires": [
+    "learn",
+    "on-demand"
+   ],
+   "reads": [
+    "change-log",
+    "plans",
+    "rules",
+    "git-history"
+   ],
+   "role": "report",
+   "scope": "harness",
+   "summary": "bench depth per decision class and each person's reversal rate, read from the record of rulings"
   },
   "core/rig/causal_grammar.py": {
    "block": "causality",

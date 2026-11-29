@@ -33,6 +33,7 @@ prose, as much as the next reader needs.
 | `pattern:` | this was a recurrence of a rule: counts a strike | `pattern:assert-the-exact-thing` |
 | `from:` | this work was caused by an open deferral | `from:D-export-1` |
 | `resolves:` | this work settles a deferral | `resolves:D-export-1` |
+| `overturns:` with `because:` | this reverses an earlier ruling: a deferral, a plan's path, or `rule:<name>`. `because:judgment` if it was wrong on the evidence it had; `because:world` if it was right and things changed | `overturns:D-export-2 because:judgment` |
 | `plan:` | the plan this change carried out; citing it is what closes the plan | `plan:docs/records/plans/export-plan.md` |
 
 ## Deferring work

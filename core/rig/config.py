@@ -74,6 +74,15 @@ DEFAULTS: dict = {
         # them at least this many days. The health check reads the setting.
         "retention_days": 3650,
     },
+    "bench": {
+        # Rulings in a decision class before a person counts toward its depth.
+        "qualifying_rulings": 3,
+        # When true, `bench --check` fails on a class with deferrals owed and
+        # nobody who qualifies to rule on it.
+        "enforce": False,
+        # One person, two addresses: {"old@example.com": "new@example.com"}.
+        "aliases": {},
+    },
     "contribute": {
         # Where a rule is offered: the repository this harness was bootstrapped
         # from. null = the instructions say so in words.
@@ -218,7 +227,7 @@ DEFAULTS: dict = {
 }
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
-FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose")
+FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases")
 
 
 class ConfigError(Exception):

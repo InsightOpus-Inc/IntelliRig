@@ -70,7 +70,10 @@ _DEFER_TOKEN = re.compile(r"\b(blocked_by|cat|files):([^\s\]]+)")
 
 # The annotation bracket must contain "cause:" so markdown links never match.
 ANNOT_BLOCK = re.compile(r"\[([^\[\]]*\bcause:[^\[\]]*)\]")
-_LIST_KEYS = ("from", "resolves", "pattern", "files")
+_LIST_KEYS = ("from", "resolves", "pattern", "files", "overturns")
+# `overturns:` reverses an earlier ruling: a deferral, a plan's approval, or a
+# rule's ruling (`rule:<name>`). `because:` says which kind of reversal it is.
+BECAUSE = ("judgment", "world")
 # Always understood, required only when a project lists it in required_tokens.
 # `plan:` names the plan a change carried out; citing it is what closes the plan.
 _OPTIONAL_KEYS = ("plan",)
@@ -97,7 +100,7 @@ class Grammar:
         self.defer_eligible = tuple(gcfg["defer_eligible"])
         self.required_tokens: dict[str, str] = dict(gcfg.get("required_tokens") or {})
         self.scalar_keys = tuple(dict.fromkeys((*_OPTIONAL_KEYS, *self.required_tokens)))
-        keys = ["cause", *_LIST_KEYS, *self.scalar_keys]
+        keys = ["cause", "because", *_LIST_KEYS, *self.scalar_keys]
         self._token = re.compile(r"\b(" + "|".join(map(re.escape, keys)) + r"):([^\s\]]+)")
 
     # ---------------------------------------------------------------- parsing
@@ -108,7 +111,7 @@ class Grammar:
         if not m:
             return None
         out: dict = {k: [] for k in _LIST_KEYS}
-        out.update({k: None for k in self.scalar_keys})
+        out.update({k: None for k in (*self.scalar_keys, "because")})
         for key, val in self._token.findall(m.group(1)):
             if key in _LIST_KEYS:
                 out[key].extend(v for v in val.split(",") if v)
@@ -232,6 +235,16 @@ class Grammar:
             for key in ("from", "resolves"):
                 problems += [f"{key}:{ref} does not resolve to any declared deferral ID"
                              for ref in ann[key] if ref not in known_ids]
+            for ref in ann["overturns"]:
+                known = (ref in known_ids or (ref.startswith("rule:") and ref[5:] in known_patterns)
+                         or (repo is not None and "/" in ref and (repo / ref).is_file()))
+                if not known:
+                    problems.append(f"overturns:{ref} names no deferral, plan path or rule:<name> on the record")
+            if ann["overturns"] and ann.get("because") not in BECAUSE:
+                problems.append("overturns: needs because:judgment (the ruling was wrong on the evidence it had) "
+                                "or because:world (it was right then, and things changed)")
+            if ann.get("because") and not ann["overturns"]:
+                problems.append("because: says why a ruling is overturned; it needs overturns:<what>")
             problems += [f"pattern:{pat} matches no rule" for pat in ann["pattern"]
                          if known_patterns and pat not in known_patterns]
         return problems
