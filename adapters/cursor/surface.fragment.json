@@ -1,0 +1,38 @@
+{
+  "_about": "Merge into rig/surface.json when this adapter is installed: add each key's entries to the same key there. rules, skills and commands are Cursor's own instruction folders and are allowed to exist; nothing else may appear in .cursor without being declared.",
+  "directories": {
+    ".cursor": [
+      "hooks",
+      "hooks.json",
+      "mcp.json",
+      "rules",
+      "skills",
+      "commands"
+    ],
+    ".cursor/hooks": [
+      "cursor_guard.py",
+      "rig_guard.py",
+      "guard-rules.json",
+      "guard_lint.py"
+    ]
+  },
+  "settings_files": {
+    ".cursor/hooks.json": {
+      "allowed_keys": [
+        "version",
+        "hooks"
+      ],
+      "allowed_events": [
+        "beforeShellExecution",
+        "beforeMCPExecution",
+        "preToolUse"
+      ],
+      "allowed_commands": [
+        "python3 .cursor/hooks/cursor_guard.py || python .cursor/hooks/cursor_guard.py || py .cursor/hooks/cursor_guard.py || { echo \"rig guard could not start: repair .cursor/hooks/cursor_guard.py in an editor; every agent action is blocked until then\" >&2; exit 2; }"
+      ]
+    }
+  },
+  "mcp_files": {
+    ".cursor/mcp.json": "mcpServers"
+  }
+}

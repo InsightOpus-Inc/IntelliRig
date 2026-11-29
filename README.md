@@ -43,6 +43,8 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Self-evaluation: a scorecard per unit of work read at its own commit, differential oracles with a deadline on each finding, and judgment receipts | Implemented; figures that need session transcripts are pending |
 | Memory: an append-only hash manifest of every rule version, a recall route per rule, rules ranked for a described task, a health check and a replay of past recall | Implemented; reports only until a project turns it on |
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
+| Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session |
+| Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; not yet invoked in a live session |
 
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).
@@ -69,6 +71,16 @@ machine and installs what is missing, after asking you.
 
 If you already have a copy of this repository on your machine, give the agent
 its folder path in place of the URL and drop the sentence about cloning.
+
+With a copy on your machine you can also install the bootstrap as a skill,
+once: `python install.py --install-skill`. After that, in any project, type
+`/intellirig-bootstrap` in Claude Code or Cursor, or `$intellirig-bootstrap`
+in Codex.
+
+Whichever way it starts, the same two scripts do the work: `preflight.py`
+checks the machine, and `install.py` inspects the project, lists the
+questions, prints the plan and installs. The agent relays; it does not decide
+what to look for or what to ask.
 
 ## Requirements
 

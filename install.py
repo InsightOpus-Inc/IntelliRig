@@ -5,23 +5,31 @@ This is Step 5 of BOOTSTRAP.md as one command. The agent still inspects the
 repository, asks the person and shows a plan. Once the plan is approved, the
 agent writes the answers to a JSON file and runs:
 
+    python install.py --target <repository> --inspect                    # what is there, and what to ask
     python install.py --target <repository> --answers <file> --dry-run   # the plan: what would be written
     python install.py --target <repository> --answers <file>             # apply it
+    python install.py --install-skill                                    # add the bootstrap skill to this machine
 
 Answers (every key is optional; an unknown key is refused):
 
     {
       "owner_role": "owner",            who approves and rules
       "work_unit": "phase",             what a unit of planned work is called
-      "agents": ["claude-code"],        adapters to install: claude-code, codex
+      "agents": ["claude-code"],        adapters to install: claude-code, codex, cursor
       "packs": [],                      packs to install: supply-chain
       "stack": ["python"],              selects craft rules by their applies_to tags
       "rules": "auto",                  "auto", "all", or a list of rule names
       "adopted": "2026-11-29",          the grammar and the promotion gate apply from this date
       "python": "python",               interpreter command for the servers; see preflight.py
       "gates": [],                      extra lines for the level-1 gates manifest
-      "config": {}                      anything else for rig.config.json, merged over the above
+      "config": {},                     anything else for rig.config.json, merged over the above
+      "plan_enforce": false,            the person wants code to need an approved plan
+      "classify_documents": false       the person wants the librarian adopted
     }
+
+The last two are not applied by the install, because each must go in a commit
+of its own after the first one. The install prints them as next steps and
+writes them in the bootstrap record.
 
 It never overwrites a file. If anything it would write already exists, or the
 repository already has git hooks of its own, it stops before writing anything
@@ -44,13 +52,17 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE / "core"))
 
-AGENTS = ("claude-code", "codex")
+AGENTS = ("claude-code", "codex", "cursor")
 PACKS = ("supply-chain",)
-ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "rules", "adopted", "python", "gates", "config"}
+ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "rules", "adopted", "python", "gates", "config",
+               "plan_enforce", "classify_documents"}
 GUARD_FILES = ("rig_guard.py", "guard-rules.json", "guard_lint.py")
 MARK = "<!-- intellirig: harness section -->"
-INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md"}
-IGNORES = ("rig/reports/", "__pycache__/", ".mcp.json")
+INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md", "cursor": "AGENTS.md"}
+GUARD_DIR = {"claude-code": ".claude/hooks", "codex": ".codex/hooks", "cursor": ".cursor/hooks"}
+SKILL = "intellirig-bootstrap"
+SKILL_HOMES = (".claude/skills", ".agents/skills")       # Claude Code; Codex and Cursor
+IGNORES = ("rig/reports/", "__pycache__/", ".mcp.json", ".cursor/mcp.json")
 # The hook runs under a POSIX shell on every platform, and a checkout that
 # converts it to CRLF breaks it.
 ATTRIBUTES = (".githooks/pre-commit text eol=lf", ".githooks/fast-gates.txt text eol=lf")
@@ -74,7 +86,8 @@ def load_answers(path: Path | None) -> dict:
     if unknown:
         raise InstallError(f"unknown answer {unknown[0]!r}; known: {', '.join(sorted(ANSWER_KEYS))}")
     out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "rules": "auto",
-           "adopted": date.today().isoformat(), "python": "python", "gates": [], "config": {}, **a}
+           "adopted": date.today().isoformat(), "python": "python", "gates": [], "config": {},
+           "plan_enforce": False, "classify_documents": False, **a}
     for key, known in (("agents", AGENTS), ("packs", PACKS)):
         bad = [x for x in out[key] if x not in known]
         if bad:
@@ -124,8 +137,8 @@ def build_config(answers: dict, target: Path) -> dict:
             "rig-docs": {"command": py, "args": ["{REPO}/rig/tools/rig/docs_server.py"],
                          "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]}},
     }
-    if "codex" in answers["agents"] and "claude-code" not in answers["agents"]:
-        cfg["registry"] = {"guard_rules": ".codex/hooks/guard-rules.json"}
+    if answers["agents"] and answers["agents"][0] != "claude-code":
+        cfg["registry"] = {"guard_rules": f"{guard_dir(answers)}/guard-rules.json"}
     for key, val in answers["config"].items():
         cfg[key] = {**cfg[key], **val} if isinstance(val, dict) and isinstance(cfg.get(key), dict) else val
     try:
@@ -137,6 +150,12 @@ def build_config(answers: dict, target: Path) -> dict:
     return cfg
 
 
+def guard_dir(answers: dict) -> str | None:
+    """Where the guard files the lint and the registry read are: the first chosen agent's."""
+    ordered = [x for x in AGENTS if x in answers["agents"]]
+    return GUARD_DIR[ordered[0]] if ordered else None
+
+
 def manifest_lines(answers: dict) -> str:
     text = (SOURCE / "core" / "hooks" / "fast-gates.txt").read_text(encoding="utf-8").rstrip("\n") + "\n"
     extra = []
@@ -144,6 +163,8 @@ def manifest_lines(answers: dict) -> str:
         extra += ["# The session guard's entries and the rule files agree.", "python .claude/hooks/guard_lint.py"]
     if "codex" in answers["agents"]:
         extra += ["# The Codex guard's entries and the rule files agree.", "python .codex/hooks/guard_lint.py"]
+    if "cursor" in answers["agents"]:
+        extra += ["# The Cursor guard's entries and the rule files agree.", "python .cursor/hooks/guard_lint.py"]
     if "supply-chain" in answers["packs"]:
         extra += ["# Scanner images are pinned by digest. Switch this on once rig/scanner-pins.json has pins.",
                   "# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet"]
@@ -236,11 +257,18 @@ class Plan:
                 self.add(f".codex/hooks/{name}", SOURCE / "adapters" / "claude-code" / name)
             self.add(".codex/hooks/codex_guard.py", SOURCE / "adapters" / "codex" / "codex_guard.py")
             self.add(".codex/hooks.json", SOURCE / "adapters" / "codex" / "hooks.example.json")
+        if "cursor" in a["agents"]:
+            for name in GUARD_FILES:
+                self.add(f".cursor/hooks/{name}", SOURCE / "adapters" / "claude-code" / name)
+            self.add(".cursor/hooks/cursor_guard.py", SOURCE / "adapters" / "cursor" / "cursor_guard.py")
+            self.add(".cursor/hooks.json", SOURCE / "adapters" / "cursor" / "hooks.example.json")
+            self.merges.append(".cursor/mcp.json")
         if "supply-chain" in a["packs"]:
             self.tree(SOURCE / "packs" / "supply-chain" / "rig_supply_chain", "rig/tools/rig_supply_chain")
             self.add("rig/supply-chain.json", SOURCE / "packs" / "supply-chain" / "supply-chain.example.json")
         self.merges += sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"})
         self.add("rig/BOOTSTRAP-RECORD.md", "")
+        self.merges = list(dict.fromkeys(self.merges))
 
     def render(self) -> str:
         a = self.answers
@@ -336,15 +364,18 @@ def apply(plan: Plan, say=print) -> int:
         have = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
         have += [g for g in ours["hooks"]["PreToolUse"] if g not in have]
         write(t, ".claude/settings.json", json.dumps(settings, indent=2) + "\n")
-        mcp = read_json(t / ".mcp.json")
+        say("registered the session guard in .claude/settings.json")
+    for agent, rel in (("claude-code", ".mcp.json"), ("cursor", ".cursor/mcp.json")):
+        if agent not in a["agents"]:
+            continue
+        mcp = read_json(t / rel)
         for name, srv in plan.config["mcp_servers"].items():
             mcp.setdefault("mcpServers", {})[name] = {
                 "command": srv["command"], "args": [x.replace("{REPO}", t.as_posix()) for x in srv["args"]]}
-        write(t, ".mcp.json", json.dumps(mcp, indent=2) + "\n")
-        say("registered the session guard in .claude/settings.json and the servers in .mcp.json")
-    guard_dir = ".claude/hooks" if "claude-code" in a["agents"] else ".codex/hooks" if "codex" in a["agents"] else None
-    if guard_dir:
-        promoted = promote_guarded_rules(t, t / guard_dir / "guard-rules.json")
+        write(t, rel, json.dumps(mcp, indent=2) + "\n")
+        say(f"registered the servers in {rel}")
+    if guard_dir(a):
+        promoted = promote_guarded_rules(t, t / guard_dir(a) / "guard-rules.json")
         say(f"recorded hook enforcement in {len(promoted)} rule(s)")
 
     ignore = t / ".gitignore"
@@ -409,17 +440,174 @@ def apply(plan: Plan, say=print) -> int:
         say("verify reports something missing: fix what it names before committing")
         return 1
     say("Installed. Next:")
-    say("  1. Commit, so the gates run for the first time:  git add -A  then  git commit -m \"Bootstrap the harness\"")
-    say("  2. Start a new agent session: hooks and servers are loaded when a session starts")
+    for i, step in enumerate(next_steps(a, t, paths), 1):
+        say(f"  {i}. {step}")
+    return 0
+
+
+def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
+    py = a["python"]
+    steps = ["Commit, so the gates run for the first time:  git add -A  then  git commit -m \"Bootstrap the harness\"",
+             "Start a new agent session: hooks and servers are loaded when a session starts"]
     if "codex" in a["agents"]:
-        say("  3. In Codex, review and trust the hook with /hooks, and register the servers at user level:")
-        say(f"       codex mcp add rig-graph -- {a['python']} {t.as_posix()}/rig/tools/rig/graph_server.py")
+        steps.append("In Codex, review and trust the hook with /hooks, and register the servers at user level:  "
+                     f"codex mcp add rig-graph -- {py} {t.as_posix()}/rig/tools/rig/graph_server.py")
+    if a["plan_enforce"]:
+        steps.append("The person asked for plans to be enforced. After the first commit, set plan.enforce to true in "
+                     "rig.config.json and commit that on its own")
+    if a["classify_documents"]:
+        steps.append(f"The person asked for documents to be classified. After the first commit:  {py} rig/tools/rig "
+                     "librarian --classify,  have them review the proposal, then follow spec/librarian.md in the source")
+    return steps
+
+
+# -------------------------------------------------------------------- inspect
+
+SOURCE_SUFFIXES = {".py": "python", ".ts": "typescript", ".tsx": "typescript", ".js": "javascript", ".jsx": "javascript",
+                   ".go": "go", ".rs": "rust", ".java": "java", ".cs": "csharp", ".rb": "ruby", ".php": "php"}
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", "target", ".next", "vendor"}
+
+
+def _walk(target: Path, limit: int = 20000):
+    """Files of the repository, skipping dependency and build folders. Bounded,
+    so a very large tree is sampled and not walked for minutes."""
+    seen = 0
+    stack = [target]
+    while stack and seen < limit:
+        for p in sorted(stack.pop().iterdir(), key=lambda p: p.name):
+            if p.is_dir():
+                if p.name not in SKIP_DIRS and not p.is_symlink():
+                    stack.append(p)
+            else:
+                seen += 1
+                yield p
+
+
+def inspect(target: Path) -> dict:
+    """What is in the repository that bears on the install, and what to ask.
+    Reads only. The same repository gives the same answer every time."""
+    sys.path.insert(0, str(SOURCE))
+    import preflight
+
+    files = list(_walk(target)) if target.is_dir() else []
+    rels = {p.relative_to(target).as_posix() for p in files}
+    names = {p.name for p in files}
+    langs: dict[str, int] = {}
+    for p in files:
+        lang = SOURCE_SUFFIXES.get(p.suffix.lower())
+        if lang:
+            langs[lang] = langs.get(lang, 0) + 1
+
+    def reads(name: str) -> str:
+        return "\n".join(p.read_text(encoding="utf-8", errors="replace").lower() for p in files if p.name == name)[:400000]
+    package, reqs = reads("package.json"), "\n".join(reads(n) for n in names if n.startswith("requirements") and n.endswith(".txt"))
+    reqs += reads("pyproject.toml")
+    stack = set()
+    if "python" in langs or "pyproject.toml" in names or reqs:
+        stack.add("python")
+    if "pandas" in reqs:
+        stack.add("pandas")
+    if '"react"' in package:
+        stack.add("react")
+    if package or any(p.suffix.lower() in (".html", ".css") for p in files):
+        stack.add("web")
+    if "asyncio" in reqs or '"async' in package or any(n in reqs for n in ("aiohttp", "fastapi", "trio", "anyio")):
+        stack.add("async")
+    if any("test" in p.name.lower() for p in files if p.suffix.lower() in SOURCE_SUFFIXES):
+        stack.add("testing")
+    if any(n in reqs for n in ("fastapi", "flask", "django")) or '"express"' in package or "openapi" in " ".join(names).lower():
+        stack.add("api")
+
+    is_git = bool(git(target, "rev-parse", "--git-dir"))
+    commits = int(git(target, "rev-list", "--count", "HEAD") or 0) if is_git else 0
+    agents = [a for a, mark in (("claude-code", (".claude", "CLAUDE.md")), ("codex", (".codex",)), ("cursor", (".cursor", ".cursorrules")))
+              if any((target / m).exists() for m in mark)]
+    dockerfiles = sorted(r for r in rels if r.rsplit("/", 1)[-1].lower().startswith("dockerfile"))[:10]
+    manifests = sorted(r for r in rels if r.rsplit("/", 1)[-1] in ("package.json", "pyproject.toml", "go.mod", "Cargo.toml", "pom.xml")
+                       or (r.rsplit("/", 1)[-1].startswith("requirements") and r.endswith(".txt")))[:20]
+    hooks_path = git(target, "config", "--get", "core.hooksPath") if is_git else ""
+    live = sorted(p.name for p in (target / ".git" / "hooks").glob("*") if p.is_file() and not p.name.endswith(".sample")) \
+        if (target / ".git" / "hooks").is_dir() else []
+    blockers = []
+    if (target / "rig.config.json").exists():
+        blockers.append("rig.config.json exists: a harness is already installed. Follow Updating in BOOTSTRAP.md")
+    if hooks_path and hooks_path != ".githooks":
+        blockers.append(f"git core.hooksPath is already set to {hooks_path}")
+    blockers += [f"a hook manager is present ({m})" for m in HOOK_MANAGERS if (target / m).exists()]
+    blockers += [f"an existing git hook would stop running: .git/hooks/{n}" for n in live]
+    if (target / ".githooks").exists():
+        blockers.append("a .githooks folder already exists")
+
+    py = preflight.python_command()[0]
+    established = commits >= 20 and bool(langs)
+    packs = ["supply-chain"] if dockerfiles else []
+    facts = {
+        "target": str(target), "git_repository": is_git, "commits": commits,
+        "kind": "established" if established else "new",
+        "source_files_by_language": dict(sorted(langs.items(), key=lambda kv: -kv[1])),
+        "dependency_manifests": manifests, "dockerfiles": dockerfiles,
+        "ci": sorted(r for r in rels if r.startswith((".github/workflows/", ".gitlab-ci", ".circleci/")))[:10],
+        "agent_files": sorted(m for m in ("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".cursor", ".cursorrules",
+                                          ".github/copilot-instructions.md") if (target / m).exists()),
+        "change_log": next((n for n in ("docs/history/change-log.md", "CHANGELOG.md", "CHANGES.md") if (target / n).exists()), None),
+        "docs_folder": (target / "docs").is_dir(), "python_command": py,
+    }
+    suggested = {"owner_role": "owner", "work_unit": "phase", "agents": agents, "packs": packs,
+                 "stack": sorted(stack), "python": py or "python", "plan_enforce": False, "classify_documents": False}
+    questions = [
+        {"key": "owner_role", "ask": "Who approves changes and settles disputes in this project? The harness records "
+         "that role's approvals and rulings.", "examples": ["owner", "maintainer", "tech-lead"], "default": "owner"},
+        {"key": "work_unit", "ask": "What do you call one unit of planned work?",
+         "examples": ["phase", "milestone", "ticket"], "default": "phase"},
+        {"key": "agents", "ask": "Which coding agents do you use on this project? Each gets a session guard that "
+         "checks its actions before they run.", "choices": list(AGENTS), "default": agents,
+         "note": "The agent running this bootstrap is one of these. Include it.",
+         "found": f"signs of: {', '.join(agents)}" if agents else "no agent files in the project yet"},
+        {"key": "stack", "ask": "Is this the right description of what the project is built with? It selects which "
+         "craft rules are installed.", "default": sorted(stack),
+         "choices": ["python", "pandas", "react", "web", "async", "testing", "api", "tool-schemas"]},
+        {"key": "packs", "ask": "Do you build container images or want dependency checks at release? The supply-chain "
+         "pack pins its scanners and stops a release on a fixable serious finding.", "choices": list(PACKS),
+         "default": packs, "found": f"{len(dockerfiles)} Dockerfile(s)" if dockerfiles else "no Dockerfile"},
+        {"key": "plan_enforce", "ask": "Should code changes require a plan you approved in your own words first? "
+         "It is the strictest setting and can be turned on later.", "default": False},
+        {"key": "classify_documents", "ask": "Should every document be marked as current, a dated record, generated "
+         "or a template, with one authority per topic? On an existing project you review a proposed class for each "
+         "document, so it can be left for later.", "default": False},
+    ]
+    return {"facts": facts, "blockers": blockers, "questions": questions, "suggested_answers": suggested,
+            "for_the_agent": [
+                "Tell the person what was found, in two or three sentences, before asking anything.",
+                "Ask the questions as written, in one batch. Skip a question only when the person already answered it.",
+                "This looked only for what it was written to look for. If you see something in the repository that "
+                "bears on the install and is not listed under facts, say so to the person before the plan.",
+                "Write the answers to a JSON file with the keys under suggested_answers, then run --dry-run and show "
+                "its output. If blockers is not empty, the install must be done by hand: Applying by hand in BOOTSTRAP.md.",
+            ]}
+
+
+def install_skill(home: Path | None = None, say=print) -> int:
+    """Put the bootstrap skill where each agent looks for a person's own
+    skills, with this source's location written in."""
+    home = home or Path.home()
+    text = (SOURCE / "skills" / SKILL / "SKILL.md").read_text(encoding="utf-8").replace("{SOURCE}", SOURCE.as_posix())
+    for rel in SKILL_HOMES:
+        dst = home / rel / SKILL / "SKILL.md"
+        if dst.is_file() and "intellirig" not in dst.read_text(encoding="utf-8", errors="replace"):
+            say(f"left alone: {dst} exists and is not this skill")
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(text, encoding="utf-8", newline="\n")
+        say(f"wrote {dst}")
+    say(f"In a project, start it with /{SKILL} (Claude Code, Cursor) or ${SKILL} (Codex).")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--target", required=True, help="the repository to install into")
+    ap.add_argument("--target", help="the repository to install into")
+    ap.add_argument("--inspect", action="store_true", help="print what the repository holds and what to ask, as JSON")
+    ap.add_argument("--install-skill", action="store_true", help="add the bootstrap skill to this machine's agents")
     ap.add_argument("--answers", help="a JSON file of answers; omit for the defaults")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     a = ap.parse_args(argv)
@@ -433,7 +621,18 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+    if a.install_skill:
+        return install_skill()
+    if not a.target:
+        print("install: --target is required")
+        return 1
     target = Path(a.target).resolve()
+    if a.inspect:
+        if not target.is_dir():
+            print(f"install: {target} is not a directory")
+            return 1
+        print(json.dumps(inspect(target), indent=1))
+        return 0
     try:
         if not target.is_dir():
             raise InstallError(f"{target} is not a directory")

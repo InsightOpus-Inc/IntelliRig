@@ -79,7 +79,8 @@ def _settings_problems(rel: str, doc: dict | None, rules: dict) -> list[str]:
         if event not in events:
             out.append(f"{rel}: hook event '{event}' is not on the surface")
         for g in groups or []:
-            for h in (g or {}).get("hooks") or []:
+            # Two layouts: a group holding a list of hooks, or the hook itself.
+            for h in (g or {}).get("hooks") or ([g] if isinstance(g, dict) and "command" in g else []):
                 cmd = (h or {}).get("command")
                 if cmd not in commands:
                     out.append(f"{rel}: hook command not on the surface: {cmd!r}")

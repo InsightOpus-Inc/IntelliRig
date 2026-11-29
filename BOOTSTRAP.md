@@ -39,67 +39,46 @@ has on this machine, and it goes in the answers file in Step 5.
 
 ## Step 1. Inspect (read-only)
 
-Find out the following from the target. Do not ask the person for anything you
-can determine yourself.
+Run:
 
-| Question | Where to look |
+```
+python install.py --target <the target> --inspect
+```
+
+It prints JSON with four parts:
+
+| Part | What it is |
 |---|---|
-| Is it a git repository? How many commits, how old, how many contributors? | `git log`, `git shortlog -sn` |
-| Languages, package managers, build tools | manifests and lockfiles at the root and one level down |
-| How are tests run, and where (host, container, CI only)? | scripts in manifests, `Makefile`, CI config, `Dockerfile`s |
-| Is there CI? What does it gate? | `.github/workflows`, `.gitlab-ci.yml`, and similar |
-| Existing git hooks or a hook manager | `git config core.hooksPath`, `.husky/`, `.pre-commit-config.yaml`, `lefthook.yml` |
-| Existing agent instructions | `AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.github/copilot-instructions.md`, and similar |
-| Documentation layout | `docs/`, a change log, decision records, runbooks |
-| Operating system and shell | the environment you are running in |
-| Is a harness already installed? | `rig.config.json` at the root |
+| `facts` | What the target holds: whether it is new or established, its languages, dependency manifests, Dockerfiles, CI, existing agent files and hooks |
+| `blockers` | Anything that stops the scripted install: a harness already installed, a hook manager, hooks of the target's own |
+| `questions` | What to ask the person, in the words to use, each with a default |
+| `suggested_answers` | The answers file, pre-filled from what was found |
 
-Then classify the target:
+If `blockers` names an installed harness, stop and go to "Updating".
 
-- **New**: fewer than about 20 commits, or no source files yet.
-- **Established**: anything else.
-
-If `rig.config.json` already exists, stop and go to "Updating".
+The script looks only for what it was written to look for. Read the target's
+top level yourself as well. If you see something that bears on the install
+and is not under `facts` (an unusual layout, a second repository inside, a
+generated tree), tell the person before you show a plan.
 
 Do not reimplement the core in another language on your own initiative.
 
 ## Step 2. Ask
 
-Ask only what inspection could not answer, in one batch. State what you found
-first, so the person can correct a wrong reading.
+Tell the person what was found, in two or three sentences, so they can
+correct a wrong reading. Then ask the `questions` from Step 1, as written, in
+one batch, offering each default. Skip a question only when the person has
+already answered it. You are one of the coding agents the `agents` question
+asks about: include yourself.
 
-1. **Who approves?** The role whose approval and rulings the harness records
-   (`owner_role`): for example owner, maintainer, tech-lead.
-2. **What is a unit of planned work called** (`work_unit`): phase, milestone,
-   ticket?
-3. **What marks a release?** The harness runs its heavier checks on a commit
-   that stages a release record. Ask which file that is, or propose
-   `docs/history/change-log.md`.
-4. **Where does the product's test suite run for real?** If the product ships
-   in a container, the release check runs the suite in that image, not on the
-   host.
-5. **Which coding agents are used here?** This selects adapters.
-6. **How strict to start?** Recommend: gates on, causal grammar and promotion
-   gate adopted from today, so existing history is reported and never failed.
-7. **Should code changes require an approved plan?** If yes, `plan.enforce`
-   is set to true once the bootstrap commit is in. Explain what it means: no
-   code is edited without a plan the owner approved in words, and no code is
-   committed while a manual acceptance case is open.
-8. **Should documents be classified?** If yes, the librarian is adopted:
-   every document is marked living, record, generated or template, and each
-   topic gets one authority. On an established target this needs the owner
-   to review a proposed class for every existing document, so it can also be
-   left for later.
-9. **Established targets only: is reorganizing folders welcome?** If not, the
-   harness is installed around the existing layout and Step 3 proposes no
-   moves.
-
-Skip any question the inspection already answered.
+Write the answers to a JSON file outside the target, using the keys under
+`suggested_answers`. `gates` (extra lines for the commit gates, such as the
+target's own lint and tests) and `config` (anything else for
+`rig.config.json`) are yours to add when the person asks for them.
 
 ## Step 3. Propose
 
-Write the answers file (its keys are listed at the top of `install.py`) and
-run the installer as a dry run. It writes nothing:
+Run the installer as a dry run with the answers file. It writes nothing:
 
 ```
 python install.py --target <the target> --answers <answers.json> --dry-run

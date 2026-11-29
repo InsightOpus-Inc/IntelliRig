@@ -113,7 +113,8 @@ def test_rules_are_selected_by_stack_and_can_be_named(target, tmp_path):
 
 
 def test_both_adapters_and_the_pack_install_together_and_commit(target):
-    answers = {"owner_role": "maintainer", "agents": ["claude-code", "codex"], "packs": ["supply-chain"],
+    answers = {"owner_role": "maintainer", "agents": ["claude-code", "codex", "cursor"], "packs": ["supply-chain"],
+               "plan_enforce": True, "classify_documents": True,
                "stack": ["python"], "python": "py", "gates": ["git diff --cached --check"],
                "config": {"plan": {"blocking_kinds": ["manual", "owner"]}}}
     r = install(target, answers)
@@ -139,10 +140,17 @@ def test_both_adapters_and_the_pack_install_together_and_commit(target):
 
     # The guard, as installed, refuses a gate bypass from either agent.
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}, "session_id": "s"})
+    env = {k: v for k, v in ENV.items() if k != "CLAUDE_PROJECT_DIR"}
     for hook in (".claude/hooks/rig_guard.py", ".codex/hooks/codex_guard.py"):
         out = subprocess.run([sys.executable, str(target / hook)], input=payload, capture_output=True, text=True,
-                             cwd=target, env={k: v for k, v in ENV.items() if k != "CLAUDE_PROJECT_DIR"})
+                             cwd=target, env=env)
         assert json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny", out.stdout + out.stderr
+    cursor = subprocess.run([sys.executable, str(target / ".cursor/hooks/cursor_guard.py")], capture_output=True, text=True,
+                            cwd=target, env=env,
+                            input=json.dumps({"hook_event_name": "beforeShellExecution", "command": "git commit --no-verify"}))
+    assert json.loads(cursor.stdout)["permission"] == "deny", cursor.stdout + cursor.stderr
+    assert json.loads((target / ".cursor/mcp.json").read_text())["mcpServers"]["rig-docs"]["command"] == "py"
+    assert "set plan.enforce to true" in r.stdout and "librarian --classify" in r.stdout
 
 
 def test_existing_files_are_added_to_and_never_replaced(target):
@@ -184,7 +192,7 @@ def test_anything_in_the_way_stops_the_install_before_it_writes(target, prepare,
 
 @pytest.mark.parametrize("answers, needle", [
     ({"owner": "me"}, "unknown answer 'owner'"),
-    ({"agents": ["cursor"]}, "unknown agent 'cursor'"),
+    ({"agents": ["copilot"]}, "unknown agent 'copilot'"),
     ({"packs": ["sbom"]}, "unknown pack 'sbom'"),
     ({"adopted": "today"}, "adopted must be a YYYY-MM-DD date"),
     ({"config": {"paths": {"nope": "x"}}}, "the configuration is not valid"),
@@ -197,3 +205,93 @@ def test_answers_that_do_not_fit_are_refused(target, answers, needle):
 def test_the_source_itself_is_never_a_target():
     r = run(SOURCE / "install.py", "--target", SOURCE / "core", "--dry-run")
     assert r.returncode == 1 and "the target is the intellirig source itself" in r.stdout
+
+
+# ------------------------------------------------------------------- inspect
+
+def inspect(target):
+    r = run(SOURCE / "install.py", "--target", target, "--inspect")
+    assert r.returncode == 0, r.stdout + r.stderr
+    return json.loads(r.stdout)
+
+
+def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(target):
+    (target / "requirements.txt").write_text("pandas==2.2.0\nfastapi==0.110\n")
+    (target / "tests").mkdir()
+    (target / "tests/test_app.py").write_text("def test_x(): pass\n")
+    (target / "web").mkdir()
+    (target / "web/package.json").write_text(json.dumps({"dependencies": {"react": "18.0.0"}}))
+    (target / "web/node_modules/left-pad").mkdir(parents=True)
+    (target / "web/node_modules/left-pad/index.js").write_text("x")
+    (target / "Dockerfile").write_text("FROM python:3.12\n")
+    (target / "CLAUDE.md").write_text("# Notes\n")
+    (target / ".cursor").mkdir()
+    before = sorted(p.as_posix() for p in target.rglob("*"))
+    res = inspect(target)
+    assert sorted(p.as_posix() for p in target.rglob("*")) == before
+    f = res["facts"]
+    assert f["kind"] == "new" and f["git_repository"] is False and f["source_files_by_language"] == {"python": 2}
+    assert f["dockerfiles"] == ["Dockerfile"] and f["dependency_manifests"] == ["requirements.txt", "web/package.json"]
+    assert f["agent_files"] == [".cursor", "CLAUDE.md"] and f["python_command"]
+    s = res["suggested_answers"]
+    assert s["agents"] == ["claude-code", "cursor"] and s["packs"] == ["supply-chain"]
+    assert s["stack"] == ["api", "async", "pandas", "python", "react", "testing", "web"]
+    assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "packs",
+                                                    "plan_enforce", "classify_documents"]
+    assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
+    assert inspect(target) == res                                         # the same project, the same answer
+
+
+def test_the_suggested_answers_are_a_valid_answers_file(target):
+    (target / "CLAUDE.md").write_text("# Notes\n")
+    res = inspect(target)
+    r = install(target, res["suggested_answers"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    after = inspect(target)
+    assert after["blockers"][0].startswith("rig.config.json exists") and after["facts"]["git_repository"] is True
+
+
+def test_inspect_names_what_blocks_the_scripted_install(target):
+    git(target, "init", "-q")
+    (target / ".git/hooks/pre-push").write_text("#!/bin/sh\n")
+    (target / ".pre-commit-config.yaml").write_text("repos: []\n")
+    blockers = inspect(target)["blockers"]
+    assert "a hook manager is present (.pre-commit-config.yaml)" in blockers
+    assert "an existing git hook would stop running: .git/hooks/pre-push" in blockers
+
+
+def test_an_established_project_is_recognised(target):
+    git(target, "init", "-q")
+    for i in range(20):
+        (target / "src" / "app.py").write_text(f"x = {i}\n")
+        git(target, "add", "-A")
+        git(target, "commit", "-q", "-m", f"c{i}")
+    f = inspect(target)["facts"]
+    assert f["commits"] == 20 and f["kind"] == "established"
+
+
+# --------------------------------------------------------------------- skill
+
+def test_the_skill_is_valid_for_every_agent_that_reads_the_format():
+    text = (SOURCE / "skills/intellirig-bootstrap/SKILL.md").read_text()
+    front = text.split("---")[1]
+    assert "name: intellirig-bootstrap\n" in front and "description: " in front        # name matches its folder
+    body = text.split("---", 2)[2]
+    for needle in ("preflight.py --target .", "--inspect", "--dry-run", "wait for the person", "--no-verify",
+                   "start a new session", "Applying by hand"):
+        assert needle in body, needle
+    assert body.index("preflight.py") < body.index("--inspect") < body.index("--dry-run") < body.index("6. **Install**")
+
+
+def test_the_skill_installs_where_each_agent_looks_with_the_source_written_in(tmp_path):
+    sys.path.insert(0, str(SOURCE))
+    import install as installer
+    said = []
+    assert installer.install_skill(tmp_path, said.append) == 0
+    for rel in (".claude/skills", ".agents/skills"):
+        text = (tmp_path / rel / "intellirig-bootstrap/SKILL.md").read_text()
+        assert "{SOURCE}" not in text and f"python {SOURCE.as_posix()}/preflight.py --target ." in text
+    other = tmp_path / ".claude/skills/intellirig-bootstrap/SKILL.md"
+    other.write_text("---\nname: x\n---\nsomeone else's skill\n")
+    installer.install_skill(tmp_path, said.append)
+    assert other.read_text().endswith("someone else's skill\n") and any("left alone" in line for line in said)
