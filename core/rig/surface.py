@@ -216,8 +216,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     problems = surface_problems(root, cfg)
     surface = _json(root / cfg["paths"]["surface"]) or {}
-    log_rel = cfg["paths"]["change_log"]
-    names, added = _staged(root, log_rel)
+    # The record may be in either log: the product's, or the harness's own.
+    logs = [cfg["paths"]["harness_log"], cfg["paths"]["change_log"]]
+    names, _ = _staged(root, logs[0])
+    log_rel = next((log for log in logs if log in names), logs[0])
+    added = "\n".join(_staged(root, log)[1] for log in logs if log in names)
     problems += staged_problems(names, log_rel, added, surface.get("record_required_for", []))
     for p in problems:
         print(f"harness surface: {p}")

@@ -1,0 +1,74 @@
+# Teams: sharing the harness, and keeping it apart from the product
+
+Status: implemented in `core/rig/separation.py` and `core/rig/join.py`.
+
+## What is shared, and how
+
+Everything the harness knows is a file in the repository: the rules, the two
+logs, the plans, the settings, the declared surface. A teammate gets all of
+it by pulling, and contributes to it by committing. A rule one person
+compiles is in force for everyone on their next pull.
+
+Two things are **not** carried by a clone, and `join` sets them up:
+
+```
+python rig/tools/rig join
+```
+
+| Not in a clone | Why | What `join` does |
+|---|---|---|
+| The setting that points git at the project's hooks | Git never copies it | Sets `core.hooksPath`. Until then the gates do not run in that clone. |
+| The files that tell an agent how to start the harness's servers | They hold absolute paths | Writes them for this machine. They are gitignored. |
+
+Then it runs the verifier and reports anything missing.
+
+## Generated files and merges
+
+The files under `rig/records/` are generated. Two people who each commit will
+both have regenerated them, and a merge can conflict there.
+
+**A generated file is never merged by hand.** Take either side, then:
+
+```
+python rig/tools/rig regen
+```
+
+`regen` rebuilds the rule manifest, the registry and the causal graph, in
+that order, from the files that did merge. The same command is run before
+every commit. For the rule manifest, which is append-only, taking the other
+side and regenerating re-appends your own versions after theirs.
+
+## Two logs, two kinds of change
+
+| | Product change | Harness change |
+|---|---|---|
+| What it is | What the product does | How the work is checked: a tool under `rig/tools/`, a hook, the gates manifest, `rig.config.json`, `rig/surface.json` |
+| Recorded in | `docs/history/change-log.md` | `docs/history/harness-log.md` |
+| Commit | Its own | Its own |
+
+Both logs use the same annotation grammar and feed the same causal graph, so
+a deferral or a strike recorded in either is seen everywhere.
+
+## Contract
+
+1. **A commit changes the machinery or the product, never both.** Mixed in
+   one commit, a weakened check rides in beside the feature it would have
+   caught, and review of the feature does not look at it. The commit gate
+   refuses the mix and says which files are which.
+2. **A change to the machinery has a recorded cause.** A commit that stages
+   machinery must stage a new entry in the harness log.
+3. **Rules and generated records are neither.** A rule compiled because of a
+   product change travels with that change, and so do the stores rebuilt
+   from it.
+4. **The first commit of a repository is exempt**, so a bootstrap into an
+   empty project is one commit.
+
+What counts as machinery: the registry's scope, the tools folder, the gates
+manifest and its folder, `rig.config.json`, the surface file, and any globs a
+project adds in `separation.harness`. A project whose product is itself a
+harness turns the gate off (`separation.enforce`), as this repository does.
+
+## Pending
+
+- A commit-message check that a code commit names its unit of work.
+- A merge driver that regenerates the stores during the merge.

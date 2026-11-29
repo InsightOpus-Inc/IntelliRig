@@ -16,14 +16,19 @@ RIG = {
 }
 
 TOOLS = Path(__file__).resolve().parents[1]
+# Short names for the two things done most often.
+ALIASES = {"regen": ("join", ["--regen"]), "status": ("status", ["--open"])}
 
 
 def main() -> int:
     if str(TOOLS) not in sys.path:
         sys.path.insert(0, str(TOOLS))
     names = sorted(p.stem for p in Path(__file__).resolve().parent.glob("*.py") if not p.stem.startswith("_"))
+    if len(sys.argv) > 1 and sys.argv[1] in ALIASES and (sys.argv[1] not in names or len(sys.argv) == 2):
+        tool, extra = ALIASES[sys.argv[1]]
+        sys.argv[1:2] = [tool, *extra]
     if len(sys.argv) < 2 or sys.argv[1] not in names:
-        print("usage: python rig/tools/rig <tool> [arguments]\ntools: " + ", ".join(names))
+        print("usage: python rig/tools/rig <tool> [arguments]\ntools: " + ", ".join(sorted({*names, *ALIASES})))
         return 2
     tool = sys.argv.pop(1)
     sys.argv[0] = f"rig.{tool}"

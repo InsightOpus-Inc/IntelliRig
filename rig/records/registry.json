@@ -6,22 +6,22 @@
    "causality": 6,
    "compiler": 1,
    "gates": 2,
-   "integrity": 9,
+   "integrity": 11,
    "librarian": 2,
    "memory": 2,
    "self-eval": 3
   },
   "by_role": {
-   "gate": 10,
+   "gate": 11,
    "hook": 2,
    "library": 8,
    "mcp-server": 2,
    "oracle": 1,
    "report": 1,
-   "tool": 3
+   "tool": 4
   },
-  "harness_tools": 27,
-  "level1_gates": 9,
+  "harness_tools": 29,
+  "level1_gates": 10,
   "level1_gates_off": 0,
   "level2_runs": 1,
   "mcp_servers": 2,
@@ -56,6 +56,10 @@
   {
    "command": "python -m rig.memory --check",
    "tool": "core/rig/memory.py"
+  },
+  {
+   "command": "python -m rig.separation",
+   "tool": "core/rig/separation.py"
   },
   {
    "command": "python -m rig.scorecard --check",
@@ -259,6 +263,22 @@
     "causal-graph"
    ]
   },
+  "core/rig/join.py": {
+   "block": "integrity",
+   "fires": [
+    "on-demand"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "join: point a fresh clone at the hooks and write this machine's server registrations; regen: rebuild every store",
+   "writes": [
+    "git-config",
+    "mcp-registrations",
+    "rules-manifest",
+    "registry",
+    "causal-graph"
+   ]
+  },
   "core/rig/librarian.py": {
    "block": "librarian",
    "fires": [
@@ -437,6 +457,19 @@
    "writes": [
     "scorecards"
    ]
+  },
+  "core/rig/separation.py": {
+   "block": "integrity",
+   "fires": [
+    "commit-l1"
+   ],
+   "reads": [
+    "commits",
+    "harness-log"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "a commit changes the harness's machinery or the product, never both; machinery changes are recorded"
   },
   "core/rig/settlement.py": {
    "block": "causality",

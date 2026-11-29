@@ -38,7 +38,7 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     grammar = Grammar(cfg["grammar"])
     rules_dir = root / cfg["paths"]["rules"]
     rule_files = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
-    entries = changelog.read(root / cfg["paths"]["change_log"])
+    entries = changelog.read_all(root, cfg)
 
     declared: dict[str, str] = {}
     failures: list[str] = []

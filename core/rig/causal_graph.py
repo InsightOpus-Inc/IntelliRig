@@ -117,7 +117,7 @@ def build(root: Path, cfg: dict) -> dict:
                 touch(str(f), f"rule:{slug}")
 
     # Oldest first, so a deferral's first appearance is its declaration.
-    log = changelog.read(root / cfg["paths"]["change_log"])
+    log = changelog.read_all(root, cfg)
     for e in sorted(log, key=lambda x: (x["date"], -x["line"])):
         ann = grammar.parse_annotation(e["text"]) or {}
         files = sorted({norm(f) for f in ann.get("files", [])} | set(mine_paths(e["text"], root)))

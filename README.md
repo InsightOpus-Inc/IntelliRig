@@ -45,6 +45,8 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
 | Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session |
 | Self-hosting: this repository runs its own gates from `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; three rules of its own so far, in `rules/local/` |
+| Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), and a gate that keeps harness changes and product changes in separate commits and separate logs | Implemented |
+| The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
 | Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; not yet invoked in a live session |
 
 The full component map, with each item's status, is in

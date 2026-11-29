@@ -189,12 +189,20 @@ that record what has gone wrong before.
 - The second time a failure of the same shape occurs, write a rule for it in
   `rig/rules/local/`.
 - Harness tools run as `{py} rig/tools/rig <tool>`, in any shell.
-- To commit: stage the change, run `{py} rig/tools/rig causal_graph --write`,
-  stage `rig/records/causal-graph.json`, then commit. After changing a rule,
-  also run `{py} rig/tools/rig memory --write`. After adding or changing a
-  harness tool, also run `{py} rig/tools/rig registry --write`.
-- Each release gets an entry in `docs/history/change-log.md` with a
-  `[cause:...]` annotation. The format is in `rig/tools/rig/causal_grammar.py`.
+- In a fresh clone, run `{py} rig/tools/rig join` once. Git does not carry the
+  setting that makes the gates run.
+- To commit: stage the change, run `{py} rig/tools/rig regen`, stage what it
+  rebuilt under `rig/records/`, then commit. A merge conflict in a file under
+  `rig/records/` is settled the same way: take either side and run `regen`.
+- Two logs, two kinds of change. A release of the product gets an entry in
+  `docs/history/change-log.md`. A change to the harness itself (anything
+  under `rig/tools/`, the hooks, `rig.config.json`, `rig/surface.json`) gets
+  an entry in `docs/history/harness-log.md`, and goes in a commit of its own,
+  never beside product code. Both carry a `[cause:...]` annotation; the
+  format is in `rig/tools/rig/causal_grammar.py`.
+- A plan takes up to three open deferrals on the files it changes, or the
+  {cfg['owner_role']} leaves them in words. `{py} rig/tools/rig status` shows
+  the state of the whole rig in a browser.
 """
 
 
@@ -245,10 +253,11 @@ class Plan:
         self.paths = paths
         self.add(f"{paths['plans']}/.gitkeep", "")
         self.add(paths["surface"], "")                     # content is built at apply time, from the fragments
-        if (t / paths["change_log"]).exists():
-            self.merges.append(paths["change_log"])
-        else:
-            self.add(paths["change_log"], "")
+        for log in (paths["harness_log"], paths["change_log"]):
+            if (t / log).exists():
+                self.merges.append(log)
+            else:
+                self.add(log, "")
         self.merges += [".gitignore", ".gitattributes"]
         if "claude-code" in a["agents"]:
             for name in (*GUARD_FILES, "transcripts.py"):
@@ -317,6 +326,18 @@ def append_block(path: Path, block: str) -> bool:
     return True
 
 
+def write_log(log: Path, header: str, entry: str) -> None:
+    """Add an entry at the top of a log, creating the log when it is absent."""
+    if log.is_file():
+        lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
+        at = next((i + 1 for i, ln in enumerate(lines) if ln.startswith("# ")), 0)
+        lines[at:at] = ["\n", entry]
+        log.write_text("".join(lines), encoding="utf-8", newline="\n")
+    else:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(header + entry, encoding="utf-8", newline="\n")
+
+
 def promote_guarded_rules(target: Path, guard_rules: Path) -> list[str]:
     """Record, in each rule a guard entry enforces, that a hook now enforces it."""
     done = []
@@ -345,7 +366,7 @@ def apply(plan: Plan, say=print) -> int:
     if not git(t, "rev-parse", "--git-dir"):
         subprocess.run(["git", "-C", str(t), "init", "-q"], check=True, stdin=subprocess.DEVNULL)
         say("ran git init")
-    deferred = {paths["surface"], paths["change_log"], "rig/BOOTSTRAP-RECORD.md"}
+    deferred = {paths["surface"], paths["change_log"], paths["harness_log"], "rig/BOOTSTRAP-RECORD.md"}
     for rel, src in plan.files:
         if rel not in deferred:
             write(t, rel, src)
@@ -394,14 +415,11 @@ def apply(plan: Plan, say=print) -> int:
     entry = (f"- **{a['adopted']}** Harness bootstrapped\n"
              f"  **Trigger:** [cause:planned] the harness was installed from intellirig; what its own files may "
              f"consist of is declared in `{paths['surface']}`\n")
-    log = t / paths["change_log"]
-    if log.is_file():
-        lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
-        at = next((i + 1 for i, ln in enumerate(lines) if ln.startswith("# ")), 0)
-        lines[at:at] = ["\n", entry]
-        log.write_text("".join(lines), encoding="utf-8", newline="\n")
-    else:
-        write(t, paths["change_log"], "# Change log\n\nOne entry per release, newest first.\n\n" + entry)
+    write_log(t / paths["harness_log"], "# Harness log\n\nOne entry per change to the harness itself: a gate, a hook, a "
+              "setting, what its files may consist of. Newest first. Changes to the product go in the change log.\n\n", entry)
+    if not (t / paths["change_log"]).is_file():
+        write(t, paths["change_log"], "# Change log\n\nOne entry per release of the product, newest first. Each entry "
+              "carries a `[cause:...]` annotation.\n")
 
     section = instruction_section(plan.config, a["python"])
     for name in sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"}):

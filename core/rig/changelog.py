@@ -49,3 +49,12 @@ def entries(text: str) -> list[dict]:
 
 def read(path: Path) -> list[dict]:
     return entries(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def read_all(root: Path, cfg: dict) -> list[dict]:
+    """Entries of both logs: what changed in the product, and what changed in
+    the harness. One record of cause and effect, kept in two files so the two
+    kinds of change never share an entry."""
+    out = [{**e, "log": "product"} for e in read(root / cfg["paths"]["change_log"])]
+    out += [{**e, "log": "harness"} for e in read(root / cfg["paths"]["harness_log"])]
+    return out

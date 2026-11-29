@@ -17,6 +17,9 @@ python -m rig.librarian --check
 # Every rule's text is its latest row in the append-only manifest, and every
 # declared recall route resolves. Reports only until memory.enforce is set.
 python -m rig.memory --check
+# A commit changes the harness's machinery or the product, never both, and a
+# change to the machinery has an entry in the harness log.
+python -m rig.separation
 # Every committed scorecard record matches its row in the series. Passes with
 # nothing scored; scoring is run by hand at the end of a unit of work.
 python -m rig.scorecard --check

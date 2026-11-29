@@ -85,14 +85,16 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     assert (target / "rig/rules/local/.gitkeep").exists() and (target / "docs/records/plans/.gitkeep").exists()
     assert "rig/reports/" in (target / ".gitignore").read_text().splitlines()
     assert ".githooks/pre-commit text eol=lf" in (target / ".gitattributes").read_text().splitlines()
-    assert "rig/tools/rig causal_graph --write" in (target / "AGENTS.md").read_text()
+    assert "rig/tools/rig regen" in (target / "AGENTS.md").read_text()
+    assert "Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
+    assert "Harness bootstrapped" not in (target / "docs/history/change-log.md").read_text()
     assert "usage: python rig/tools/rig <tool>" in tool(target, "nope").stdout and tool(target, "verify").returncode == 0
     record = (target / "rig/BOOTSTRAP-RECORD.md").read_text()
     assert "## Answers" in record and "0 missing" in record
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
-    assert c.stderr.count("  ok   ") == 9 and "FAIL" not in c.stderr
+    assert c.stderr.count("  ok   ") == 10 and "FAIL" not in c.stderr
     assert git(target, "ls-files", "--eol", ".githooks/pre-commit").stdout.split()[:2] == ["i/lf", "w/lf"]
 
     # The harness is live: a commit that breaks a rule of the record is refused.
@@ -169,8 +171,8 @@ def test_existing_files_are_added_to_and_never_replaced(target):
     claude = (target / "CLAUDE.md").read_text()
     assert claude.startswith("# My project\n\nExisting instructions.\n\n<!-- intellirig") and claude.count("## Harness") == 1
     assert (target / ".gitignore").read_text().splitlines()[:2] == ["node_modules/", "rig/reports/"]
-    log = (target / "docs/history/change-log.md").read_text()
-    assert log.index("2026-06-01** Harness bootstrapped") < log.index("2026-01-01** Earlier release")
+    assert (target / "docs/history/change-log.md").read_text().startswith("# Change log\n\n- **2026-01-01** Earlier release")
+    assert "2026-06-01** Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
     # The person's own hook is not on the declared surface, and the harness says so rather than hiding it.
     assert "hook command not on the surface: 'echo mine'" in tool(target, "rig.surface").stdout
 
@@ -295,3 +297,54 @@ def test_the_skill_installs_where_each_agent_looks_with_the_source_written_in(tm
     other.write_text("---\nname: x\n---\nsomeone else's skill\n")
     installer.install_skill(tmp_path, said.append)
     assert other.read_text().endswith("someone else's skill\n") and any("left alone" in line for line in said)
+
+
+# -------------------------------------------------- teams: join, regen, apart
+
+def test_a_harness_change_and_a_product_change_cannot_share_a_commit(target):
+    assert install(target).returncode == 0
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    gate = target / "rig/tools/rig/compiler.py"
+    gate.write_text(gate.read_text() + "\n# weakened\n")
+    (target / "src/app.py").write_text("x = 2\n")
+    tool(target, "regen")
+    git(target, "add", "-A")
+    mixed = git(target, "commit", "-m", "feature and a quiet change to a gate")
+    assert mixed.returncode != 0 and "changes the harness (rig/tools/rig/compiler.py) and the product (src/app.py)" in mixed.stderr
+    assert "with no new entry in docs/history/harness-log.md" in mixed.stderr
+
+    git(target, "reset", "-q")
+    git(target, "add", "src/app.py")
+    assert git(target, "commit", "-m", "the feature alone").returncode == 0
+    log = target / "docs/history/harness-log.md"
+    log.write_text(log.read_text().replace("\n- **", "\n- **2099-01-01** Gate comment\n  **Trigger:** [cause:owner files:rig/tools/rig/compiler.py] a note\n\n- **", 1))
+    tool(target, "regen")
+    git(target, "add", "-A")
+    alone = git(target, "commit", "-m", "the harness change, recorded")
+    assert alone.returncode == 0, alone.stderr
+
+
+def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
+    assert install(target, {"agents": ["claude-code"]}).returncode == 0
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    clone = tmp_path / "teammate"
+    assert git(tmp_path, "clone", "-q", str(target), str(clone)).returncode == 0
+    assert git(clone, "config", "--get", "core.hooksPath").stdout.strip() == ""       # a clone carries no hooks setting
+    assert not (clone / ".mcp.json").exists()                                         # nor machine-specific files
+    r = tool(clone, "join")
+    assert r.returncode == 0 and "git now runs the hooks in .githooks" in r.stdout and "wrote .mcp.json" in r.stdout, r.stdout + r.stderr
+    assert git(clone, "config", "--get", "core.hooksPath").stdout.strip() == ".githooks"
+    server = json.loads((clone / ".mcp.json").read_text())["mcpServers"]["rig-graph"]
+    assert server["args"] == [f"{clone.resolve().as_posix()}/rig/tools/rig/graph_server.py"]
+    # A rule the teammate adds is shared the ordinary way: it is a file, and the gates check it on commit.
+    rule = clone / "rig/rules/local/first-local-rule.md"
+    rule.write_text("---\ndescription: a rule a teammate compiled\ntransfer: craft\norigin: induced\n"
+                    "enforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\nbody\n")
+    git(clone, "add", "-A")
+    stale = git(clone, "commit", "-m", "a rule")
+    assert stale.returncode != 0 and "causal graph is stale" in stale.stderr
+    assert "rule manifest: 1 new version(s)" in tool(clone, "regen").stdout
+    git(clone, "add", "-A")
+    assert git(clone, "commit", "-m", "a rule").returncode == 0

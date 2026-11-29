@@ -1,5 +1,5 @@
 {
-  "_about": "IntelliRig under its own harness. Nothing is copied: the commit hook, the gates manifest and the tools are the ones in core/, so a change to a gate is checked by that same change. Set the hook once per clone: git config core.hooksPath core/hooks",
+  "_about": "IntelliRig under its own harness. Nothing is copied: the commit hook, the gates manifest and the tools are the ones in core/, so a change to a gate is checked by that same change. Set the hook once per clone: git config core.hooksPath core/hooks. separation is off here because this repository's product is the harness: every change to core/ is both.",
   "owner_role": "owner",
   "work_unit": "change",
   "paths": {
@@ -24,6 +24,7 @@
   "grammar": {"adopted": "2026-11-28"},
   "compiler": {"promotion_adopted": "2026-11-28"},
   "memory": {"enforce": true},
+  "separation": {"enforce": false},
   "mcp_servers": {
     "rig-graph": {
       "command": "python",

@@ -34,6 +34,8 @@ DEFAULTS: dict = {
         "gates_manifest": ".githooks/fast-gates.txt",
         "run_log": "rig/reports/checks.jsonl",
         "change_log": "docs/history/change-log.md",
+        # Changes to the harness itself are recorded here, apart from the product's.
+        "harness_log": "docs/history/harness-log.md",
         "promotion_triage": "rig/records/promotion-triage.json",
         "causal_graph": "rig/records/causal-graph.json",
         "plans": "docs/records/plans",
@@ -68,6 +70,14 @@ DEFAULTS: dict = {
         "baseline": None,
         # The task route delivers a rule when it ranks within this many.
         "replay_top": 12,
+    },
+    "separation": {
+        # A commit changes the harness's machinery or the product's code, never
+        # both, and a change to the machinery is recorded in the harness log.
+        "enforce": True,
+        # What counts as machinery, beyond the registry's scope, the gates
+        # manifest and its folder, rig.config.json and the surface file.
+        "harness": [],
     },
     "oracles": {
         # An unacknowledged finding older than this fails `--due`.

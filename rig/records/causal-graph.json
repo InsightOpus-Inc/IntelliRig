@@ -392,14 +392,23 @@
   "core/rig/causal_graph.py": [
    "entry:2026-11-28-6fd52a"
   ],
+  "core/rig/changelog.py": [
+   "entry:2026-11-28-2c534e"
+  ],
   "core/rig/gates.py": [
    "entry:2026-11-28-510dcb"
+  ],
+  "core/rig/join.py": [
+   "entry:2026-11-28-2c534e"
   ],
   "core/rig/plan_gate.py": [
    "entry:2026-11-28-6fd52a"
   ],
   "core/rig/scorecard.py": [
    "entry:2026-11-28-6fd52a"
+  ],
+  "core/rig/separation.py": [
+   "entry:2026-11-28-2c534e"
   ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
@@ -408,6 +417,7 @@
    "rule:read-back-what-a-tool-wrote"
   ],
   "install.py": [
+   "entry:2026-11-28-2c534e",
    "entry:2026-11-28-510dcb"
   ],
   "preflight.py": [
@@ -424,6 +434,19 @@
   ]
  },
  "nodes": {
+  "entry:2026-11-28-2c534e": {
+   "cause": "owner",
+   "date": "2026-11-28",
+   "files": [
+    "core/rig/changelog.py",
+    "core/rig/join.py",
+    "core/rig/separation.py",
+    "install.py"
+   ],
+   "plan": null,
+   "title": "Teams: join, regen, and harness changes kept apart from product changes",
+   "type": "entry"
+  },
   "entry:2026-11-28-4bf902": {
    "cause": "audit",
    "date": "2026-11-28",

@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-28** Teams: join, regen, and harness changes kept apart from product changes
+  **Trigger:** [cause:owner files:core/rig/separation.py,core/rig/join.py,core/rig/changelog.py,install.py] The owner asked how a group shares rules on check-in, and for the separation his own platform keeps between harness changes and product changes. A fresh clone is set up with one command, every generated store is rebuilt with one command, and a commit that mixes the harness machinery with product code is refused. Harness changes are recorded in a log of their own, which feeds the same causal graph.
+
 - **2026-11-28** Every plan pays down deferred work
   **Trigger:** [cause:owner files:core/rig/plan_gate.py,core/rig/causal_grammar.py,core/rig/causal_graph.py,core/rig/scorecard.py] The owner pointed out that the deferral ledger was carried over without the duty that keeps it from growing. A plan now owes the open, eligible deferrals on the files it changes, up to three: each is taken by the plan or left by the owner in words, and what a plan took must be resolved by the entry that closes it. The scorecard scores the same duty. Ideas get a separate roadmap ledger, `[R-...]`, which nothing schedules or scores.
 
