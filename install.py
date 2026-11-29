@@ -51,6 +51,9 @@ GUARD_FILES = ("rig_guard.py", "guard-rules.json", "guard_lint.py")
 MARK = "<!-- intellirig: harness section -->"
 INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md"}
 IGNORES = ("rig/reports/", "__pycache__/", ".mcp.json")
+# The hook runs under a POSIX shell on every platform, and a checkout that
+# converts it to CRLF breaks it.
+ATTRIBUTES = (".githooks/pre-commit text eol=lf", ".githooks/fast-gates.txt text eol=lf")
 HOOK_MANAGERS = (".husky", ".pre-commit-config.yaml", "lefthook.yml", "lefthook.yaml")
 
 
@@ -59,7 +62,7 @@ class InstallError(Exception):
 
 
 def git(target: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(target), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    r = subprocess.run(["git", "-C", str(target), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -148,7 +151,7 @@ def manifest_lines(answers: dict) -> str:
     return text + "".join(line + "\n" for line in extra)
 
 
-def instruction_section(cfg: dict) -> str:
+def instruction_section(cfg: dict, py: str = "python") -> str:
     return f"""{MARK}
 ## Harness
 
@@ -162,11 +165,11 @@ that record what has gone wrong before.
   is never skipped with `--no-verify`.
 - The second time a failure of the same shape occurs, write a rule for it in
   `rig/rules/local/`.
-- To commit: stage the change, run
-  `PYTHONPATH=rig/tools python -m rig.causal_graph --write`, stage
-  `rig/records/causal-graph.json`, then commit. After changing a rule, also
-  run `python -m rig.memory --write`. After adding or changing a harness
-  tool, also run `python -m rig.registry --write`.
+- Harness tools run as `{py} rig/tools/rig <tool>`, in any shell.
+- To commit: stage the change, run `{py} rig/tools/rig causal_graph --write`,
+  stage `rig/records/causal-graph.json`, then commit. After changing a rule,
+  also run `{py} rig/tools/rig memory --write`. After adding or changing a
+  harness tool, also run `{py} rig/tools/rig registry --write`.
 - Each release gets an entry in `docs/history/change-log.md` with a
   `[cause:...]` annotation. The format is in `rig/tools/rig/causal_grammar.py`.
 """
@@ -223,7 +226,7 @@ class Plan:
             self.merges.append(paths["change_log"])
         else:
             self.add(paths["change_log"], "")
-        self.merges.append(".gitignore")
+        self.merges += [".gitignore", ".gitattributes"]
         if "claude-code" in a["agents"]:
             for name in (*GUARD_FILES, "transcripts.py"):
                 self.add(f".claude/hooks/{name}", SOURCE / "adapters" / "claude-code" / name)
@@ -298,10 +301,10 @@ def promote_guarded_rules(target: Path, guard_rules: Path) -> list[str]:
     return sorted(set(done))
 
 
-def run_tool(target: Path, *args: str) -> tuple[int, str]:
-    env = {**__import__("os").environ, "PYTHONPATH": str(target / "rig" / "tools")}
-    r = subprocess.run([sys.executable, "-m", *args], cwd=target, env=env, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+def run_tool(target: Path, tool: str, *args: str) -> tuple[int, str]:
+    """Run an installed tool the way the person's agent will: by path."""
+    r = subprocess.run([sys.executable, str(target / "rig" / "tools" / "rig"), tool, *args], cwd=target,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -350,6 +353,11 @@ def apply(plan: Plan, say=print) -> int:
     if missing:
         ignore.write_text("\n".join(have + missing) + "\n", encoding="utf-8", newline="\n")
 
+    attrs = t / ".gitattributes"
+    have = attrs.read_text(encoding="utf-8").splitlines() if attrs.is_file() else []
+    if [x for x in ATTRIBUTES if x not in have]:
+        attrs.write_text("\n".join(have + [x for x in ATTRIBUTES if x not in have]) + "\n", encoding="utf-8", newline="\n")
+
     entry = (f"- **{a['adopted']}** Harness bootstrapped\n"
              f"  **Trigger:** [cause:planned] the harness was installed from intellirig; what its own files may "
              f"consist of is declared in `{paths['surface']}`\n")
@@ -362,7 +370,7 @@ def apply(plan: Plan, say=print) -> int:
     else:
         write(t, paths["change_log"], "# Change log\n\nOne entry per release, newest first.\n\n" + entry)
 
-    section = instruction_section({**plan.config})
+    section = instruction_section(plan.config, a["python"])
     for name in sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"}):
         if append_block(t / name, section):
             say(f"added the harness section to {name}")
@@ -376,14 +384,14 @@ def apply(plan: Plan, say=print) -> int:
     except OSError:
         pass
 
-    for module in ("rig.memory", "rig.causal_graph", "rig.registry"):
+    for module in ("memory", "causal_graph", "registry"):
         code, out = run_tool(t, module, "--write")
         if code:
             say(f"FAILED {module} --write:\n{out}")
             return 1
     say("built the rule manifest, the causal graph and the registry")
 
-    code, verify = run_tool(t, "rig.verify")
+    code, verify = run_tool(t, "verify")
     record = [f"# Bootstrap record", "", f"- date: {date.today().isoformat()}",
               f"- source: intellirig @ {git(SOURCE, 'rev-parse', 'HEAD') or 'not a git checkout'}",
               f"- installed by: `python install.py` on {sys.platform}, Python {sys.version.split()[0]}", "",
@@ -420,6 +428,11 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("install: PyYAML is missing. Run `python preflight.py` and install what it names.")
         return 1
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     target = Path(a.target).resolve()
     try:
         if not target.is_dir():

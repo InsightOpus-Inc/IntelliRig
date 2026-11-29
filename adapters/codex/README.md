@@ -20,7 +20,7 @@ the points under "Verify before relying on it" in the first session.
 Then:
 
 1. Merge `surface.fragment.json` into the project's surface:
-   `PYTHONPATH=rig/tools python -m rig.surface --merge <this folder>/surface.fragment.json`
+   `python rig/tools/rig surface --merge <this folder>/surface.fragment.json`
 2. Add the lint to the gates manifest: `python .codex/hooks/guard_lint.py`
 3. In `rig.config.json`, point the registry at the guard's rules:
    `"registry": {"guard_rules": ".codex/hooks/guard-rules.json"}`

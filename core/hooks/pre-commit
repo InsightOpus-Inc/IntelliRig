@@ -16,4 +16,9 @@ if [ -z "$py" ]; then
   echo "rig gates: no Python 3.10 or later on PATH; commit blocked until the harness can run" >&2
   exit 1
 fi
-PYTHONPATH="$root/rig/tools${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m rig.gates
+# A native Windows interpreter splits PYTHONPATH on ";", every other on ":".
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*) sep=";" ;;
+  *) sep=":" ;;
+esac
+PYTHONPATH="$root/rig/tools${PYTHONPATH:+$sep$PYTHONPATH}" exec "$py" -m rig.gates

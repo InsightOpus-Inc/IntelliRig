@@ -153,7 +153,7 @@ def image_inventory(engine: str, ref: str) -> list[str] | None:
     """`inventory_tar` over an export of a created, never started, container.
     None when any step fails: an inventory that did not run is never an empty one."""
     try:
-        c = subprocess.run([engine, "create", ref], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        c = subprocess.run([engine, "create", ref], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     except OSError:
         return None
     if c.returncode != 0:

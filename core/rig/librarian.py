@@ -558,7 +558,7 @@ def authority(root: Path, cfg: dict, topic: str) -> str:
 
 def _git_date(root: Path, rel: str) -> str | None:
     r = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%ad", "--date=short", "--", rel],
-                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return r.stdout.strip() or None
 
 

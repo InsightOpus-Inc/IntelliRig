@@ -88,7 +88,7 @@ def _settings_problems(rel: str, doc: dict | None, rules: dict) -> list[str]:
 
 def git_hooks_path(root: Path) -> str:
     r = subprocess.run(["git", "-C", str(root), "config", "--get", "core.hooksPath"],
-                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return r.stdout.strip()
 
 

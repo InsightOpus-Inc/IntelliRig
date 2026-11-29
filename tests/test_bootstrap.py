@@ -38,9 +38,10 @@ def target(tmp_path):
     return t
 
 
-def tool(target, *args):
-    return subprocess.run([sys.executable, "-m", *args], cwd=target, capture_output=True, text=True,
-                          env={**ENV, "PYTHONPATH": str(target / "rig" / "tools")})
+def tool(target, name, *args):
+    """By path, with nothing set: the form the installed instructions give."""
+    return subprocess.run([sys.executable, "rig/tools/rig", name.removeprefix("rig."), *args], cwd=target,
+                          capture_output=True, text=True, env={k: v for k, v in ENV.items() if k != "PYTHONPATH"})
 
 
 def test_preflight_reports_each_prerequisite_and_the_python_command(target):
@@ -83,12 +84,16 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     assert "Harness" in (target / "AGENTS.md").read_text() and not (target / ".claude").exists()
     assert (target / "rig/rules/local/.gitkeep").exists() and (target / "docs/records/plans/.gitkeep").exists()
     assert "rig/reports/" in (target / ".gitignore").read_text().splitlines()
+    assert ".githooks/pre-commit text eol=lf" in (target / ".gitattributes").read_text().splitlines()
+    assert "rig/tools/rig causal_graph --write" in (target / "AGENTS.md").read_text()
+    assert "usage: python rig/tools/rig <tool>" in tool(target, "nope").stdout and tool(target, "verify").returncode == 0
     record = (target / "rig/BOOTSTRAP-RECORD.md").read_text()
     assert "## Answers" in record and "0 missing" in record
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
     assert c.stderr.count("  ok   ") == 9 and "FAIL" not in c.stderr
+    assert git(target, "ls-files", "--eol", ".githooks/pre-commit").stdout.split()[:2] == ["i/lf", "w/lf"]
 
     # The harness is live: a commit that breaks a rule of the record is refused.
     log = target / "docs/history/change-log.md"

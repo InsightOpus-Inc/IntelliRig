@@ -178,7 +178,7 @@ Apply exactly the approved plan, in this order.
      `core/hooks/fast-gates.txt` to `.githooks/`, make the hook executable, and
      run `git config core.hooksPath .githooks`.
    - A hook manager is present: add one hook entry to it that runs
-     `PYTHONPATH=rig/tools python -m rig.gates`. Do not change
+     `python rig/tools/rig gates`. Do not change
      `core.hooksPath` and do not remove existing hooks.
    Write the manifest lines from the plan.
 6. Copy `templates/` to `docs/templates/`, and create the plans folder
@@ -186,14 +186,14 @@ Apply exactly the approved plan, in this order.
    Add `rig/reports/` to `.gitignore`.
    Copy `core/surface.example.json` to `rig/surface.json`. For each adapter
    and pack installed, merge its surface fragment:
-   `PYTHONPATH=rig/tools python -m rig.surface --merge <fragment>`.
+   `python rig/tools/rig surface --merge <fragment>`.
    Write the first change-log entry: the bootstrap itself, with
    `[cause:planned]`, naming `rig/surface.json` in its text. The surface gate
    requires that record.
    Build the generated stores once, so their gates have something to compare
-   with: `PYTHONPATH=rig/tools python -m rig.causal_graph --write` and
-   `PYTHONPATH=rig/tools python -m rig.registry --write`. Hash the rules into
-   the manifest: `PYTHONPATH=rig/tools python -m rig.memory --write`.
+   with: `python rig/tools/rig causal_graph --write` and
+   `python rig/tools/rig registry --write`. Hash the rules into
+   the manifest: `python rig/tools/rig memory --write`.
 7. Install the harness's dependencies from `core/requirements.txt` into an
    environment that holds no product dependencies, where the target's setup
    allows it.
@@ -218,7 +218,7 @@ The installer ran the verifier and printed its output. After applying by
 hand, run it yourself from the target's root:
 
 ```
-PYTHONPATH=rig/tools python -m rig.verify
+python rig/tools/rig verify
 ```
 
 Every check prints a verdict. `0 missing` is required; advisories are reported
@@ -262,7 +262,7 @@ advisory, and what they do next (the first change-log entry with a
 `[cause:...]` annotation is a good first exercise).
 
 Tell them the commit workflow the gates expect: stage the change, run
-`PYTHONPATH=rig/tools python -m rig.causal_graph --write`, stage the graph
+`python rig/tools/rig causal_graph --write`, stage the graph
 file, commit. Add the same lines to the agent instruction file. The registry
 needs `python -m rig.registry --write` only when a harness tool is added or
 changed.

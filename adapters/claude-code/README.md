@@ -60,7 +60,7 @@ Only after the person approved the plan that lists these steps.
    so the rule records that a mechanism now enforces it.
 5. Add a line to the gates manifest: `python .claude/hooks/guard_lint.py`
 6. Merge this adapter's surface fragment:
-   `PYTHONPATH=rig/tools python -m rig.surface --merge <path to surface.fragment.json>`.
+   `python rig/tools/rig surface --merge <path to surface.fragment.json>`.
    The fragment lists the exact hook command from `settings.example.json`. If
    you changed that command, change it in `rig/surface.json` too.
 7. Rebuild the causal graph and the registry, since rule files and harness
