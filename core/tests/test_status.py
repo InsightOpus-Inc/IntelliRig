@@ -1,0 +1,93 @@
+"""The status page: reads, reports, and never shows what it could not measure as a pass."""
+import json
+import subprocess
+
+import pytest
+
+from rig import config as rig_config, status
+
+
+@pytest.fixture
+def repo(tmp_path):
+    (tmp_path / "rig/rules").mkdir(parents=True)
+    (tmp_path / "rig/rules/a-rule.md").write_text(
+        "---\ndescription: a rule\ntransfer: craft\norigin: induced\nenforcement: {kind: prose, ref: judgment}\n"
+        "occurrences: [2026-01-01, 2026-01-02]\n---\nbody\n")
+    (tmp_path / ".githooks").mkdir()
+    (tmp_path / ".githooks/fast-gates.txt").write_text(
+        "python -m rig.causal_lint\n# off: python -m rig.surface  # no surface declared yet\n")
+    (tmp_path / "docs/history").mkdir(parents=True)
+    (tmp_path / "docs/history/change-log.md").write_text(
+        "# Change log\n\n- **2026-02-01** First change\n  **Trigger:** [cause:owner] asked. Deferred: [D-first-1] the second half\n")
+    (tmp_path / "rig.config.json").write_text(json.dumps({"compiler": {"promotion_adopted": "2026-01-01"}}))
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    return tmp_path, rig_config.load(tmp_path)[1]
+
+
+def test_a_gate_with_no_run_on_this_machine_is_not_shown_as_passing(repo):
+    root, cfg = repo
+    st = status.collect(root, cfg)
+    gates = {g["name"]: g for g in st["sections"]["gates"]["level1"]}
+    assert gates["python -m rig.causal_lint"]["state"] == status.UNKNOWN
+    assert gates["python -m rig.surface"]["state"] == status.OFF and gates["python -m rig.surface"]["detail"] == "no surface declared yet"
+    assert any("have not run on this machine" in a for a in st["attention"])
+    assert any("switched off: python -m rig.surface" in a for a in st["attention"])
+
+
+def test_the_last_run_of_each_gate_is_what_is_shown(repo):
+    root, cfg = repo
+    log = root / cfg["paths"]["run_log"]
+    log.parent.mkdir(parents=True)
+    rec = lambda status_, ts: json.dumps({"check": "python -m rig.causal_lint", "status": status_, "ts": ts,   # noqa: E731
+                                          "seconds": 0.1, "detail": "an entry has no cause", "runtime": "py"})
+    log.write_text(rec("pass", "2026-02-01T00:00:00+00:00") + "\nnot json\n" + rec("fail", "2026-02-02T00:00:00+00:00") + "\n")
+    st = status.collect(root, cfg)
+    g = st["sections"]["gates"]["level1"][0]
+    assert g["state"] == status.FAIL and g["detail"] == "an entry has no cause" and g["when"] == "2026-02-02 00:00:00"
+    assert st["verdict"] == status.FAIL and "gate failed on its last run: python -m rig.causal_lint" in st["failing"]
+
+
+def test_rules_ledger_and_switches_are_reported(repo):
+    root, cfg = repo
+    s = status.collect(root, cfg)["sections"]
+    assert s["rules"]["total"] == 1 and s["rules"]["due"] == ["a-rule"] and s["rules"]["struck"][0]["strikes"] == 2
+    assert [d["id"] for d in s["ledgers"]["deferrals"]] == ["D-first-1"]
+    switches = {r["name"]: r["state"] for r in s["switches"]["rows"]}
+    assert switches["compiler.promotion_adopted"] == status.OK and switches["plan.enforce"] == status.OFF
+    assert s["scorecard"]["latest"] is None
+
+
+def test_a_section_that_cannot_be_read_says_so_and_the_page_is_still_drawn(repo, monkeypatch):
+    root, cfg = repo
+
+    def boom(*_):
+        raise RuntimeError("store is corrupt")
+    monkeypatch.setattr(status, "SECTIONS", tuple((n, boom if n == "oracles" else f) for n, f in status.SECTIONS))
+    st = status.collect(root, cfg)
+    assert st["sections"]["oracles"] == {"unreadable": "RuntimeError: store is corrupt"}
+    assert st["verdict"] == status.FAIL and any("oracles could not be read" in f for f in st["failing"])
+    page = status.render(st)
+    assert "Could not be read" in page and "store is corrupt" in page and "Deferral ledger" in page
+
+
+def test_the_page_is_self_contained_and_escapes_what_it_shows(repo):
+    root, cfg = repo
+    log = root / "docs/history/change-log.md"
+    log.write_text(log.read_text() + "\n- **2026-02-03** <script>alert(1)</script>\n  **Trigger:** [cause:owner] x\n")
+    path, st = status.write(root, cfg)
+    page = path.read_text(encoding="utf-8")
+    assert path == root / "rig/reports/status.html"
+    assert "<script" not in page and "&lt;script&gt;" in page
+    assert "http://" not in page and "https://" not in page          # nothing is fetched
+    for stage, _ in status.STAGES:
+        assert f"<h3>{stage}</h3>" in page
+
+
+def test_the_command_prints_the_verdict_and_where_the_page_is(repo, monkeypatch, capsys):
+    root, _ = repo
+    monkeypatch.chdir(root)
+    assert status.main(["--no-open"]) == 0
+    out = capsys.readouterr().out
+    assert "rig status: " in out and "status.html" in out
+    assert status.main(["--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["project"] == root.name

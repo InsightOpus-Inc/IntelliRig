@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A status page for the rig
+  **Trigger:** [cause:owner files:core/rig/status.py] The owner asked for a simple way to see the harness's components and their state in a browser, from one command. `status` writes one self-contained page: each component at the stage of work it fires at, the last result of every gate on this machine, the switches, the rules, both ledgers, the findings, memory health and the surface. A gate that has not run on this machine is shown as not measured, never as passing.
+
 - **2026-11-29** A project with history can be bootstrapped in one commit
   **Trigger:** [cause:audit files:core/rig/separation.py,tests/test_bootstrap.py] Generating a status page in a scratch project showed that the bootstrap commit was refused whenever the repository already had a commit: the separation gate counted the agent settings and the git attributes file as product code. Every test had installed into a repository with no history. The agents' folders are now machinery, git's own bookkeeping files belong to neither side, and a test installs into a repository that has history.
 

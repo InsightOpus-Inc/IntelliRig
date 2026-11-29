@@ -182,6 +182,24 @@ the project-specific constants moved to configuration.
 - The run-log duty is excluded from the fingerprint. The original was scored
   on one machine and did not need this.
 
+## The status page
+
+`python rig/tools/rig status` writes one self-contained HTML page to the
+reports folder and opens it. It shows each component at the stage of the work
+it fires at (plan, edit, commit, release, learn), the last result of every
+gate on this machine, the enforcement switches, the rules and their strikes,
+both ledgers, the oracle findings, memory health, the declared surface, the
+servers and the agents.
+
+1. **It reads and reports.** It runs no gate and repairs nothing.
+2. **Every state is a word as well as a colour.**
+3. **Not measured is not a pass.** A gate with no run on this machine says so,
+   and a section that could not be read is shown as unreadable and counted as
+   a failure.
+4. **It is never committed.** It describes one clone at one moment.
+
+`--json` prints the same facts for a program.
+
 ## Pending
 
 - The duty-artifact bits tied to an audit record: the do-not-repeat lookup

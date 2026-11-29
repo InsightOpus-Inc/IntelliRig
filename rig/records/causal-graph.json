@@ -411,6 +411,9 @@
    "entry:2026-11-28-2c534e",
    "entry:2026-11-29-45f36e"
   ],
+  "core/rig/status.py": [
+   "entry:2026-11-29-7b5178"
+  ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
    "rule:check-the-environment-the-person-runs",
@@ -498,6 +501,16 @@
    ],
    "plan": null,
    "title": "A project with history can be bootstrapped in one commit",
+   "type": "entry"
+  },
+  "entry:2026-11-29-7b5178": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/status.py"
+   ],
+   "plan": null,
+   "title": "A status page for the rig",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

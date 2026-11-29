@@ -9,7 +9,7 @@
    "integrity": 11,
    "librarian": 2,
    "memory": 2,
-   "self-eval": 3
+   "self-eval": 4
   },
   "by_role": {
    "gate": 11,
@@ -17,10 +17,10 @@
    "library": 8,
    "mcp-server": 2,
    "oracle": 1,
-   "report": 1,
+   "report": 2,
    "tool": 4
   },
-  "harness_tools": 29,
+  "harness_tools": 30,
   "level1_gates": 10,
   "level1_gates_off": 0,
   "level2_runs": 1,
@@ -485,6 +485,26 @@
    "role": "tool",
    "scope": "harness",
    "summary": "the deferral ledger as a settlement schedule: every open IOU's constraint evaluated now"
+  },
+  "core/rig/status.py": {
+   "block": "self-eval",
+   "fires": [
+    "on-demand"
+   ],
+   "reads": [
+    "registry",
+    "causal-graph",
+    "rules-manifest",
+    "run-log",
+    "scorecards",
+    "oracle-findings"
+   ],
+   "role": "report",
+   "scope": "harness",
+   "summary": "the rig's status as one HTML page: every component, the stage it fires at, and its state",
+   "writes": [
+    "status-page"
+   ]
   },
   "core/rig/surface.py": {
    "block": "integrity",
