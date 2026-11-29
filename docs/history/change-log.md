@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-28** Every plan pays down deferred work
+  **Trigger:** [cause:owner files:core/rig/plan_gate.py,core/rig/causal_grammar.py,core/rig/causal_graph.py,core/rig/scorecard.py] The owner pointed out that the deferral ledger was carried over without the duty that keeps it from growing. A plan now owes the open, eligible deferrals on the files it changes, up to three: each is taken by the plan or left by the owner in words, and what a plan took must be resolved by the entry that closes it. The scorecard scores the same duty. Ideas get a separate roadmap ledger, `[R-...]`, which nothing schedules or scores.
+
 - **2026-11-28** IntelliRig is placed under its own harness
   **Trigger:** [cause:owner files:rig.config.json,core/rig/gates.py,core/hooks/pre-commit,install.py] The owner asked that the repository be able to bootstrap its own harness. It now runs its gates from `core/` directly, with nothing copied; what its harness files may consist of is declared in `rig/surface.json`. The causal grammar, the promotion gate and the rule manifest apply from this date; the seventeen earlier commits were checked by the test suite only. A release commit also runs the full test suite, detached from the commit in progress: the first commit attempted under the harness was refused, because twelve tests saw the identity the committing command had passed to git.
 

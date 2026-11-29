@@ -386,8 +386,20 @@
   "core/hooks/pre-commit": [
    "entry:2026-11-28-510dcb"
   ],
+  "core/rig/causal_grammar.py": [
+   "entry:2026-11-28-6fd52a"
+  ],
+  "core/rig/causal_graph.py": [
+   "entry:2026-11-28-6fd52a"
+  ],
   "core/rig/gates.py": [
    "entry:2026-11-28-510dcb"
+  ],
+  "core/rig/plan_gate.py": [
+   "entry:2026-11-28-6fd52a"
+  ],
+  "core/rig/scorecard.py": [
+   "entry:2026-11-28-6fd52a"
   ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
@@ -435,6 +447,19 @@
    ],
    "plan": null,
    "title": "IntelliRig is placed under its own harness",
+   "type": "entry"
+  },
+  "entry:2026-11-28-6fd52a": {
+   "cause": "owner",
+   "date": "2026-11-28",
+   "files": [
+    "core/rig/causal_grammar.py",
+    "core/rig/causal_graph.py",
+    "core/rig/plan_gate.py",
+    "core/rig/scorecard.py"
+   ],
+   "plan": null,
+   "title": "Every plan pays down deferred work",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

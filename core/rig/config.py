@@ -139,6 +139,10 @@ DEFAULTS: dict = {
                               "Post-implementation audit", "Release runbook", "Deferred"],
         # Acceptance rows of these kinds must be settled before code is committed.
         "blocking_kinds": ["manual"],
+        # The pickup duty. A plan owes the open, eligible deferrals on the
+        # files it changes, up to this many: each is taken, or left by the
+        # owner in words. This is what keeps the debt from accumulating.
+        "pickup_max": 3,
         # Setting this environment variable to 1 lets a commit through with open
         # acceptance rows. Deliberately loud: the gate prints that it was used.
         "allow_unverified_env": "RIG_ALLOW_UNVERIFIED",

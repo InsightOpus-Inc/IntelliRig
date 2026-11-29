@@ -253,6 +253,15 @@ class Scorer:
                             f"unsettled at the commit: {', '.join(still[:6])}" if still else "every blocking row settled"))
         else:
             bits.append(bit("acceptance_settled", None, "the plan has no acceptance table"))
+        # The pickup duty, against the deferrals that were open before this unit.
+        if ctx["parent_graph"]:
+            eligible = plan_gate.eligible_deferrals(ctx["parent_graph"], code, self.cfg)
+            duty = plan_gate.pickup(text, eligible, self.cfg)
+            bits.append(bit("deferrals_picked_up", duty["met"], f"owed {duty['owed']} of {len(eligible)} on its files; "
+                            f"took {len(duty['taken'])}, left by the {self.cfg['owner_role']} {len(duty['left'])}")
+                        if eligible else bit("deferrals_picked_up", None, "no open eligible deferral on its files"))
+        else:
+            bits.append(bit("deferrals_picked_up", None, "no causal graph at the parent commit"))
         return bits
 
     def _near(self, e: dict, labels: tuple[str, ...] | None = None) -> list[dict]:

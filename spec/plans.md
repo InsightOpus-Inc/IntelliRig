@@ -45,9 +45,33 @@ Whether the gate is enforced (`plan.enforce`, off by default), the not-code
 globs, the required sections, which acceptance kinds block a commit, and where
 plans live.
 
+## The pickup duty
+
+Deferred work is debt, and a ledger that only records debt lets it grow. So
+every plan pays some of it down.
+
+- The **eligible** deferrals for a change are the open ones, of a category
+  listed in `grammar.defer_eligible`, that name a file the change touches.
+- A plan **owes** the smaller of that number and `plan.pickup_max` (3).
+- Each owed deferral is **taken**, by naming it under `## Deferrals taken`,
+  or **left by the owner**, in a row under `## Deferrals on the path` that
+  reads `leave (<owner role>)` with the reason. An agent cannot leave one on
+  its own say-so.
+- A deferral the plan took is settled by the change-log entry that closes the
+  plan: the entry's `resolves:` must name it.
+
+The commit gate refuses a commit that falls short, and names the deferrals.
+The scorecard scores the same duty for every unit (`plan.deferrals_picked_up`),
+so a missed pickup is also an oracle finding.
+
+Ideas are a separate ledger. `[R-<slug>-<n>]` in a `**Roadmap:**` block is an
+idea: nothing schedules it and nothing scores it; the owner picks. An idea
+declared in the Deferred block, or a deferral declared in the Roadmap block,
+fails the change-log lint.
+
 ## Pending
 
 A lint that every released unit has all of its artifacts, a commit-message
 check that a code commit names its unit, the tool that writes the do-not-repeat
-lookup into the audit record, and picking up eligible deferrals on a plan's
-path.
+lookup into the audit record, and writing what the plan's scope recalls into
+the plan after approval.

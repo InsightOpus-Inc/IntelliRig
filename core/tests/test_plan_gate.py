@@ -212,3 +212,69 @@ def test_editing_is_allowed_before_acceptance_but_committing_is_not(project):
     failures, notes, plan, rec = plan_gate.approval(root, cfg, ["src/app.py"])
     assert failures == [] and plan.name == "unit-7-plan.md" and rec["message"] == "yes, build it"
     assert plan_gate.decide(root, cfg, ["src/app.py"], {})[0] != []
+
+
+# ------------------------------------------------------- the pickup duty (IOUs)
+
+LOG = """# Change log
+
+- **2026-02-01** Earlier work
+  **Trigger:** [cause:planned files:src/app.py] shipped
+  **Deferred:** [D-1-1 blocked_by:owner cat:fix_tested files:src/app.py] tidy the parser;
+  [D-1-2 blocked_by:owner cat:close files:src/app.py] remove the old flag;
+  [D-1-3 blocked_by:owner cat:fix_tested files:src/other.py] elsewhere;
+  [D-1-4 blocked_by:owner cat:decision files:src/app.py] a ruling, which no work may simply take
+"""
+
+
+def with_debt(project, taken="## Deferrals taken: NONE\n", path="## Deferrals on the path: NONE\n", log=LOG):
+    (project / "docs" / "history").mkdir(parents=True, exist_ok=True)
+    (project / "docs" / "history" / "change-log.md").write_text(log)
+    (project / "src" / "other.py").write_text("y = 1\n")
+    project.write_plan(plan_text().replace("## Context", taken + path + "## Context"))
+
+
+def test_a_plan_owes_the_eligible_deferrals_on_the_files_it_changes(project):
+    with_debt(project)
+    failures, _ = decide(project)
+    assert len(failures) == 1 and "carry 2 open deferral(s) it could settle, and the plan owes 2" in failures[0]
+    assert failures[0].endswith("D-1-1, D-1-2")                    # not the one on another file, not the ruling
+    assert decide(project, files=("src/other.py",))[0][0].endswith("D-1-3")
+    assert decide(project, files=("src/new.py",))[0] == []         # a file no deferral names owes nothing
+
+
+def test_a_deferral_is_taken_by_the_plan_or_left_by_the_owner_never_by_the_agent(project):
+    with_debt(project, taken="## Deferrals taken: 1 (1 agent)\n| id | cat |\n|---|---|\n| D-1-1 | fix_tested |\n",
+              path="## Deferrals on the path\n| id | cat | take / leave | reason |\n|---|---|---|---|\n"
+                   "| D-1-2 | close | leave | not now |\n")
+    assert "It takes 1 and the owner left 0" in decide(project)[0][0]             # the agent's own "leave" does not count
+    with_debt(project, taken="## Deferrals taken: 1 (1 agent)\n| D-1-1 | fix_tested |\n",
+              path="## Deferrals on the path\n| D-1-2 | close | leave (owner) | the flag is still read in production |\n")
+    failures, notes = decide(project)
+    assert failures == [] and "pickup: owed 2, took 1, left by the owner 1" in notes
+    root, cfg = config.load(project)
+    assert plan_gate.pickup("## Deferrals taken\nD-9-9\n", ["D-1-1"], cfg)["met"] is False   # naming an unrelated one
+
+
+def test_the_duty_is_capped_and_a_plan_deferral_owes_nothing(project):
+    many = "".join(f"  [D-2-{i} blocked_by:owner cat:close files:src/app.py] item {i};\n" for i in range(1, 6))
+    with_debt(project, log=LOG.replace("  **Deferred:** ", "  **Deferred:** " + many.strip() + "\n  "),
+              taken="## Deferrals taken: 3\nD-2-1, D-2-2, D-2-3\n")
+    failures, notes = decide(project)
+    assert failures == [] and "pickup: owed 3, took 3" in notes[-1]               # seven are open; three are owed
+    project.write_plan(plan_text(extra="  kind: plan_deferral\n  iou: D-1-1\n"))
+    assert decide(project)[0] == []
+
+
+def test_what_a_plan_took_must_be_resolved_by_the_entry_that_closes_it(project):
+    with_debt(project, taken="## Deferrals taken: 2\nD-1-1, D-1-2\n")
+    closing = ("- **2026-03-05** Unit 7\n  **Trigger:** [cause:planned resolves:D-1-1 "
+               "plan:docs/records/plans/unit-7-plan.md files:src/app.py] done\n\n")
+    log = project / "docs" / "history" / "change-log.md"
+    log.write_text(LOG.replace("# Change log\n\n", "# Change log\n\n" + closing))
+    project.git("add", "-A")
+    failures, _ = decide(project)
+    assert failures and "took D-1-2, and the change-log entry that closes the plan does not resolve it" in failures[0]
+    log.write_text(log.read_text().replace("resolves:D-1-1 ", "resolves:D-1-1,D-1-2 "))
+    project.git("add", "-A")
+    assert decide(project)[0] == []

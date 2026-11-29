@@ -108,3 +108,20 @@ def test_required_token_from_its_own_date(tmp_path):
     assert g.check_entry("2026-03-01", "[cause:planned audit:waived] x", set(), set()) == []
     missing = g.check_entry("2026-03-01", "[cause:planned audit:docs/a.md] x", set(), set(), tmp_path)
     assert missing == ["audit:docs/a.md does not exist in the repo"]
+
+
+# ---------------------------------------------------------- the roadmap ledger
+
+def test_an_idea_is_not_a_debt_and_the_two_ledgers_do_not_mix():
+    from rig import config
+    from rig.causal_grammar import Grammar
+    g = Grammar({**config.DEFAULTS["grammar"], "adopted": "2026-01-01"})
+    entry = ("- **2026-03-01** X\n  **Trigger:** [cause:planned] x\n  **Roadmap:** [R-ui-1] a dark theme; [R-ui-2] keyboard shortcuts\n"
+             "  **Deferred:** [D-1-1 blocked_by:owner cat:ops] rotate the key\n")
+    assert g.parse_roadmap(entry) == ["R-ui-1", "R-ui-2"] and g.parse_defer_ids(entry) == ["D-1-1"]
+    assert g.check_entry("2026-03-01", entry, set(), set()) == []
+    mixed = entry.replace("[D-1-1 blocked_by:owner cat:ops] rotate the key", "[D-1-1 blocked_by:owner cat:ops] x; [R-ui-3] an idea")
+    assert any("an idea is not a debt" in p for p in g.check_entry("2026-03-01", mixed, set(), set()))
+    wrong = "- **2026-03-01** X\n  **Trigger:** [cause:planned] x\n  **Roadmap:** [D-1-1 blocked_by:owner cat:ops] really a debt\n"
+    assert any("a debt is scheduled and scored" in p for p in g.check_entry("2026-03-01", wrong, set(), set()))
+    assert g.parse_roadmap("no block here [R-x-1]") == []

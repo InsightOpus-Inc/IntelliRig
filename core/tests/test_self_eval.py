@@ -163,7 +163,7 @@ def test_the_plan_duty_reads_the_plan_as_committed(repo):
     commit(repo, "two", "2026-03-03")
     planned = bits(row_for(repo, "Planned"), "plan")
     assert planned == {"plan_cited": True, "approval_recorded": True, "required_sections": True,
-                       "acceptance_well_formed": True, "acceptance_settled": False}
+                       "acceptance_well_formed": True, "acceptance_settled": False, "deferrals_picked_up": None}
     assert bits(row_for(repo, "Quick fix"), "plan") == {"plan_cited": False}
     put(repo, "docs/records/plans/p1-plan.md", plan.format("PASS"))                     # settled later, at HEAD
     commit(repo, "settle", "2026-03-04")

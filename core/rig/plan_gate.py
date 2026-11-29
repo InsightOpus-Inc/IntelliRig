@@ -59,6 +59,7 @@ RIG = {
 _IOU_ID = re.compile(r"^D-([A-Za-z0-9.-]+)-(\d+)$")
 _FRONT = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
 _HEADING = re.compile(r"^##\s+(.*?)\s*$", re.M)
+_DEFER_REF = re.compile(r"\bD-([A-Za-z0-9.-]+)-(\d+)\b")
 
 
 def _git(root: Path, *args: str) -> str:
@@ -189,6 +190,37 @@ def plan_problems(plan: Path, root: Path, cfg: dict) -> tuple[list[str], dict | 
     return out, rec
 
 
+def section(plan_text: str, name: str) -> str:
+    """The body of `## <name>...`, up to the next second-level heading."""
+    m = re.search(rf"^##\s+{re.escape(name)}\b[^\n]*\n(.*?)(?=^##\s|\Z)", plan_text, re.S | re.M | re.I)
+    return m.group(1) if m else ""
+
+
+def pickup(plan_text: str, eligible: list[str], cfg: dict) -> dict:
+    """The pickup duty for one plan. `eligible` are the open deferrals of an
+    eligible category on the files the change touches.
+
+    The plan owes min(eligible, plan.pickup_max). Each owed one is TAKEN (named
+    under "Deferrals taken") or LEFT by the owner (a row under "Deferrals on
+    the path" reading `leave (<owner role>)`). An agent cannot leave one on its
+    own say-so: debt is passed over only by the person who owns it."""
+    ids = lambda text: {f"D-{s}-{n}" for s, n in _DEFER_REF.findall(text)}        # noqa: E731
+    taken = ids(section(plan_text, "Deferrals taken")) & set(eligible)
+    leave = f"leave ({cfg['owner_role']})".lower()
+    left = {i for line in section(plan_text, "Deferrals on the path").splitlines() if leave in line.lower()
+            for i in ids(line)} & set(eligible) - taken
+    owed = min(len(eligible), cfg["plan"]["pickup_max"])
+    return {"eligible": sorted(eligible), "owed": owed, "taken": sorted(taken), "left": sorted(left),
+            "met": len(taken) + len(left) >= owed}
+
+
+def eligible_deferrals(graph: dict, code_files: list[str], cfg: dict) -> list[str]:
+    files = {norm(f) for f in code_files}
+    return sorted(k for k, n in graph["nodes"].items()
+                  if n["type"] == "deferral" and n["open"] and n["cat"] in cfg["grammar"]["defer_eligible"]
+                  and files & set(n["files"]))
+
+
 def approval(root: Path, cfg: dict, code_files: list[str]) -> tuple[list[str], list[str], Path | None, dict | None]:
     """(failures, notes, the plan, its record): may `code_files` be changed at all?
     This is the part a session guard asks before an edit; `decide` adds what a
@@ -229,6 +261,35 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
             notes.append(f"WAIVED by {cfg['plan']['allow_unverified_env']}=1: {line}")
         else:
             return [line], notes
+    text = plan.read_text(encoding="utf-8", errors="replace")
+    rec = approval_record(text) or {}
+    if rec.get("kind") == "plan_deferral":
+        return [], notes
+    from . import causal_graph as cg
+    graph = cg.build(root, cfg)
+    duty = pickup(text, eligible_deferrals(graph, code_files, cfg), cfg)
+    if not duty["met"]:
+        open_ones = [i for i in duty["eligible"] if i not in duty["taken"] and i not in duty["left"]]
+        return [f"{rel}: this change touches files that carry {len(duty['eligible'])} open deferral(s) it could "
+                f"settle, and the plan owes {duty['owed']}. It takes {len(duty['taken'])} and the "
+                f"{cfg['owner_role']} left {len(duty['left'])}. Take one under `## Deferrals taken`, or have the "
+                f"{cfg['owner_role']} mark it `leave ({cfg['owner_role']})` under `## Deferrals on the path`: "
+                f"{', '.join(open_ones)}"], notes
+    if duty["eligible"]:
+        notes.append(f"pickup: owed {duty['owed']}, took {len(duty['taken'])}, left by the {cfg['owner_role']} {len(duty['left'])}")
+    # A deferral the plan took is settled by the entry that closes the plan.
+    staged_log = _git(root, "show", f":{cfg['paths']['change_log']}")
+    from .causal_grammar import Grammar
+    from . import changelog
+    grammar = Grammar(cfg["grammar"])
+    for e in changelog.entries(staged_log):
+        ann = grammar.parse_annotation(e["text"]) or {}
+        if norm(str(ann.get("plan") or "")) == rel:
+            named = {f"D-{s}-{n}" for s, n in _DEFER_REF.findall(section(text, "Deferrals taken"))}
+            unresolved = sorted(i for i in named if graph["nodes"].get(i, {}).get("open"))
+            if unresolved:
+                return [f"{rel} took {', '.join(unresolved)}, and the change-log entry that closes the plan does "
+                        "not resolve it. Add it to the entry's `resolves:`, or move it out of `## Deferrals taken`"], notes
     return [], notes
 
 

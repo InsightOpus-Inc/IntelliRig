@@ -125,6 +125,10 @@ def build(root: Path, cfg: dict) -> dict:
                           "cause": ann.get("cause"), "plan": ann.get("plan"), "files": files}
         for f in files:
             touch(f, e["id"])
+        for idea in grammar.parse_roadmap(e["text"]):
+            if idea not in nodes:
+                nodes[idea] = {"type": "idea", "declared": e["date"], "declared_by": e["id"]}
+                edges.add((e["id"], "proposes", idea))
         for d in grammar.parse_deferrals(e["text"]):
             # A bracket that only quotes an existing ID is a mention, not a second declaration.
             if d["id"] in nodes:

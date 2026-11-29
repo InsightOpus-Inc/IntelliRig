@@ -75,6 +75,10 @@ _LIST_KEYS = ("from", "resolves", "pattern", "files")
 # `plan:` names the plan a change carried out; citing it is what closes the plan.
 _OPTIONAL_KEYS = ("plan",)
 _DEFERRED_MARK = re.compile(r"\*\*Deferred[^:]{0,50}:\*\*")
+# The roadmap ledger: ideas, which are not debt. [R-<slug>-<n>] in a **Roadmap:**
+# block. Nothing schedules an idea and nothing scores it; the owner picks.
+ROADMAP_ID = re.compile(r"\[R-([A-Za-z0-9.-]+)-(\d+)\]")
+_ROADMAP_MARK = re.compile(r"\*\*Roadmap[^:]{0,50}:\*\*")
 
 
 class Grammar:
@@ -131,6 +135,15 @@ class Grammar:
 
     def parse_defer_ids(self, text: str) -> list[str]:
         return [d["id"] for d in self.parse_deferrals(text)]
+
+    @staticmethod
+    def parse_roadmap(text: str) -> list[str]:
+        """Idea ids declared in a **Roadmap:** block."""
+        m = _ROADMAP_MARK.search(text)
+        if not m:
+            return []
+        block = _DEFERRED_MARK.split(text[m.end():])[0]
+        return [f"R-{s}-{n}" for s, n in ROADMAP_ID.findall(block)]
 
     # --------------------------------------------------------------- checking
 
@@ -198,6 +211,15 @@ class Grammar:
             block = re.search(_DEFERRED_MARK.pattern + r"\s*(.*)", entry_text, re.S)
             if block and not DEFER_ID.search(block.group(1)):
                 problems.append("Deferred block carries no [D-...-n] IDs")
+            if block:
+                debt = _ROADMAP_MARK.split(block.group(1))[0]
+                if ROADMAP_ID.search(debt):
+                    problems.append("a [R-...] idea is declared in the Deferred block: an idea is not a debt; "
+                                    "put it in a **Roadmap:** block, or declare it as a [D-...] with its constraint")
+            road = _ROADMAP_MARK.search(entry_text)
+            if road and DEFER_ID.search(_DEFERRED_MARK.split(entry_text[road.end():])[0]):
+                problems.append("a [D-...] deferral is declared in the Roadmap block: a debt is scheduled and "
+                                "scored; declare it in the **Deferred:** block")
             for d in self.parse_deferrals(entry_text):
                 problems.extend(self.check_deferral(d) or self.check_deferral_tags(d, repo))
 
