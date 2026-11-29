@@ -172,3 +172,20 @@ def test_a_project_not_installed_by_the_installer_is_told_so(tmp_path):
     (tmp_path / "rig.config.json").write_text("{}")
     out = run(tmp_path, "--update")
     assert out.returncode == 1 and "BOOTSTRAP-RECORD.md is missing" in out.stdout
+
+
+def test_a_document_class_the_project_recorded_is_not_a_change_to_the_document():
+    """Seen on a real project: classifying documents wrote a class into every template, and each then
+    looked changed, so none would ever have taken a newer text."""
+    block = 'librarian:\n  class: template\n  as_of: "2026-11-29"\n'
+    plain, meta = "# Runbook\nold\n", "---\nname: x-plan\napproved:\n  by: null\n---\n# Plan\nold\n"
+    classed_plain = f"---\n{block}---\n{plain}"
+    classed_meta = meta.replace("---\n# Plan", f"{block}---\n# Plan")
+    assert update.split_class(classed_plain) == (plain, block) and update.split_class(classed_meta) == (meta, block)
+    assert update.split_class(plain) == (plain, "") and update.split_class(meta) == (meta, "")
+    assert update.with_class(plain, block) == classed_plain and update.with_class(meta, block) == classed_meta
+    for original, classed in ((plain, classed_plain), (meta, classed_meta)):
+        cur, kept = update.split_class(classed)
+        new = original.replace("old", "new")
+        assert update.decide("docs/templates/x.md", cur, new, original, {})[0] == "replace"
+        assert update.with_class(new, kept) == classed.replace("old", "new")           # the class comes back

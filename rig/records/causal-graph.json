@@ -589,7 +589,8 @@
    "entry:2026-11-29-45f36e"
   ],
   "update.py": [
-   "entry:2026-11-29-4c71f2"
+   "entry:2026-11-29-4c71f2",
+   "entry:2026-11-29-e9b2d8"
   ]
  },
  "nodes": {
@@ -935,6 +936,16 @@
    ],
    "plan": null,
    "title": "Bootstrap walks the person through each policy choice",
+   "type": "entry"
+  },
+  "entry:2026-11-29-e9b2d8": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "update.py"
+   ],
+   "plan": null,
+   "title": "An update does not mistake a document class for a change to the document",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

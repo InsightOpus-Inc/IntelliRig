@@ -86,6 +86,40 @@ def promoted(text: str | None, rule: str, guard: dict) -> str | None:
     return text
 
 
+_CLASS = re.compile(r"^librarian:[ \t]*\n(?:[ \t]+.*\n)+", re.M)
+_FRONT = re.compile(r"\A---\n(.*?\n)?---\n", re.S)
+
+
+def split_class(text: str | None) -> tuple[str | None, str]:
+    """(the text without the document class a project gave it, that class block).
+
+    Classifying documents writes a `librarian:` block into each file's metadata. That is the project's
+    record about the file, not a change to what the file says, so it is set aside before comparing and
+    put back after."""
+    if text is None:
+        return None, ""
+    text = text.replace("\r\n", "\n")
+    front = _FRONT.match(text)
+    if not front or not front.group(1):
+        return text, ""
+    found = _CLASS.search(front.group(1))
+    if not found:
+        return text, ""
+    rest = front.group(1)[:found.start()] + front.group(1)[found.end():]
+    body = text[front.end():]
+    return (f"---\n{rest}---\n{body}" if rest.strip() else body), found.group(0)
+
+
+def with_class(text: str, block: str) -> str:
+    if not block:
+        return text
+    text = text.replace("\r\n", "\n")
+    front = _FRONT.match(text)
+    if front:
+        return f"---\n{front.group(1) or ''}{block}---\n{text[front.end():]}"
+    return f"---\n{block}---\n{text}"
+
+
 def decide(rel: str, current: str | None, new: str, old: str | None, guard: dict) -> tuple[str, str]:
     """(add | same | replace | keep, why) for one file the source ships."""
     current, new, old = _norm(current), _norm(new), _norm(old)
@@ -150,9 +184,12 @@ def plan_update(target: Path) -> dict:
         new = src.read_text(encoding="utf-8") if isinstance(src, Path) else src
         cur = (target / rel).read_text(encoding="utf-8") if (target / rel).is_file() else None
         old = old_text(commit if resolvable else None, src) if isinstance(src, Path) else None
+        block = ""
+        if rel.startswith(RECONCILED):
+            cur, block = split_class(cur)
         verdict, why = decide(rel, cur, new, old, guard)
         if verdict != "same":
-            actions.append({"rel": rel, "do": verdict, "why": why, "src": src})
+            actions.append({"rel": rel, "do": verdict, "why": why, "src": with_class(new, block) if block else src})
     # A tool this source no longer has is removed, when it is known to have been the harness's own.
     shipped = {rel for rel, _ in plan.files}
     for path in sorted((target / "rig/tools/rig").glob("*.py")):

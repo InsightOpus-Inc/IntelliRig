@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** An update does not mistake a document class for a change to the document
+  **Trigger:** [cause:incident files:update.py] The first dry run of the update against a project really installed from an older commit listed all nine templates as changed by the project. They were not: the project had classified its documents, which writes a class into each file's metadata. Every project that classifies would then have kept its templates at the installed text for good. The class block is set aside before comparing and put back when the newer text is taken.
+
 - **2026-11-29** An installed harness can be brought up to a newer source
   **Trigger:** [cause:owner files:update.py,install.py,BOOTSTRAP.md] Three test projects in one day each kept the tools of the commit they were bootstrapped from, and every fix made since had no way to reach them. The owner agreed an update command was next. An update replaces the machinery, adds the gates, rules and templates the project lacks, and leaves alone everything the project decided: its settings, constitution, logs, plans, own rules and recorded strikes. A shipped rule or template is replaced only when the project never changed it, which is known from the source commit the bootstrap record names; when that cannot be looked up, a differing file is kept and listed. The update records itself in the harness log, and where plans are required it drafts one for the owner.
 
