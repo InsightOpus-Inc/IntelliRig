@@ -393,6 +393,9 @@
   }
  ],
  "file_index": {
+  "BOOTSTRAP.md": [
+   "entry:2026-11-29-e43c9f"
+  ],
   "CONTRIBUTING.md": [
    "entry:2026-11-29-96fff2"
   ],
@@ -506,7 +509,8 @@
    "entry:2026-11-29-199695",
    "entry:2026-11-29-47007b",
    "entry:2026-11-29-685f7c",
-   "entry:2026-11-29-a09581"
+   "entry:2026-11-29-a09581",
+   "entry:2026-11-29-e43c9f"
   ],
   "preflight.py": [
    "entry:2026-11-28-4bf902",
@@ -527,6 +531,9 @@
   ],
   "rules/practice/a-person-makes-the-ruling.md": [
    "entry:2026-11-29-a09581"
+  ],
+  "skills/intellirig-bootstrap/SKILL.md": [
+   "entry:2026-11-29-e43c9f"
   ],
   "templates/README.md": [
    "entry:2026-11-29-5afa97"
@@ -803,6 +810,18 @@
    ],
    "plan": null,
    "title": "join registers the servers in this repository, and status says what would",
+   "type": "entry"
+  },
+  "entry:2026-11-29-e43c9f": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "BOOTSTRAP.md",
+    "install.py",
+    "skills/intellirig-bootstrap/SKILL.md"
+   ],
+   "plan": null,
+   "title": "Bootstrap walks the person through each policy choice",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

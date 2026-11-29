@@ -441,3 +441,20 @@ def test_leave_does_not_unset_a_hooks_setting_join_did_not_make(target):
     out = tool(target, "leave").stdout
     assert "points at elsewhere, which join did not set: left alone" in out
     assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == "elsewhere"
+
+
+def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means(target):
+    """Not left to be discovered on a status page after the install."""
+    out = json.loads(subprocess.run([sys.executable, str(SOURCE / "install.py"), "--target", str(target), "--inspect"],
+                                    capture_output=True, text=True, env=ENV).stdout)
+    choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
+    assert set(choices) == {"plan_enforce", "classify_documents"}
+    for q in choices.values():
+        assert [o["value"] for o in q["options"]] == [True, False]
+        assert all(o["label"] and len(o["means"]) > 60 for o in q["options"])
+        assert "later" in q["options"][1]["means"]                       # the off option says how to change your mind
+    assert any("ON ITS OWN" in line and "does not answer a choice" in line for line in out["for_the_agent"])
+    done = install(target)
+    assert "Left off by the person's choice: plans are not required" in done.stdout
+    assert "Left off by the person's choice: documents are not classified" in done.stdout
+    assert "name the few rules that must never be lost" in done.stdout

@@ -66,10 +66,18 @@ Do not reimplement the core in another language on your own initiative.
 ## Step 2. Ask
 
 Tell the person what was found, in two or three sentences, so they can
-correct a wrong reading. Then ask the `questions` from Step 1, as written, in
-one batch, offering each default. Skip a question only when the person has
-already answered it. You are one of the coding agents the `agents` question
-asks about: include yourself.
+correct a wrong reading. Then ask the `questions` from Step 1 that have no
+`kind`, as written, in one batch, offering each default. Skip a question only
+when the person has already answered it. You are one of the coding agents the
+`agents` question asks about: include yourself.
+
+Then walk the person through each question of kind `choice`, one at a time.
+These are policy decisions: whether code needs an approved plan, whether
+documents are classified. Show the question, then every option with its label
+and what it means, in the words the inspection gives. The person picks. A
+reply of "defaults" to the batch does not answer a choice, and you never pick
+one for them. What they leave off is listed again at the end of the install
+with how to turn it on, and `rig status` shows it from then on.
 
 Write the answers to a JSON file outside the target, using the keys under
 `suggested_answers`. `gates` (extra lines for the commit gates, such as the

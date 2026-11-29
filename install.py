@@ -516,6 +516,16 @@ def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
     if a["plan_enforce"]:
         steps.append("The person asked for plans to be enforced. After the first commit, set plan.enforce to true in "
                      "rig.config.json and commit that on its own")
+    else:
+        steps.append("Left off by the person's choice: plans are not required. To turn it on later, set "
+                     "\"plan\": {\"enforce\": true} in rig.config.json and commit that on its own")
+    if not a["classify_documents"]:
+        steps.append(f"Left off by the person's choice: documents are not classified. To turn it on later:  {py} "
+                     "rig/tools/rig librarian --classify,  review the proposal, then set \"librarian\": {\"enforce\": true}")
+    steps.append("Optional, and only the person can do it: name the few rules that must never be lost, in "
+                 "rig/records/recall-canaries.json as {\"canaries\": [\"<rule name>\", ...]}. Memory health then tests "
+                 "each one on every run")
+    steps.append("See the state of everything, and every choice that is off:  rig status")
     if a["classify_documents"]:
         steps.append(f"The person asked for documents to be classified. After the first commit:  {py} rig/tools/rig "
                      "librarian --classify,  have them review the proposal, then follow spec/librarian.md in the source")
@@ -630,16 +640,38 @@ def inspect(target: Path) -> dict:
         {"key": "packs", "ask": "Do you build container images or want dependency checks at release? The supply-chain "
          "pack pins its scanners and stops a release on a fixable serious finding.", "choices": list(PACKS),
          "default": packs, "found": f"{len(dockerfiles)} Dockerfile(s)" if dockerfiles else "no Dockerfile"},
-        {"key": "plan_enforce", "ask": "Should code changes require a plan you approved in your own words first? "
-         "It is the strictest setting and can be turned on later.", "default": False},
-        {"key": "classify_documents", "ask": "Should every document be marked as current, a dated record, generated "
-         "or a template, with one authority per topic? On an existing project you review a proposed class for each "
-         "document, so it can be left for later.", "default": False},
+        # Policy choices. Each is put to the person on its own, with what each answer means. A reply of
+        # "defaults" to the questions above does not answer these.
+        {"key": "plan_enforce", "kind": "choice", "default": False,
+         "ask": "Should a code change be refused unless there is a plan you approved first?",
+         "options": [
+             {"value": True, "label": "Plans required",
+              "means": "Before any code is written the agent writes a plan and stops. Nothing is committed until you "
+                       "approve it in your own words. Each plan also takes on the deferred work that touches the "
+                       "files it changes. Slower for small changes; the strictest control over what an agent builds."},
+             {"value": False, "label": "No plan required for now",
+              "means": "The agent may change code without an approved plan. The other gates still run on every "
+                       "commit. Turn it on later with plan.enforce in rig.config.json."}]},
+        {"key": "classify_documents", "kind": "choice", "default": False,
+         "ask": "Should every document be classified, with one authority per topic?",
+         "options": [
+             {"value": True, "label": "Classify documents",
+              "means": "Each document is marked current, a dated record, generated, or a template, and one document "
+                       "is the authority on each topic. A commit that adds an unclassified document is refused. On an "
+                       "existing project you first review a proposed class for every document."},
+             {"value": False, "label": "Leave documents alone for now",
+              "means": "Documents are not checked. An agent may read a stale document as current. Turn it on later "
+                       "with librarian.enforce in rig.config.json, after classifying."}]},
     ]
     return {"facts": facts, "blockers": blockers, "questions": questions, "suggested_answers": suggested,
             "for_the_agent": [
                 "Tell the person what was found, in two or three sentences, before asking anything.",
-                "Ask the questions as written, in one batch. Skip a question only when the person already answered it.",
+                "Ask the questions without a kind as written, in one batch, offering each default. Skip a question "
+                "only when the person already answered it.",
+                "Then put each question of kind `choice` to the person ON ITS OWN, after the batch. Show the question, "
+                "then every option with its label and what it means, in the words given. Use a multiple-choice prompt "
+                "if you have one. The person picks; a reply of \"defaults\" to the batch does not answer a choice, "
+                "and you do not pick for them. Say which option is the default only after showing both.",
                 "This looked only for what it was written to look for. If you see something in the repository that "
                 "bears on the install and is not listed under facts, say so to the person before the plan.",
                 "Write the answers to a JSON file with the keys under suggested_answers, then run --dry-run and show "

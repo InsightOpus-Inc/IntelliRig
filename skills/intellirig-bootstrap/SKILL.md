@@ -22,10 +22,17 @@ project before step 6.
    It prints JSON: `facts`, `blockers`, `questions`, `suggested_answers`.
 
 3. **Report and ask.** Tell the person what was found, in two or three
-   sentences. Then ask the `questions`, as written, in one batch, offering
-   each default. You are one of the coding agents the `agents` question asks
-   about: include yourself. If you see something in the project that bears on
-   the install and is not under `facts`, say so.
+   sentences. Then ask the `questions` that have no `kind`, as written, in
+   one batch, offering each default. You are one of the coding agents the
+   `agents` question asks about: include yourself. If you see something in
+   the project that bears on the install and is not under `facts`, say so.
+
+   **Then walk through each `choice` question, one at a time.** These are
+   policy decisions, and the person should not have to discover them later.
+   For each: show the question, then every option with its `label` and its
+   `means`, in the words given. Use a multiple-choice prompt if you have
+   one. The person picks. A reply of "defaults" to the batch does not answer
+   a choice, and you never pick one for them.
 
 4. **Write the answers** to a JSON file outside the project (the system's
    temporary folder), using the keys under `suggested_answers`.
