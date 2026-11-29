@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A plan named in prose is not closed, and the lint now says so
+  **Trigger:** [cause:incident files:core/rig/causal_lint.py,install.py] In the first live run with plans required, the agent finished a unit of work and wrote its log entry with the plan's path in the sentence and not in the annotation. The plan stayed open. An open approved plan goes on allowing code, so a later unit could have been committed under it. The lint now refuses an entry that names a plan file without citing it, and says where the citation goes; the installed instructions say the same. Open at the same time, and not fixed here: when several plans are open the newest by file time is used, which a fresh clone does not preserve.
+
 - **2026-11-29** The status page says how firmly each article is held, in plain counts
   **Trigger:** [cause:owner files:core/rig/status.py,core/rig/constitution.py] Reading the status page of his third test project, the owner found the line about his own article odd: it said article(s) 9 are kept by people. The page now writes counts as a person would say them. Looking at the table beside it showed a larger fault: every article held by any rule was marked checked, though a rule an agent merely reads refuses nothing. Each article now shows the strongest thing that holds it: enforced, when a gate, a test or an enforced rule refuses a breach; written rule, when agents read it and nothing stops a breach; kept by people, when it is a promise with nothing behind it yet.
 

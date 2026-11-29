@@ -20,6 +20,7 @@ its history.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -72,6 +73,14 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
             if e["date"] not in strikes:
                 problems.append(f"pattern:{pat} is a strike on {e['date']} that the rule does not record: "
                                 f"add \"{e['date']}\" to its occurrences")
+        # A plan is closed by the `plan:` token, not by naming its file in the prose. An entry that names
+        # one and does not cite it leaves the plan open, and an open approved plan goes on allowing code.
+        cited = (ann or {}).get("plan")
+        for m in re.finditer(re.escape(cfg["paths"]["plans"]) + r"/[\w.-]+\.md", e["text"]):
+            if m.group(0) != cited and (root / m.group(0)).is_file():
+                problems.append(f"names {m.group(0)} in its text without citing it. Put plan:{m.group(0)} inside the "
+                                "annotation's brackets: citing a plan is what closes it")
+                break
         (failures if enforced else legacy).extend(f"{where(e)}: {p}" for p in problems)
     return failures, legacy
 

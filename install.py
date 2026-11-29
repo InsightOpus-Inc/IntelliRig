@@ -210,6 +210,9 @@ that record what has gone wrong before.
 - To commit: stage the change, run `{py} rig/tools/rig regen`, stage what it
   rebuilt under `rig/records/`, then commit. A merge conflict in a file under
   `rig/records/` is settled the same way: take either side and run `regen`.
+- A plan is closed by the log entry for its work, and only when the entry
+  cites it inside the annotation: `[cause:planned plan:<path to the plan>]`.
+  Naming the plan in the sentence does not close it.
 - Two logs, two kinds of change. A release of the product gets an entry in
   `docs/history/change-log.md`. A change to the harness itself (anything
   under `rig/tools/`, the hooks, `rig.config.json`, `rig/surface.json`) gets

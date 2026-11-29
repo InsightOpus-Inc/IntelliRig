@@ -439,6 +439,9 @@
   "core/rig/causal_graph.py": [
    "entry:2026-11-28-6fd52a"
   ],
+  "core/rig/causal_lint.py": [
+   "entry:2026-11-29-2838fa"
+  ],
   "core/rig/changelog.py": [
    "entry:2026-11-28-2c534e"
   ],
@@ -519,6 +522,7 @@
    "entry:2026-11-28-2c534e",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-199695",
+   "entry:2026-11-29-2838fa",
    "entry:2026-11-29-47007b",
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-a09581",
@@ -642,6 +646,17 @@
    ],
    "plan": null,
    "title": "The rig command",
+   "type": "entry"
+  },
+  "entry:2026-11-29-2838fa": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/causal_lint.py",
+    "install.py"
+   ],
+   "plan": null,
+   "title": "A plan named in prose is not closed, and the lint now says so",
    "type": "entry"
   },
   "entry:2026-11-29-287389": {

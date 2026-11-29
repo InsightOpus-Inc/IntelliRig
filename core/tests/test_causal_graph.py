@@ -157,6 +157,23 @@ def test_grammar_problems_name_their_entry(repo):
     assert "2026-03-10 (line 5): from:D-9-9 does not resolve" in text
 
 
+def test_naming_a_plan_in_prose_does_not_close_it_and_the_lint_says_so(repo):
+    """Seen in a live session: the entry said "Plan: docs/records/plans/x.md" and the plan stayed open."""
+    root, cfg = prepare(repo)
+    plans = root / cfg["paths"]["plans"]
+    plans.mkdir(parents=True, exist_ok=True)
+    (plans / "unit-1-plan.md").write_text("# plan\n")
+    rel = f"{cfg['paths']['plans']}/unit-1-plan.md"
+    log = root / "docs/history/change-log.md"
+    log.write_text(log.read_text().replace("[cause:customer]", f"[cause:customer]").rstrip("\n")
+                   + f"\n\n- **2026-03-20** Done\n  **Trigger:** [cause:planned] finished. Plan: `{rel}`\n")
+    failures, _ = causal_lint.lint(root, cfg)
+    assert len(failures) == 1 and f"names {rel} in its text without citing it" in failures[0]
+    assert f"plan:{rel}" in failures[0]
+    log.write_text(log.read_text().replace("[cause:planned] finished. Plan:", f"[cause:planned plan:{rel}] finished. Plan:"))
+    assert causal_lint.lint(root, cfg) == ([], [])
+
+
 def test_a_deferral_id_is_never_declared_twice(repo):
     bad = LOG.replace("[D-2-1 blocked_by:owner cat:decision]", "[D-1-1 blocked_by:owner cat:decision]")
     failures, _ = causal_lint.lint(*prepare(repo, bad))

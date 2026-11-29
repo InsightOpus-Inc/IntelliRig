@@ -124,14 +124,15 @@ def article_problems(articles: list[dict], root: Path, cfg: dict) -> list[str]:
 ENFORCED, WRITTEN, PEOPLE = "enforced", "written rule", "kept by people"
 
 
-def strength(held: list[tuple[str, str]], root: Path, cfg: dict) -> str:
+def strength(held: list[tuple[str, str]], root: Path, cfg: dict, rules: dict | None = None) -> str:
     """How firmly an article is held, by the strongest thing that holds it.
 
     enforced        a gate or a test, or a rule that a hook, gate, test or oracle enforces: breaking it is refused
     written rule    only rules an agent reads and is expected to follow: nothing stops a breach
     kept by people  no rule or check at all: a promise"""
-    rules_dir = root / cfg["paths"]["rules"]
-    rules = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
+    if rules is None:
+        rules_dir = root / cfg["paths"]["rules"]
+        rules = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
     best = PEOPLE
     for kind, ref in held:
         if kind in ("gate", "test"):
@@ -172,6 +173,8 @@ def state(root: Path, cfg: dict) -> dict:
         return {"state": NONE, "path": rel, "articles": [], "problems": [], "quorum": quorum, "signers": [], "judgment_only": []}
     text = path.read_text(encoding="utf-8")
     articles, rows, now = parse(text), ratifications(root, cfg), digest(text)
+    rules_dir = root / cfg["paths"]["rules"]
+    rules = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
     problems = article_problems(articles, root, cfg)
     if any(r.get("unreadable") for r in rows):
         problems.append(f"{cfg['paths']['constitution_ratifications']} is not readable: the record of who ratified is damaged")
@@ -190,7 +193,7 @@ def state(root: Path, cfg: dict) -> dict:
     st = DRAFT if not ever else RATIFIED if len(signers) >= quorum else CHANGED
     return {"state": st, "path": rel, "sha256": now, "quorum": quorum, "signers": signers, "problems": problems,
             "articles": [{"n": a["n"], "title": a["title"], "held": [f"{k}:{r}" for k, r in a["held"]],
-                          "strength": strength(a["held"], root, cfg),
+                          "strength": strength(a["held"], root, cfg, rules),
                           "judgment_only": bool(a["held"]) and all(k == "judgment" for k, _ in a["held"])} for a in articles],
             "judgment_only": [a["n"] for a in articles if a["held"] and all(k == "judgment" for k, _ in a["held"])],
             "last": rows[-1] if rows else None}
