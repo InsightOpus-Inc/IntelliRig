@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A project can offer its rules back
+  **Trigger:** [cause:owner files:core/rig/contribute.py,CONTRIBUTING.md] The owner asked that whoever uses the harness have an easy way to contribute rules, so that the shipped rules become the judgment of many projects. `contribute` checks that a project's own rule qualifies, writes it in the form other projects adopt, and lists by line everything that may identify the project. It sends nothing; a person finishes the evidence line and opens the pull request. The contributing guide says what maintainers look for, and that a rule several projects earned independently is the strongest kind.
+
 - **2026-11-29** A status page for the rig
   **Trigger:** [cause:owner files:core/rig/status.py] The owner asked for a simple way to see the harness's components and their state in a browser, from one command. `status` writes one self-contained page: each component at the stage of work it fires at, the last result of every gate on this machine, the switches, the rules, both ledgers, the findings, memory health and the surface. A gate that has not run on this machine is shown as not measured, never as passing.
 

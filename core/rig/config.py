@@ -71,6 +71,14 @@ DEFAULTS: dict = {
         # The task route delivers a rule when it ranks within this many.
         "replay_top": 12,
     },
+    "contribute": {
+        # Where a rule is offered: the repository this harness was bootstrapped
+        # from. null = the instructions say so in words.
+        "upstream": None,
+        # Names that identify this project, its customers or its vendors. The
+        # contribution scan flags each one it finds in a draft.
+        "private_terms": [],
+    },
     "separation": {
         # A commit changes the harness's machinery or the product's code, never
         # both, and a change to the machinery is recorded in the harness log.

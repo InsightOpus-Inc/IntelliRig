@@ -4,7 +4,7 @@
   "by_block": {
    "artifacts": 2,
    "causality": 6,
-   "compiler": 1,
+   "compiler": 2,
    "gates": 2,
    "integrity": 11,
    "librarian": 2,
@@ -18,9 +18,9 @@
    "mcp-server": 2,
    "oracle": 1,
    "report": 2,
-   "tool": 4
+   "tool": 5
   },
-  "harness_tools": 30,
+  "harness_tools": 31,
   "level1_gates": 10,
   "level1_gates_off": 0,
   "level2_runs": 1,
@@ -209,6 +209,22 @@
    "role": "library",
    "scope": "harness",
    "summary": "the one reader of rig.config.json: defaults, merge, validation"
+  },
+  "core/rig/contribute.py": {
+   "block": "compiler",
+   "fires": [
+    "learn",
+    "on-demand"
+   ],
+   "reads": [
+    "rules"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "offer a local rule upstream: checks it qualifies, rewrites it to the adopted form, lists what may identify the project",
+   "writes": [
+    "contribution-drafts"
+   ]
   },
   "core/rig/docs_server.py": {
    "block": "librarian",

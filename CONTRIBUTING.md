@@ -59,6 +59,37 @@ To commit:
 
 A gate that fails is fixed. It is never skipped with `--no-verify`.
 
+## Contributing a rule from your project
+
+A rule your project compiled from its own failure can be offered here, so
+that other projects start with it. From the project that holds the rule:
+
+```
+python rig/tools/rig contribute --list        # which of your rules qualify
+python rig/tools/rig contribute <rule>        # write the draft, and the steps
+```
+
+The tool checks the rule qualifies, rewrites it into the adopted form
+(`origin: adopted`, no strikes, no routes into your project), and lists every
+line that may identify your project. It writes to your gitignored reports
+folder and sends nothing. You write the evidence line, clear the list, and
+open a pull request that adds one file under `rules/practice/` or
+`rules/craft/`. Your own rule is unchanged and keeps its strikes.
+
+What maintainers look for, in order:
+
+1. **It meets the bar in "Rules" below.** Generic, one fact, evidence stated.
+2. **It is not already shipped.** If a shipped rule says the same thing, the
+   contribution is your evidence: say in the pull request that the rule also
+   struck in your project, and the shipped rule's `evidence` line is extended.
+   A rule that several projects earned independently is the strongest kind.
+3. **It says where it applies.** A craft rule about one language or one kind
+   of system says so in its `description` and `trigger`, so projects it does
+   not fit can leave it out.
+4. **Its check ships with it, or it says it is prose.** A rule enforced in
+   your project by a gate you are not contributing is offered as prose, with
+   the check described.
+
 ## Promoting one of this repository's own rules
 
 A rule in `rules/local/` was compiled from a failure here. When it would hold

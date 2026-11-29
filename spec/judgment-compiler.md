@@ -49,6 +49,23 @@ Only `practice` and `craft` rules can be adopted. Every rule shipped in
 The threshold, the adoption date, which enforcement kinds count as promoted,
 and the owner role.
 
+## Offering a rule to other projects
+
+`python rig/tools/rig contribute <rule>` (`core/rig/contribute.py`) prepares a
+project's own rule for the harness it was bootstrapped from.
+
+1. **Only practice and craft rules qualify**, and an induced rule needs a
+   recorded strike.
+2. **The draft is the adopted form**: `origin: adopted`, no occurrences, no
+   recall routes, no project rulings, and an evidence line that counts the
+   strikes and is finished by a person.
+3. **The scan lists, by line, what may identify the project**: its name, its
+   git identity and remote, paths that exist in it, addresses, ids, dates,
+   and any term in config `contribute.private_terms`. It never reports a
+   draft as clean.
+4. **Nothing is sent and the project's rule is unchanged.** Strikes stay with
+   the project that took them.
+
 ## Pending
 
 Checks that a rule surfaced to the agent before work began was answered in the

@@ -383,6 +383,9 @@
   }
  ],
  "file_index": {
+  "CONTRIBUTING.md": [
+   "entry:2026-11-29-96fff2"
+  ],
   "core/hooks/pre-commit": [
    "entry:2026-11-28-510dcb"
   ],
@@ -394,6 +397,9 @@
   ],
   "core/rig/changelog.py": [
    "entry:2026-11-28-2c534e"
+  ],
+  "core/rig/contribute.py": [
+   "entry:2026-11-29-96fff2"
   ],
   "core/rig/gates.py": [
    "entry:2026-11-28-510dcb"
@@ -511,6 +517,17 @@
    ],
    "plan": null,
    "title": "A status page for the rig",
+   "type": "entry"
+  },
+  "entry:2026-11-29-96fff2": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "CONTRIBUTING.md",
+    "core/rig/contribute.py"
+   ],
+   "plan": null,
+   "title": "A project can offer its rules back",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {
