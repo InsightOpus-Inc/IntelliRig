@@ -23,7 +23,7 @@
         "PreToolUse"
       ],
       "allowed_commands": [
-        "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || python \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || { echo \"rig_guard could not start: repair .claude/hooks/rig_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }"
+        "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || python \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || py \"$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py\" || { echo \"rig_guard could not start: repair .claude/hooks/rig_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }"
       ]
     },
     ".claude/settings.local.json": {

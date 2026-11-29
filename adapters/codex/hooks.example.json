@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || python \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || { echo \"rig guard could not start: repair .codex/hooks/codex_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || python \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || py \"$(git rev-parse --show-toplevel)/.codex/hooks/codex_guard.py\" || { echo \"rig guard could not start: repair .codex/hooks/codex_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }",
             "timeout": 10,
             "statusMessage": "checking house rules"
           }
