@@ -98,10 +98,16 @@ def load_registry(path: Path = REGISTRY) -> dict:
                     re.compile(e[key])
                 except re.error as err:
                     problems.append(f"{rid}: {key} is not a valid regular expression ({err})")
+        for rx in e.get("outside") or []:
+            try:
+                re.compile(rx)
+            except re.error as err:
+                problems.append(f"{rid}: outside holds an invalid regular expression ({err})")
         if e.get("kind") == "command" and not e.get("pattern"):
             problems.append(f"{rid}: a command entry needs a pattern")
-        if e.get("kind") == "path" and not e.get("paths"):
-            problems.append(f"{rid}: a path entry needs paths")
+        if e.get("kind") == "path" and not (e.get("paths") or e.get("outside")):
+            problems.append(f"{rid}: a path entry needs paths (globs inside the repository) or outside "
+                            "(regular expressions over a full path beyond it)")
         if e.get("kind") == "tool" and not e.get("tools"):
             problems.append(f"{rid}: a tool entry needs tools")
         if e.get("kind") == "mcp_freshness" and not e.get("servers"):
@@ -302,8 +308,16 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
     if kind == "path":
         if tool not in (entry.get("tools") or EDIT_TOOLS):
             return None
+        # Beyond the repository: an agent's own folders, where a file is unshared, unchecked and the agent's
+        # to delete. `outside` is matched against the path as given, with forward slashes, before anything
+        # resolves it: a path in another system's form must not be mistaken for one inside the repository.
+        full = target_path(ti).replace("\\", "/")
+        if any(re.search(rx, full, re.I) for rx in entry.get("outside") or []):
+            return f"{full} is outside the repository and is covered by this rule"
         rel = relative(target_path(ti))
-        if rel is None or not any(fnmatch.fnmatch(rel, g) for g in entry["paths"]):
+        if rel is None:
+            return None
+        if not any(fnmatch.fnmatch(rel, g) for g in entry.get("paths") or []):
             return None
         if entry.get("content"):
             m = re.search(entry["content"], new_text(ti))

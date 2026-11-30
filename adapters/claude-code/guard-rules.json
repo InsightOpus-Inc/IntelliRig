@@ -57,6 +57,22 @@
       "decision": "deny",
       "pattern": "(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?rig(?:\\.cmd)?\\s+(?:constitution\\b[^|;&]*--ratify\\b|enforcers\\b[^|;&]*--(?:delegate|revoke)\\b)",
       "why": "ratifying the constitution, and delegating or revoking an enforcer's authority, are a person's rulings. State the command and the reason, and let the person run it"
+    },
+    "agent_memory_outside_repository": {
+      "rule": "what-is-worth-remembering-goes-in-the-repository",
+      "kind": "path",
+      "decision": "deny",
+      "outside": [
+        "/\\.claude/projects/[^/]+/memory/"
+      ],
+      "why": "a note in the agent's own memory folder is not shared with the team, is checked by nothing, and can be deleted by the agent or by a retention setting. Write what is worth keeping where the project keeps it: a rule under rig/rules/local, a log entry, or the plan"
+    },
+    "agent_memory_written_by_shell": {
+      "rule": "what-is-worth-remembering-goes-in-the-repository",
+      "kind": "command",
+      "decision": "warn",
+      "pattern": "(?:>>?|\\btee\\b|\\bSet-Content\\b|\\bAdd-Content\\b|\\bOut-File\\b|\\bcp\\b|\\bcopy\\b|\\bCopy-Item\\b)[^|;&]*\\.claude[/\\\\]projects[/\\\\][^/\\\\\\s]+[/\\\\]memory[/\\\\]",
+      "why": "this looks like a write into the agent's own memory folder, which is outside the repository: unshared, unchecked, and the agent's to delete. Put what is worth keeping in a rule, a log entry or the plan"
     }
   }
 }

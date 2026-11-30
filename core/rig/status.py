@@ -167,7 +167,11 @@ def s_oracles(root, cfg, _):
 
 
 def s_memory(root, cfg, _):
+    # `why` is the line that made the check warn or fail. A check prints what is fine first, and the
+    # headline must not quote that as the reason.
     rows = [{"name": f"{r.n} {r.name}", "state": {"PASS": OK, "WARN": ATTN, "FAIL": FAIL}[r.status],
+             "why": next((ln.strip().removeprefix("WARN ").removeprefix("FAIL ") for ln in r.lines
+                          if ln.strip().startswith(("WARN ", "FAIL "))), ""),
              "lines": [ln.strip().removeprefix("WARN ").removeprefix("FAIL ") for ln in r.lines][:8]} for r in memory.health(root, cfg)]
     for r in rows:
         # Naming canaries is an invitation to the owner. Until they do, the check has nothing to test: off, not a fault.
@@ -352,7 +356,7 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     attn += [f"oracle: {f['detail']}" for f in s["oracles"].get("findings", [])]
     for c in s["memory"].get("checks", []):
         (fail if c["state"] == FAIL else opt if c["state"] == OFF else attn if c["state"] == ATTN else []).append(
-            f"memory health: {c['name']}" + (f" ({c['lines'][0]})" if c["lines"] else ""))
+            f"memory health: {c['name']}" + (f" ({c.get('why') or c['lines'][0]})" if c["lines"] else ""))
     fail += [f"surface: {p}" for p in s["surface"].get("problems", [])]
     if s["switches"].get("asked_for"):
         attn += [f"chosen at bootstrap and not on yet: {x}" for x in s["switches"]["asked_for"]]

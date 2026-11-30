@@ -237,6 +237,16 @@
    "t": "rule:never-truncate-a-gate"
   },
   {
+   "f": "rule:never-test-a-tool-against-a-real-record",
+   "kind": "relates:see-also",
+   "t": "rule:a-miss-stays-on-the-record"
+  },
+  {
+   "f": "rule:never-test-a-tool-against-a-real-record",
+   "kind": "relates:sibling",
+   "t": "rule:read-back-what-a-tool-wrote"
+  },
+  {
    "f": "rule:no-active-probes-in-production",
    "kind": "relates:see-also",
    "t": "rule:local-state-is-not-evidence"
@@ -342,6 +352,16 @@
    "t": "rule:empty-result-verify-the-names-first"
   },
   {
+   "f": "rule:record-the-first-occurrence-where-the-second-will-find-it",
+   "kind": "relates:sibling",
+   "t": "rule:what-is-worth-remembering-goes-in-the-repository"
+  },
+  {
+   "f": "rule:record-the-first-occurrence-where-the-second-will-find-it",
+   "kind": "relates:specializes",
+   "t": "rule:two-strike-compile"
+  },
+  {
    "f": "rule:record-what-was-asked-not-what-answered",
    "kind": "relates:see-also",
    "t": "rule:empty-result-verify-the-names-first"
@@ -405,6 +425,16 @@
    "f": "rule:verify-erasure-by-identifier-strings",
    "kind": "relates:see-also",
    "t": "rule:side-effects-split-across-parallel-paths"
+  },
+  {
+   "f": "rule:what-is-worth-remembering-goes-in-the-repository",
+   "kind": "relates:see-also",
+   "t": "rule:two-strike-compile"
+  },
+  {
+   "f": "rule:what-is-worth-remembering-goes-in-the-repository",
+   "kind": "relates:sibling",
+   "t": "rule:record-the-first-occurrence-where-the-second-will-find-it"
   }
  ],
  "file_index": {
@@ -417,7 +447,11 @@
   ],
   "adapters/claude-code/guard-rules.json": [
    "entry:2026-11-29-a09581",
-   "entry:2026-11-29-bd1797"
+   "entry:2026-11-29-bd1797",
+   "entry:2026-11-30-e2bfad"
+  ],
+  "adapters/claude-code/rig_guard.py": [
+   "entry:2026-11-30-e2bfad"
   ],
   "adapters/claude-code/settings.example.json": [
    "entry:2026-11-29-47007b"
@@ -537,7 +571,8 @@
    "entry:2026-11-29-89ad20",
    "entry:2026-11-29-c79009",
    "entry:2026-11-29-df39ad",
-   "entry:2026-11-29-e38e0a"
+   "entry:2026-11-29-e38e0a",
+   "entry:2026-11-30-e2bfad"
   ],
   "core/rig/story.py": [
    "entry:2026-11-30-531f0e"
@@ -613,6 +648,15 @@
   ],
   "rules/practice/a-requirement-added-after-approval-is-an-amendment.md": [
    "entry:2026-11-29-458c5d"
+  ],
+  "rules/practice/never-test-a-tool-against-a-real-record.md": [
+   "entry:2026-11-30-e2bfad"
+  ],
+  "rules/practice/record-the-first-occurrence-where-the-second-will-find-it.md": [
+   "entry:2026-11-30-e2bfad"
+  ],
+  "rules/practice/what-is-worth-remembering-goes-in-the-repository.md": [
+   "entry:2026-11-30-e2bfad"
   ],
   "skills/intellirig-bootstrap/SKILL.md": [
    "entry:2026-11-29-e43c9f"
@@ -1104,6 +1148,21 @@
    "title": "Receipts show every recorded mistake, not only the owner's corrections",
    "type": "entry"
   },
+  "entry:2026-11-30-e2bfad": {
+   "cause": "owner",
+   "date": "2026-11-30",
+   "files": [
+    "adapters/claude-code/guard-rules.json",
+    "adapters/claude-code/rig_guard.py",
+    "core/rig/status.py",
+    "rules/practice/never-test-a-tool-against-a-real-record.md",
+    "rules/practice/record-the-first-occurrence-where-the-second-will-find-it.md",
+    "rules/practice/what-is-worth-remembering-goes-in-the-repository.md"
+   ],
+   "plan": null,
+   "title": "The session guard refuses a write to the agent's own memory folder; three rules from a live project",
+   "type": "entry"
+  },
   "rule:a-miss-stays-on-the-record": {
    "description": "Never edit history to improve a score; a failed duty stays recorded where it happened, and a later fix benefits the next unit of work, not the one being scored",
    "enforcement": "prose",
@@ -1402,6 +1461,14 @@
    "transfer": "practice",
    "type": "rule"
   },
+  "rule:never-test-a-tool-against-a-real-record": {
+   "description": "To find out what a tool that writes will do, run it on a copy; a probe against the real plan, log or ledger leaves a false entry that reads as a result",
+   "enforcement": "prose",
+   "origin": "adopted",
+   "strikes": [],
+   "transfer": "practice",
+   "type": "rule"
+  },
   "rule:never-truncate-a-gate": {
    "description": "Piping a gate or check through tail, head or a success-only filter discards the failure lines and keeps the summary, which turns a red gate into a green report",
    "enforcement": "prose",
@@ -1566,6 +1633,14 @@
    "transfer": "practice",
    "type": "rule"
   },
+  "rule:record-the-first-occurrence-where-the-second-will-find-it": {
+   "description": "A failure seen once is recorded in a log entry that names the files and the shape of what went wrong, so that when it happens again the lookup finds it and the second occurrence is recognised as a sec",
+   "enforcement": "prose",
+   "origin": "adopted",
+   "strikes": [],
+   "transfer": "practice",
+   "type": "rule"
+  },
   "rule:record-what-was-asked-not-what-answered": {
    "description": "The record of a lookup lists every input that was queried, including those that returned nothing; an empty result is a result, and pasting tool output silently drops it",
    "enforcement": "prose",
@@ -1688,6 +1763,14 @@
   },
   "rule:verify-erasure-by-identifier-strings": {
    "description": "Proving that a person's data was erased means scanning every store for their identifier strings, not counting rows by id fields; copies keyed by email or held in free text are never read by an id cens",
+   "enforcement": "prose",
+   "origin": "adopted",
+   "strikes": [],
+   "transfer": "practice",
+   "type": "rule"
+  },
+  "rule:what-is-worth-remembering-goes-in-the-repository": {
+   "description": "A lesson, an instruction from the owner or a decision that must outlive the session is written into the repository as a rule, a log entry or a plan; the agent's own memory folder is never where it is ",
    "enforcement": "prose",
    "origin": "adopted",
    "strikes": [],

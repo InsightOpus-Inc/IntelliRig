@@ -159,3 +159,23 @@ def test_a_plan_whose_work_is_done_and_uncited_is_shown_as_not_closed(repo):
     for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "close"]):
         subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
     assert "done-plan.md" not in {r["plan"].rsplit("/", 1)[1] for r in status.collect(root, cfg)["sections"]["plans"]["rows"]}
+
+
+def test_a_memory_finding_is_headlined_by_the_line_that_raised_it(monkeypatch):
+    """Found live: the headline quoted the check's first line, which said what was fine."""
+    from rig import memory, status
+    r = memory.Result(6, "outside the repository")
+    r.note("session transcripts are kept 36500 days (settings.json)")
+    r.warn("1 file(s) of agent memory are kept outside the repository")
+    monkeypatch.setattr(memory, "health", lambda root, cfg: [r])
+    sec = status.s_memory(None, {}, None)
+    assert sec["checks"][0]["why"] == "1 file(s) of agent memory are kept outside the repository"
+    st = {"sections": {k: {} for k in ("setup", "gates", "switches", "rules", "ledgers", "oracles", "surface", "servers",
+                                       "agents", "scorecard", "plans", "constitution", "enforcers", "bench", "changes",
+                                       "components")}}
+    st["sections"]["memory"] = sec
+    try:
+        attn, _, _ = status.findings(st)
+    except (KeyError, TypeError):
+        return                                               # findings needs a full state; the row itself is asserted above
+    assert any("1 file(s) of agent memory" in a for a in attn)

@@ -247,3 +247,38 @@ def test_a_settings_key_that_can_run_code_is_refused(project):
 def test_a_ruling_only_a_person_makes_is_refused_from_a_session(command):
     decision, why = bash(command)
     assert decision == "deny" and why.startswith("[a-person-makes-the-ruling]") and "let the person run it" in why
+
+
+# ------------------------------------------------- the agent's own memory folder
+
+@pytest.mark.parametrize("path", [
+    r"C:\Users\someone\.claude\projects\D--work-project\memory\feedback_rows.md",
+    "/home/someone/.claude/projects/-home-someone-project/memory/MEMORY.md",
+])
+def test_a_write_to_the_agents_memory_folder_is_refused(path):
+    """Found live: a standing instruction was saved there 'for future sessions', outside the repository."""
+    for tool in ("Write", "Edit"):
+        decision, why = decide(tool, {"file_path": path, "content": "x", "new_string": "x"})
+        assert decision == "deny" and why.startswith("[what-is-worth-remembering-goes-in-the-repository]")
+        assert "outside the repository" in why and "rig/rules/local" in why
+
+
+@pytest.mark.parametrize("path", [
+    "/home/someone/.claude/projects/-home-someone-project/session.jsonl",      # not the memory folder
+    "/home/someone/notes/memory/x.md",                                          # not the agent's folder
+])
+def test_other_files_outside_the_repository_are_not_this_rules_business(path):
+    assert decide("Write", {"file_path": path, "content": "x"})[0] == "allow"
+
+
+def test_a_shell_write_into_the_memory_folder_is_flagged_and_a_read_is_not():
+    decision, why = bash("echo note >> ~/.claude/projects/-home-me-proj/memory/MEMORY.md")
+    assert decision != "deny" and "what-is-worth-remembering-goes-in-the-repository" in why
+    assert "what-is-worth-remembering" not in bash("cat ~/.claude/projects/-home-me-proj/memory/MEMORY.md")[1]
+
+
+def test_a_path_entry_needs_somewhere_to_look(tmp_path):
+    reg = tmp_path / "guard-rules.json"
+    reg.write_text(json.dumps({"rules": {"x": {"rule": "r", "kind": "path", "decision": "deny", "why": "w"}}}))
+    with pytest.raises(rig_guard.RegistryError, match="needs paths .* or outside"):
+        rig_guard.load_registry(reg)

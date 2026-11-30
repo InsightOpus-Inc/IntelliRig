@@ -518,6 +518,27 @@
    "supersedes": "47623c8a7d6f97e659760de12569f6dbad44a35ac6f44e594cf80f29be05081d",
    "version": 2,
    "written_at": "2026-11-30T03:12:43Z"
+  },
+  {
+   "sha256": "5147857eb6745a9ca7ca7f7104aa01a1b674217ef2cb373fb1f4b038a7716f8e",
+   "slug": "never-test-a-tool-against-a-real-record",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-11-30T04:36:03Z"
+  },
+  {
+   "sha256": "bb6063f6ee83b053d08ad5b41abe1580337f11e95d1fcc3ba0804915746179bc",
+   "slug": "record-the-first-occurrence-where-the-second-will-find-it",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-11-30T04:36:03Z"
+  },
+  {
+   "sha256": "ec2f8763f56eb35c8260bb6449865d68b71e17b58b75c363d6eef0e9f39a500c",
+   "slug": "what-is-worth-remembering-goes-in-the-repository",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-11-30T04:36:03Z"
   }
  ]
 }
