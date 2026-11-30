@@ -32,7 +32,11 @@ project before step 6.
    For each: show the question, then every option with its `label` and its
    `means`, in the words given. Use a multiple-choice prompt if you have
    one. The person picks. A reply of "defaults" to the batch does not answer
-   a choice, and you never pick one for them.
+   a choice, and you never pick one for them. One of them may be how
+   dependencies are checked for known vulnerabilities: it is a privacy
+   choice as well, each option says what leaves the machine, and it binds
+   every member who joins later. If the machine lacks the scanner they
+   pick, tell them what to install; never substitute another method.
 
 4. **Write the answers** to a JSON file outside the project (the system's
    temporary folder), using the keys under `suggested_answers`.

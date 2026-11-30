@@ -246,6 +246,11 @@ DEFAULTS: dict = {
     # lists the tools the server must offer. `freshness_tool` is called and its
     # canary read; set it to null for a server that has no freshness check.
     "mcp_servers": {},
+    # What every member's machine must have for this project's harness to do
+    # its work: [{"name", "check": a command that exits 0 when it is there,
+    # "install": what to tell a member who lacks it}]. `join` and `verify` run
+    # each check, so a member learns at joining, not at their first refused commit.
+    "requires": [],
 }
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
@@ -293,6 +298,9 @@ def validate(cfg: dict) -> list[str]:
             for k in g["blocked_needs_ref"] if k not in kinds]
     out += [f"grammar.defer_eligible: '{c}' is not in defer_cats"
             for c in g["defer_eligible"] if c not in g["defer_cats"]]
+    for i, need in enumerate(cfg["requires"] if isinstance(cfg["requires"], list) else [None]):
+        if not isinstance(need, dict) or not need.get("name") or not need.get("check"):
+            out.append(f"requires[{i}]: needs a name and a check command")
     for i, run in enumerate(cfg["release"]["level2"]):
         where = f"release.level2[{i}]"
         if not isinstance(run, dict) or not run.get("label") or not run.get("cmd"):

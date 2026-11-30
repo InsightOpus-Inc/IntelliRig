@@ -73,7 +73,12 @@ when the person has already answered it. You are one of the coding agents the
 
 Then walk the person through each question of kind `choice`, one at a time.
 These are policy decisions: whether code needs an approved plan, whether
-documents are classified. Show the question, then every option with its label
+documents are classified, and, when the project has dependencies, whether
+and how they are checked for known vulnerabilities. That last one is also a
+privacy decision: the inspection has looked at which scanners this machine
+has, and each option says what it would install and what it would send off
+the machine. The choice binds every member who joins later, so it is the
+person's and nobody else's. Show the question, then every option with its label
 and what it means, in the words the inspection gives. The person picks. A
 reply of "defaults" to the batch does not answer a choice, and you never pick
 one for them. What they leave off is listed again at the end of the install
@@ -223,6 +228,12 @@ on from the install (the bootstrap commit itself is exempt). "Classify
 documents" needs the person: the installer's closing steps say how, and
 `rig status` shows it as asked for and not yet on until it is done. Do not
 leave it undone without telling them.
+
+If the person chose a dependency sweep method, it is written in
+`rig/supply-chain.json` and its gate is on. If this machine lacks the scanner
+they chose, the install says so under "missing": tell them what to install,
+and do not switch to another method. After the first commit, run `rig sweep`,
+show them the findings marked ANSWER, and commit the record.
 
 **Present the constitution.** The install wrote a draft to
 `rig/constitution.md`. A constitution is the foundation an AI project stands

@@ -1,12 +1,13 @@
 # Supply-chain pack
 
-Checks on what a project depends on and ships. Four tools, each answering a
+Checks on what a project depends on and ships. Five tools, each answering a
 different question, plus the pin file that governs the scanners themselves.
 
 | Question | Tool | Gate or report |
 |---|---|---|
 | Are the scanners themselves trustworthy? | `python -m rig_supply_chain.pins --check` | Commit gate |
 | Is what ships vulnerable? Is what we declare vulnerable? | `python -m rig_supply_chain.release_scan --tag <tag>` | Release gate |
+| What is known to be wrong with what we lock, before we plan? | `python -m rig_supply_chain.sweep` | Run at the start of a unit; its record is a commit gate |
 | Is each dependency still alive? | `python -m rig_supply_chain.liveness` | Report; never fails |
 | Is there a newer version? | `python -m rig_supply_chain.currency` | Report; never fails |
 
@@ -46,9 +47,13 @@ Hook points:
    release script, and stop on a non-zero exit:
    `python -m rig_supply_chain.release_scan --tag <tag> --baseline <live tag>`
    Exit 0 is PASS or OVERRIDDEN, 2 is STOPPED, 3 is NOT SCANNED.
-3. **Start of each unit of work.** Run the liveness report, the currency
-   report and a scan of the last release's images with `--report-only`, so
-   planning starts from current findings.
+3. **Start of each unit of work.** Run the dependency sweep (`rig sweep`,
+   below), so the plan starts from current findings. Where they apply, also
+   run the liveness report, the currency report and a scan of the last
+   release's images with `--report-only`.
+4. **Commit gate for the sweep.** One line in the gates manifest:
+   `python -m rig_supply_chain.sweep --check`
+   Bootstrap writes it, switched on when a method was chosen.
 
 The scan is not listed as a level-2 run in `rig.config.json` because it needs
 the release tag, which a commit does not have. It belongs in the release
@@ -77,6 +82,73 @@ Then list the images in `rig/supply-chain.json`:
 ```json
 { "images": { "api": "myproject-api:{tag}", "web": "myproject-web:{tag}" } }
 ```
+
+### The dependency sweep
+
+The release scan needs a container engine and a built image. The sweep needs
+neither: it reads lockfiles, so a project with no images and no deploy step
+still learns what is known about its dependencies, at the point where a fix
+can be planned.
+
+There are three methods. The person chooses one at bootstrap, after the
+installer has looked at what the machine has, and is shown what each sends
+off the machine:
+
+| Method | Needs | Leaves the machine |
+|---|---|---|
+| `osv-api` | Nothing installed; network access to OSV.dev | The name and version of each locked dependency |
+| `trivy` | The Trivy program | Nothing about the project; it downloads a database and matches locally |
+| `osv-scanner` | The OSV-Scanner program | The name and version of each locked dependency |
+| `off` | | Nothing. No sweep is made. The default. |
+
+**One method for the whole project.** The choice is written in
+`rig/supply-chain.json` (`sweep.method`, and `sweep.version` for a scanner
+program, set to the version found on the installing machine). It binds every
+member:
+
+- `rig sweep` runs by that method or does not run. There is no fallback to
+  another method. A machine without the scanner gets NOT SWEPT and the place
+  to install it.
+- `rig join` and `rig verify` run `sweep --ready` (the project's `requires`
+  list in `rig.config.json`), so a new member is told at joining.
+- The gate refuses a record made with another method or another version.
+- `rig/supply-chain.json` is classed as harness. Changing the method is a
+  commit of its own with a harness-log entry, never a side effect of other
+  work.
+
+Different scanners read different advisory sources. Two members on two
+methods would be keeping two records that cannot be compared.
+
+**The record** is `docs/records/supply-chain/sweep-<date>.json`: the method
+and version, a digest of every lockfile, the findings, and what the method
+could not read. Commit it; the next member starts from it and need not sweep
+again until something changes.
+
+**The gate** (`sweep --check`) reads only the record, never the network. It
+fails when:
+
+- there is no record;
+- a lockfile changed since the record was made;
+- the record is older than `sweep.max_age_days` (14);
+- a finding that has a fix, at a severity in `blocking_fixable` or of unknown
+  severity, has no answer.
+
+A finding is answered by naming its id (or an alias, such as its CVE) in an
+open plan that takes the fix, in a log entry that defers it, or under
+`sweep.holds` with a reason. A finding with no published fix asks for
+nothing: nobody can act on it.
+
+The commit that installs the harness is exempt. The first sweep is owed
+straight after it.
+
+What the built-in method does not do: it reads `package-lock.json`,
+`requirements*.txt` lines pinned with `==`, and `Pipfile.lock`. Any other
+lockfile is listed in the record as not covered. It cannot see a base
+image's system packages; that is the release scan's question.
+
+The Trivy and OSV-Scanner runners parse each tool's JSON report as its
+documentation describes it. They are tested against sample reports, not yet
+against the programs themselves.
 
 ### Currency
 

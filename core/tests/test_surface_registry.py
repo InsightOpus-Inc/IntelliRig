@@ -25,7 +25,7 @@ def installed(repo):
         shutil.copy(adapter / name, hooks / name)
     shutil.copy(adapter / "settings.example.json", repo / ".claude" / "settings.json")
     with (repo / ".githooks" / "fast-gates.txt").open("a") as f:
-        f.write("python -m rig_supply_chain.pins --check\npython .claude/hooks/guard_lint.py\n")
+        f.write("python -m rig_supply_chain.pins --check\npython -m rig_supply_chain.sweep --check\npython .claude/hooks/guard_lint.py\n")
     base = json.loads((CORE / "surface.example.json").read_text())
     frag = json.loads((adapter / "surface.fragment.json").read_text())
     (repo / "rig" / "surface.json").write_text(json.dumps(surface.merge(base, frag)))

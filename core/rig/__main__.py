@@ -45,8 +45,11 @@ def usage(names: list[str]) -> str:
     line = lambda n: f"  {n:<18} {_summary(here / (ALIASES.get(n, (n,))[0] + '.py')) if n not in ALIAS_HELP else ALIAS_HELP[n]}"   # noqa: E731
     common = [n for n in COMMON if n in names or n in ALIASES]
     rest = [n for n in names if n not in common and not n.endswith("_server")]
+    packs = [f"  {p.stem:<18} {_summary(p)}" for d in sorted(TOOLS.glob("rig_*")) for p in sorted(d.glob("*.py"))
+             if not p.stem.startswith("_") and "__main__" in p.read_text(encoding="utf-8", errors="replace")]
     return "\n".join(["usage: rig <tool> [arguments]      (or: python rig/tools/rig <tool> [arguments])", "",
                       "Run by hand:", *map(line, common), "", "Run by the gates, or for a closer look:", *map(line, rest), "",
+                      *(["From installed packs:", *packs, ""] if packs else []),
                       "rig <tool> --help says what a tool accepts."])
 
 
@@ -61,6 +64,12 @@ def main() -> int:
         print(usage(names))
         return 0 if len(sys.argv) > 1 else 2
     if sys.argv[1] not in names:
+        # A pack installs beside the core as rig_<pack>; its tools answer to the same command.
+        for pack in sorted(p for p in TOOLS.glob("rig_*") if (p / f"{sys.argv[1]}.py").is_file()):
+            tool = sys.argv.pop(1)
+            sys.argv[0] = f"{pack.name}.{tool}"
+            runpy.run_module(f"{pack.name}.{tool}", run_name="__main__", alter_sys=True)
+            return 0
         print(f"rig: no tool named {sys.argv[1]}\n\n{usage(names)}")
         return 2
     tool = sys.argv.pop(1)

@@ -93,3 +93,26 @@ harness turns the gate off (`separation.enforce`), as this repository does.
 
 - A commit-message check that a code commit names its unit of work.
 - A merge driver that regenerates the stores during the merge.
+
+
+## What every member's machine must have
+
+Some of the harness's work needs a program on the machine: a scanner, for
+example. A project that depends on one says so in `rig.config.json`:
+
+```json
+"requires": [ { "name": "the dependency sweep's method (Trivy)",
+                "check": "python -m rig_supply_chain.sweep --ready" } ]
+```
+
+`rig join` and `rig verify` run each check and report a failing one as
+MISSING, with whatever the check printed. A member learns what to install
+when they join, not at their first refused commit.
+
+The first person to set a project up makes these choices once. Members who
+join later use the same mechanism, even where that means installing
+something. The harness does not substitute a different tool on a machine
+that lacks the chosen one: a check made a different way is a different
+check, and its result would sit in the record looking the same. The
+supply-chain pack's dependency sweep is the first user of this; see
+`packs/supply-chain/README.md`.

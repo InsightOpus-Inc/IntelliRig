@@ -170,6 +170,13 @@ def merge_manifest(current: str, wanted: str) -> tuple[str, list[str]]:
 def plan_update(target: Path) -> dict:
     """Everything the update would do, decided without writing."""
     answers, commit = recorded(target)
+    # The sweep method is the project's standing choice, and may have been made after the install.
+    try:
+        chosen = json.loads((target / "rig/supply-chain.json").read_text(encoding="utf-8")).get("sweep", {}).get("method")
+    except (OSError, ValueError):
+        chosen = None
+    if chosen:
+        answers["dependency_scan"] = chosen
     answers = inst.load_answers_dict(answers)
     plan = inst.Plan(target, answers, updating=True)
     guard = json.loads((SOURCE / "adapters" / "claude-code" / "guard-rules.json").read_text(encoding="utf-8"))["rules"] \

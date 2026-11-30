@@ -450,6 +450,9 @@
    "entry:2026-11-29-199695",
    "entry:2026-11-29-aa954d"
   ],
+  "core/rig/config.py": [
+   "entry:2026-11-29-0523b4"
+  ],
   "core/rig/constitution.py": [
    "entry:2026-11-29-287389",
    "entry:2026-11-29-685f7c",
@@ -511,6 +514,7 @@
    "entry:2026-11-29-69d4cd"
   ],
   "core/rig/verify.py": [
+   "entry:2026-11-29-0523b4",
    "entry:2026-11-29-df39ad"
   ],
   "core/tests/test_causal_graph.py": [
@@ -531,6 +535,7 @@
   "install.py": [
    "entry:2026-11-28-2c534e",
    "entry:2026-11-28-510dcb",
+   "entry:2026-11-29-0523b4",
    "entry:2026-11-29-199695",
    "entry:2026-11-29-2838fa",
    "entry:2026-11-29-47007b",
@@ -540,6 +545,12 @@
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e43c9f"
+  ],
+  "packs/supply-chain/rig_supply_chain/runners.py": [
+   "entry:2026-11-29-0523b4"
+  ],
+  "packs/supply-chain/rig_supply_chain/sweep.py": [
+   "entry:2026-11-29-0523b4"
   ],
   "preflight.py": [
    "entry:2026-11-28-4bf902",
@@ -651,6 +662,20 @@
    ],
    "plan": null,
    "title": "Every plan pays down deferred work",
+   "type": "entry"
+  },
+  "entry:2026-11-29-0523b4": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/config.py",
+    "core/rig/verify.py",
+    "install.py",
+    "packs/supply-chain/rig_supply_chain/runners.py",
+    "packs/supply-chain/rig_supply_chain/sweep.py"
+   ],
+   "plan": null,
+   "title": "The dependency sweep: the method is chosen at bootstrap and binds every member",
    "type": "entry"
   },
   "entry:2026-11-29-0616fb": {

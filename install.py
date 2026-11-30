@@ -25,7 +25,9 @@ Answers (every key is optional; an unknown key is refused):
       "gates": [],                      extra lines for the level-1 gates manifest
       "config": {},                     anything else for rig.config.json, merged over the above
       "plan_enforce": false,            the person wants code to need an approved plan
-      "classify_documents": false       the person wants the librarian adopted
+      "classify_documents": false,      the person wants the librarian adopted
+      "dependency_scan": "off"          how dependencies are swept at the start of each unit:
+                                        off, osv-api, trivy or osv-scanner; one method for every member
     }
 
 The last two are not applied by the install, because each must go in a commit
@@ -56,7 +58,7 @@ sys.path.insert(0, str(SOURCE / "core"))
 AGENTS = ("claude-code", "codex", "cursor")
 PACKS = ("supply-chain",)
 ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "rules", "adopted", "python", "gates", "config",
-               "plan_enforce", "classify_documents"}
+               "plan_enforce", "classify_documents", "dependency_scan"}
 GUARD_FILES = ("rig_guard.py", "guard-rules.json", "guard_lint.py")
 MARK = "<!-- intellirig: harness section -->"
 INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md", "cursor": "AGENTS.md"}
@@ -83,6 +85,29 @@ def load_answers(path: Path | None) -> dict:
     return load_answers_dict(json.loads(path.read_text(encoding="utf-8")) if path else {})
 
 
+def scan_runners():
+    """The pack's table of sweep methods, loaded by path: it is read before anything is installed."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "rig_scan_runners", SOURCE / "packs" / "supply-chain" / "rig_supply_chain" / "runners.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def sweep_settings(answers: dict, found: dict | None = None) -> str:
+    """rig/supply-chain.json for this project: the pack's defaults with the person's sweep method written in.
+    A scanner program is pinned at the version this machine has, so every member runs the same one."""
+    doc = json.loads((SOURCE / "packs" / "supply-chain" / "supply-chain.example.json").read_text(encoding="utf-8"))
+    doc["images"] = {}
+    method = answers["dependency_scan"]
+    runners = scan_runners()
+    have = (found or runners.found())["methods"].get(method) if method != "off" else None
+    doc["sweep"]["method"] = method
+    doc["sweep"]["version"] = have if have and "command" in runners.METHODS[method] and have != "unknown" else None
+    return json.dumps(doc, indent=2) + "\n"
+
+
 def load_answers_dict(a: dict) -> dict:
     if not isinstance(a, dict):
         raise InstallError("the answers file must hold a JSON object")
@@ -91,7 +116,12 @@ def load_answers_dict(a: dict) -> dict:
         raise InstallError(f"unknown answer {unknown[0]!r}; known: {', '.join(sorted(ANSWER_KEYS))}")
     out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "rules": "auto",
            "adopted": date.today().isoformat(), "python": "python", "gates": [], "config": {},
-           "plan_enforce": False, "classify_documents": False, **a}
+           "plan_enforce": False, "classify_documents": False, "dependency_scan": "off", **a}
+    methods = ("off", *scan_runners().METHODS)
+    if out["dependency_scan"] not in methods:
+        raise InstallError(f"unknown dependency_scan {out['dependency_scan']!r}; known: {', '.join(methods)}")
+    if out["dependency_scan"] != "off" and "supply-chain" not in out["packs"]:
+        out["packs"] = [*out["packs"], "supply-chain"]             # the sweep is the pack's
     for key, known in (("agents", AGENTS), ("packs", PACKS)):
         bad = [x for x in out[key] if x not in known]
         if bad:
@@ -149,6 +179,16 @@ def build_config(answers: dict, target: Path) -> dict:
             "rig-docs": {"command": py, "args": ["{REPO}/rig/tools/rig/docs_server.py"],
                          "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]}},
     }
+    if "supply-chain" in answers["packs"]:
+        # The pack's settings decide how the project is checked, so they change as the harness does:
+        # in a commit of their own, with a harness-log entry. That includes the sweep method.
+        cfg["separation"] = {"harness": ["rig/supply-chain.json", "rig/scanner-pins.json",
+                                         "rig/unpackaged-components.json"]}
+    if answers["dependency_scan"] != "off":
+        runners = scan_runners()
+        spec = runners.METHODS[answers["dependency_scan"]]
+        cfg["requires"] = [{"name": f"the dependency sweep's method ({spec['label']})",
+                            "check": "python -m rig_supply_chain.sweep --ready"}]   # the check says what to install
     if answers["agents"] and answers["agents"][0] != "claude-code":
         cfg["registry"] = {"guard_rules": f"{guard_dir(answers)}/guard-rules.json"}
     for key, val in answers["config"].items():
@@ -179,9 +219,24 @@ def manifest_lines(answers: dict) -> str:
         extra += ["# The Cursor guard's entries and the rule files agree.", "python .cursor/hooks/guard_lint.py"]
     if "supply-chain" in answers["packs"]:
         extra += ["# Scanner images are pinned by digest. Switch this on once rig/scanner-pins.json has pins.",
-                  "# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet"]
+                  "# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet",
+                  "# A current dependency sweep is on record, made by the project's one method, every finding answered.",
+                  "python -m rig_supply_chain.sweep --check" if answers["dependency_scan"] != "off" else
+                  "# off: python -m rig_supply_chain.sweep --check  # no sweep method chosen (sweep.method)"]
     extra += [str(g) for g in answers["gates"]]
     return text + "".join(line + "\n" for line in extra)
+
+
+def sweep_note(cfg: dict, py: str) -> str:
+    if not cfg.get("requires"):
+        return ""
+    return f"""- Before writing a plan, sweep the dependencies: `{py} rig/tools/rig sweep`. Each
+  finding marked ANSWER is taken into the plan by its id, deferred in the log,
+  or held with a reason (`sweep.holds` in `rig/supply-chain.json`, the
+  {cfg['owner_role']}'s call). Commit the record it writes. The project has ONE
+  sweep method, in `rig/supply-chain.json`; if this machine cannot run it, say
+  so and stop. Never sweep another way and never change the method yourself.
+"""
 
 
 def instruction_section(cfg: dict, py: str = "python") -> str:
@@ -245,7 +300,7 @@ that record what has gone wrong before.
   reverse an earlier ruling, say so in a log entry:
   `overturns:<deferral id | plan path | rule:name>` with `because:judgment`
   or `because:world`.
-- `{py} rig/tools/rig status` shows the state of the whole rig in a browser.
+{sweep_note(cfg, py)}- `{py} rig/tools/rig status` shows the state of the whole rig in a browser.
 - The formats for a plan, a test case of each kind, a release runbook, a log
   entry and a rule are in `docs/templates/`; start from `README.md` there.
 - A rule compiled here that would hold elsewhere can be offered back:
@@ -328,7 +383,7 @@ class Plan:
             self.merges.append(".cursor/mcp.json")
         if "supply-chain" in a["packs"]:
             self.tree(SOURCE / "packs" / "supply-chain" / "rig_supply_chain", "rig/tools/rig_supply_chain")
-            self.add("rig/supply-chain.json", SOURCE / "packs" / "supply-chain" / "supply-chain.example.json")
+            self.add("rig/supply-chain.json", sweep_settings(a))
         self.merges += sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"})
         self.add("rig/BOOTSTRAP-RECORD.md", "")
         self.merges = list(dict.fromkeys(self.merges))
@@ -547,6 +602,14 @@ def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
     if not a["classify_documents"]:
         steps.append(f"Left off by the person's choice: documents are not classified. To turn it on later:  {py} "
                      "rig/tools/rig librarian --classify,  review the proposal, then set \"librarian\": {\"enforce\": true}")
+    if a["dependency_scan"] != "off":
+        steps.append(f"Dependencies are swept with {a['dependency_scan']}, as the person chose. After the first "
+                     f"commit, run the first sweep and commit its record:  {py} rig/tools/rig sweep.  Every member uses this method; join "
+                     "tells a member whose machine lacks it")
+    elif "supply-chain" in a["packs"]:
+        steps.append("Left off by the person's choice: dependencies are not swept. To turn it on later, set "
+                     "sweep.method in rig/supply-chain.json, switch the sweep gate on in .githooks/fast-gates.txt, "
+                     "and commit those on their own")
     steps.append("Optional, and only the person can do it: name the few rules that must never be lost, in "
                  "rig/records/recall-canaries.json as {\"canaries\": [\"<rule name>\", ...]}. Memory health then tests "
                  "each one on every run")
@@ -638,13 +701,20 @@ def inspect(target: Path) -> dict:
         blockers.append("a .githooks folder already exists")
 
     py = preflight.python_command()[0]
+    runners = scan_runners()
+    on_machine = runners.found()
+    lockfiles = sorted(r for r in rels if r.rsplit("/", 1)[-1] in
+                       ("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Pipfile.lock", "poetry.lock", "uv.lock",
+                        "go.sum", "Cargo.lock", "Gemfile.lock", "composer.lock"))[:20]
     established = commits >= 20 and bool(langs)
     packs = ["supply-chain"] if dockerfiles else []
     facts = {
         "target": str(target), "git_repository": is_git, "commits": commits,
         "kind": "established" if established else "new",
         "source_files_by_language": dict(sorted(langs.items(), key=lambda kv: -kv[1])),
-        "dependency_manifests": manifests, "dockerfiles": dockerfiles,
+        "dependency_manifests": manifests, "lockfiles": lockfiles,
+        "dockerfiles": dockerfiles, "scan_methods_on_this_machine": on_machine["methods"],
+        "also_on_this_machine": on_machine["other"],
         "ci": sorted(r for r in rels if r.startswith((".github/workflows/", ".gitlab-ci", ".circleci/")))[:10],
         "agent_files": sorted(m for m in ("CLAUDE.md", "AGENTS.md", ".claude", ".codex", ".cursor", ".cursorrules",
                                           ".github/copilot-instructions.md") if (target / m).exists()),
@@ -652,7 +722,7 @@ def inspect(target: Path) -> dict:
         "docs_folder": (target / "docs").is_dir(), "python_command": py,
     }
     suggested = {"owner_role": "owner", "work_unit": "phase", "agents": agents, "packs": packs,
-                 "stack": sorted(stack), "python": py or "python", "plan_enforce": False, "classify_documents": False}
+                 "stack": sorted(stack), "python": py or "python", "plan_enforce": False, "classify_documents": False, "dependency_scan": "off"}
     questions = [
         {"key": "owner_role", "ask": "Who approves changes and settles disputes in this project? The harness records "
          "that role's approvals and rulings.", "examples": ["owner", "maintainer", "tech-lead"], "default": "owner"},
@@ -691,6 +761,25 @@ def inspect(target: Path) -> dict:
               "means": "Documents are not checked. An agent may read a stale document as current. Turn it on later "
                        "with librarian.enforce in rig.config.json, after classifying."}]},
     ]
+    if manifests or lockfiles:
+        def option(method: str) -> dict:
+            spec, have = runners.METHODS[method], on_machine["methods"][method]
+            here = ("" if "command" not in spec else f" (found here: version {have})" if have
+                    else " (not installed on this machine; you would install it first)")
+            return {"value": method, "label": spec["label"] + here,
+                    "means": f"Needs: {spec['needs']}. Leaves the machine: {spec['sends']}. Reads: {spec['reads']}. "
+                             "Once chosen it is the project's one method: every member who joins sweeps this way, "
+                             "and installs the scanner if their machine lacks it."}
+        questions.append(
+            {"key": "dependency_scan", "kind": "choice", "default": "off",
+             "ask": "Should the project's dependencies be checked for known vulnerabilities at the start of each "
+                    "unit of work, and how? The methods differ in what they install and what leaves the machine.",
+             "found": f"{len(lockfiles)} lockfile(s), {len(manifests)} dependency manifest(s)",
+             "options": [*(option(m) for m in runners.METHODS),
+                         {"value": "off", "label": "No dependency sweep for now (the default)",
+                          "means": "Nothing is looked up and nothing leaves the machine. A known vulnerability in a "
+                                   "dependency is found only if someone goes looking. Turn it on later with "
+                                   "sweep.method in rig/supply-chain.json."}]})
     return {"facts": facts, "blockers": blockers, "questions": questions, "suggested_answers": suggested,
             "for_the_agent": [
                 "Tell the person what was found, in two or three sentences, before asking anything.",

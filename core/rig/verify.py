@@ -9,6 +9,7 @@ repairs, because a verifier that fixes what it finds hides what was broken.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,12 @@ def _git(root: Path, *args: str) -> str:
     r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def tools_path(root: Path) -> str:
+    """The module path a harness command runs with: the installed tools, then whatever was set."""
+    here = Path(__file__).resolve().parents[1]
+    return os.pathsep.join(x for x in (str(here), os.environ.get("PYTHONPATH", "")) if x)
 
 
 def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
@@ -67,6 +74,13 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
     row(not lost, "the harness's shared files are not gitignored",
         "; ".join(f"{path} is ignored by {rule}" for path, rule in lost[:3])
         + ": a clone would not get it, and a teammate's gates or guard would be missing or fail")
+
+    for need in cfg["requires"]:
+        r = rig_gates._run(rig_gates.as_argv(need["check"]), root, detached=True,
+                           extra={"PYTHONPATH": tools_path(root)})
+        said = (r.stdout or r.stderr or "").strip().splitlines()
+        row(r.returncode == 0, f"this machine has what the project requires: {need['name']}",
+            " ".join(x for x in (said[-1] if said else "", need.get("install", "")) if x))
 
     log = root / cfg["paths"]["run_log"]
     ignored = subprocess.run(["git", "check-ignore", "-q", str(log)], cwd=root, stderr=subprocess.DEVNULL,

@@ -18,6 +18,13 @@
     "declarations": "rig/unpackaged-components.json"
   },
 
+  "sweep": {
+    "method": "off",
+    "version": null,
+    "max_age_days": 14,
+    "holds": {}
+  },
+
   "liveness": {
     "stale_days": 730,
     "python_manifests": ["requirements.txt"],

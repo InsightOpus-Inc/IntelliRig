@@ -240,7 +240,7 @@ def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(targe
     assert s["agents"] == ["claude-code", "cursor"] and s["packs"] == ["supply-chain"]
     assert s["stack"] == ["api", "async", "pandas", "python", "react", "testing", "web"]
     assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "packs",
-                                                    "plan_enforce", "classify_documents"]
+                                                    "plan_enforce", "classify_documents", "dependency_scan"]
     assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
     assert inspect(target) == res                                         # the same project, the same answer
 
@@ -448,7 +448,7 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     out = json.loads(subprocess.run([sys.executable, str(SOURCE / "install.py"), "--target", str(target), "--inspect"],
                                     capture_output=True, text=True, env=ENV).stdout)
     choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
-    assert set(choices) == {"plan_enforce", "classify_documents"}
+    assert set(choices) == {"plan_enforce", "classify_documents"}          # no dependencies here: no scan question
     for q in choices.values():
         assert [o["value"] for o in q["options"]] == [True, False]
         assert all(o["label"] and len(o["means"]) > 60 for o in q["options"])
@@ -496,3 +496,76 @@ def test_a_policy_choice_is_applied_by_the_install_and_not_left_for_an_agent_to_
     st = json.loads(tool(target, "status", "--json").stdout)
     assert any("chosen at bootstrap and not on yet: classifying documents" in a for a in st["attention"])
     assert not any("librarian.enforce" in o for o in st["optional"])
+
+
+# ------------------------------------------------------------ dependency sweep
+
+def with_dependencies(target):
+    (target / "package.json").write_text('{"name": "p", "dependencies": {"lodash": "4.17.20"}}')
+    (target / "package-lock.json").write_text(json.dumps(
+        {"lockfileVersion": 3, "packages": {"": {"name": "p"}, "node_modules/lodash": {"version": "4.17.20"}}}))
+
+
+def test_the_scan_method_is_the_persons_choice_and_each_option_says_what_leaves_the_machine(target):
+    with_dependencies(target)
+    res = inspect(target)
+    assert res["facts"]["lockfiles"] == ["package-lock.json"]
+    assert set(res["facts"]["scan_methods_on_this_machine"]) == {"osv-api", "trivy", "osv-scanner"}
+    q = next(q for q in res["questions"] if q["key"] == "dependency_scan")
+    assert q["kind"] == "choice" and q["default"] == "off" and res["suggested_answers"]["dependency_scan"] == "off"
+    assert [o["value"] for o in q["options"]] == ["osv-api", "trivy", "osv-scanner", "off"]
+    for o in q["options"][:3]:
+        assert "Leaves the machine:" in o["means"] and "every member who joins sweeps this way" in o["means"]
+    assert "nothing leaves the machine" in q["options"][3]["means"]
+    assert "goes to OSV.dev" in q["options"][0]["means"] and "nothing about the project" in q["options"][1]["means"]
+
+
+def test_an_unknown_scan_method_is_refused(target):
+    r = install(target, {"dependency_scan": "grype"})
+    assert r.returncode != 0 and "unknown dependency_scan 'grype'" in r.stdout + r.stderr
+
+
+def test_the_pack_without_a_chosen_method_lists_the_sweep_gate_as_off(target):
+    assert install(target, {"packs": ["supply-chain"]}).returncode == 0
+    manifest = (target / ".githooks" / "fast-gates.txt").read_text()
+    assert "# off: python -m rig_supply_chain.sweep --check  # no sweep method chosen (sweep.method)" in manifest
+    assert json.loads((target / "rig" / "supply-chain.json").read_text())["sweep"]["method"] == "off"
+    assert "requires" not in json.loads((target / "rig.config.json").read_text())
+
+
+@pytest.mark.skipif(bool(__import__("shutil").which("osv-scanner")), reason="this machine has the scanner")
+def test_the_chosen_method_binds_every_member_and_a_machine_without_it_is_told_at_joining(target):
+    with_dependencies(target)
+    git(target, "init", "-q")
+    r = install(target, {"agents": ["claude-code"], "dependency_scan": "osv-scanner"})
+    assert r.returncode == 1 and "verify reports something missing" in r.stdout      # the installing machine is told too
+    settings = json.loads((target / "rig" / "supply-chain.json").read_text())
+    assert settings["sweep"]["method"] == "osv-scanner" and settings["images"] == {}
+    cfg = json.loads((target / "rig.config.json").read_text())
+    assert cfg["requires"][0]["check"] == "python -m rig_supply_chain.sweep --ready"
+    assert "rig/supply-chain.json" in cfg["separation"]["harness"]         # the method changes as the harness does
+    assert "\npython -m rig_supply_chain.sweep --check\n" in (target / ".githooks" / "fast-gates.txt").read_text()
+    assert "Never sweep another way" in (target / "CLAUDE.md").read_text()
+
+    joined = tool(target, "join")
+    assert joined.returncode == 1
+    assert "MISSING   this machine has what the project requires: the dependency sweep's method (OSV-Scanner)" in joined.stdout
+    assert "which is not installed here" in joined.stdout and "google.github.io/osv-scanner" in joined.stdout
+
+    swept = tool(target, "sweep")                                           # no quiet fallback to another method
+    assert swept.returncode == 3 and "NOT SWEPT" in swept.stdout
+    assert not (target / "docs" / "records" / "supply-chain").exists()
+
+    git(target, "add", "-A")
+    first = git(target, "commit", "-qm", "H-1: Bootstrap the harness")      # the install commit owes no sweep yet
+    assert first.returncode == 0, first.stdout + first.stderr
+    (target / "src" / "app.py").write_text("x = 2\n")
+    git(target, "add", "-A")
+    blocked = git(target, "commit", "-qm", "change")
+    assert blocked.returncode != 0 and "no dependency sweep is on record" in blocked.stdout + blocked.stderr
+
+
+def test_pack_tools_answer_to_the_rig_command(target):
+    assert install(target, {"packs": ["supply-chain"]}).returncode == 0
+    assert "ready: no dependency sweep is configured" in tool(target, "sweep", "--ready").stdout
+    assert "From installed packs:" in tool(target, "help").stdout

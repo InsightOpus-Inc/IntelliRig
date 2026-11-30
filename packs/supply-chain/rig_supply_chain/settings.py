@@ -37,6 +37,18 @@ DEFAULTS: dict = {
         "dockerfiles": {},
         "declarations": "rig/unpackaged-components.json",
     },
+    # The dependency sweep run at the start of each unit of work.
+    "sweep": {
+        # off | osv-api | trivy | osv-scanner. ONE method for the whole project:
+        # every member sweeps by it, and a record made any other way is refused.
+        "method": "off",
+        # The scanner version every member runs. null = any; the built-in lookup has none.
+        "version": None,
+        # A record older than this no longer counts, whatever the lockfiles say.
+        "max_age_days": 14,
+        # finding id -> why it is held. A held finding is not asked about again.
+        "holds": {},
+    },
     "liveness": {
         "stale_days": 730,
         "python_manifests": ["requirements.txt"],
@@ -64,7 +76,7 @@ def load(start: Path | None = None) -> tuple[Path, dict]:
             continue
         if key not in DEFAULTS:
             raise SettingsError(f"unknown key '{key}' in {SETTINGS}")
-        if key in ("liveness", "native"):
+        if key in ("liveness", "native", "sweep"):
             unknown = set(val) - set(DEFAULTS[key])
             if unknown:
                 raise SettingsError(f"unknown key '{key}.{sorted(unknown)[0]}' in {SETTINGS}")
@@ -74,4 +86,8 @@ def load(start: Path | None = None) -> tuple[Path, dict]:
     bad = [s for s in cfg["blocking_fixable"] if s not in SEVERITIES]
     if bad:
         raise SettingsError(f"blocking_fixable: '{bad[0]}' is not one of {', '.join(SEVERITIES)}")
+    from . import runners
+    method = cfg["sweep"]["method"]
+    if method != runners.OFF and method not in runners.METHODS:
+        raise SettingsError(f"sweep.method: '{method}' is not one of {runners.OFF}, {', '.join(runners.METHODS)}")
     return root, cfg
