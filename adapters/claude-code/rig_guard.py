@@ -53,7 +53,7 @@ import tempfile
 from pathlib import Path
 
 RIG = {
-    "scope": "harness", "block": "session", "role": "hook", "fires": ["tool-call"], "reads": ["guard-rules"],
+    "scope": "harness", "block": "session", "role": "hook", "fires": ["tool-call"], "reads": ["guard-rules", "config"],
     "summary": "PreToolUse hook: refuses or warns on a tool call that breaks a rule; fails closed except for its own repair",
 }
 
@@ -149,6 +149,24 @@ def repo_root() -> Path:
     return Path(env).resolve() if env else HERE.parents[1]
 
 
+def tools_dir() -> Path:
+    """Where the harness core is: config `registry.tools_dir`, `rig/tools` when
+    unset. Read as plain JSON, because the core that loads config cannot be
+    imported until it has been found."""
+    root = repo_root()
+    try:
+        rel = (json.loads((root / "rig.config.json").read_text(encoding="utf-8")).get("registry") or {}).get("tools_dir")
+    except (OSError, ValueError, AttributeError):
+        rel = None
+    return root / (rel if isinstance(rel, str) and rel.strip() else "rig/tools")
+
+
+def import_core() -> None:
+    d = str(tools_dir())
+    if d not in sys.path:
+        sys.path.insert(0, d)
+
+
 def target_path(ti: dict) -> str:
     return str(ti.get("file_path") or ti.get("notebook_path") or "")
 
@@ -180,7 +198,7 @@ def is_repair(tool: str, ti: dict) -> bool:
         target = Path(target_path(ti)).resolve()
     except OSError:
         return False
-    return target.parent == HERE or target.parent == (repo_root() / "rig" / "tools" / "rig").resolve()
+    return target.parent == HERE or target.parent == (tools_dir() / "rig").resolve()
 
 
 # A shell command that writes a manifest, a lockfile or an image, in COMMAND
@@ -218,9 +236,7 @@ def check_plan(tool: str, ti: dict, payload: dict) -> str | None:
         rel, label = None, f"`{writer}` (it writes a manifest, lockfile or image)"
     else:
         return None
-    tools_dir = str(root / "rig" / "tools")
-    if tools_dir not in sys.path:
-        sys.path.insert(0, tools_dir)
+    import_core()
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
     from rig import config as rig_config, plan_gate       # an import failure halts the guard
@@ -259,9 +275,7 @@ def _seen_file(session: str) -> Path:
 
 def _core():
     """The harness core, imported on demand. A failure here halts the guard."""
-    tools_dir = str(repo_root() / "rig" / "tools")
-    if tools_dir not in sys.path:
-        sys.path.insert(0, tools_dir)
+    import_core()
     from rig import config as rig_config, surface
     return rig_config, surface
 

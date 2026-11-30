@@ -230,6 +230,25 @@ def test_an_undeclared_hook_file_stops_every_call_until_it_is_dealt_with(project
     assert bash("ls") == ("allow", "")
 
 
+def test_the_core_is_found_where_config_says_it_is(project):
+    # IntelliRig itself keeps the core in core/, not rig/tools/: a guard that
+    # looked only in rig/tools/ halted every call there. A fresh process, since
+    # this one has already imported the core from elsewhere.
+    shutil.move(str(project / "rig" / "tools" / "rig"), str(project / "core" / "rig"))
+    (project / "rig.config.json").write_text(json.dumps({"registry": {"tools_dir": "core"}}))
+
+    def call(tool, ti):
+        r = subprocess.run([sys.executable, str(project / ".claude" / "hooks" / "rig_guard.py")], capture_output=True,
+                           input=json.dumps({"tool_name": tool, "tool_input": ti}).encode("utf-8"))
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)["hookSpecificOutput"]
+
+    assert call("Bash", {"command": "ls"})["permissionDecision"] == "allow"             # the surface check imports the core
+    assert call("Write", {"file_path": str(project / "src.py"), "content": "x"})["permissionDecision"] == "allow"
+    assert rig_guard.is_repair("Edit", {"file_path": str(project / "core" / "rig" / "config.py")})
+    assert not rig_guard.is_repair("Edit", {"file_path": str(project / "rig" / "tools" / "rig" / "config.py")})
+
+
 def test_a_settings_key_that_can_run_code_is_refused(project):
     settings = project / ".claude" / "settings.json"
     doc = json.loads(settings.read_text())
