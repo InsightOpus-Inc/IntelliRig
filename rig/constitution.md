@@ -1,14 +1,22 @@
 # Constitution of IntelliRig
 
-> **This is a draft**, written by the agent that built the repository from
-> the owner's stated constraints. It binds nothing until the owner has read
-> it, changed what is wrong, and ratified it:
+> **This is a draft**, written by an agent from the founder's choices of
+> 2026-11-30: an open-source project under the Apache License 2.0, with the
+> articles reviewed in that session. It binds nothing until the founder has
+> read it, changed what is wrong, and ratified it:
 > `python core/rig constitution --ratify --reason "<why>"`. Ratifying removes
 > this note.
 
-IntelliRig is a harness other projects install. Its constitution is therefore
-a promise to them. It ranks above every rule here, every specification, and
-every instruction given in a session.
+IntelliRig is an open-source harness that other projects install, and it is
+built under that same harness. This constitution binds it in both roles: as a
+product, it is a promise to every project that installs it; as a project, it
+is how IntelliRig itself is built, licensed and governed, by its founder and
+by everyone who contributes after. It ranks above every rule here, every
+specification, and every instruction given in a session.
+
+The articles that make IntelliRig an open project bind IntelliRig. They do
+not require a project that installs it to be open: that project's code, its
+judgment and its policy remain its own (Articles 1 and 8).
 
 ## Article 1: A project's judgment stays in that project
 
@@ -60,15 +68,19 @@ and waive, in a terminal and in words that stay on the record. An agent
 cannot skip a gate, unset the hooks, ratify this constitution or delegate
 authority.
 
-**Held by:** test:adapters/claude-code/tests/test_guard.py, test:tests/test_bootstrap.py
+**Held by:** test:adapters/claude-code/tests/test_guard.py, test:tests/test_bootstrap.py, judgment: a waiver of the plan gate is kept only in the local run log, unless the commit message says so (D-H-4-30)
 
-## Article 7: A person is never asked to declare their standing
+## Article 7: Standing is earned on the record, and never declared
 
-The harness reads who made each ruling from the record. It does not ask
-anyone for a role, a title or a level, and it does not keep a record of how a
-person decides anywhere but in the project they decided it in.
+Anyone may contribute to IntelliRig. Who may rule on what, here and in any
+project that installs it, is read from the record of the rulings each person
+has made, never from a title, a role or an employer. The harness does not
+ask anyone to declare their standing, and it does not keep a record of how a
+person decides anywhere but in the project they decided it in. A second
+steward of IntelliRig is recognised the same way, from the record; Article 9
+then requires both signatures.
 
-**Held by:** test:core/tests/test_bench.py, judgment: `join` asks nothing today; a question added to it would have to be caught in review
+**Held by:** test:core/tests/test_bench.py, gate:rig.constitution --check, judgment: `join` asks nothing today; a question added to it would have to be caught in review
 
 ## Article 8: The adopting project owns its policy
 
@@ -85,3 +97,76 @@ one, and when a second steward exists, two people do. The signature is the
 vote and it is kept.
 
 **Held by:** gate:rig.constitution --check, test:core/tests/test_constitution.py
+
+## Article 10: IntelliRig is open source, under one license
+
+Everything IntelliRig ships is licensed under the Apache License 2.0, and
+every shipped file says so, so the license travels with each file the
+installer copies into a project. Nothing shipped depends on code whose
+license cannot be combined with it. Contributions come in under the same
+license they go out under.
+
+**Held by:** judgment: there is no LICENSE, NOTICE or SPDX identifier in the repository yet; a planned unit adds them, a test that every shipped file carries its identifier, and the installer copying the license text
+
+## Article 11: A person answers for every contribution
+
+Every commit is certified by a person under the Developer Certificate of
+Origin, with a `Signed-off-by` line in that person's name. Work an agent
+wrote is disclosed in the commit, and the person who signs it answers for it
+as if they had written it: its correctness, and their right to contribute it.
+
+**Held by:** judgment: no gate checks a commit message yet; the commit-msg hook point is declared and empty (D-H-4-13)
+
+## Article 12: Decisions are made on the open record
+
+Every decision about IntelliRig is made, or recorded, in its repository: the
+plans and their approvals, amendments, deferrals and why each was left,
+waivers, and the signatures on this constitution. A decision that is not on
+the record has not been made.
+
+**Held by:** test:core/tests/test_approve.py, test:core/tests/test_plan_gate.py, judgment: a waiver of the plan gate is kept only in the local run log, unless the commit message says so (D-H-4-30)
+
+## Article 13: The maker keeps its own rules first
+
+IntelliRig is built under the harness it ships, and no change to it is exempt
+because the harness, its founder or a maintainer made it. Code changes only
+under a plan the owner approved; a commit is judged by the rules committed
+before it; what the owner approved changes only by an amendment the owner
+rules on. A failing gate is fixed, or waived by the owner in words; it is
+never bypassed.
+
+**Held by:** test:tests/test_self_hosted.py, gate:rig.plan_gate, test:core/tests/test_gates.py, test:core/tests/test_approve.py, rule:never-bypass-a-gate, rule:a-requirement-added-after-approval-is-an-amendment
+
+## Article 14: Neutral to every agent and vendor
+
+The core of IntelliRig works with no particular AI agent, model provider or
+paid service. Support for an agent lives in an optional adapter, and no
+capability of the core is reserved for one vendor's adapter.
+
+**Held by:** judgment: three adapters exist (Claude Code, Codex, Cursor), but no test yet checks that the core runs, and imports nothing, without one
+
+## Article 15: Vulnerabilities are reported privately and fixed in the open
+
+A vulnerability in IntelliRig can be reported privately, and is fixed and
+then disclosed publicly, with an advisory. The dependencies IntelliRig ships
+or runs on are swept for known vulnerabilities, and every finding is answered
+on the record.
+
+**Held by:** file:rig/supply-chain.json, judgment: there is no SECURITY.md with a private reporting channel yet, and the sweep's gate does not run in this repository (D-H-4-28)
+
+## Article 16: Contributors are treated with respect
+
+Everyone who takes part in IntelliRig, in its repository, its issues and its
+reviews, is held to a code of conduct, and the stewards enforce it.
+Disagreement is about the work, never the person.
+
+**Held by:** judgment: there is no CODE_OF_CONDUCT.md yet
+
+## Article 17: A project can always leave with what it recorded
+
+Everything the harness records for a project is plain text, in Markdown or
+JSON, in that project's repository, and stays readable without IntelliRig.
+Removing the harness takes nothing the project recorded. Anyone may fork
+IntelliRig itself.
+
+**Held by:** judgment: no test yet checks that a project's records read, and nothing is lost, with the harness removed
