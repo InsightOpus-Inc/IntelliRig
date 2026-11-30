@@ -234,6 +234,77 @@ def test_the_plan_duty_holds_only_while_plans_were_in_force(repo):
             assert b["evidence"] == "plans were not enforced at the commit"
 
 
+UNIT_PLAN = ("---\napproved:\n  by: t <t@example.com>\n  at: \"2026-03-01T10:00:00Z\"\n  message: go ahead\n---\n"
+             "# P\n\n## Deferrals taken: {n}\n{taken}\n## Context\n\n## Acceptance\n")
+
+
+def unit_history(repo, taken="", plan=True, pattern=False):
+    """An entry that declares D-U-1 on src/a.py (and, with `pattern`, ties src/a.py to rule guard-x), a records
+    commit, then a unit built in three commits: code in the first two, and a closing commit holding only the log."""
+    repo.configure(grammar={"adopted": "2026-01-01"}, plan={"enforce": True})
+    put(repo, ".gitignore", "rig/reports/\n")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ="2026-03-01", body="**The rule.** Match the call."))
+    put(repo, "src/a.py", "x = 1\n")
+    tag = "incident pattern:guard-x" if pattern else "owner"
+    put(repo, "docs/history/change-log.md", HEAD + f"- **2026-03-01** Base\n  **Trigger:** [cause:{tag} files:src/a.py] "
+        "start\n  **Deferred:** [D-U-1 blocked_by:owner cat:fix_tested files:src/a.py] tidy up\n\n")
+    regen(repo)
+    commit(repo, "base", "2026-03-01")
+    put(repo, "docs/records/notes.md", "records of the base unit\n")
+    commit(repo, "base records", "2026-03-01")
+    put(repo, "docs/records/plans/u-plan.md", UNIT_PLAN.format(n=1 if taken else 0, taken=taken))
+    put(repo, "src/a.py", "x = 2\n")
+    commit(repo, "unit: a", "2026-03-02")
+    put(repo, "src/b.py", "y = 1\n")
+    commit(repo, "unit: b", "2026-03-02")
+    cite = "plan:docs/records/plans/u-plan.md " if plan else ""
+    put(repo, "docs/history/change-log.md", HEAD + f"- **2026-03-03** Unit\n  **Trigger:** [cause:owner {cite}"
+        "files:src/a.py,src/b.py] built\n  **Deferred:** [D-U-2 blocked_by:owner cat:fix_tested files:src/b.py] "
+        "later\n\n" + (repo / "docs/history/change-log.md").read_text()[len(HEAD):])
+    regen(repo)
+    commit(repo, "unit: close", "2026-03-03")
+
+
+def plan_bit(row, name):
+    (b,) = [b for b in row["A"]["plan"]["bits"] + row["A"]["grammar"]["bits"] if b["bit"] == name]
+    return b
+
+
+def test_a_unit_owes_the_deferrals_on_the_code_of_every_commit_it_made(repo):
+    unit_history(repo, taken="| D-U-1 | fix_tested |\n")
+    b = plan_bit(row_for(repo, "Unit"), "deferrals_picked_up")
+    assert b["value"] is True and b["evidence"].startswith("owed 1 of 1 on its files; took 1")   # D-U-2 came with the unit
+
+
+def test_a_deferral_neither_taken_nor_left_is_a_miss_though_the_closing_commit_has_no_code(repo):
+    unit_history(repo)
+    assert plan_bit(row_for(repo, "Unit"), "deferrals_picked_up")["value"] is False
+
+
+def test_code_in_earlier_commits_without_a_plan_is_a_miss(repo):
+    unit_history(repo, plan=False)
+    b = plan_bit(row_for(repo, "Unit"), "plan_cited")
+    assert b["value"] is False and b["evidence"] == "2 code file(s) committed without a plan: token"
+
+
+def test_a_unit_runs_from_the_previous_entry_to_its_own_and_the_first_is_its_own_commit(repo):
+    put(repo, "src/z.py", "z = 1\n")
+    commit(repo, "history before the harness", "2026-02-01")
+    unit_history(repo, taken="| D-U-1 | fix_tested |\n")
+    s = scorer(repo)
+    (base,) = s.select("Base", False)
+    (unit,) = s.select("Unit", False)
+    subjects = lambda e: [scorecard._git(repo, "log", "-1", "--format=%s", c).strip() for c in s.unit_commits(e)]  # noqa: E731
+    assert subjects(base) == ["base"]
+    assert subjects(unit) == ["base records", "unit: a", "unit: b", "unit: close"]       # the records commit adds no code
+
+
+def test_a_rule_on_a_file_an_earlier_commit_changed_expects_a_pattern(repo):
+    unit_history(repo, taken="| D-U-1 | fix_tested |\n", pattern=True)
+    b = plan_bit(row_for(repo, "Unit"), "pattern")
+    assert b["value"] is False and "guard-x" in b["evidence"]
+
+
 def test_the_librarian_duty_reads_the_catalogue_at_the_commit(repo):
     repo.configure(grammar={"adopted": "2026-01-01"})
     put(repo, "docs/history/change-log.md", "---\nlibrarian:\n  class: living\n---\n" + HEAD)

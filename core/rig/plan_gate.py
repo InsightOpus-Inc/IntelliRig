@@ -204,6 +204,59 @@ def section(plan_text: str, name: str) -> str:
     return m.group(1) if m else ""
 
 
+_ID = r"D-[A-Za-z0-9.-]+-\d+"
+
+
+def _named(line: str) -> list[str]:
+    """The deferral a line of a plan's deferral section names as its subject: the first cell of a table
+    row, the first word of a list item, or every id on a line of ids alone. An id in a sentence names
+    nothing, and a quoted line (the template's note) is not read."""
+    t = line.strip()
+    if not t or t.startswith(">"):
+        return []
+    if t.startswith("|"):
+        first = t.strip("|").split("|")[0].strip().strip("`[]")
+        return [first] if re.fullmatch(_ID, first) else []
+    m = re.match(rf"^[-*+]\s+[\[`]?({_ID})(?![\w.-])", t)
+    if m:
+        return [m.group(1)]
+    if re.fullmatch(rf"`?{_ID}`?(?:\s*,\s*`?{_ID}`?)*\s*,?", t):
+        return re.findall(_ID, t)
+    return []
+
+
+def taken_ids(plan_text: str) -> set[str]:
+    """The deferrals a plan takes: named, as `_named` reads a line, under `## Deferrals taken`."""
+    return {i for line in section(plan_text, "Deferrals taken").splitlines() for i in _named(line)}
+
+
+def left_ids(plan_text: str, cfg: dict) -> set[str]:
+    """The deferrals a plan marks as left by the owner: rows under `## Deferrals on the path` that name
+    one and read `leave (<owner role>)`."""
+    leave = f"leave ({cfg['owner_role']})".lower()
+    return {i for line in section(plan_text, "Deferrals on the path").splitlines() if leave in line.lower()
+            for i in _named(line)}
+
+
+def recorded_left(plan_text: str) -> set[str] | None:
+    """The deferrals the owner's rulings record as left (the approval's `left` and each amendment
+    ruling's), or None when the approval carries no such list: it was recorded before rulings did,
+    and its rows are read as they stand."""
+    m = _FRONT.match(plan_text)
+    try:
+        front = (yaml.safe_load(m.group(1)) or {}) if m else {}
+    except yaml.YAMLError:
+        return None
+    rec = front.get("approved") if isinstance(front, dict) else None
+    if not isinstance(rec, dict) or not isinstance(rec.get("left"), list):
+        return None
+    out = {str(i) for i in rec["left"]}
+    for a in (front.get("amendments") or {}).values() if isinstance(front.get("amendments"), dict) else []:
+        if isinstance(a, dict) and isinstance(a.get("left"), list):
+            out |= {str(i) for i in a["left"]}
+    return out
+
+
 def pickup(plan_text: str, eligible: list[str], cfg: dict) -> dict:
     """The pickup duty for one plan. `eligible` are the open deferrals of an
     eligible category on the files the change touches.
@@ -212,14 +265,13 @@ def pickup(plan_text: str, eligible: list[str], cfg: dict) -> dict:
     under "Deferrals taken") or LEFT by the owner (a row under "Deferrals on
     the path" reading `leave (<owner role>)`). An agent cannot leave one on its
     own say-so: debt is passed over only by the person who owns it."""
-    ids = lambda text: {f"D-{s}-{n}" for s, n in _DEFER_REF.findall(text)}        # noqa: E731
-    taken = ids(section(plan_text, "Deferrals taken")) & set(eligible)
-    leave = f"leave ({cfg['owner_role']})".lower()
-    left = {i for line in section(plan_text, "Deferrals on the path").splitlines() if leave in line.lower()
-            for i in ids(line)} & set(eligible) - taken
+    taken = taken_ids(plan_text) & set(eligible)
+    marked = left_ids(plan_text, cfg) & set(eligible) - taken
+    recorded = recorded_left(plan_text)
+    left = marked if recorded is None else marked & recorded       # a row no ruling records is not the owner's
     owed = min(len(eligible), cfg["plan"]["pickup_max"])
     return {"eligible": sorted(eligible), "owed": owed, "taken": sorted(taken), "left": sorted(left),
-            "met": len(taken) + len(left) >= owed}
+            "unrecorded": sorted(marked - left), "met": len(taken) + len(left) >= owed}
 
 
 def eligible_deferrals(graph: dict, code_files: list[str], cfg: dict) -> list[str]:
@@ -293,9 +345,13 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
         open_ones = [i for i in duty["eligible"] if i not in duty["taken"] and i not in duty["left"]]
         return [f"{rel}: this change touches files that carry {len(duty['eligible'])} open deferral(s) it could "
                 f"settle, and the plan owes {duty['owed']}. It takes {len(duty['taken'])} and the "
-                f"{cfg['owner_role']} left {len(duty['left'])}. Take one under `## Deferrals taken`, or have the "
-                f"{cfg['owner_role']} mark it `leave ({cfg['owner_role']})` under `## Deferrals on the path`: "
-                f"{', '.join(open_ones)}"], notes
+                f"{cfg['owner_role']} left {len(duty['left'])}. Take one in a row of the table under `## Deferrals taken`, "
+                f"or a line listing its id, or have the "
+                f"{cfg['owner_role']} mark it `leave ({cfg['owner_role']})` under `## Deferrals on the path`"
+                + (f". {', '.join(duty['unrecorded'])} is marked leave ({cfg['owner_role']}), but no approval of the "
+                   f"plan records it: the {cfg['owner_role']} leaves a deferral by approving the plan, or an amendment, "
+                   "while the row is there. Still owed" if duty["unrecorded"] else "")
+                + f": {', '.join(open_ones)}"], notes
     if duty["eligible"]:
         notes.append(f"pickup: owed {duty['owed']}, took {len(duty['taken'])}, left by the {cfg['owner_role']} {len(duty['left'])}")
     # A deferral the plan took is settled by the entry that closes the plan.
@@ -306,7 +362,7 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
     for e in changelog.entries(staged_log):
         ann = grammar.parse_annotation(e["text"]) or {}
         if norm(str(ann.get("plan") or "")) == rel:
-            named = {f"D-{s}-{n}" for s, n in _DEFER_REF.findall(section(text, "Deferrals taken"))}
+            named = taken_ids(text)
             unresolved = sorted(i for i in named if graph["nodes"].get(i, {}).get("open"))
             if unresolved:
                 return [f"{rel} took {', '.join(unresolved)}, and the change-log entry that closes the plan does "

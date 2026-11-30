@@ -146,12 +146,33 @@ class Scorer:
                 rows.append(r)
         return rows
 
+    def unit_commits(self, e: dict) -> list[str]:
+        """The commits of `e`'s unit, oldest first: those after the nearest earlier entry's commit in its
+        history, up to its own. A unit builds in several commits and closes with the one that adds its entry;
+        a commit that adds no entry belongs to the next entry. With no earlier entry, its own commit only."""
+        if not e["sha"]:
+            return []
+        others = {x["sha"] for x in self.entries if x["sha"] and x["sha"] != e["sha"]}
+        walked = []
+        for c in _git(self.root, "rev-list", e["sha"]).split()[1:]:
+            if c in others:
+                return list(reversed(walked)) + [e["sha"]]
+            walked.append(c)
+        return [e["sha"]]
+
     def context(self, e: dict) -> dict:
         parent = _git(self.root, "rev-parse", f"{e['sha']}^").strip() if e["sha"] else ""
         graph_path, cat_path = self.cfg["paths"]["causal_graph"], self.cfg["paths"]["doc_catalog"]
         earlier = [x["ts"] for x in self.entries if x["ts"] and e["ts"] and x["ts"] < e["ts"]]
+        commits = self.unit_commits(e)
+        base = _git(self.root, "rev-parse", f"{commits[0]}^").strip() if commits else ""
+        unit_files = sorted({f.strip() for c in commits for f in _git(self.root, "show", "--name-only", "--format=", c)
+                             .splitlines() if f.strip()})
         return {"graph": json_at(self.root, e["sha"], graph_path),
                 "parent_graph": json_at(self.root, parent or None, graph_path),
+                # What the unit changed, in every commit it made, against the graph before the first of them.
+                "unit_files": unit_files if commits else list(e["files"]),
+                "base_graph": json_at(self.root, base or None, graph_path),
                 "catalog": json_at(self.root, e["sha"], cat_path),
                 "parent_catalog": json_at(self.root, parent or None, cat_path),
                 "prev_ts": max(earlier, default=None)}
@@ -178,9 +199,9 @@ class Scorer:
         bits = [bit("cause", bool(ann and ann.get("cause") in g["cause_classes"]),
                     f"cause:{ann.get('cause')}" if ann else "no annotation")]
         # `pattern:` is expected only when a known shape applies: a rule already
-        # implicates a file this commit touched. Otherwise it does not apply.
-        index = (ctx["parent_graph"] or {}).get("file_index", {})
-        implicated = sorted({n.removeprefix("rule:") for f in e["files"] for n in index.get(f, [])
+        # implicates a file the unit touched, in any of its commits. Otherwise it does not apply.
+        index = (ctx["base_graph"] or {}).get("file_index", {})
+        implicated = sorted({n.removeprefix("rule:") for f in ctx["unit_files"] for n in index.get(f, [])
                              if n.startswith("rule:")})
         if implicated:
             tagged = bool(ann and ann["pattern"])
@@ -232,10 +253,10 @@ class Scorer:
 
     def a_plan(self, e: dict, ctx: dict) -> list[dict]:
         plan = (e["ann"] or {}).get("plan")
-        code = [f for f in e["files"] if plan_gate.is_code(f, self.cfg)]
+        code = [f for f in ctx["unit_files"] if plan_gate.is_code(f, self.cfg)]     # every commit of the unit
         if not plan:
             if not code:
-                return [bit("plan_cited", None, "no code in the commit")]
+                return [bit("plan_cited", None, "no code in the unit's commits")]
             if not self.plan_in_force(e["sha"]):
                 return [bit("plan_cited", None, "plans were not enforced at the commit")]
             return [bit("plan_cited", False, f"{len(code)} code file(s) committed without a plan: token")]
@@ -255,9 +276,9 @@ class Scorer:
                             f"unsettled at the commit: {', '.join(still[:6])}" if still else "every blocking row settled"))
         else:
             bits.append(bit("acceptance_settled", None, "the plan has no acceptance table"))
-        # The pickup duty, against the deferrals that were open before this unit.
-        if ctx["parent_graph"]:
-            eligible = plan_gate.eligible_deferrals(ctx["parent_graph"], code, self.cfg)
+        # The pickup duty, against the deferrals that were open before the unit's first commit.
+        if ctx["base_graph"]:
+            eligible = plan_gate.eligible_deferrals(ctx["base_graph"], code, self.cfg)
             duty = plan_gate.pickup(text, eligible, self.cfg)
             bits.append(bit("deferrals_picked_up", duty["met"], f"owed {duty['owed']} of {len(eligible)} on its files; "
                             f"took {len(duty['taken'])}, left by the {self.cfg['owner_role']} {len(duty['left'])}")

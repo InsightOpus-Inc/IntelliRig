@@ -329,6 +329,34 @@ def test_what_a_plan_took_must_be_resolved_by_the_entry_that_closes_it(project):
     assert decide(project)[0] == []
 
 
+def test_a_deferral_mentioned_in_a_sentence_is_not_taken(project):
+    """Seen drafting H-7: a sentence saying D-H-4-19 would be left met the duty, as if it were taken."""
+    said = "## Deferrals taken: 0\n\nD-1-1 is on these files; the owner will leave it, and D-1-2 too.\n"
+    with_debt(project, taken=said)
+    (failure,) = decide(project)[0]
+    assert "It takes 0 and the owner left 0" in failure and failure.endswith("D-1-1, D-1-2")
+    root, cfg = config.load(project)
+    assert plan_gate.taken_ids(said) == set()
+    log = project / "docs" / "history" / "change-log.md"                          # nor must the closing entry resolve it
+    log.write_text(LOG.replace("# Change log\n\n", "# Change log\n\n- **2026-03-05** Unit 7\n  **Trigger:** [cause:planned "
+                               "plan:docs/records/plans/unit-7-plan.md files:src/app.py] done\n\n"))
+    project.git("add", "-A")
+    assert not any("does not resolve it" in f for f in decide(project, files=("src/new.py",))[0])
+    assert "took D-1-1" not in " ".join(decide(project)[0])
+
+
+@pytest.mark.parametrize("taken", [
+    "| id | cat |\n|---|---|\n| D-1-1 | fix_tested |\n| D-1-2 | close |\n",      # the template's table
+    "- D-1-1: tidy the parser\n- [D-1-2] remove the old flag\n",                 # list items
+    "D-1-1, D-1-2\n",                                                             # a line of ids
+])
+def test_a_deferral_is_taken_by_a_row_a_list_item_or_a_line_of_ids(project, taken):
+    with_debt(project, taken="## Deferrals taken: 2\n" + taken + "> D-1-4 in a quoted note is not taken\n")
+    assert plan_gate.taken_ids("## Deferrals taken: 2\n" + taken) == {"D-1-1", "D-1-2"}
+    failures, notes = decide(project)
+    assert failures == [] and "pickup: owed 2, took 2, left by the owner 0" in notes
+
+
 def test_a_finished_unit_is_closed_before_the_next_is_committed(project):
     """Seen live: phase 2 was committed while phase 1 sat approved, accepted and uncited, and neither was scored."""
     import os

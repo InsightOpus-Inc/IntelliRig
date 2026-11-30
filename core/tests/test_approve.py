@@ -162,3 +162,58 @@ def test_an_amendment_may_not_carry_its_own_acceptance_table(plan):
     assert any("Amendment 1 has an acceptance table of its own" in f for f in found)
     with pytest.raises(ValueError, match="acceptance table of its own"):
         plan.rule("ok", amendment="1")
+
+
+# ------------------------------------------- what the owner left is recorded by a ruling
+
+PATH = ("## Deferrals taken: NONE\n\n## Deferrals on the path\n| id | cat | take / leave | reason |\n|---|---|---|---|\n"
+        "| D-1-1 | fix_tested | leave (owner) | not now |\n")
+
+
+@pytest.fixture
+def owed(plan):
+    """A plan on src/app.py, which carries D-1-1 and D-1-2 (both owed); the plan marks D-1-1 left."""
+    from test_plan_gate import LOG
+    (plan / "docs" / "history").mkdir(parents=True, exist_ok=True)
+    (plan / "docs" / "history" / "change-log.md").write_text(LOG)
+    plan.edit("## Context", PATH + "\n## Context")
+    return plan
+
+
+def test_an_approval_records_what_the_plan_left_at_that_moment(owed):
+    owed.rule()
+    assert plan_gate.approval_record(owed.path.read_text())["left"] == ["D-1-1"]
+    owed.edit("## Acceptance", "## Amendment 1: x\ny\n\n## Acceptance")
+    owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n",
+              "| D-1-1 | fix_tested | leave (owner) | not now |\n| D-1-2 | close | leave (owner) | later |\n")
+    owed.rule("ok", amendment="1")
+    front, _ = approve.split(owed.path.read_text())
+    assert front["amendments"]["1"]["left"] == ["D-1-1", "D-1-2"]
+    root, cfg = config.load(owed)
+    assert "left: D-1-1" in approve.show(owed.path.read_text(), root, REL, cfg, WHO)
+
+
+def test_a_leave_row_added_after_approval_is_not_the_owners_ruling(owed):
+    owed.rule()
+    owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n",
+              "| D-1-1 | fix_tested | leave (owner) | not now |\n| D-1-2 | close | leave (owner) | later |\n")
+    (found,) = decide(owed)[0]
+    assert "the owner left 1" in found and found.endswith("D-1-2")
+    assert "D-1-2 is marked leave (owner), but no approval of the plan records it" in found
+    owed.edit("## Acceptance", "## Amendment 1: leave D-1-2\nThe owner leaves the old flag.\n\n## Acceptance")
+    owed.rule("leave it", amendment="1")                                          # the owner rules with the row there
+    assert decide(owed)[0] == []
+
+
+def test_other_rows_of_the_path_may_change_and_an_old_approval_reads_its_rows(owed):
+    owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n",
+              "| D-1-1 | fix_tested | leave (owner) | not now |\n| D-1-2 | close | leave (owner) | later |\n")
+    owed.rule()
+    owed.edit("| later |", "| later: the flag is read in production |")                 # a reason filled in
+    owed.edit("| D-1-2 | close | leave (owner) | later: the flag is read in production |\n",
+              "| D-1-2 | close | leave (owner) | later: the flag is read in production |\n| D-1-3 | fix_tested | take | x |\n")
+    assert decide(owed)[0] == []
+    owed.path.write_text(owed.path.read_text().replace("  left:\n  - D-1-1\n  - D-1-2\n", ""))   # recorded before H-7
+    assert "left" not in plan_gate.approval_record(owed.path.read_text())
+    owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n", "| D-1-1 | fix_tested | leave (owner) | not now |\n")
+    assert plan_gate.pickup(owed.path.read_text(), ["D-1-1", "D-1-2"], config.load(owed)[1])["met"] is True

@@ -26,6 +26,14 @@ that are filled in as the work goes (config `plan.free_sections`: the
 acceptance table, the audit, the deferral sections, the appendix). An
 amendment's own section is sealed by its own ruling.
 
+What the owner left. `## Deferrals on the path` is filled in as the work
+goes, so it is outside the fingerprint; but a row there reading
+`leave (owner)` is the owner's ruling, and an agent cannot make one. So each
+ruling also records `left`: the deferrals the plan marks `leave (owner)` when
+the ruling is recorded. The plan gate counts a deferral as left only when a
+ruling records it. A row added later counts once an amendment is approved
+with the row there.
+
 See spec/plans.md.
 """
 from __future__ import annotations
@@ -52,7 +60,7 @@ _FRONT = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
 _SECTION = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.M)
 _AMENDMENT = re.compile(r"^Amendment\s+(\d+[a-z]?)\b", re.I)
 _IOU = re.compile(r"^D-[A-Za-z0-9.-]+-\d+$")
-FIELDS = ("by", "at", "message", "fingerprint", "kind", "iou")
+FIELDS = ("by", "at", "message", "fingerprint", "kind", "iou", "left")
 
 
 def split(text: str) -> tuple[dict, str]:
@@ -221,6 +229,8 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
     except ValueError:
         raise ValueError("--at is UTC to the second: YYYY-MM-DDTHH:MM:SSZ") from None
     base, found = fingerprints(text, cfg)
+    from . import plan_gate                       # plan_gate imports this module
+    left = sorted(plan_gate.left_ids(text, cfg))  # what the owner leaves by this ruling
     ruling = {"by": identity, "at": at, "message": message.strip()}
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     if amendment is None:
@@ -230,7 +240,7 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
         if old.get("fingerprint") or first_sealed(root, rel)[0]:
             raise ValueError("this plan is already approved and sealed. A change to it is an amendment: add "
                              "`## Amendment N: <title>` and approve that")
-        front["approved"] = {**ruling, "fingerprint": base}
+        front["approved"] = {**ruling, "fingerprint": base, "left": left}
         said = f"approved, sealed to {base[:12]}"
     else:
         aid = str(amendment).lower()
@@ -247,6 +257,7 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
         if defer and not _IOU.match(defer):
             raise ValueError("--defer names the deferral the amendment is owed under: D-<slug>-<n>")
         ruling["fingerprint"] = found[aid]
+        ruling["left"] = left
         if defer:
             ruling.update(kind="deferred", iou=defer)
         front["amendments"] = {**records, aid: ruling}
@@ -261,7 +272,8 @@ def show(text: str, root: Path, rel: str, cfg: dict, identity: str) -> str:
     base, found = fingerprints(text, cfg)
     free = cfg["plan"]["free_sections"]
     lines = [f"{rel}: " + (f"approved {rec.get('at')} by {rec.get('by')}" if rec.get("at") else "not approved")
-             + ("" if not rec.get("at") else ", sealed" if rec.get("fingerprint") else ", NOT sealed")]
+             + ("" if not rec.get("at") else ", sealed" if rec.get("fingerprint") else ", NOT sealed")
+             + (f"; left: {', '.join(rec['left']) or 'none'}" if isinstance(rec.get("left"), list) else "")]
     for heading, _ in sections(body):
         aid = amendment_id(heading)
         a = amendment_records(front).get(aid or "")
