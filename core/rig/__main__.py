@@ -26,7 +26,7 @@ ALIAS_HELP = {"regen": "rebuild every generated store; run before a commit",
 
 
 # Shown first by `rig help`: what a person runs by hand.
-COMMON = ("status", "constitution", "join", "regen", "leave", "bench", "enforcers", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
+COMMON = ("status", "constitution", "join", "regen", "leave", "units", "bench", "enforcers", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
 
 
 def _summary(path: Path) -> str:

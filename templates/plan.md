@@ -8,6 +8,9 @@ approved:
 # \<Unit of work>: \<title in a phrase>
 
 > Copy to the project's plans folder (config `paths.plans`) as `<unit>-plan.md`.
+> `rig units` gives the next number and the file name: `phase-3.2-plan.md` for
+> product work (MAJOR.MINOR, with .PATCH for a fix to a shipped unit),
+> `H-7-plan.md` for a change to the harness.
 >
 > Every `##` section named in config `plan.required_sections` must be present. A
 > section may answer with a verdict in its heading (`## Rollout: NONE`); it may

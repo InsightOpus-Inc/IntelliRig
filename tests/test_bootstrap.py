@@ -173,7 +173,7 @@ def test_existing_files_are_added_to_and_never_replaced(target):
     assert claude.startswith("# My project\n\nExisting instructions.\n\n<!-- intellirig") and claude.count("## Harness") == 1
     assert (target / ".gitignore").read_text().splitlines()[:2] == ["node_modules/", "rig/reports/"]
     assert (target / "docs/history/change-log.md").read_text().startswith("# Change log\n\n- **2026-01-01** Earlier release")
-    assert "2026-06-01** Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
+    assert "2026-06-01** H-1: Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
     # The person's own hook is not on the declared surface, and the harness says so rather than hiding it.
     assert "hook command not on the surface: 'echo mine'" in tool(target, "rig.surface").stdout
 

@@ -507,6 +507,9 @@
    "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e38e0a"
   ],
+  "core/rig/units.py": [
+   "entry:2026-11-29-69d4cd"
+  ],
   "core/rig/verify.py": [
    "entry:2026-11-29-df39ad"
   ],
@@ -533,6 +536,7 @@
    "entry:2026-11-29-47007b",
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-685f7c",
+   "entry:2026-11-29-69d4cd",
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e43c9f"
@@ -575,7 +579,8 @@
    "entry:2026-11-29-5afa97"
   ],
   "templates/plan.md": [
-   "entry:2026-11-29-685f7c"
+   "entry:2026-11-29-685f7c",
+   "entry:2026-11-29-69d4cd"
   ],
   "templates/rule.md": [
    "entry:2026-11-29-5afa97"
@@ -592,6 +597,7 @@
   "update.py": [
    "entry:2026-11-29-0616fb",
    "entry:2026-11-29-4c71f2",
+   "entry:2026-11-29-69d4cd",
    "entry:2026-11-29-e9b2d8"
   ]
  },
@@ -781,6 +787,19 @@
    ],
    "plan": null,
    "title": "What the first real bootstrap showed",
+   "type": "entry"
+  },
+  "entry:2026-11-29-69d4cd": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/units.py",
+    "install.py",
+    "templates/plan.md",
+    "update.py"
+   ],
+   "plan": null,
+   "title": "Units of work are numbered: Phase MAJOR.MINOR.PATCH for the product, H-N for the harness",
    "type": "entry"
   },
   "entry:2026-11-29-704ad0": {

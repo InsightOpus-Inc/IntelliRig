@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** Units of work are numbered: Phase MAJOR.MINOR.PATCH for the product, H-N for the harness
+  **Trigger:** [cause:owner files:core/rig/units.py,install.py,update.py,templates/plan.md] The owner saw his test project number its plans phase 1, phase 2 and harness-update, and pointed to the convention of the project this was distilled from: product work is numbered major, minor and patch, where the next unit raises the minor number and a fix to a shipped unit adds a patch number, and harness work has a sequence of its own, H-1, H-2. The convention is now stated in the installed instructions and the plan template, a command gives the next number of each kind and the plan's file name, the bootstrap is recorded as H-1, and an update numbers itself as the next harness change.
+
 - **2026-11-29** A commit may close the finished units it would otherwise wait for
   **Trigger:** [cause:incident files:core/rig/plan_gate.py,update.py] The owner applied the first real update to a project that had two finished units not yet closed. The rule added earlier today refuses a code commit until such units are closed, and counted only entries already committed. The update had written its own entry into the same log the closing entries belong in, so closing first meant committing part of a file. An entry staged with the commit now counts. The same run showed the update reporting the surface as extended when only the order of a list had changed, and nothing stopped a second update being applied over an uncommitted one; both are fixed.
 

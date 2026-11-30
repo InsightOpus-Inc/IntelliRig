@@ -259,7 +259,7 @@ approved:
   at: null
   message: null
 ---
-# Harness update: {old} to {new}
+# {number}: Harness update, {old} to {new}
 
 ## Deferrals taken: NONE
 
@@ -313,7 +313,7 @@ def unfinished_update(target: Path, paths: dict) -> str | None:
     """An earlier update that was applied and never committed: running another on top would record it twice."""
     r = subprocess.run(["git", "-C", str(target), "diff", "HEAD", "--", paths["harness_log"]], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
-    m = re.search(r"^\+- \*\*[\d-]+\*\* (Harness updated from \S+ to \S+)", r.stdout, re.M)
+    m = re.search(r"^\+- \*\*[\d-]+\*\* ((?:H-\d+: )?Harness updated from \S+ to \S+)", r.stdout, re.M)
     return m.group(1) if m else None
 
 
@@ -375,9 +375,11 @@ def apply(u: dict, say=print) -> int:
     today = date.today().isoformat()
     kept = [a["rel"] for a in u["actions"] if a["do"] == "keep"]
     counts = {k: sum(1 for a in u["actions"] if a["do"] == k) for k in ("add", "replace", "remove")}
-    plan_rel = f"{paths['plans']}/harness-update-{new}-plan.md"
+    from rig import units
+    number = units.next_numbers(target, cfg)["next_harness"]          # the harness's own sequence: H-1 was the bootstrap
+    plan_rel = f"{paths['plans']}/{units.plan_name(number)}"
     cite = f" plan:{plan_rel}" if cfg["plan"]["enforce"] else ""
-    entry = (f"- **{today}** Harness updated from {old} to {new}\n"
+    entry = (f"- **{today}** {number}: Harness updated from {old} to {new}\n"
              f"  **Trigger:** [cause:planned{cite}] the harness was brought up to a newer commit of its source: "
              f"{counts['replace']} file(s) replaced, {counts['add']} added, {counts['remove']} removed, "
              f"{len(u['gates'])} gate(s) added"
@@ -401,7 +403,7 @@ def apply(u: dict, say=print) -> int:
 
     if cfg["plan"]["enforce"]:
         ok = code == 0
-        inst.write(target, plan_rel, PLAN_DRAFT.format(name=Path(plan_rel).stem, old=old, new=new,
+        inst.write(target, plan_rel, PLAN_DRAFT.format(name=Path(plan_rel).stem, old=old, new=new, number=number,
                                                        l1="PASS" if ok else "OPEN",
                                                        l1_evidence=f"installer, {today}: 0 missing" if ok else ""))
     say(render(u))
@@ -416,7 +418,7 @@ def apply(u: dict, say=print) -> int:
     if cfg["plan"]["enforce"]:
         steps.append(f"Plans are required here, and this is a change to code. A plan was drafted at {plan_rel}: present it "
                      f"to the {cfg['owner_role']}, and record their approval in it in their own words")
-    steps += ["Commit it on its own, as a harness change:  git add -A  then  git commit -m \"Update the harness\"",
+    steps += [f"Commit it on its own, as a harness change:  git add -A  then  git commit -m \"{number}: Update the harness\"",
               "Start a new agent session: hooks and servers are loaded when a session starts"]
     if kept:
         steps.append("Files kept as this project has them are listed above. Compare each with the source if you want "

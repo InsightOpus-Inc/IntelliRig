@@ -214,6 +214,13 @@ that record what has gone wrong before.
 - To commit: stage the change, run `{py} rig/tools/rig regen`, stage what it
   rebuilt under `rig/records/`, then commit. A merge conflict in a file under
   `rig/records/` is settled the same way: take either side and run `regen`.
+- Units of work are numbered. Product work is `{cfg['work_unit'].capitalize()} MAJOR.MINOR[.PATCH]`:
+  the next unit raises MINOR, a fix or follow-up to a shipped unit adds or
+  raises PATCH, and MAJOR changes only on the {cfg['owner_role']}'s word. A
+  change to the harness is `H-N`, its own sequence; the bootstrap was H-1.
+  Ask `rig units` for the next number and the plan's file name. Put the
+  number in the plan's file name and title, the log entry's title, and every
+  commit of the work. Never reuse or renumber one.
 - A plan is closed by the log entry for its work, and only when the entry
   cites it inside the annotation: `[cause:planned plan:<path to the plan>]`.
   Naming the plan in the sentence does not close it.
@@ -467,7 +474,7 @@ def apply(plan: Plan, say=print) -> int:
     if [x for x in ATTRIBUTES if x not in have]:
         attrs.write_text("\n".join(have + [x for x in ATTRIBUTES if x not in have]) + "\n", encoding="utf-8", newline="\n")
 
-    entry = (f"- **{a['adopted']}** Harness bootstrapped\n"
+    entry = (f"- **{a['adopted']}** H-1: Harness bootstrapped\n"
              f"  **Trigger:** [cause:planned] the harness was installed from intellirig; what its own files may "
              f"consist of is declared in `{paths['surface']}`\n")
     write_log(t / paths["harness_log"], "# Harness log\n\nOne entry per change to the harness itself: a gate, a hook, a "
@@ -523,7 +530,7 @@ def apply(plan: Plan, say=print) -> int:
 
 def next_steps(a: dict, t: Path, paths: dict) -> list[str]:
     py = a["python"]
-    steps = ["Commit, so the gates run for the first time:  git add -A  then  git commit -m \"Bootstrap the harness\"",
+    steps = ["Commit, so the gates run for the first time:  git add -A  then  git commit -m \"H-1: Bootstrap the harness\"",
              "The project now has a DRAFT constitution in rig/constitution.md. Present it to the person: it is the "
              "foundation the rules rest on, and its last section (what this project will never do) only they can write. "
              "They edit it, then ratify it themselves:  rig constitution --ratify --reason \"<why>\"",

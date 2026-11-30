@@ -112,7 +112,7 @@ def test_an_update_replaces_the_machinery_and_keeps_what_the_project_decided(pro
 
     # Recorded.
     log = (project / "docs/history/harness-log.md").read_text()
-    assert log.index("Harness updated from") < log.index("Harness bootstrapped") and log.startswith("# Harness log\n\nOne entry")
+    assert log.index("Harness updated from") < log.index("Harness bootstrapped") and "** H-2: Harness updated from" in log and "** H-1: Harness bootstrapped" in log and log.startswith("# Harness log\n\nOne entry")
     assert "Kept as this project has them: rig/rules/practice/never-truncate-a-gate.md" in log
     assert "- updated: " in (project / "rig/BOOTSTRAP-RECORD.md").read_text()
 
@@ -133,7 +133,7 @@ def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     out = run(project, "--update")
     assert out.returncode == 0, out.stdout + out.stderr
     assert "Plans are required here" in out.stdout
-    (plan,) = (project / "docs/records/plans").glob("harness-update-*-plan.md")
+    (plan,) = (project / "docs/records/plans").glob("H-*-plan.md")
     rel = plan.relative_to(project).as_posix()
     assert f"plan:{rel}]" in (project / "docs/history/harness-log.md").read_text()      # the entry closes it on commit
     git(project, "add", "-A")
