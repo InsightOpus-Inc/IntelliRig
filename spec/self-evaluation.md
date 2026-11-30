@@ -215,3 +215,29 @@ servers and the agents.
 - An MCP server for these tools. The scorecard, the open findings and the
   receipts are available from the command line only.
 - Convention lints as their own component.
+
+## The story page
+
+`rig status` shows the rig today. `rig story` shows it across its whole
+record, on one page written for someone new to the project:
+
+| Section | What it answers |
+|---|---|
+| Is it learning? | Mistakes recorded, rules written from them, and rules turned into checks, as running totals over time |
+| How a mistake became a rule | One row per rule the project wrote itself: each occurrence, the rule, the check it owes or became, and how long it has been quiet |
+| What is owed | Deferrals by category: open, settled, the oldest open one, the open total on each day, and every open deferral with its age |
+| Units of work | Each scored unit and the share of its duties it kept |
+| What happened to one file | The changes, rules and deferrals that touch a chosen file |
+| Who decided | Rulings by person |
+
+A slider moves every section to any date on the record. The sentences at the
+top are generated from the same facts as the charts.
+
+The page reads committed records and runs nothing. A unit that was never
+scored is listed as not measured. The day a rule was written and the day it
+stopped being prose come from the rule file's own git history. Dates are UTC.
+
+`rig story --example` renders the same page over an invented year of work,
+labelled as invented, so a newcomer can see what a long record looks like
+before their own project has one.
+

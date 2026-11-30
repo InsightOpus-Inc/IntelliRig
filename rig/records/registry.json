@@ -9,7 +9,7 @@
    "integrity": 14,
    "librarian": 2,
    "memory": 2,
-   "self-eval": 5
+   "self-eval": 6
   },
   "by_role": {
    "gate": 13,
@@ -17,10 +17,10 @@
    "library": 8,
    "mcp-server": 2,
    "oracle": 1,
-   "report": 3,
+   "report": 4,
    "tool": 8
   },
-  "harness_tools": 37,
+  "harness_tools": 38,
   "level1_gates": 12,
   "level1_gates_off": 0,
   "level2_runs": 1,
@@ -605,6 +605,26 @@
    "summary": "the rig's status as one HTML page: every component, the stage it fires at, and its state",
    "writes": [
     "status-page"
+   ]
+  },
+  "core/rig/story.py": {
+   "block": "self-eval",
+   "fires": [
+    "on-demand"
+   ],
+   "reads": [
+    "change-log",
+    "harness-log",
+    "rules",
+    "plans",
+    "scorecards",
+    "causal-graph"
+   ],
+   "role": "report",
+   "scope": "harness",
+   "summary": "the project over time on one page: what was learned, what is owed by category, each rule's life",
+   "writes": [
+    "story-page"
    ]
   },
   "core/rig/surface.py": {

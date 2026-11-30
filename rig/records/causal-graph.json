@@ -538,6 +538,12 @@
    "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e38e0a"
   ],
+  "core/rig/story.py": [
+   "entry:2026-11-30-531f0e"
+  ],
+  "core/rig/story_page.html": [
+   "entry:2026-11-30-531f0e"
+  ],
   "core/rig/units.py": [
    "entry:2026-11-29-69d4cd"
   ],
@@ -573,6 +579,7 @@
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-df39ad",
    "entry:2026-11-29-e43c9f",
+   "entry:2026-11-30-531f0e",
    "entry:2026-11-30-68c64e"
   ],
   "packs/supply-chain/rig_supply_chain/runners.py": [
@@ -643,7 +650,8 @@
    "entry:2026-11-29-0616fb",
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-69d4cd",
-   "entry:2026-11-29-e9b2d8"
+   "entry:2026-11-29-e9b2d8",
+   "entry:2026-11-30-531f0e"
   ]
  },
  "nodes": {
@@ -1051,6 +1059,19 @@
    ],
    "plan": null,
    "title": "An update does not mistake a document class for a change to the document",
+   "type": "entry"
+  },
+  "entry:2026-11-30-531f0e": {
+   "cause": "owner",
+   "date": "2026-11-30",
+   "files": [
+    "core/rig/story.py",
+    "core/rig/story_page.html",
+    "install.py",
+    "update.py"
+   ],
+   "plan": null,
+   "title": "The story page: the project over time, for someone new to it",
    "type": "entry"
   },
   "entry:2026-11-30-68c64e": {

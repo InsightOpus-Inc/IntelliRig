@@ -314,6 +314,8 @@ that record what has gone wrong before.
   `overturns:<deferral id | plan path | rule:name>` with `because:judgment`
   or `because:world`.
 {sweep_note(cfg, py)}- `{py} rig/tools/rig status` shows the state of the whole rig in a browser.
+  `{py} rig/tools/rig story` shows how the project changed over time: what
+  was learned, and what is owed by category.
 - The formats for a plan, a test case of each kind, a release runbook, a log
   entry and a rule are in `docs/templates/`; start from `README.md` there.
 - A rule compiled here that would hold elsewhere can be offered back:

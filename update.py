@@ -426,7 +426,9 @@ def apply(u: dict, say=print) -> int:
         steps.append(f"Plans are required here, and this is a change to code. A plan was drafted at {plan_rel}: present it "
                      f"to the {cfg['owner_role']}, and record their approval in it in their own words")
     steps += [f"Commit it on its own, as a harness change:  git add -A  then  git commit -m \"{number}: Update the harness\"",
-              "Start a new agent session: hooks and servers are loaded when a session starts"]
+              "Tell the person to start a new agent session NOW, before any more work. The rig's servers in this "
+              "session are still running the code from before the update: they will report themselves broken "
+              "(SERVER CODE OUTDATED) and refuse to answer until the session, or each server, is restarted"]
     if kept:
         steps.append("Files kept as this project has them are listed above. Compare each with the source if you want "
                      "the newer text; your strikes and your wording were not overwritten")
