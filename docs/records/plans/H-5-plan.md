@@ -261,13 +261,13 @@ docs, citing this plan and settling D-H-4-25 to 27; then the records commit.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
-| A1 | auto | OPEN | n/a | the tests listed under A | pass; the separation, not_code and unstaged cases fail before A | |
-| A2 | auto | OPEN | n/a | the test listed under B | passes; fails before B | |
-| A3 | auto | OPEN | n/a | the tests listed under C | pass; the plan-duty case fails before C | |
-| A4 | auto | OPEN | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | |
-| L1 | local | OPEN | this repository | `python core/rig scorecard --unit "placed under its own harness"` | `plan_cited` n/a, "plans were not enforced at the commit" | |
-| L2 | local | OPEN | this repository | `python core/rig scorecard --check` after D | passes; one row per change-log entry | |
-| L3 | local | OPEN | this repository | read `adherence.jsonl` after D | `plan_cited` true for H-4 and H-5, n/a for every earlier unit | |
+| A1 | auto | PASS | n/a | the tests listed under A | pass; the separation, not_code and unstaged cases fail before A | 8 tests in core/tests/test_gates.py pass; the separation, not_code (unstaged) and unstaged-edit cases fail on the code before A; full suite 593 passed; committed in 0469e95 |
+| A2 | auto | PASS | n/a | the test listed under B | passes; fails before B | adapters/claude-code/tests/test_plan_check.py::test_the_committed_config_decides_not_an_edit_to_it passes, fails before B (allow, not deny); placed beside the plan-check tests, not test_guard.py; committed in 31616fa |
+| A3 | auto | PASS | n/a | the tests listed under C | pass; the plan-duty case fails before C | core/tests/test_self_eval.py 26 passed; the plan-duty case and the extended release case fail on the scorecard before C; committed in 557ab82 |
+| A4 | auto | PASS | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | release run at ccce2cb: 12 level-1 gates, tests [1/4]-[4/4] and guard lint all ok |
+| L1 | local | PASS | this repository | `python core/rig scorecard --unit "placed under its own harness"` | `plan_cited` n/a, "plans were not enforced at the commit" | scorecard --unit "placed under its own harness": n/a plan_cited: plans were not enforced at the commit |
+| L2 | local | PASS | this repository | `python core/rig scorecard --check` after D | passes; one row per change-log entry | scorecard --check after D: scorecards current (46 unit(s)); one row per change-log entry (46) |
+| L3 | local | PASS | this repository | read `adherence.jsonl` after D | `plan_cited` true for H-4 and H-5, n/a for every earlier unit | adherence.jsonl: plan_cited true for H-4 (a31b508) and H-5 (ccce2cb), n/a 'plans were not enforced at the commit' for the 44 earlier units |
 
 No manual row: what a person sees of this unit is the scorecard row on the
 status page, which is H-4's M2. A manual row here would hold this unit's code
