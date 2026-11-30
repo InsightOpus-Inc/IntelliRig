@@ -71,6 +71,16 @@ filled in as the work goes (config `plan.free_sections`: the acceptance
 table, the audit, the deferral sections, the appendix). The plan gate refuses
 a plan whose sealed sections no longer match.
 
+An acceptance row is a verdict and a requirement. Its status and evidence
+are written as the work goes and stay free. Its id, kind, workspace, steps
+and expected result say what must be shown, so each ruling, the approval and
+every amendment ruling, records them as `acceptance:` (a short fingerprint
+per column, by row). The table is held to the latest ruling: a row added,
+removed or changed after it is refused, with the row and the column named,
+until an amendment is approved with the table as it then reads. The rows an
+amendment adds go in the one table, marked `(Amendment N)`. A plan approved
+before rulings carried `acceptance:` has its table read as before.
+
 A requirement added after approval is an amendment. It has a section of its
 own, `## Amendment N: <title>` (`1`, `1a`, `2`), and a ruling of its own in
 the frontmatter under `amendments:`, with the same fields as an approval:
