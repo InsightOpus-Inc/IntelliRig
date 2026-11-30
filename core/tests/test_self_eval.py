@@ -136,15 +136,54 @@ def test_the_run_log_is_observed_here_and_stays_out_of_the_fingerprint(history):
     assert bits(row_for(history, "Third change"), "gates")["gates_ran_at_commit"] is False
 
 
-def test_release_checks_are_scored_when_level_two_is_configured(history):
-    cfg = json.loads((history / "rig.config.json").read_text())
-    cfg["release"] = {"level2": [{"label": "suite", "cmd": "true"}]}
-    history.configure(**cfg)
-    put(history, "rig/reports/checks.jsonl", json.dumps(
-        {"ts": "2026-03-10T11:58:00+00:00", "check": "suite", "status": "pass", "seconds": 30}) + "\n")
-    row = row_for(history, "Guard fired")
+def released(repo, level2, title, when, before=""):
+    """Commit an entry with `level2` as the release runs in the committed config."""
+    repo.configure(grammar={"adopted": "2026-01-01"}, release={"level2": level2})
+    put(repo, ".gitignore", "rig/reports/\n")
+    put(repo, "src/a.py", f"x = '{when}'\n")
+    put(repo, "docs/history/change-log.md",
+        HEAD + f"- **{when}** {title}\n  **Trigger:** [cause:owner files:src/a.py] done\n\n" + before)
+    commit(repo, title, when)
+    return (repo / "docs/history/change-log.md").read_text()[len(HEAD):]
+
+
+def ran(repo, *rows):
+    put(repo, "rig/reports/checks.jsonl", "".join(json.dumps(
+        {"ts": ts, "check": check, "status": status, "seconds": 30}) + "\n" for ts, check, status in rows))
+
+
+def test_release_checks_are_scored_when_level_two_is_configured(repo):
+    released(repo, [{"label": "suite", "cmd": "true"}], "Released", "2026-03-10")
+    ran(repo, ("2026-03-10T11:58:00+00:00", "suite", "pass"))
+    row = row_for(repo, "Released")
     assert bits(row, "gates")["release_checks_passed"] is True
     assert row["B"]["observed_here"]["median_seconds_level2"] == 30.0
+
+
+def test_a_sharded_run_is_expected_as_its_shards(repo):
+    released(repo, [{"label": "tests", "cmd": "true", "shards": 2}, {"label": "lint", "cmd": "true"}], "Sharded", "2026-03-10")
+    ran(repo, ("2026-03-10T11:57:00+00:00", "tests [1/2]", "pass"), ("2026-03-10T11:57:00+00:00", "tests [2/2]", "pass"),
+        ("2026-03-10T11:58:00+00:00", "lint", "pass"))
+    row = row_for(repo, "Sharded")
+    assert bits(row, "gates")["release_checks_passed"] is True
+    (b,) = [b for b in row["A"]["gates"]["bits"] if b["bit"] == "release_checks_passed"]
+    assert b["evidence"] == "2/2 level-2 run(s) passed within 10 min (tests: 2/2 shards)"
+    assert row["B"]["observed_here"]["median_seconds_level2"] == 30.0          # shards count as level 2
+    ran(repo, ("2026-03-10T11:57:00+00:00", "tests [1/2]", "pass"), ("2026-03-10T11:57:00+00:00", "tests [2/2]", "fail"),
+        ("2026-03-10T11:58:00+00:00", "lint", "pass"))
+    assert bits(row_for(repo, "Sharded"), "gates")["release_checks_passed"] is False   # one failing shard is a miss
+    ran(repo, ("2026-03-10T11:57:00+00:00", "tests [1/2]", "pass"), ("2026-03-10T11:58:00+00:00", "lint", "pass"))
+    assert bits(row_for(repo, "Sharded"), "gates")["release_checks_passed"] is False   # so is a missing one
+
+
+def test_a_unit_is_held_to_the_release_runs_of_its_own_commit(repo):
+    log = released(repo, [{"label": "suite", "cmd": "true"}], "Before lint", "2026-03-10")
+    released(repo, [{"label": "suite", "cmd": "true"}, {"label": "lint", "cmd": "true"}], "After lint", "2026-03-20", log)
+    ran(repo, ("2026-03-10T11:58:00+00:00", "suite", "pass"), ("2026-03-20T11:58:00+00:00", "suite", "pass"))
+    assert bits(row_for(repo, "Before lint"), "gates")["release_checks_passed"] is True   # lint came later
+    assert bits(row_for(repo, "After lint"), "gates")["release_checks_passed"] is False   # lint was due, and absent
+    repo.configure(grammar={"adopted": "2026-01-01"})                                    # the working copy drops level 2
+    assert bits(row_for(repo, "After lint"), "gates")["release_checks_passed"] is False   # the commit still decides
 
 
 def test_the_plan_duty_reads_the_plan_as_committed(repo):

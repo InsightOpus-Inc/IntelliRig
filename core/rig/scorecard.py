@@ -41,7 +41,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import acceptance_table as at, changelog, config as rig_config, plan_gate, rules as rig_rules
+from . import acceptance_table as at, changelog, config as rig_config, gates as rig_gates, plan_gate, rules as rig_rules
 from .causal_grammar import Grammar
 from .compiler import Compiler
 
@@ -119,6 +119,7 @@ class Scorer:
         self.entries = [self._prepare(e) for e in changelog.read(root / cfg["paths"]["change_log"])]
         self.checks = self._load_checks()
         self._oracles: dict | None = None
+        self._level2: dict = {}
 
     def _prepare(self, e: dict) -> dict:
         sha, ts = entry_commit(self.root, self.cfg, e)
@@ -279,15 +280,47 @@ class Scorer:
             return [bit("gates_ran_at_commit", None, "the commit pre-dates this machine's run log")]
         runs = self._near(e)
         bits = [bit("gates_ran_at_commit", bool(runs), f"{len(runs)} gate run(s) within {mins} min of the commit")]
-        labels = tuple(r["label"] for r in self.cfg["release"]["level2"])
-        if not labels:
-            bits.append(bit("release_checks_passed", None, "no level-2 runs are configured"))
-        else:
-            l2 = self._near(e, labels)
-            passed = {r["check"] for r in l2 if r.get("status") == "pass"}
-            bits.append(bit("release_checks_passed", set(labels) <= passed,
-                            f"{len(passed)}/{len(labels)} level-2 run(s) passed within {mins} min"))
+        runs_at, why = self.level2_at(e["sha"])
+        if runs_at is None:
+            bits.append(bit("release_checks_passed", None, why))
+            return bits
+        if not runs_at:
+            bits.append(bit("release_checks_passed", None, "no level-2 runs are configured at the commit"))
+            return bits
+        passed = {r["check"] for r in self._near(e) if r.get("status") == "pass"}
+        ok, notes = 0, []
+        for run in runs_at:
+            labels = [x["label"] for x in rig_gates.expand([run])]
+            got = sum(1 for x in labels if x in passed)
+            ok += got == len(labels)
+            if len(labels) > 1:
+                notes.append(f"{run['label']}: {got}/{len(labels)} shards")
+        bits.append(bit("release_checks_passed", ok == len(runs_at),
+                        f"{ok}/{len(runs_at)} level-2 run(s) passed within {mins} min"
+                        + (f" ({'; '.join(notes)})" if notes else "")))
         return bits
+
+    def level2_at(self, sha: str | None) -> tuple[list[dict] | None, str]:
+        """The level-2 runs in force at a commit: its committed config over the defaults.
+        A unit is held to the release checks that existed when it was committed."""
+        if sha in self._level2:
+            return self._level2[sha]
+        text = at_commit(self.root, sha, rig_config.CONFIG_NAME)
+        if text is None:
+            got: tuple = (None, "no config at the commit")
+        else:
+            try:
+                raw = json.loads(text)
+                cfg = rig_config._merge(rig_config.DEFAULTS, raw if isinstance(raw, dict) else {})
+                got = (list(cfg["release"]["level2"] or []), "")
+            except (ValueError, KeyError, TypeError, rig_config.ConfigError):
+                got = (None, "the config at the commit cannot be read")
+        self._level2[sha] = got
+        return got
+
+    def level2_labels(self, sha: str | None) -> set[str]:
+        runs = self.level2_at(sha)[0] or []
+        return {x["label"] for x in rig_gates.expand(runs)}
 
     def a_generated(self, e: dict, ctx: dict) -> list[dict]:
         files, paths = set(e["files"]), self.cfg["paths"]
@@ -345,7 +378,7 @@ class Scorer:
             lo = ctx["prev_ts"] or e["ts"].replace(hour=0, minute=0, second=0)
             window = [r for r in self.checks if lo < r["_ts"] <= e["ts"]]
             fails = collections.Counter(str(r.get("check")) for r in window if r.get("status") == "fail")
-            labels = {r["label"] for r in self.cfg["release"]["level2"]}
+            labels = self.level2_labels(e["sha"])
             secs = {lvl: sorted(float(r.get("seconds") or 0) for r in window if (r.get("check") in labels) == (lvl == 2))
                     for lvl in (1, 2)}
             here.update({
