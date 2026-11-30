@@ -67,14 +67,21 @@ series is `adherence.jsonl` in the scorecards folder (config
 
 | Duty | Bits | Read from |
 |---|---|---|
-| `grammar` | `cause`, `pattern`, `files`, `deferred_ids`, one per required token | The entry; the causal graph at the parent commit |
+| `grammar` | `cause`, `pattern`, `files`, `deferred_ids`, one per required token | The entry; the causal graph before the unit's first commit |
 | `two_strike` | Per struck rule: `rule_exists`, `entry_date_in_occurrences`, `edges_built`, `promotion_state` | The rule file and the graph at the commit |
-| `plan` | `plan_cited`, `approval_recorded`, `required_sections`, `acceptance_well_formed`, `acceptance_settled` | The cited plan at the commit |
+| `plan` | `plan_cited`, `approval_recorded`, `required_sections`, `acceptance_well_formed`, `acceptance_settled`, `deferrals_picked_up` | The cited plan at the commit; the code in every commit of the unit, against the causal graph before its first |
 | `gates` | `gates_ran_at_commit`, `release_checks_passed` | The local run log |
 | `generated` | `graph_regenerated`, `catalog_regenerated` | The files in the commit |
 | `librarian` | `docs_classified`, `records_have_as_of`, `broken_links_not_up` | The document catalogue at the commit and its parent |
 
-`pattern` is expected only when a rule already implicates a file the commit
+A unit's commits are those after the commit of the change-log entry before
+it, up to and including its own: a unit builds in several commits and closes
+with the one that adds its entry. The first entry in a history is its own
+commit only. The duties about what the unit changed (`plan_cited`'s code, the
+pickup duty, `pattern`) read all of them; the duties about what the closing
+commit did (`generated`, `librarian`) read that commit.
+
+`pattern` is expected only when a rule already implicates a file the unit
 touched. Otherwise it is null.
 
 The overall ratio is a trend line. Read the per-duty vector.

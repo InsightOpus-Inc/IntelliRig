@@ -122,10 +122,18 @@ every plan pays some of it down.
 - The **eligible** deferrals for a change are the open ones, of a category
   listed in `grammar.defer_eligible`, that name a file the change touches.
 - A plan **owes** the smaller of that number and `plan.pickup_max` (3).
-- Each owed deferral is **taken**, by naming it under `## Deferrals taken`,
-  or **left by the owner**, in a row under `## Deferrals on the path` that
-  reads `leave (<owner role>)` with the reason. An agent cannot leave one on
-  its own say-so.
+- Each owed deferral is **taken**, by naming it under `## Deferrals taken`:
+  as the first cell of a table row, the first word of a list item, or on a
+  line of IDs alone. An ID mentioned in a sentence is not taken.
+- Or it is **left by the owner**, in a row under `## Deferrals on the path`
+  that names it and reads `leave (<owner role>)` with the reason. An agent
+  cannot leave one on its own say-so: the owner's ruling is the approval, or
+  an amendment's ruling, that records it. `rig approve` writes into each
+  ruling, as `left:`, the deferrals the plan marks `leave (<owner role>)`
+  when the ruling is recorded, and the gate counts a row only when a ruling
+  records it. A row added after approval counts once an amendment is
+  approved with the row there. An approval recorded before rulings carried
+  `left:` has its rows read as they stand.
 - A deferral the plan took is settled by the change-log entry that closes the
   plan: the entry's `resolves:` must name it.
 
