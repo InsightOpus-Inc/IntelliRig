@@ -179,3 +179,71 @@ def test_a_memory_finding_is_headlined_by_the_line_that_raised_it(monkeypatch):
     except (KeyError, TypeError):
         return                                               # findings needs a full state; the row itself is asserted above
     assert any("1 file(s) of agent memory" in a for a in attn)
+
+
+# ------------------------------------------------- a sharded release run
+
+def released(root, cfg, *records):
+    """A repository whose release run is `tests` in four shards, and a run log of `records`."""
+    (root / "rig.config.json").write_text(json.dumps({"compiler": {"promotion_adopted": "2026-01-01"},
+                                                      "release": {"level2": [{"label": "tests", "cmd": "true", "shards": 4}]}}))
+    cfg = rig_config.load(root)[1]
+    log = root / cfg["paths"]["run_log"]
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("".join(json.dumps({"check": c, "status": s, "ts": ts, "seconds": secs, "detail": d, "runtime": "py"}) + "\n"
+                           for c, s, ts, secs, d in records))
+    return cfg
+
+
+def shards(status_="pass", ts="2026-03-02T10:00:00+00:00", **over):
+    out = []
+    for i in range(1, 5):
+        label = f"tests [{i}/4]"
+        s, d = over.get(label, (status_, ""))
+        out.append((label, s, ts, 10.0 * i, d))
+    return out
+
+
+def level2(root, cfg):
+    st = status.collect(root, cfg)
+    return st, st["sections"]["gates"]["level2"]
+
+
+def test_a_sharded_run_is_shown_as_its_shards(repo):
+    root, cfg = repo
+    old = ("tests", "pass", "2026-03-01T10:00:00+00:00", 267.0, "")              # from before the suite was sharded
+    cfg = released(root, cfg, old, *shards(), ("tests [2/4]", "pass", "2026-03-02T10:05:00+00:00", 12.0, ""))
+    st, (row,) = level2(root, cfg)
+    assert row["name"] == "tests" and row["state"] == status.OK
+    assert row["detail"] == "4/4 shards" and row["when"] == "2026-03-02 10:05:00" and row["seconds"] == 40.0
+
+
+def test_a_failed_shard_fails_the_run_and_is_named(repo):
+    root, cfg = repo
+    cfg = released(root, cfg, *shards(**{"tests [3/4]": ("fail", "2 failed, 140 passed")}))
+    st, (row,) = level2(root, cfg)
+    assert row["state"] == status.FAIL and row["detail"] == "tests [3/4]: 2 failed, 140 passed"
+    assert st["verdict"] == status.FAIL and any("tests" in f for f in st["failing"])
+
+
+def test_a_missing_shard_is_not_measured_and_an_old_record_does_not_stand_in(repo):
+    root, cfg = repo
+    old = ("tests", "pass", "2026-03-01T10:00:00+00:00", 267.0, "")
+    cfg = released(root, cfg, old, *[r for r in shards() if r[0] != "tests [2/4]"])
+    st, (row,) = level2(root, cfg)
+    assert row["state"] == status.UNKNOWN and row["detail"] == "shard 2/4 has not run on this machine"
+    cfg = released(root, cfg, old)
+    assert level2(root, cfg)[1][0]["state"] == status.UNKNOWN
+
+
+def test_an_unsharded_run_is_shown_as_before(repo):
+    root, cfg = repo
+    (root / "rig.config.json").write_text(json.dumps({"compiler": {"promotion_adopted": "2026-01-01"},
+                                                      "release": {"level2": [{"label": "guard lint", "cmd": "true"}]}}))
+    cfg = rig_config.load(root)[1]
+    log = root / cfg["paths"]["run_log"]
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(json.dumps({"check": "guard lint", "status": "pass", "ts": "2026-03-02T10:00:00+00:00",
+                               "seconds": 0.1, "detail": "", "runtime": "py"}) + "\n")
+    (row,) = level2(root, cfg)[1]
+    assert row["name"] == "guard lint" and row["state"] == status.OK and row["detail"] == "" and row["seconds"] == 0.1

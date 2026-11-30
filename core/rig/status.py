@@ -30,7 +30,7 @@ from pathlib import Path
 
 from . import causal_graph as cg
 from . import acceptance_table, bench, changelog, compiler, constitution, enforcers, plan_gate, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
-from . import rules as rig_rules
+from . import gates as rig_gates, rules as rig_rules
 
 RIG = {
     "scope": "harness", "block": "self-eval", "role": "report", "fires": ["on-demand"],
@@ -105,7 +105,24 @@ def s_gates(root, cfg, ctx):
                 "seconds": r.get("seconds"), "runtime": r.get("runtime", "")}
 
     l1 = [one(g["command"], g.get("tool"), g.get("off")) for g in registry.fast_gates(root, cfg)]
-    l2 = [one(g.get("label") or g.get("name") or str(g.get("cmd")), None) for g in cfg["release"]["level2"]]
+    def sharded(run):
+        # A sharded run is recorded under each shard's label, as the runner names them
+        # (gates.expand); a record under the bare label is from before the split.
+        label, shards = run["label"], [x["label"] for x in rig_gates.expand([run])]
+        for i, s in enumerate(shards, 1):
+            if s not in runs:
+                return {"name": label, "tool": None, "state": UNKNOWN, "when": "",
+                        "detail": f"shard {i}/{len(shards)} has not run on this machine"}
+        recs = [runs[s] for s in shards]
+        failed = [(s, r) for s, r in zip(shards, recs) if r.get("status") != "pass"]
+        return {"name": label, "tool": None, "state": FAIL if failed else OK,
+                "detail": f"{failed[0][0]}: {failed[0][1].get('detail', '')}" if failed else f"{len(shards)}/{len(shards)} shards",
+                "when": max(str(r.get("ts", "")) for r in recs)[:19].replace("T", " "),
+                "seconds": max(float(r.get("seconds") or 0) for r in recs),          # the shards run at once
+                "runtime": recs[0].get("runtime", "")}
+
+    l2 = [sharded(g) if int(g.get("shards") or 1) > 1 and g.get("label")
+          else one(g.get("label") or g.get("name") or str(g.get("cmd")), None) for g in cfg["release"]["level2"]]
     return {"level1": l1, "level2": l2}
 
 

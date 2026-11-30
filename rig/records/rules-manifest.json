@@ -539,6 +539,13 @@
    "supersedes": null,
    "version": 1,
    "written_at": "2026-11-30T04:36:03Z"
+  },
+  {
+   "sha256": "7981f75b45fd5a4247bac128d88747a42cc8c3662abb92f297253b02452f103e",
+   "slug": "look-up-a-record-by-the-name-its-writer-gave-it",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-11-30T21:02:32Z"
   }
  ]
 }
