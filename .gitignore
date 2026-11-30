@@ -5,3 +5,4 @@ __pycache__/
 venv/
 rig/reports/
 .mcp.json
+adapters/*/.trace

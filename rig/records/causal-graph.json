@@ -438,6 +438,12 @@
   }
  ],
  "file_index": {
+  ".claude/settings.json": [
+   "entry:2026-11-30-e9b60f"
+  ],
+  ".gitignore": [
+   "entry:2026-11-30-e9b60f"
+  ],
   "BOOTSTRAP.md": [
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-e43c9f",
@@ -453,7 +459,8 @@
   ],
   "adapters/claude-code/rig_guard.py": [
    "entry:2026-11-30-baee44",
-   "entry:2026-11-30-e2bfad"
+   "entry:2026-11-30-e2bfad",
+   "entry:2026-11-30-e9b60f"
   ],
   "adapters/claude-code/settings.example.json": [
    "entry:2026-11-29-47007b"
@@ -474,7 +481,8 @@
    "entry:2026-11-29-704ad0"
   ],
   "core/hooks/fast-gates.txt": [
-   "entry:2026-11-29-3ed800"
+   "entry:2026-11-29-3ed800",
+   "entry:2026-11-30-e9b60f"
   ],
   "core/hooks/pre-commit": [
    "entry:2026-11-28-510dcb"
@@ -637,11 +645,15 @@
    "rule:normalise-before-converting-a-fixture",
    "rule:read-back-what-a-tool-wrote"
   ],
+  "product.json": [
+   "entry:2026-11-30-e9b60f"
+  ],
   "rig.config.json": [
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-2fcdff",
    "entry:2026-11-29-704ad0",
-   "entry:2026-11-30-baee44"
+   "entry:2026-11-30-baee44",
+   "entry:2026-11-30-e9b60f"
   ],
   "rig/constitution.md": [
    "entry:2026-11-29-a09581",
@@ -649,7 +661,8 @@
   ],
   "rig/surface.json": [
    "entry:2026-11-28-510dcb",
-   "entry:2026-11-29-e38e0a"
+   "entry:2026-11-29-e38e0a",
+   "entry:2026-11-30-e9b60f"
   ],
   "rules/practice/a-person-makes-the-ruling.md": [
    "entry:2026-11-29-a09581"
@@ -704,6 +717,9 @@
   ],
   "tests/test_bootstrap.py": [
    "entry:2026-11-29-45f36e"
+  ],
+  "tests/test_self_hosted.py": [
+   "entry:2026-11-30-e9b60f"
   ],
   "update.py": [
    "entry:2026-11-29-0616fb",
@@ -1219,6 +1235,23 @@
    ],
    "plan": null,
    "title": "The session guard refuses a write to the agent's own memory folder; three rules from a live project",
+   "type": "entry"
+  },
+  "entry:2026-11-30-e9b60f": {
+   "cause": "owner",
+   "date": "2026-11-30",
+   "files": [
+    ".claude/settings.json",
+    ".gitignore",
+    "adapters/claude-code/rig_guard.py",
+    "core/hooks/fast-gates.txt",
+    "product.json",
+    "rig.config.json",
+    "rig/surface.json",
+    "tests/test_self_hosted.py"
+   ],
+   "plan": null,
+   "title": "H-2: This repository runs the Claude Code session guard, from where the adapter lives",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

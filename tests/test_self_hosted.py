@@ -46,9 +46,21 @@ def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
 
 def test_a_release_here_runs_the_test_suite():
     cfg = config.load(SOURCE)[1]
-    (run,) = cfg["release"]["level2"]
-    assert "pytest core adapters packs tests" in run["cmd"] and run["requires"]
+    runs = {r["label"]: r for r in cfg["release"]["level2"]}
+    assert "pytest core adapters packs tests" in runs["tests"]["cmd"] and runs["tests"]["requires"]
     assert cfg["grammar"]["adopted"] == cfg["compiler"]["promotion_adopted"] and cfg["memory"]["enforce"] is True
+
+
+def test_the_session_guard_runs_from_the_adapter_and_its_lint_is_not_shipped_to_everyone():
+    root, cfg = config.load(SOURCE)
+    guard = "$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py"
+    settings = json.loads((SOURCE / ".claude" / "settings.json").read_text())
+    assert all(guard in h["command"] for g in settings["hooks"]["PreToolUse"] for h in g["hooks"])
+    assert not (SOURCE / ".claude" / "hooks").exists()                  # nothing copied to fall behind
+    assert cfg["registry"]["guard_rules"] == "adapters/claude-code/guard-rules.json"
+    # The lint runs here at release; the shipped manifest gets it only from the installer, for a project with the guard.
+    assert any(r["cmd"] == "python adapters/claude-code/guard_lint.py" for r in cfg["release"]["level2"])
+    assert "guard_lint" not in (root / cfg["paths"]["gates_manifest"]).read_text()
 
 
 # --------------------------------------------- product and own files stay apart

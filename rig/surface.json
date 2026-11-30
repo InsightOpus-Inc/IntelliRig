@@ -1,13 +1,37 @@
 {
-  "_about": "What IntelliRig's own harness files may consist of. The live hook directory is core/hooks: the files adopters receive are the files that run here.",
+  "_about": "What IntelliRig's own harness files may consist of. The live hook directory is core/hooks: the files adopters receive are the files that run here. The Claude Code guard runs from adapters/claude-code/, where it lives, so nothing is copied into .claude/hooks/: .claude holds only settings, and the hook command names the adapter's own file.",
   "directories": {
     "core/hooks": [
       "fast-gates.txt",
       "pre-commit"
+    ],
+    ".claude": [
+      "settings.json",
+      "settings.local.json"
     ]
   },
   "git_hooks_path": "core/hooks",
-  "settings_files": {},
+  "settings_files": {
+    ".claude/settings.json": {
+      "allowed_keys": [
+        "cleanupPeriodDays",
+        "hooks",
+        "permissions"
+      ],
+      "allowed_events": [
+        "PreToolUse"
+      ],
+      "allowed_commands": [
+        "python3 \"$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py\" || python \"$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py\" || py \"$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py\" || { echo \"rig_guard could not start: repair adapters/claude-code/rig_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }"
+      ]
+    },
+    ".claude/settings.local.json": {
+      "allowed_keys": [
+        "cleanupPeriodDays",
+        "permissions"
+      ]
+    }
+  },
   "mcp_files": {
     ".mcp.json": "mcpServers"
   },

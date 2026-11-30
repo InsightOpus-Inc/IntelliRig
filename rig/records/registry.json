@@ -23,10 +23,10 @@
   "harness_tools": 38,
   "level1_gates": 12,
   "level1_gates_off": 0,
-  "level2_runs": 1,
+  "level2_runs": 2,
   "mcp_servers": 2,
   "product_tools": 0,
-  "session_rules": 0
+  "session_rules": 10
  },
  "level1": [
   {
@@ -82,6 +82,10 @@
   {
    "label": "tests",
    "tool": "core/pytest.py"
+  },
+  {
+   "label": "guard lint",
+   "tool": "adapters/claude-code/guard_lint.py"
   }
  ],
  "mcp_servers": {
@@ -110,12 +114,53 @@
   }
  },
  "mcp_servers_not_launched": [],
- "session_rules": {},
+ "session_rules": {
+  "agent_memory_outside_repository": {
+   "decision": "deny",
+   "rule": "what-is-worth-remembering-goes-in-the-repository"
+  },
+  "agent_memory_written_by_shell": {
+   "decision": "warn",
+   "rule": "what-is-worth-remembering-goes-in-the-repository"
+  },
+  "gate_bypass": {
+   "decision": "deny",
+   "rule": "never-bypass-a-gate"
+  },
+  "gate_output_truncated": {
+   "decision": "warn",
+   "rule": "never-truncate-a-gate"
+  },
+  "harness_surface": {
+   "decision": "deny",
+   "rule": "harness-surface-is-declared"
+  },
+  "outward_publish": {
+   "decision": "warn",
+   "rule": "no-outward-publish-without-asking"
+  },
+  "person_only_rulings": {
+   "decision": "deny",
+   "rule": "a-person-makes-the-ruling"
+  },
+  "plan_approved_before_code": {
+   "decision": "deny",
+   "rule": "plan-approved-before-code"
+  },
+  "secret_file_printed": {
+   "decision": "deny",
+   "rule": "no-secret-values-in-the-transcript"
+  },
+  "store_queried_before_freshness": {
+   "decision": "warn",
+   "rule": "check-freshness-before-trusting-a-derived-store"
+  }
+ },
  "sources": {
   "level1": "core/hooks/fast-gates.txt",
   "level2": "rig.config.json release.level2",
   "mcp_servers": "rig.config.json mcp_servers",
-  "session_rules": ".claude/hooks/guard-rules.json",
+  "session_rules": "adapters/claude-code/guard-rules.json",
   "tools": "RIG declarations in core/rig/*.py, core/hooks/pre-commit"
  },
  "tools": {

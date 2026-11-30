@@ -1,5 +1,5 @@
 {
-  "_about": "IntelliRig under its own harness. Nothing is copied: the commit hook, the gates manifest and the tools are the ones in core/, so a change to a gate is checked by that same change. Set the hook once per clone: git config core.hooksPath core/hooks. separation is off here because this repository's product is the harness: every change to core/ is both.",
+  "_about": "IntelliRig under its own harness. Nothing is copied: the commit hook, the gates manifest and the tools are the ones in core/, so a change to a gate is checked by that same change. Set the hook once per clone: git config core.hooksPath core/hooks. The Claude Code session guard runs from adapters/claude-code/ for the same reason, and its lint runs at release here rather than from the shipped manifest. separation is off here because this repository's product is the harness: every change to core/ is both.",
   "owner_role": "owner",
   "work_unit": "change",
   "paths": {
@@ -8,7 +8,8 @@
   },
   "registry": {
     "scope": ["core/rig/*.py", "core/hooks/pre-commit"],
-    "tools_dir": "core"
+    "tools_dir": "core",
+    "guard_rules": "adapters/claude-code/guard-rules.json"
   },
   "code": {
     "not_code": ["docs/**", "**/*.md", "*.md", "rules/**", "rig/records/**", "rig/reports/**", "paper/**",
@@ -20,7 +21,8 @@
       {"label": "tests", "cmd": "python -m pytest core adapters packs tests -q -p no:cacheprovider",
        "set": {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}, "shards": 4,
        "requires": [{"check": "python -m pytest --version",
-                     "unavailable": "pytest is not installed for the interpreter the hook uses. Install it: python -m pip install pytest"}]}
+                     "unavailable": "pytest is not installed for the interpreter the hook uses. Install it: python -m pip install pytest"}]},
+      {"label": "guard lint", "cmd": "python adapters/claude-code/guard_lint.py"}
     ]
   },
   "grammar": {"adopted": "2026-11-28"},
