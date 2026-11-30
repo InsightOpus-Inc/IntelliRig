@@ -657,6 +657,7 @@
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-2fcdff",
    "entry:2026-11-29-704ad0",
+   "entry:2026-11-30-1d0724",
    "entry:2026-11-30-baee44",
    "entry:2026-11-30-e9b60f"
   ],
@@ -1158,6 +1159,16 @@
    ],
    "plan": null,
    "title": "The installer dates its records in UTC, and knows a rule it promoted under either guard entry",
+   "type": "entry"
+  },
+  "entry:2026-11-30-1d0724": {
+   "cause": "owner",
+   "date": "2026-11-30",
+   "files": [
+    "rig.config.json"
+   ],
+   "plan": null,
+   "title": "H-2: Code changes in this repository need a plan the owner approved",
    "type": "entry"
   },
   "entry:2026-11-30-47e0bb": {
