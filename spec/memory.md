@@ -140,3 +140,20 @@ a unit that cited no plan.
 - A dated record of each health run, and the comparison with the previous one.
 - Needs taken from an audit record's rules-read table, in addition to
   `pattern:` tags.
+
+## Retiring a rule
+
+A rule is retired by a recorded ruling, never by deleting its file and saying
+nothing. Add `{"id": "forgotten:<rule name>", "date": "<UTC date>", "ruling":
+"<why>"}` to the rulings file (config `paths.rulings`), then delete the file,
+in one commit.
+
+Log entries that struck the rule keep naming it. They were true when written,
+and the causal lint accepts a `pattern:` that names a retired rule.
+
+The usual reason is that a rule written locally was later shipped by the
+harness's source under another name. Retiring is optional there. Keeping the
+local rule costs nothing, and it holds what the shipped copy does not: this
+project's own strikes, and the owner's ruling if it was ruled. To keep both,
+add `{to: <shipped rule>, kind: specializes}` to the local rule's `relates`.
+

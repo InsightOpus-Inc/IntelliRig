@@ -60,7 +60,10 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
                 failures.append(f"{where(e)}: {d['id']} is declared again; deferral IDs are never reused")
 
     known_ids = set(declared)
-    known_patterns = set(rule_files)
+    # A rule retired by a recorded ruling (forgotten:<name>) is still a rule the record may name. The entries
+    # that struck it were true when written; deleting its file must not make them fail from then on.
+    from . import memory
+    known_patterns = set(rule_files) | memory.retired(root, cfg)
     for e in entries:
         enforced = bool(adopted) and e["date"] >= adopted
         problems = grammar.check_entry(e["date"], e["text"], known_ids, known_patterns, root)

@@ -204,3 +204,19 @@ def test_a_leading_dot_in_a_name_survives_normalisation():
     assert causal_graph.norm("./.githooks/pre-commit") == ".githooks/pre-commit"
     assert causal_graph.norm(".\\src\\a.py") == "src/a.py"
     assert causal_graph.norm("././x") == "x"
+
+
+def test_an_entry_may_name_a_rule_that_a_recorded_ruling_retired(repo):
+    """Found live: a local rule was superseded by a shipped one, and deleting it failed the lint on every later commit."""
+    import json
+    root, cfg = prepare(repo)
+    (rule,) = list((root / "rig" / "rules").rglob("fallback.md"))
+    rule.unlink()
+    failures, _ = causal_lint.lint(root, cfg)
+    assert any("fallback" in f for f in failures)                       # deleted with no ruling: still a fault
+    path = root / cfg["paths"]["rulings"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"rulings": [{"id": "forgotten:fallback", "date": "2026-03-20",
+                                             "ruling": "superseded by a shipped rule"}]}))
+    assert causal_lint.lint(root, cfg)[0] == []
+    assert causal_graph.build(root, cfg)                                 # the graph still builds over the old strike
