@@ -259,12 +259,15 @@ that record what has gone wrong before.
   says about it: the `query_files` tool of the `rig-graph` server. After a
   plan is approved, ask `rules_for_task` which rules apply to the work.
 - An approval covers the plan as it read when it was given. Record it with
-  `{py} rig/tools/rig approve <plan> --message "<the {cfg['owner_role']}'s words>"`.
+  `{py} rig/tools/rig approve <plan> --message "<the {cfg['owner_role']}'s words>" --at <UTC time>`,
+  where the time is that of their message, not of your running the command:
+  the session guard compares it with the message.
   A requirement added afterwards, by anyone, is an amendment: add
   `## Amendment N: <title>` to the plan, present it and stop. The
   {cfg['owner_role']} approves it (`--amendment N`) or defers it to a later
   unit (`--amendment N --defer D-<unit>-<n>`). Never edit approved text to
-  fit new work.
+  fit new work. An amendment's acceptance rows go in the one table under
+  `## Acceptance`, marked with the amendment, never in the amendment itself.
 - A failing gate is fixed, or waived by the {cfg['owner_role']} in words. It
   is never skipped with `--no-verify`.
 - The second time a failure of the same shape occurs, write a rule for it in
@@ -286,7 +289,9 @@ that record what has gone wrong before.
   commit of the work. Never reuse or renumber one.
 - A plan is closed by the log entry for its work, and only when the entry
   cites it inside the annotation: `[cause:planned plan:<path to the plan>]`.
-  Naming the plan in the sentence does not close it.
+  Naming the plan in the sentence does not close it. Date an entry in UTC,
+  as approvals are. After the commit that closes a unit, score it and commit
+  the record: `{py} rig/tools/rig scorecard --unit latest --write`.
 - Two logs, two kinds of change. A release of the product gets an entry in
   `docs/history/change-log.md`. A change to the harness itself (anything
   under `rig/tools/`, the hooks, `rig.config.json`, `rig/surface.json`) gets

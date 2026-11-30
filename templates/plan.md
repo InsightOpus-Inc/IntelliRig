@@ -21,8 +21,9 @@ approved:
 >
 > **No code before the owner approves this plan, whatever its size.** Present it
 > and stop. When the owner approves, record it from their message:
-> `rig approve <this file> --message "<their words, verbatim>"` (add
-> `--at <that message's UTC time>` when it is known). That fills `approved:`
+> `rig approve <this file> --message "<their words, verbatim>" --at <that
+> message's own UTC time>`. Without `--at` the record takes the time the
+> command ran, which a session guard will refuse. That fills `approved:`
 > above and seals it to the text they approved.
 >
 > **A requirement added after approval is an amendment.** Do not edit the
@@ -32,7 +33,10 @@ approved:
 > it to a later unit (`--defer D-<unit>-<n>`, with the deferral written under
 > `## Deferred`). Nothing is committed under the plan while an amendment has no
 > ruling. The acceptance table, the audit, the deferral sections and the
-> appendix are filled in as the work goes and are outside the seal.
+> appendix are filled in as the work goes and are outside the seal. An
+> amendment's acceptance rows go in the one table under `## Acceptance`,
+> marked with the amendment; the amendment names their ids and holds no table
+> of its own.
 >
 > The only exemption is the owner's plan deferral: the same
 > record plus `kind: plan_deferral` and `iou: D-<slug>-<n>`, and the full plan

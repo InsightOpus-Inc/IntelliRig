@@ -127,9 +127,9 @@ def _declared(rel: str, root: Path, cfg: dict) -> tuple[str | None, str | None]:
     for glob, cls in cfg["librarian"]["declared"].items():
         if _matches(rel, glob):
             return cls, "config"
-    # Two documents the harness itself defines: the change log is appended to
-    # for the life of the project; a plan is a record of what was approved.
-    if rel == cfg["paths"]["change_log"]:
+    # Documents the harness itself defines: the two logs are appended to for
+    # the life of the project; a plan is a record of what was approved.
+    if rel in (cfg["paths"]["change_log"], cfg["paths"]["harness_log"]):
         return "living", "harness"
     if rel.startswith(cfg["paths"]["plans"].rstrip("/") + "/"):
         return "record", "harness"

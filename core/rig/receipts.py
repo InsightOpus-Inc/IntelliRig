@@ -45,7 +45,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import acceptance_table as at, changelog, config as rig_config, rules as rig_rules, scorecard
+from . import acceptance_table as at, approve, changelog, config as rig_config, plan_gate, rules as rig_rules, scorecard
 from .scorecard import _git, at_commit, parse_ts
 
 RIG = {
@@ -73,7 +73,10 @@ def as_of_ref(root: Path, through: str | None) -> tuple[str | None, str]:
         sha = _git(root, "rev-list", "-1", f"--before={through}T23:59:59Z", "HEAD").strip()
         return (sha or None), through
     sha = _git(root, "rev-parse", "HEAD").strip()
-    day = _git(root, "log", "-1", "--format=%cI", "HEAD").strip()[:10]
+    # Dates on the record are UTC. The commit's own clock may be hours behind it:
+    # read in local time, an entry written this evening would be dated tomorrow and left out.
+    stamp = _git(root, "log", "-1", "--format=%ct", "HEAD").strip()
+    day = datetime.fromtimestamp(int(stamp), timezone.utc).date().isoformat() if stamp.isdigit() else ""
     return (sha or None), day or datetime.now(timezone.utc).date().isoformat()
 
 
@@ -104,7 +107,8 @@ def verification(root: Path, cfg: dict, ref: str) -> tuple[int, int]:
         if not path.endswith(".md"):
             continue
         for r in at.rows(at_commit(root, ref, path) or ""):
-            if r["kind"].strip() in kinds:
+            # A row that does not apply here (a deferred amendment's, say) counts neither for nor against.
+            if r["kind"].strip() in kinds and r["status"].strip() != "N/A":
                 total += 1
                 passed += r["status"].strip() == "PASS"          # the whole cell, never a search inside it
     return passed, total
@@ -166,6 +170,15 @@ def build(root: Path, cfg: dict, through: str | None = None) -> dict:
         rulings = rulings.get("rulings", []) if isinstance(rulings, dict) else list(rulings)
     except json.JSONDecodeError:
         rulings = []
+    # A plan's approval and each amendment's ruling are rulings too, read from the plans as committed.
+    decided = []
+    for path in _tree(root, ref, cfg["paths"]["plans"]):
+        text = at_commit(root, ref, path) or "" if path.endswith(".md") else ""
+        rec = plan_gate.approval_record(text) if text else None
+        if rec and not plan_gate.record_problems(rec):
+            decided.append({"date": rec["at"]})
+        decided += [{"date": a["at"]} for a in (approve.rulings(text) if text else [])]
+    rulings = list(rulings) + decided
     held, span = continuity(commit_days + [e["date"] for e in entries] + rules.pop("strike_dates"))
     vk, vn = verification(root, cfg, ref)
     dk, dn, units = discipline(root, cfg, through)
@@ -207,8 +220,10 @@ def render(r: dict) -> str:
         f"  corrections   {r['corrections']} dated strikes",
         (f"  discipline    {r['discipline']['k']}/{r['discipline']['n']} duty bits over the last "
          f"{r['discipline']['units']} scored unit(s) ({show(p['discipline'])})" if r["discipline"]["units"] else
-         "  discipline    not measured: no unit of work has been closed yet. A unit closes, and is scored, when a "
-         "change-log entry cites its plan (rig status lists plans waiting to be closed)"),
+         "  discipline    not measured: no unit of work has been closed yet. A unit closes when a change-log entry "
+         "cites its plan (rig status lists plans waiting to be closed)" if not r["releases"] else
+         f"  discipline    not measured: {r['releases']} unit(s) closed and none scored yet. Score them and commit "
+         "the record:  rig scorecard --all --write"),
         f"  verification  {r['verification']['passed']}/{r['verification']['rows']} blocking acceptance rows passed "
         f"({show(p['verification'])})",
         "  integrity     " + (f"{integ['covered']}/{integ['commits']} commits with a gate run beside them "

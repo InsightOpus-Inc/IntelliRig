@@ -148,3 +148,17 @@ def test_an_amendment_ruling_is_attributed_on_the_bench(plan):
     refs = {r["ref"]: r["kind"] for r in got}
     assert refs[REL] == "approved" and refs[REL + "#amendment-1"] == "approved" and refs[REL + "#amendment-2"] == "deferred"
     assert bench.render(bench.report(root, cfg))                                  # the report takes them as it finds them
+
+
+def test_an_amendment_may_not_carry_its_own_acceptance_table(plan):
+    """Found on the first live run: the rows would be sealed with the ruling, and shadow the plan's table."""
+    from rig import acceptance_table as at
+    from test_plan_gate import TABLE
+    plan.rule()
+    mine = TABLE.format(m1="OPEN", ev="").replace("| M1 |", "| M9 |")
+    plan.edit("## Acceptance", "## Amendment 1: x\ny\n\n" + mine + "\n## Acceptance")
+    assert at.unsettled(plan.path.read_text(), ["manual"]) == []            # the gate still reads the plan's own table
+    found = decide(plan)[0]
+    assert any("Amendment 1 has an acceptance table of its own" in f for f in found)
+    with pytest.raises(ValueError, match="acceptance table of its own"):
+        plan.rule("ok", amendment="1")

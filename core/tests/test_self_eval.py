@@ -402,7 +402,8 @@ def test_receipts_count_the_record_at_the_as_of_commit(history):
 def test_verification_and_integrity_are_measured_when_their_records_exist(history):
     put(history, "docs/records/plans/p-plan.md", "# P\n\n## Acceptance\n\n| id | kind | status | workspace | steps | expected | evidence |\n"
         "|---|---|---|---|---|---|---|\n| A1 | auto | PASS | ci | run | green | |\n| M1 | manual | PASS | app | click | ok | |\n"
-        "| M2 | manual | OPEN (looked fine, PASS on staging) | app | click | ok | |\n")
+        "| M2 | manual | OPEN (looked fine, PASS on staging) | app | click | ok | |\n"
+        "| M3 | manual | N/A | app | click | ok | deferred under D-p-1 |\n")
     commit(history, "plan", "2026-03-22")
     put(history, "rig/reports/checks.jsonl", "".join(json.dumps(
         {"ts": ts, "check": "x", "status": "pass", "seconds": 1}) + "\n" for ts in
@@ -411,3 +412,18 @@ def test_verification_and_integrity_are_measured_when_their_records_exist(histor
     assert r["verification"] == {"passed": 1, "rows": 2}                 # the exact cell, and blocking kinds only
     assert r["integrity"] == {"covered": 2, "commits": 3}                # the first commit pre-dates the log
     assert r["plans"] == 1 and r["score_excludes"] == ["discipline"]
+
+
+def test_receipts_read_dates_in_utc_and_count_plan_rulings(history):
+    """Found on a first live unit: a commit made in the evening, west of UTC, left out the entry it carried."""
+    import os
+    import subprocess
+    put(history, "docs/records/plans/q-plan.md", "---\nname: q-plan\napproved:\n  by: t <t@example.com>\n"
+        "  at: '2026-04-02T03:00:00Z'\n  message: yes, build it\namendments:\n  '1':\n    by: t <t@example.com>\n"
+        "    at: '2026-04-02T03:10:00Z'\n    message: later\n    kind: deferred\n    iou: D-q-1\n---\n# Q\n")
+    subprocess.run(["git", "add", "-A"], cwd=history, check=True)
+    stamp = "2026-04-01T19:30:00-08:00"                                   # the 2nd of April in UTC
+    subprocess.run(["git", "commit", "-qm", "evening"], cwd=history, check=True,
+                   env={**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp})
+    r = receipts.build(*config.load(history))
+    assert r["as_of"] == "2026-04-02" and r["rulings"] == 2              # the approval and the amendment's ruling

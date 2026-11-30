@@ -61,7 +61,13 @@ def find_table(doc: str) -> tuple[int, int] | None:
     """(first data line, end exclusive) of the table under the seven-column
     header, as indexes into doc.splitlines(); None when there is no such header."""
     lines = doc.splitlines()
+    # A plan's table is the one under its Acceptance heading. A table that sits
+    # earlier in the document must not stand in for it: its rows would be the
+    # only ones the gate saw.
+    start = next((i for i, ln in enumerate(lines) if re.match(r"^##\s+Acceptance\b", ln, re.I)), 0)
     for i, ln in enumerate(lines):
+        if i < start:
+            continue
         c = _cells(ln)
         if c and [x.lower() for x in c] == list(COLUMNS):
             j = i + 1

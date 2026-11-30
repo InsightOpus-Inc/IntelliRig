@@ -105,6 +105,14 @@ def fingerprints(text: str, cfg: dict) -> tuple[str, dict[str, str]]:
     return _digest("\n".join(base)), amendments
 
 
+def tables_in_amendments(text: str) -> list[str]:
+    """Amendments that carry acceptance rows of their own. The rows belong in the plan's one table: a table
+    in an amendment is sealed with it, so its rows could never be settled, and it is not the table the gate reads."""
+    from . import acceptance_table as at
+    _, body = split(text)
+    return [amendment_id(h) for h, chunk in sections(body) if amendment_id(h) is not None and at.find_table(chunk)]
+
+
 def amendment_records(front: dict) -> dict[str, dict]:
     raw = front.get("amendments")
     return {str(k).lower(): v for k, v in raw.items() if isinstance(v, dict)} if isinstance(raw, dict) else {}
@@ -150,6 +158,10 @@ def problems(text: str, root: Path, rel: str, cfg: dict, identity: str) -> list[
     elif sealed_from and str(rec.get("at") or "")[:10] >= str(sealed_from):
         out.append(f"the approval is not sealed to the text that was approved. Record it with: "
                    f"rig approve {rel} --message \"<the {owner}'s words>\"")
+    out += [f"Amendment {aid} has an acceptance table of its own. Move its rows into the table under `## Acceptance`, "
+            f"marked (Amendment {aid}), and leave only their ids in the amendment: the amendment is sealed when the "
+            f"{owner} rules on it, so rows inside it could never be settled, and the gate reads the one table"
+            for aid in tables_in_amendments(text)]
     records = amendment_records(front)
     for aid, digest in found.items():
         a = records.get(aid)
@@ -229,6 +241,9 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
         records = front.get("amendments") if isinstance(front.get("amendments"), dict) else {}
         if any(str(k).lower() == aid for k in records):
             raise ValueError(f"Amendment {aid} already has a ruling. To change it, write a new amendment")
+        if aid in tables_in_amendments(text):
+            raise ValueError(f"Amendment {aid} has an acceptance table of its own. Move its rows into the table under "
+                             "`## Acceptance` first; a ruling would seal them where they can never be settled")
         if defer and not _IOU.match(defer):
             raise ValueError("--defer names the deferral the amendment is owed under: D-<slug>-<n>")
         ruling["fingerprint"] = found[aid]

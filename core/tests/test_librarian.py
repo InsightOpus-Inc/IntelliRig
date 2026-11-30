@@ -95,8 +95,10 @@ def test_the_build_is_the_same_under_windows_line_endings(corpus):
 
 def test_the_change_log_and_plans_are_classified_by_the_harness(corpus):
     doc(corpus, "docs/history/change-log.md", "# Change log\n")
+    doc(corpus, "docs/history/harness-log.md", "# Harness log\n")
     doc(corpus, "docs/records/plans/p1-plan.md", "---\nname: p1-plan\n---\n# P1\n")
     cards = {c["path"]: c for c in lb.build(*load(corpus))["cards"]}
+    assert (cards["docs/history/harness-log.md"]["class"], cards["docs/history/harness-log.md"]["declared_by"]) == ("living", "harness")
     assert (cards["docs/history/change-log.md"]["class"], cards["docs/history/change-log.md"]["declared_by"]) == ("living", "harness")
     assert cards["docs/records/plans/p1-plan.md"]["class"] == "record"
     assert lb.card_problems(corpus, cards["docs/records/plans/p1-plan.md"]) == []

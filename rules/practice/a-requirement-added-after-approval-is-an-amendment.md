@@ -28,4 +28,4 @@ occurrences: []
 - A change of direction is also an amendment: say what it replaces. The original text stays as it was approved.
 - "While you are there, also do X" from the person is a requirement, not an approval. Write the amendment, show it, and record their answer with `rig approve <plan> --amendment N --message "<their words>"`.
 - When they say "later" or "next phase", record that with `--defer D-<unit>-<n>` and write the deferral under `## Deferred`.
-- The acceptance table, the audit, the deferral sections and the appendix are filled in as the work goes. An acceptance row for an amendment's work goes in the table and names the amendment.
+- The acceptance table, the audit, the deferral sections and the appendix are filled in as the work goes. An amendment's acceptance rows go in the plan's one table under `## Acceptance`, each marked with the amendment. The amendment names their ids and holds no table of its own: it is sealed when the owner rules, so a row inside it could never be settled.
