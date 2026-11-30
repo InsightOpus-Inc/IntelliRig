@@ -140,3 +140,20 @@ def test_a_broken_core_halts_and_the_core_can_still_be_repaired(project):
     assert decision == "deny" and "rig guard halted" in why and "SyntaxError" in why
     assert call("Write", {"file_path": str(core), "content": "x"})[0] == "allow"
     assert call("Write", {"file_path": str(repo / ".claude/hooks/guard-rules.json"), "content": "{}"})[0] == "allow"
+
+
+def test_the_committed_config_decides_not_an_edit_to_it(project):
+    # A session cannot step outside the plan check by editing rig.config.json:
+    # the check reads the config committed at HEAD, as the commit gates do.
+    repo, call, plan, turns = project
+    for args in (["add", "rig.config.json"], ["-c", "core.hooksPath=no-hooks", "commit", "-q", "-m", "plans on"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    (repo / "rig.config.json").write_text(json.dumps({"plan": {"enforce": False}}))
+    decision, why = call(*edit(repo))
+    assert decision == "deny" and "there is no open plan" in why
+    (repo / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True}, "code": {"not_code": ["src/**"]}}))
+    assert call(*edit(repo))[0] == "deny"
+    # Once committed, the change is in force.
+    for args in (["add", "rig.config.json"], ["-c", "core.hooksPath=no-hooks", "commit", "-q", "-m", "src is not code"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    assert call(*edit(repo)) == ("allow", "")

@@ -34,9 +34,9 @@ Entry kinds in guard-rules.json
                    of that server's `freshness_tools` has been called
     plan_approved  an edit to code, or a command that installs a dependency,
                    while no open plan carries an approval that this project's
-                   session transcripts prove (active when rig.config.json sets
-                   plan.enforce; uses the harness core, so it needs the core's
-                   dependencies in the hook's Python)
+                   session transcripts prove (active when the committed
+                   rig.config.json sets plan.enforce; uses the harness core,
+                   so it needs the core's dependencies in the hook's Python)
     surface        any call, while the harness's own settings, hooks or server
                    registrations differ from the declared surface; edits to
                    the surface's own files stay allowed, so it can be repaired
@@ -241,7 +241,10 @@ def check_plan(tool: str, ti: dict, payload: dict) -> str | None:
         sys.path.insert(0, str(HERE))
     from rig import config as rig_config, plan_gate       # an import failure halts the guard
     import transcripts
-    _, cfg = rig_config.load(root)
+    # The rules in force are the committed ones, as for the commit gates: an edit to
+    # rig.config.json takes effect when it is committed, not before.
+    got = rig_config.committed(root)
+    cfg = got[0] if got else rig_config.working(root)
     if not cfg["plan"]["enforce"] or (rel is not None and not plan_gate.is_code(rel, cfg)):
         return None
     failures, _, plan, rec = plan_gate.approval(root, cfg, [label])
