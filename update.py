@@ -127,6 +127,15 @@ def decide(rel: str, current: str | None, new: str, old: str | None, guard: dict
         return "add", "new in this source"
     if rel.startswith("rig/rules/"):
         name = Path(rel).stem
+        # Two guard entries may enforce one rule, and an earlier installer recorded whichever came last.
+        # The rule is unchanged if it matches the source as promoted under ANY of them.
+        ids = [rid for rid, e in guard.items() if e.get("rule") == name]
+        variants = [promoted(new, name, {rid: guard[rid]}) for rid in ids]
+        if current in variants:
+            return "same", ""
+        was = [promoted(old, name, {rid: guard[rid]}) for rid in ids] if old is not None else []
+        if current in was:
+            return "replace", "unchanged here since it was installed"
         new, old = promoted(new, name, guard), promoted(old, name, guard)
     if current == new:
         return "same", ""
@@ -426,7 +435,7 @@ def apply(u: dict, say=print) -> int:
         _replace_section(target / name, section)
 
     old, new = (u["from"] or "unrecorded")[:12], (u["to"] or "unversioned")[:12]
-    today = date.today().isoformat()
+    today = inst.utc_today()                              # dates on the record are UTC
     kept = [a["rel"] for a in u["actions"] if a["do"] == "keep"]
     counts = {k: sum(1 for a in u["actions"] if a["do"] == k) for k in ("add", "replace", "remove")}
     from rig import units

@@ -218,3 +218,26 @@ def test_a_shipped_rule_that_resembles_a_local_one_is_put_to_the_owner(project):
     assert "never-test-a-tool-against-a-real-record  resembles local  test-a-harness-tool-on-a-copy" in out
     assert "keep both (the usual answer)" in out and "forgotten:<local rule>" in out and "do not choose for them" in out
     assert "unrelated" not in out.split("added rules that resemble")[1].split("never touched")[0]
+
+
+def test_a_rule_enforced_by_two_guard_entries_is_unchanged_under_either(project):
+    """Found live: an earlier installer recorded the second entry, the update expected the first, and the rule
+    was listed as changed in a project that had never touched it."""
+    import update
+    guard = json.loads((SOURCE / "adapters/claude-code/guard-rules.json").read_text())["rules"]
+    name = "what-is-worth-remembering-goes-in-the-repository"
+    ids = [rid for rid, e in guard.items() if e["rule"] == name]
+    assert len(ids) == 2
+    src = (SOURCE / "rules/practice" / f"{name}.md").read_text()
+    rel = f"rig/rules/practice/{name}.md"
+    for rid in ids:
+        installed = update.promoted(src, name, {rid: guard[rid]})
+        assert update.decide(rel, installed, src, src, guard) == ("same", "")
+    assert f'ref: "guard:{ids[0]}"' in (project / rel).read_text()               # a fresh install names the first
+    assert update.decide(rel, src.replace("occurrences: []", 'occurrences: ["2026-05-01"]'), src, src, guard)[0] == "keep"
+
+
+def test_the_installer_dates_its_records_in_utc():
+    import install
+    from datetime import datetime, timezone
+    assert install.utc_today() == datetime.now(timezone.utc).date().isoformat()

@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-30** The installer dates its records in UTC, and knows a rule it promoted under either guard entry
+  **Trigger:** [cause:audit files:install.py,update.py] An agent applying an update to a live project reported two things about the installer itself. It dated the log entry and the plan it drafted from the local clock, a day behind UTC in the evening, and the agent had corrected the date by hand on three updates running, because the installed instructions say entries are dated in UTC. And it listed a shipped rule as changed in the project when nobody had edited it: two guard entries enforce that rule, the installer had recorded the second in the rule, and the update compared against the first. Both records are now dated in UTC, a fresh install names a rule's first guard entry, and the update takes a rule as unchanged when it matches the source as promoted under any of its entries.
+
 - **2026-11-30** An update names shipped rules that resemble a local one, for the owner to decide
   **Trigger:** [cause:owner files:update.py,BOOTSTRAP.md] Three times in one live run, a fix shipped from the source met something a project had already done locally; the last was a rule the project had written under another name. Its agent noticed the pair by itself and asked the owner which to keep. The owner ruled that an update should compare what it adds against the local rules and put any duplicate to the owner the same way, and that an explicit instruction was welcome. The update now lists each added rule that shares enough of its wording with a local one, and tells the agent to ask: keep both and link them, retire the local one by ruling, or neither. The comparison is by shared words, so it is a prompt to look and can be wrong in both directions.
 

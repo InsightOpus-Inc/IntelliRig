@@ -85,6 +85,13 @@ def load_answers(path: Path | None) -> dict:
     return load_answers_dict(json.loads(path.read_text(encoding="utf-8")) if path else {})
 
 
+def utc_today() -> str:
+    """Today's date in UTC. Approvals and log entries are dated in UTC; a date taken from the local clock is a
+    day behind for anyone west of it in the evening, and the entry then has to be corrected by hand."""
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).date().isoformat()
+
+
 def scan_runners():
     """The pack's table of sweep methods, loaded by path: it is read before anything is installed."""
     import importlib.util
@@ -115,7 +122,7 @@ def load_answers_dict(a: dict) -> dict:
     if unknown:
         raise InstallError(f"unknown answer {unknown[0]!r}; known: {', '.join(sorted(ANSWER_KEYS))}")
     out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "rules": "auto",
-           "adopted": date.today().isoformat(), "python": "python", "gates": [], "config": {},
+           "adopted": utc_today(), "python": "python", "gates": [], "config": {},
            "plan_enforce": False, "classify_documents": False, "dependency_scan": "off", **a}
     methods = ("off", *scan_runners().METHODS)
     if out["dependency_scan"] not in methods:
@@ -469,8 +476,11 @@ def write_log(log: Path, header: str, entry: str) -> None:
 
 def promote_guarded_rules(target: Path, guard_rules: Path) -> list[str]:
     """Record, in each rule a guard entry enforces, that a hook now enforces it."""
-    done = []
+    done, seen = [], set()
     for rid, entry in json.loads(guard_rules.read_text(encoding="utf-8"))["rules"].items():
+        if entry["rule"] in seen:
+            continue                                      # a rule names its first guard entry; a second one backs it up
+        seen.add(entry["rule"])
         for path in (target / "rig" / "rules").rglob(f"{entry['rule']}.md"):
             text = path.read_text(encoding="utf-8")
             new, n = re.subn(r"^enforcement:\n(?:[ \t]+.*\n)+", f'enforcement:\n  kind: hook\n  ref: "guard:{rid}"\n',
@@ -576,7 +586,7 @@ def apply(plan: Plan, say=print) -> int:
 
     say(run_tool(t, "command")[1])
     code, verify = run_tool(t, "verify")
-    record = [f"# Bootstrap record", "", f"- date: {date.today().isoformat()}",
+    record = [f"# Bootstrap record", "", f"- date: {utc_today()}",
               f"- source: intellirig @ {git(SOURCE, 'rev-parse', 'HEAD') or 'not a git checkout'}",
               f"- installed by: `python install.py` on {sys.platform}, Python {sys.version.split()[0]}", "",
               "## Answers", "", "```json", json.dumps(a, indent=2), "```", "",
