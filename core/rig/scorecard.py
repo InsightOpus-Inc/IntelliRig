@@ -120,6 +120,7 @@ class Scorer:
         self.checks = self._load_checks()
         self._oracles: dict | None = None
         self._level2: dict = {}
+        self._config_at: dict = {}
 
     def _prepare(self, e: dict) -> dict:
         sha, ts = entry_commit(self.root, self.cfg, e)
@@ -235,8 +236,8 @@ class Scorer:
         if not plan:
             if not code:
                 return [bit("plan_cited", None, "no code in the commit")]
-            if not self.cfg["plan"]["enforce"]:
-                return [bit("plan_cited", None, "plans are not enforced (plan.enforce is false)")]
+            if not self.plan_in_force(e["sha"]):
+                return [bit("plan_cited", None, "plans were not enforced at the commit")]
             return [bit("plan_cited", False, f"{len(code)} code file(s) committed without a plan: token")]
         text = at_commit(self.root, e["sha"], plan)
         bits = [bit("plan_cited", text is not None, plan if text is not None else f"{plan} is not in the commit")]
@@ -300,21 +301,54 @@ class Scorer:
                         + (f" ({'; '.join(notes)})" if notes else "")))
         return bits
 
-    def level2_at(self, sha: str | None) -> tuple[list[dict] | None, str]:
-        """The level-2 runs in force at a commit: its committed config over the defaults.
-        A unit is held to the release checks that existed when it was committed."""
-        if sha in self._level2:
-            return self._level2[sha]
+    def config_at(self, sha: str | None) -> tuple[dict | None, str]:
+        """(the config committed at a commit over the defaults, or None; why it is None).
+        Cached: a commit's config never changes."""
+        if sha in self._config_at:
+            return self._config_at[sha]
         text = at_commit(self.root, sha, rig_config.CONFIG_NAME)
         if text is None:
             got: tuple = (None, "no config at the commit")
         else:
             try:
                 raw = json.loads(text)
-                cfg = rig_config._merge(rig_config.DEFAULTS, raw if isinstance(raw, dict) else {})
-                got = (list(cfg["release"]["level2"] or []), "")
+                got = (rig_config._merge(rig_config.DEFAULTS, raw if isinstance(raw, dict) else {}), "")
             except (ValueError, KeyError, TypeError, rig_config.ConfigError):
                 got = (None, "the config at the commit cannot be read")
+        self._config_at[sha] = got
+        return got
+
+    def parent(self, sha: str | None) -> str | None:
+        return (_git(self.root, "rev-parse", "--verify", "-q", f"{sha}^").strip() or None) if sha else None
+
+    def plan_in_force(self, sha: str | None) -> bool:
+        """A commit is held to the plan duty only when plans were on both in the config
+        it was judged by (its parent's) and in its own: the commit that turns plans on
+        was judged with them off. A commit with no config before it uses its own. A
+        config that cannot be read counts as enforcing, as it does for the gates."""
+        def on(c: tuple) -> bool:
+            return bool(c[0]["plan"]["enforce"]) if c[0] else c[1] != "no config at the commit"
+        own, before = self.config_at(sha), self.config_at(self.parent(sha))
+        if own[0] is None and own[1] == "no config at the commit":
+            own = (rig_config._merge(rig_config.DEFAULTS, {}), "")
+        return on(own) and (before[1] == "no config at the commit" or on(before))
+
+    def level2_at(self, sha: str | None) -> tuple[list[dict] | None, str]:
+        """The level-2 runs in force at a commit: those in its committed config that
+        were also in the config before it. A unit is held to the release checks that
+        existed when it was committed, and a run added by a commit is due from the next."""
+        if sha in self._level2:
+            return self._level2[sha]
+        own, why = self.config_at(sha)
+        if own is None:
+            got: tuple = (None, why)
+        else:
+            runs = list(own["release"]["level2"] or [])
+            before = self.config_at(self.parent(sha))[0]
+            if before is not None:
+                had = {r.get("label") for r in before["release"]["level2"] or []}
+                runs = [r for r in runs if r.get("label") in had]
+            got = (runs, "")
         self._level2[sha] = got
         return got
 

@@ -178,12 +178,15 @@ def test_a_sharded_run_is_expected_as_its_shards(repo):
 
 def test_a_unit_is_held_to_the_release_runs_of_its_own_commit(repo):
     log = released(repo, [{"label": "suite", "cmd": "true"}], "Before lint", "2026-03-10")
-    released(repo, [{"label": "suite", "cmd": "true"}, {"label": "lint", "cmd": "true"}], "After lint", "2026-03-20", log)
-    ran(repo, ("2026-03-10T11:58:00+00:00", "suite", "pass"), ("2026-03-20T11:58:00+00:00", "suite", "pass"))
+    log = released(repo, [{"label": "suite", "cmd": "true"}, {"label": "lint", "cmd": "true"}], "After lint", "2026-03-20", log)
+    log = released(repo, [{"label": "suite", "cmd": "true"}, {"label": "lint", "cmd": "true"}], "Next", "2026-03-25", log)
+    ran(repo, ("2026-03-10T11:58:00+00:00", "suite", "pass"), ("2026-03-20T11:58:00+00:00", "suite", "pass"),
+        ("2026-03-25T11:58:00+00:00", "suite", "pass"))
     assert bits(row_for(repo, "Before lint"), "gates")["release_checks_passed"] is True   # lint came later
-    assert bits(row_for(repo, "After lint"), "gates")["release_checks_passed"] is False   # lint was due, and absent
+    assert bits(row_for(repo, "After lint"), "gates")["release_checks_passed"] is True    # its own commit added lint
+    assert bits(row_for(repo, "Next"), "gates")["release_checks_passed"] is False         # lint was due, and absent
     repo.configure(grammar={"adopted": "2026-01-01"})                                    # the working copy drops level 2
-    assert bits(row_for(repo, "After lint"), "gates")["release_checks_passed"] is False   # the commit still decides
+    assert bits(row_for(repo, "Next"), "gates")["release_checks_passed"] is False         # the commit still decides
 
 
 def test_the_plan_duty_reads_the_plan_as_committed(repo):
@@ -207,6 +210,28 @@ def test_the_plan_duty_reads_the_plan_as_committed(repo):
     put(repo, "docs/records/plans/p1-plan.md", plan.format("PASS"))                     # settled later, at HEAD
     commit(repo, "settle", "2026-03-04")
     assert bits(row_for(repo, "Planned"), "plan")["acceptance_settled"] is False        # the miss stays at its commit
+
+
+def test_the_plan_duty_holds_only_while_plans_were_in_force(repo):
+    # The commit that turns plans on was judged with them off; the next one was not.
+    def change(title, when, rel):
+        put(repo, rel, f"x = '{when}'\n")
+        log = repo / "docs/history/change-log.md"
+        before = log.read_text()[len(HEAD):] if log.exists() else ""
+        put(repo, "docs/history/change-log.md", HEAD + f"- **{when}** {title}\n  **Trigger:** [cause:owner "
+            f"files:{rel}] done\n\n" + before)
+        commit(repo, title, when)
+
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    change("Early", "2026-03-01", "src/a.py")
+    repo.configure(grammar={"adopted": "2026-01-01"}, plan={"enforce": True})
+    change("Plans on", "2026-03-02", "src/b.py")
+    change("Unplanned", "2026-03-03", "src/c.py")
+    for title, want in (("Early", None), ("Plans on", None), ("Unplanned", False)):
+        (b,) = [b for b in row_for(repo, title)["A"]["plan"]["bits"] if b["bit"] == "plan_cited"]
+        assert b["value"] is want, title
+        if want is None:
+            assert b["evidence"] == "plans were not enforced at the commit"
 
 
 def test_the_librarian_duty_reads_the_catalogue_at_the_commit(repo):
