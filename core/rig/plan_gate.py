@@ -22,6 +22,9 @@ This commit gate checks what a commit can check:
   * the record is complete and well formed, and `by` is the repository's git
     identity;
   * the plan has every required section, and its acceptance table is well formed;
+  * the plan still says what was approved: its sealed sections match the
+    approval's fingerprint, and every `## Amendment N` section has the owner's
+    ruling, approved or deferred (see approve.py);
   * no acceptance row of a blocking kind is still unsettled. Approval to build
     is not approval to commit: the person accountable verifies first.
 
@@ -47,7 +50,7 @@ from pathlib import Path
 
 import yaml
 
-from . import acceptance_table as at, changelog, config as rig_config
+from . import acceptance_table as at, approve, changelog, config as rig_config
 from .causal_grammar import Grammar
 
 RIG = {
@@ -187,6 +190,9 @@ def plan_problems(plan: Path, root: Path, cfg: dict) -> tuple[list[str], dict | 
     if rec and rec.get("kind") == "plan_deferral":
         return out, rec                      # the plan itself is owed; nothing else to check yet
     out += section_problems(text, cfg["plan"]["required_sections"])
+    if rec is not None and not record_problems(rec):
+        # The approval names a text. What was added since is an amendment, with a ruling of its own.
+        out += approve.problems(text, root, plan.relative_to(root).as_posix(), cfg, git_identity(root))
     if at.find_table(text):
         out += at.problems(text)
     return out, rec

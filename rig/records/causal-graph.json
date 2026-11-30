@@ -32,6 +32,21 @@
    "t": "rule:never-assume-an-approval"
   },
   {
+   "f": "rule:a-requirement-added-after-approval-is-an-amendment",
+   "kind": "relates:see-also",
+   "t": "rule:approval-to-build-is-not-approval-to-commit"
+  },
+  {
+   "f": "rule:a-requirement-added-after-approval-is-an-amendment",
+   "kind": "relates:sibling",
+   "t": "rule:never-assume-an-approval"
+  },
+  {
+   "f": "rule:a-requirement-added-after-approval-is-an-amendment",
+   "kind": "relates:sibling",
+   "t": "rule:plan-approved-before-code"
+  },
+  {
    "f": "rule:approval-to-build-is-not-approval-to-commit",
    "kind": "relates:sibling",
    "t": "rule:plan-approved-before-code"
@@ -429,8 +444,12 @@
    "entry:2026-11-29-199695",
    "entry:2026-11-29-bd1797"
   ],
+  "core/rig/approve.py": [
+   "entry:2026-11-29-458c5d"
+  ],
   "core/rig/bench.py": [
    "entry:2026-11-29-3ed800",
+   "entry:2026-11-29-458c5d",
    "entry:2026-11-29-89ad20"
   ],
   "core/rig/causal_grammar.py": [
@@ -483,6 +502,7 @@
   "core/rig/plan_gate.py": [
    "entry:2026-11-28-6fd52a",
    "entry:2026-11-29-0616fb",
+   "entry:2026-11-29-458c5d",
    "entry:2026-11-29-c79009",
    "entry:2026-11-29-df39ad"
   ],
@@ -574,6 +594,9 @@
   "rules/practice/a-person-makes-the-ruling.md": [
    "entry:2026-11-29-a09581"
   ],
+  "rules/practice/a-requirement-added-after-approval-is-an-amendment.md": [
+   "entry:2026-11-29-458c5d"
+  ],
   "skills/intellirig-bootstrap/SKILL.md": [
    "entry:2026-11-29-e43c9f"
   ],
@@ -590,6 +613,7 @@
    "entry:2026-11-29-5afa97"
   ],
   "templates/plan.md": [
+   "entry:2026-11-29-458c5d",
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-69d4cd"
   ],
@@ -747,6 +771,20 @@
    ],
    "plan": null,
    "title": "Leased enforcers: gates from an outside authority, under a recorded delegation",
+   "type": "entry"
+  },
+  "entry:2026-11-29-458c5d": {
+   "cause": "owner",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/approve.py",
+    "core/rig/bench.py",
+    "core/rig/plan_gate.py",
+    "rules/practice/a-requirement-added-after-approval-is-an-amendment.md",
+    "templates/plan.md"
+   ],
+   "plan": null,
+   "title": "An approval is sealed to the plan as approved; what is added later is an amendment with its own ruling",
    "type": "entry"
   },
   "entry:2026-11-29-45f36e": {
@@ -1016,6 +1054,14 @@
   "rule:a-person-makes-the-ruling": {
    "description": "Ratifying the constitution, delegating authority to an outside enforcer and revoking it are rulings a person makes at a terminal; an agent prepares them and never runs them",
    "enforcement": "prose",
+   "origin": "adopted",
+   "strikes": [],
+   "transfer": "practice",
+   "type": "rule"
+  },
+  "rule:a-requirement-added-after-approval-is-an-amendment": {
+   "description": "A requirement that arrives while an approved plan is being built is written as a numbered amendment and approved or deferred by the owner before it is built; the approved text is never edited to fit i",
+   "enforcement": "gate",
    "origin": "adopted",
    "strikes": [],
    "transfer": "practice",

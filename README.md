@@ -32,7 +32,7 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
 | Preflight (`preflight.py`) and scripted install (`install.py`) | Implemented; tested end to end through a real commit on Linux, not yet on Windows |
-| Adoptable rules | 69: 44 practice, 25 craft |
+| Adoptable rules | 70: 45 practice, 25 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
 | Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented against the documented hook contract; not yet run in a live session |

@@ -20,10 +20,21 @@ approved:
 > The plan states the SETTLED end state. How it got there goes in the appendix.
 >
 > **No code before the owner approves this plan, whatever its size.** Present it
-> and stop. When the owner approves, fill `approved:` above from their message:
-> `message` verbatim, `by` the repository's git identity (`git config user.name`
-> and `user.email`, as `"name <email>"`), `at` that message's own UTC timestamp
-> to the second. The only exemption is the owner's plan deferral: the same
+> and stop. When the owner approves, record it from their message:
+> `rig approve <this file> --message "<their words, verbatim>"` (add
+> `--at <that message's UTC time>` when it is known). That fills `approved:`
+> above and seals it to the text they approved.
+>
+> **A requirement added after approval is an amendment.** Do not edit the
+> approved sections. Add `## Amendment N: <title>` before `## Acceptance`,
+> present it and stop. The owner approves it
+> (`rig approve <this file> --amendment N --message "<their words>"`) or defers
+> it to a later unit (`--defer D-<unit>-<n>`, with the deferral written under
+> `## Deferred`). Nothing is committed under the plan while an amendment has no
+> ruling. The acceptance table, the audit, the deferral sections and the
+> appendix are filled in as the work goes and are outside the seal.
+>
+> The only exemption is the owner's plan deferral: the same
 > record plus `kind: plan_deferral` and `iou: D-<slug>-<n>`, and the full plan
 > is still owed before the change-log entry.
 >

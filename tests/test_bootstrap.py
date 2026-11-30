@@ -110,7 +110,7 @@ def test_rules_are_selected_by_stack_and_can_be_named(target, tmp_path):
     plain = install(target, {"stack": []}, "--dry-run").stdout
     python = install(target, {"stack": ["Python"]}, "--dry-run").stdout
     count = lambda text: int(text.split("rules: ")[1].split(" ")[0])                     # noqa: E731
-    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 69
+    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 70
     assert "rules: 1 (1 practice, 0 craft)" in install(target, {"rules": ["never-bypass-a-gate"]}, "--dry-run").stdout
     assert "no such rule: nope" in install(target, {"rules": ["nope"]}, "--dry-run").stdout
 

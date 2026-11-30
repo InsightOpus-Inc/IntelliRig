@@ -45,6 +45,47 @@ Whether the gate is enforced (`plan.enforce`, off by default), the not-code
 globs, the required sections, which acceptance kinds block a commit, and where
 plans live.
 
+## The seal, and amendments
+
+An approval names a text. The record therefore carries a fingerprint of the
+plan as it read when the owner approved it, written by `rig approve`:
+
+```
+rig approve docs/records/plans/phase-3.2-plan.md --message "<the owner's words>"
+```
+
+The fingerprint covers every section except the amendments and the sections
+filled in as the work goes (config `plan.free_sections`: the acceptance
+table, the audit, the deferral sections, the appendix). The plan gate refuses
+a plan whose sealed sections no longer match.
+
+A requirement added after approval is an amendment. It has a section of its
+own, `## Amendment N: <title>` (`1`, `1a`, `2`), and a ruling of its own in
+the frontmatter under `amendments:`, with the same fields as an approval:
+
+| The owner says | Recorded with | Effect |
+|---|---|---|
+| yes | `rig approve <plan> --amendment N --message "..."` | It is part of the unit and may be built |
+| later | `... --amendment N --defer D-<unit>-<n> --message "..."` | It is owed under that deferral and is not built now |
+| nothing yet | | Nothing is committed under the plan |
+
+An amendment's section is sealed by its ruling, so a change to an amendment
+is a further amendment. A change of direction is an amendment too: it says
+what it replaces, and the original text stays as approved.
+
+Rulings do not change once committed. The gate compares each record with the
+first sealed version in the plan's git history, so a plan cannot be edited
+and sealed again. `rig approve <plan> --show` lists each section as sealed,
+free or unruled.
+
+Each amendment ruling is attributed on the bench to the person who made it,
+as an approval or a deferral.
+
+What this does not prove: that the message was typed by the owner. The
+record takes the repository's git identity and the words the agent passes
+in, as plan approval always has. Approvals given before `plan.sealed_from`
+are legacy: checked only if they carry a seal.
+
 ## Closing a unit
 
 A unit of work is closed by its log entry: the entry cites the plan inside

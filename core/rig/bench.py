@@ -50,7 +50,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import causal_graph as cg, changelog, config as rig_config, constitution, enforcers, plan_gate
+from . import approve, causal_graph as cg, changelog, config as rig_config, constitution, enforcers, plan_gate
 from . import rules as rig_rules
 from .causal_grammar import Grammar
 
@@ -144,6 +144,11 @@ def rulings(root: Path, cfg: dict, graph: dict | None = None) -> tuple[list[dict
         if rec and not plan_gate.record_problems(rec):
             out.append({"kind": "approved", "cls": PLAN_CLASS, "ref": p.relative_to(root).as_posix(),
                         "date": rec["at"][:10], "who": people.parse(rec["by"])})
+        # An amendment is a ruling of its own: approved into the unit, or deferred out of it.
+        for a in approve.rulings(p.read_text(encoding="utf-8", errors="replace")):
+            out.append({"kind": "deferred" if a.get("kind") == "deferred" else "approved", "cls": PLAN_CLASS,
+                        "ref": f"{p.relative_to(root).as_posix()}#amendment-{a['id']}",
+                        "date": str(a["at"])[:10], "who": people.parse(str(a["by"]))})
 
     for name, rec, _ in enforcers.load(root, cfg):
         d = (rec or {}).get("delegated") if isinstance((rec or {}).get("delegated"), dict) else None

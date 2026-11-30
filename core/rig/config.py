@@ -186,6 +186,14 @@ DEFAULTS: dict = {
         # its heading ("## Rollout: NONE"); it may not be absent.
         "required_sections": ["Context", "Do-not-repeat lookup", "Forbidden actions", "Acceptance",
                               "Post-implementation audit", "Release runbook", "Deferred"],
+        # An approval is sealed to the plan's text; a requirement added later is
+        # an amendment with a ruling of its own (`rig approve`). These sections
+        # are outside the seal, because they are filled in as the work goes.
+        "free_sections": ["Acceptance", "Post-implementation audit", "Deferrals taken", "Deferrals on the path",
+                          "Deferred", "Appendix"],
+        # Approvals given on or after this date must carry the seal. Earlier
+        # ones are checked only if they have one. null = not required.
+        "sealed_from": None,
         # Acceptance rows of these kinds must be settled before code is committed.
         "blocking_kinds": ["manual"],
         # The pickup duty. A plan owes the open, eligible deferrals on the

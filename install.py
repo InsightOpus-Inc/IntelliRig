@@ -170,7 +170,8 @@ def build_config(answers: dict, target: Path) -> dict:
         # bootstrap installs are all recorded, so there is nothing to clean up first.
         "memory": {"enforce": True},
         # The person's policy choices are applied here, not left as a step an agent may drop.
-        "plan": {"enforce": bool(answers["plan_enforce"])},
+        # An approval is sealed to the text approved from the first plan on, whether or not plans are required.
+        "plan": {"enforce": bool(answers["plan_enforce"]), "sealed_from": answers["adopted"]},
         "librarian": {"adopt_requested": bool(answers["classify_documents"])},
         "mcp_servers": {
             "rig-graph": {"command": py, "args": ["{REPO}/rig/tools/rig/graph_server.py"],
@@ -257,6 +258,13 @@ that record what has gone wrong before.
 - Rules are in `rig/rules/`. Before editing a file, look up what the record
   says about it: the `query_files` tool of the `rig-graph` server. After a
   plan is approved, ask `rules_for_task` which rules apply to the work.
+- An approval covers the plan as it read when it was given. Record it with
+  `{py} rig/tools/rig approve <plan> --message "<the {cfg['owner_role']}'s words>"`.
+  A requirement added afterwards, by anyone, is an amendment: add
+  `## Amendment N: <title>` to the plan, present it and stop. The
+  {cfg['owner_role']} approves it (`--amendment N`) or defers it to a later
+  unit (`--amendment N --defer D-<unit>-<n>`). Never edit approved text to
+  fit new work.
 - A failing gate is fixed, or waived by the {cfg['owner_role']} in words. It
   is never skipped with `--no-verify`.
 - The second time a failure of the same shape occurs, write a rule for it in

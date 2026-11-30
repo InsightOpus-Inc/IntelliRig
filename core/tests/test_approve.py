@@ -1,0 +1,150 @@
+"""An approval is sealed to the text approved; what is added later is an amendment with a ruling of its own."""
+import pytest
+
+from rig import approve, bench, config, plan_gate
+from test_plan_gate import decide, plan_text, project  # noqa: F401
+
+WHO = "t <t@example.com>"
+REL = "docs/records/plans/unit-7-plan.md"
+UNAPPROVED = dict(by="null", at_="null", message="null")
+
+
+@pytest.fixture
+def plan(project):  # noqa: F811
+    project.write_plan(plan_text(**UNAPPROVED))
+    root, cfg = config.load(project)
+    path = project / REL
+
+    def rule(message="yes, build it", **kw):
+        return approve.record(path, root, cfg, message, identity=WHO, at="2026-03-01T10:00:00Z", **kw)
+
+    def edit(old, new):
+        path.write_text(path.read_text().replace(old, new))
+    project.rule, project.edit, project.path = rule, edit, path
+    return project
+
+
+def test_approving_writes_the_record_with_a_fingerprint_and_the_gate_passes(plan):
+    assert plan.rule().startswith("approved, sealed to ")
+    rec = plan_gate.approval_record(plan.path.read_text())
+    assert (rec["by"], rec["at"], rec["message"]) == (WHO, "2026-03-01T10:00:00Z", "yes, build it")
+    assert len(rec["fingerprint"]) == 32 and decide(plan)[0] == []
+
+
+def test_a_requirement_added_after_approval_is_refused_until_it_is_an_amendment(plan):
+    plan.rule()
+    plan.edit("## A: the change\nx\n", "## A: the change\nx\nAlso export to CSV.\n")
+    (found,) = decide(plan)[0]
+    assert "the plan changed after it was approved" in found and "## Amendment N: <title>" in found
+    plan.edit("Also export to CSV.\n", "")
+    assert decide(plan)[0] == []
+
+
+def test_sections_filled_in_as_the_work_goes_are_outside_the_seal(plan):
+    plan.rule()
+    plan.edit("## Post-implementation audit\nx\n", "## Post-implementation audit\nRead every changed file; one fix.\n")
+    plan.edit("owner, 2026-03-02", "owner, 2026-03-09")                     # an acceptance row's evidence
+    plan.edit("## Deferred: NONE\n", "## Deferred: NONE\n\n## Appendix: decision history\nfirst tried y\n")
+    assert decide(plan)[0] == []
+
+
+def test_blank_lines_and_line_endings_are_not_a_change(plan):
+    plan.rule()
+    plan.path.write_bytes(plan.path.read_text().replace("## Context\nx\n", "## Context\n\nx  \n").replace("\n", "\r\n").encode())
+    assert decide(plan)[0] == []
+
+
+def test_an_amendment_blocks_until_the_owner_rules_then_allows(plan):
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1: export to CSV\nThe report also downloads as CSV.\n\n## Acceptance")
+    (found,) = decide(plan)[0]
+    assert "Amendment 1 has no ruling" in found and "nothing is committed under this plan until then" in found
+    assert plan.rule("ok add the csv export", amendment="1").startswith("Amendment 1 approved")
+    assert decide(plan)[0] == []
+    plan.edit("also downloads as CSV.", "also downloads as CSV and XLSX.")
+    assert "Amendment 1 changed after the owner ruled on it" in decide(plan)[0][0]
+
+
+def test_an_amendment_can_be_deferred_to_a_later_unit(plan):
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1a: dark mode\nA dark theme.\n\n## Acceptance")
+    with pytest.raises(ValueError, match="D-<slug>-<n>"):
+        plan.rule("next phase", amendment="1a", defer="later")
+    assert "deferred under D-unit-7-1" in plan.rule("next phase", amendment="1a", defer="D-unit-7-1")
+    assert decide(plan)[0] == []
+    front, _ = approve.split(plan.path.read_text())
+    assert front["amendments"]["1a"]["kind"] == "deferred" and front["amendments"]["1a"]["iou"] == "D-unit-7-1"
+
+
+def test_what_cannot_be_recorded(plan):
+    with pytest.raises(ValueError, match="not approved yet"):
+        plan.rule(amendment="1")
+    with pytest.raises(ValueError, match="cannot be empty"):
+        plan.rule(" ")
+    plan.rule()
+    with pytest.raises(ValueError, match="already approved and sealed"):
+        plan.rule("again")
+    with pytest.raises(ValueError, match="no `## Amendment 2: <title>` section"):
+        plan.rule(amendment="2")
+    plan.edit("## Acceptance", "## Amendment 2: x\ny\n\n## Acceptance")
+    plan.rule(amendment="2")
+    with pytest.raises(ValueError, match="already has a ruling"):
+        plan.rule(amendment="2")
+
+
+def test_a_committed_approval_cannot_be_changed_and_sealed_again(plan):
+    plan.rule()
+    plan.git("add", "-A")
+    plan.git("commit", "-qm", "plan")
+    plan.edit("## A: the change\nx\n", "## A: the change\nx and much more\n")
+    root, cfg = config.load(plan)
+    front, body = approve.split(plan.path.read_text())
+    front["approved"]["fingerprint"] = approve.fingerprints(plan.path.read_text(), cfg)[0]      # sealed again by hand
+    approve._write(plan.path, front, body)
+    (found,) = decide(plan)[0]
+    assert "differs from the one first committed" in found
+    with pytest.raises(ValueError, match="already approved and sealed"):
+        front["approved"].pop("fingerprint")
+        approve._write(plan.path, front, body)
+        plan.rule("again")
+
+
+def test_a_ruling_with_no_section_and_a_ruling_by_someone_else_are_refused(plan):
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1: x\ny\n\n## Acceptance")
+    root, cfg = config.load(plan)
+    approve.record(plan.path, root, cfg, "ok", identity="someone <else@example.com>", amendment="1")
+    assert "its ruling is by 'someone <else@example.com>'" in decide(plan)[0][0]
+    plan.edit("## Amendment 1: x\ny\n\n", "")
+    assert "the plan has no such section" in decide(plan)[0][0]
+
+
+def test_an_unsealed_approval_is_legacy_until_the_project_adopts_sealing(project):  # noqa: F811
+    project.write_plan(plan_text())
+    assert decide(project)[0] == []
+    project.configure(plan={"enforce": True, "sealed_from": "2026-01-01"})
+    assert "the approval is not sealed" in decide(project)[0][0]
+    project.configure(plan={"enforce": True, "sealed_from": "2026-06-01"})          # approved before adoption
+    assert decide(project)[0] == []
+
+
+def test_show_says_what_is_sealed_free_and_unruled(plan):
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1: x\ny\n\n## Acceptance")
+    root, cfg = config.load(plan)
+    out = approve.show(plan.path.read_text(), root, REL, cfg, WHO)
+    assert "approved 2026-03-01T10:00:00Z by t <t@example.com>, sealed" in out
+    assert "sealed by the approval" in out and "free: filled in as the work goes" in out and "NO RULING" in out
+
+
+def test_an_amendment_ruling_is_attributed_on_the_bench(plan):
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1: x\ny\n\n## Acceptance")
+    plan.rule("ok", amendment="1")
+    root, cfg = config.load(plan)
+    plan.edit("## Acceptance", "## Amendment 2: z\ny\n\n## Acceptance")
+    plan.rule("later", amendment="2", defer="D-unit-7-1")
+    got = bench.rulings(root, cfg)[0]
+    refs = {r["ref"]: r["kind"] for r in got}
+    assert refs[REL] == "approved" and refs[REL + "#amendment-1"] == "approved" and refs[REL + "#amendment-2"] == "deferred"
+    assert bench.render(bench.report(root, cfg))                                  # the report takes them as it finds them
