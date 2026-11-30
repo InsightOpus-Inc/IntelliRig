@@ -34,6 +34,15 @@ the ruling is recorded. The plan gate counts a deferral as left only when a
 ruling records it. A row added later counts once an amendment is approved
 with the row there.
 
+What the owner required. Each acceptance row is a requirement as well as a
+verdict: its id, kind, workspace, steps and expected result say what must be
+shown before the unit is done. Its status and evidence are written as the work
+goes and stay free. So each ruling also records `acceptance`: for each row, by
+id, a short fingerprint of each requirement column. The table is held to the
+latest ruling's record: a row added, removed or changed after it is refused
+until an amendment is approved with the table as it then reads. An approval
+recorded before rulings carried `acceptance` has its table read as before.
+
 See spec/plans.md.
 """
 from __future__ import annotations
@@ -60,7 +69,8 @@ _FRONT = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
 _SECTION = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.M)
 _AMENDMENT = re.compile(r"^Amendment\s+(\d+[a-z]?)\b", re.I)
 _IOU = re.compile(r"^D-[A-Za-z0-9.-]+-\d+$")
-FIELDS = ("by", "at", "message", "fingerprint", "kind", "iou", "left")
+FIELDS = ("by", "at", "message", "fingerprint", "kind", "iou", "left", "acceptance")
+REQUIRED = ("kind", "workspace", "steps", "expected")      # what an acceptance row requires; status and evidence are free
 
 
 def split(text: str) -> tuple[dict, str]:
@@ -119,6 +129,47 @@ def tables_in_amendments(text: str) -> list[str]:
     from . import acceptance_table as at
     _, body = split(text)
     return [amendment_id(h) for h, chunk in sections(body) if amendment_id(h) is not None and at.find_table(chunk)]
+
+
+def acceptance_record(text: str) -> dict[str, str]:
+    """For each acceptance row, by id: a short fingerprint of each requirement column, `kind.workspace.steps.expected`,
+    so a change can be named by the column it is in."""
+    from . import acceptance_table as at
+    out = {}
+    for r in at.rows(text):
+        rid = r["id"].strip()
+        if rid:
+            out[rid] = ".".join(hashlib.sha256(" ".join(r[c].split()).encode("utf-8")).hexdigest()[:6] for c in REQUIRED)
+    return out
+
+
+def held_to(front: dict) -> tuple[str, dict[str, str]] | None:
+    """(which ruling, its acceptance record) for the latest ruling that carries one, or None when none does."""
+    rulings = [("the approval", front.get("approved"))] + [(f"Amendment {aid}", a) for aid, a in amendment_records(front).items()]
+    found = [(str(r.get("at") or ""), i, name, r["acceptance"]) for i, (name, r) in enumerate(rulings)
+             if isinstance(r, dict) and isinstance(r.get("acceptance"), dict)]
+    if not found:
+        return None
+    _, _, name, rec = max(found)
+    return name, {str(k): str(v) for k, v in rec.items()}
+
+
+def acceptance_problems(text: str, front: dict, owner: str) -> list[str]:
+    """Each acceptance row added, removed or changed since the latest ruling."""
+    got = held_to(front)
+    if got is None:
+        return []
+    name, was = got
+    now = acceptance_record(text)
+    fix = (f"Restore it, or put the change under `## Amendment N: <title>`, mark the row (Amendment N), and have the "
+           f"{owner} rule on it: an acceptance row is a requirement")
+    out = [f"acceptance row {rid} was added after the last ruling ({name}). {fix}" for rid in now if rid not in was]
+    out += [f"acceptance row {rid} was removed after the last ruling ({name}). {fix}" for rid in was if rid not in now]
+    for rid in now:
+        if rid in was and now[rid] != was[rid]:
+            cols = [c for c, a, b in zip(REQUIRED, now[rid].split("."), was[rid].split(".")) if a != b] or ["its requirement"]
+            out.append(f"acceptance row {rid} changed after the last ruling: {', '.join(cols)} ({name}). {fix}")
+    return out
 
 
 def amendment_records(front: dict) -> dict[str, dict]:
@@ -191,6 +242,7 @@ def problems(text: str, root: Path, rel: str, cfg: dict, identity: str) -> list[
         if a.get("kind") == "deferred" and not _IOU.match(str(a.get("iou") or "")):
             out.append(f"Amendment {aid} is deferred and names no deferral (`iou: D-<slug>-<n>`)")
     out += [f"the frontmatter rules on Amendment {aid}, and the plan has no such section" for aid in records if aid not in found]
+    out += acceptance_problems(text, front, owner)
     was, were = first_sealed(root, rel)
     if was is not None and not _same(was, rec):
         out.append("the approval record differs from the one first committed. An approval is not edited or made "
@@ -231,6 +283,7 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
     base, found = fingerprints(text, cfg)
     from . import plan_gate                       # plan_gate imports this module
     left = sorted(plan_gate.left_ids(text, cfg))  # what the owner leaves by this ruling
+    required = acceptance_record(text)             # what the owner requires by this ruling
     ruling = {"by": identity, "at": at, "message": message.strip()}
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     if amendment is None:
@@ -240,7 +293,7 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
         if old.get("fingerprint") or first_sealed(root, rel)[0]:
             raise ValueError("this plan is already approved and sealed. A change to it is an amendment: add "
                              "`## Amendment N: <title>` and approve that")
-        front["approved"] = {**ruling, "fingerprint": base, "left": left}
+        front["approved"] = {**ruling, "fingerprint": base, "left": left, "acceptance": required}
         said = f"approved, sealed to {base[:12]}"
     else:
         aid = str(amendment).lower()
@@ -258,6 +311,7 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
             raise ValueError("--defer names the deferral the amendment is owed under: D-<slug>-<n>")
         ruling["fingerprint"] = found[aid]
         ruling["left"] = left
+        ruling["acceptance"] = required
         if defer:
             ruling.update(kind="deferred", iou=defer)
         front["amendments"] = {**records, aid: ruling}
@@ -274,6 +328,9 @@ def show(text: str, root: Path, rel: str, cfg: dict, identity: str) -> str:
     lines = [f"{rel}: " + (f"approved {rec.get('at')} by {rec.get('by')}" if rec.get("at") else "not approved")
              + ("" if not rec.get("at") else ", sealed" if rec.get("fingerprint") else ", NOT sealed")
              + (f"; left: {', '.join(rec['left']) or 'none'}" if isinstance(rec.get("left"), list) else "")]
+    held = held_to(front)
+    if held:
+        lines.append(f"  acceptance: {len(held[1])} row(s) held to the ruling of {held[0]}")
     for heading, _ in sections(body):
         aid = amendment_id(heading)
         a = amendment_records(front).get(aid or "")

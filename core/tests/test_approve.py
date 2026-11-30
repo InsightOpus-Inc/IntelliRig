@@ -217,3 +217,69 @@ def test_other_rows_of_the_path_may_change_and_an_old_approval_reads_its_rows(ow
     assert "left" not in plan_gate.approval_record(owed.path.read_text())
     owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n", "| D-1-1 | fix_tested | leave (owner) | not now |\n")
     assert plan_gate.pickup(owed.path.read_text(), ["D-1-1", "D-1-2"], config.load(owed)[1])["met"] is True
+
+
+# ------------------------------------- an acceptance row is a requirement, held to the latest ruling
+
+from rig import acceptance_table as at                                               # noqa: E402
+
+AMEND = "## Amendment 1: one more check\nRow A2 checks the export.\n\n## Acceptance"
+
+
+def acceptance_failures(repo):
+    return [f for f in decide(repo)[0] if "acceptance row" in f]
+
+
+def test_each_ruling_records_the_rows_it_approved(plan):
+    plan.rule()
+    rec = plan_gate.approval_record(plan.path.read_text())["acceptance"]
+    assert sorted(rec) == ["A1", "L1", "M1"] and all(isinstance(v, str) and v for v in rec.values())
+    plan.path.write_text(at.add_row(plan.path.read_text(), "A2", "auto", "n/a", "`tests/test_y.py`", "the export passes (Amendment 1)"))
+    plan.edit("## Acceptance", AMEND)
+    plan.rule("ok, add the export check", amendment="1")
+    front, _ = approve.split(plan.path.read_text())
+    assert sorted(front["amendments"]["1"]["acceptance"]) == ["A1", "A2", "L1", "M1"]
+    root, cfg = config.load(plan)
+    assert "acceptance: 4 row(s) held to the ruling of" in approve.show(plan.path.read_text(), root, REL, cfg, WHO)
+
+
+def test_a_row_added_after_approval_is_refused_until_an_amendment_rules_on_it(plan):
+    plan.rule()
+    plan.path.write_text(at.add_row(plan.path.read_text(), "A2", "auto", "n/a", "`tests/test_y.py`", "the export passes"))
+    (found,) = acceptance_failures(plan)
+    assert "acceptance row A2 was added after the last ruling" in found and "## Amendment N: <title>" in found
+    plan.edit("## Acceptance", AMEND)
+    plan.rule("ok, add the export check", amendment="1")
+    assert decide(plan)[0] == []
+
+
+@pytest.mark.parametrize("old,new,said", [
+    ("| L1 | local | PASS | repo | `tool --dry-run` | 0 rows changed | 0 rows |\n", "", "acceptance row L1 was removed"),
+    ("| M1 | manual |", "| M1 | auto |", "acceptance row M1 changed after the last ruling: kind"),
+    ('"Saved" banner', "a banner of some kind", "acceptance row M1 changed after the last ruling: expected"),
+])
+def test_a_row_removed_or_weakened_after_approval_is_refused(plan, old, new, said):
+    plan.rule()
+    plan.edit(old, new)
+    (found,) = acceptance_failures(plan)
+    assert said in found
+
+
+def test_settling_a_row_is_not_a_change_and_an_old_approval_reads_its_table_as_before(plan):
+    plan.rule()
+    plan.path.write_text(at.set_status(plan.path.read_text(), "L1", "FAIL", "owner, 2026-03-03: 2 rows changed"))
+    assert decide(plan)[0] == []
+    text = plan.path.read_text()
+    front, body = approve.split(text)
+    del front["approved"]["acceptance"]                                           # recorded before H-8
+    approve._write(plan.path, front, body)
+    plan.path.write_text(at.add_row(plan.path.read_text(), "A2", "auto", "n/a", "x", "y"))
+    assert acceptance_failures(plan) == []
+
+
+def test_adding_a_row_to_an_approved_plan_says_it_needs_an_amendment(plan, capsys):
+    plan.rule()
+    at.main([str(plan.path), "--add", "A2", "auto", "--steps", "x", "--expected", "y"])
+    out = capsys.readouterr().out
+    assert "a requirement added after approval" in out and "amendment" in out
+    assert acceptance_failures(plan)

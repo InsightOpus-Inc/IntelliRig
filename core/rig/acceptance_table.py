@@ -18,7 +18,9 @@ A plan lists its acceptance cases in one table:
 
 Edit rows with the tool, not by hand: `--set` writes the verdict and appends the
 evidence, `--add` inserts the row in its place as OPEN, and both refuse a status
-outside the list and a `|` inside a cell.
+outside the list and a `|` inside a cell. A row is a requirement: on a plan
+whose ruling records its rows (approve.py), a row added is refused by the plan
+gate until the owner approves an amendment with it, and `--add` says so.
 """
 from __future__ import annotations
 
@@ -196,6 +198,12 @@ def add_row(doc: str, rid: str, kind: str, workspace: str, steps: str, expected:
     return _join(lines, doc)
 
 
+def _ruled(doc: str) -> bool:
+    """Whether a ruling of the plan records its acceptance rows (approve.py)."""
+    from . import approve
+    return approve.held_to(approve.split(doc)[0]) is not None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Check or edit a plan's acceptance table.")
     ap.add_argument("path")
@@ -218,6 +226,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"refused: {e}")
             return 2
         p.write_text(doc, encoding="utf-8", newline="\n")
+        if a.add and _ruled(doc):
+            print(f"{a.add[0]} is a requirement added after approval: the plan gate refuses it until the owner approves "
+                  "an amendment with the row there (`## Amendment N: <title>`, the row marked (Amendment N), "
+                  "then rig approve --amendment N)")
     found = problems(doc, p.as_posix())
     for f in found:
         print(f)
