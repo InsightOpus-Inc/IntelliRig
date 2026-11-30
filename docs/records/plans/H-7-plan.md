@@ -301,13 +301,13 @@ the spec changes; the records commit.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
-| A1 | auto | OPEN | n/a | the tests listed under A | pass; the pickup, plan_cited and pattern cases fail before A | |
-| A2 | auto | OPEN | n/a | the tests listed under B | pass; the sentence cases fail before B | |
-| A3 | auto | OPEN | n/a | the tests listed under C | pass; the added-row case fails before C | |
-| A4 | auto | OPEN | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | |
-| L1 | local | OPEN | this repository | `python core/rig scorecard --unit "H-5:"` after A | `deferrals_picked_up` met: owed 3 of 8; took 2, left by the owner 6 | |
-| L2 | local | OPEN | this repository | `python -m rig.plan_gate` on the commit of A, B and C | the pickup duty for this plan: owed 3 of 5, took 0, left by the owner 5; met (its approval carries no list, so its rows are read as before) | |
-| L3 | local | OPEN | this repository | `scorecard --all --write`, then read back `adherence.jsonl`; `scorecard --check` | rows appended for H-5 and H-7 only; H-5's earlier row still present; check passes | |
+| A1 | auto | PASS | n/a | the tests listed under A | pass; the pickup, plan_cited and pattern cases fail before A | core/tests/test_self_eval.py 31 passed; the five unit tests (pickup met and missed, plan_cited, the unit's commits, pattern) fail on the scorecard before A; committed in 06e7be9 |
+| A2 | auto | PASS | n/a | the tests listed under B | pass; the sentence cases fail before B | core/tests/test_plan_gate.py: the sentence case fails before B (the gate took both deferrals from a sentence); the row, list-item and line-of-ids cases pass after; committed in 06e7be9 |
+| A3 | auto | PASS | n/a | the tests listed under C | pass; the added-row case fails before C | core/tests/test_approve.py: the added-row case fails before C (the gate accepted a leave row no ruling recorded); the recorded-left and old-approval cases pass after; full suite 611 passed; committed in 06e7be9 |
+| A4 | auto | PASS | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | release run at 8f086d7: 12 level-1 gates, tests [1/4]-[4/4] and guard lint all ok |
+| L1 | local | PASS | this repository | `python core/rig scorecard --unit "H-5:"` after A | `deferrals_picked_up` met: owed 3 of 8; took 2, left by the owner 6 | scorecard --unit H-5 after A: deferrals_picked_up yes, owed 3 of 8 on its files; took 2, left by the owner 6 |
+| L2 | local | PASS | this repository | `python -m rig.plan_gate` on the commit of A, B and C | the pickup duty for this plan: owed 3 of 5, took 0, left by the owner 5; met (its approval carries no list, so its rows are read as before) | rig.plan_gate on 06e7be9: pickup: owed 3, took 0, left by the owner 5; passed (H-7's approval carries no left list, so its rows are read as before) |
+| L3 | local | PASS | this repository | `scorecard --all --write`, then read back `adherence.jsonl`; `scorecard --check` | rows appended for H-5 and H-7 only; H-5's earlier row still present; check passes | scorecard --all --write after 8f086d7: appended H-5 (6636e0, 12/12, pickup met) and H-7 (51e4db, 11/11) only; 46 unchanged; H-5's earlier row kept; scorecard --check: current (48 units) |
 
 ## Post-implementation audit
 
