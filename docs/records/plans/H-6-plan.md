@@ -187,9 +187,9 @@ Commits, each shown before it is made: A and B together, since the rule's
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
 | A1 | auto | PASS | n/a | the tests listed under A | pass; the four-shard, failed-shard and missing-shard cases fail before A | core/tests/test_status.py 15 passed; the four-shard, failed-shard and missing-shard cases fail on status.py before A (missing shard showed 'ok' from the old 'tests' record); the unsharded case passes before and after |
-| A2 | auto | OPEN | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | |
-| L1 | local | OPEN | this repository, this machine's run log | `python core/rig status` after the closing commit; read the page it wrote | the level-2 `tests` row: OK, "4/4 shards", at the closing commit's release run | |
-| L2 | local | OPEN | this repository | `python -m rig.compiler --check`; `python -m rig.causal_lint` | both pass; the rule has 2 strikes and is promoted (kind test); the entry's `pattern:` token reaches it | |
+| A2 | auto | PASS | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | release run at 441d2de: 12 level-1 gates, tests [1/4]-[4/4] and guard lint all ok |
+| L1 | local | PASS | this repository, this machine's run log | `python core/rig status` after the closing commit; read the page it wrote | the level-2 `tests` row: OK, "4/4 shards", at the closing commit's release run | rig status --no-open at 441d2de, page read back: tests OK, 2026-11-30 21:13:36, 136.37s, 4/4 shards (the newest and longest of the four shards at 441d2de); guard lint OK |
+| L2 | local | PASS | this repository | `python -m rig.compiler --check`; `python -m rig.causal_lint` | both pass; the rule has 2 strikes and is promoted (kind test); the entry's `pattern:` token reaches it | rig.compiler --check: 0 failing, 0 in backlog; rig.causal_lint: 0 failing, 0 legacy; the rule has 2 strikes (2026-11-30, 2026-11-30), state promoted (kind test); the H-6 entry carries pattern:look-up-a-record-by-the-name-its-writer-gave-it |
 
 ## Post-implementation audit
 
