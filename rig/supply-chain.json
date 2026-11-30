@@ -1,0 +1,10 @@
+{
+  "_about": "This repository's own supply-chain settings. The sweep looks up the pinned versions in requirements-harness.txt by the built-in lookup, which sends each package's name and version to OSV.dev. No images: this repository builds none.",
+  "images": {},
+  "sweep": {
+    "method": "osv-api",
+    "holds": {
+      "GHSA-6w46-j5rx-g56g": "CVE-2025-71176 affects pytest on UNIX hosts where other local users share /tmp. This pin records a single-user Windows machine, so it does not apply here. Moving to pytest 9 is a separate unit of work."
+    }
+  }
+}

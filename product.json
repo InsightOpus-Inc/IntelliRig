@@ -13,6 +13,6 @@
   "own": {
     "_about": "This repository's own harness: its settings, records, change log, rules compiled from its own failures, and its tests. An agent bootstrapping another project ignores all of these.",
     "paths": ["rig.config.json", "rig", "docs", "rules/local", "tests", "CLAUDE.md", ".claude", ".github", ".gitattributes", ".mcp.json", "conftest.py",
-              ".gitignore"]
+              ".gitignore", "requirements-harness.txt"]
   }
 }

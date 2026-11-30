@@ -5,6 +5,20 @@ approved:
   at: '2026-11-30T14:24:07Z'
   message: 'Approved. Implement H-4 as written, including the pinned requirements-harness.txt. After H-4, the next unit is D-H-4-25 to 27 together: every gate reads the committed config.'
   fingerprint: 563d6d96d4a81092a2420c5ee5cc1e28
+amendments:
+  '1':
+    by: balajilx <balajilx@gmail.com>
+    at: '2026-11-30T16:31:30Z'
+    message: Approved, Amendment 1 as written. Go on to D.
+    fingerprint: 4abd67c703df89ff842b0dc881640d4c
+  '2':
+    by: balajilx <balajilx@gmail.com>
+    at: '2026-11-30T16:33:50Z'
+    message: 'Approved, Amendment 2 as written.
+
+
+      On the finding: hold it. Reason: "CVE-2025-71176 affects pytest on UNIX hosts where other local users share /tmp. This pin records a single-user Windows machine, so it does not apply here. Moving to pytest 9 is a separate unit of work."'
+    fingerprint: 8c62673a128188d91361a6c360bd5a9d
 ---
 # H-4: Score every unit, record the known gaps as deferrals, and sweep this repository's dependencies
 
@@ -188,9 +202,9 @@ carry them, and `causal_lint`. The handoff file itself is not edited.
 | L1 | local | OPEN | this repository, this machine's run log | `python core/rig scorecard --unit 709c6fb` | `release_checks_passed` yes, 2/2 runs (tests 4/4 shards) | |
 | L2 | local | OPEN | this repository, this machine's run log | `python core/rig scorecard --unit "release run cannot be failed"` | `guard lint` is not expected of it | |
 | L3 | local | OPEN | this repository | `python core/rig scorecard --check` after B | passes; one row per change-log entry | |
-| L4 | local | OPEN | this repository | `python -m rig.causal_lint`, then `python -m rig.causal_graph --check` | 0 failing; the graph holds 28 open deferrals | |
+| L4 | local | OPEN | this repository | `python -m rig.causal_lint`, then `python -m rig.causal_graph --check` | 0 failing; the graph holds 30 open deferrals (Amendments 1, 2) | |
 | L5 | local | OPEN | this repository | `PYTHONPATH="core;packs/supply-chain" python -m rig_supply_chain.sweep --show` | a record dated 2026-11-30 or later, method osv-api, 2 packages, `core/requirements.txt` not covered, every finding answered | |
-| M1 | manual | OPEN | the owner's browser | run `rig story`; on the page, look at the deferrals by category | 28 open deferrals, in the categories listed under "Deferred" | |
+| M1 | manual | OPEN | the owner's browser | run `rig story`; on the page, look at the deferrals by category | 30 open deferrals, in the categories listed under "Deferred" and in Amendments 1 and 2 (Amendments 1, 2) | |
 | M2 | manual | OPEN | the owner's browser | run `rig status`; read the scorecard row | every unit scored; the misses before H-4 are shown, not hidden | |
 
 ## Post-implementation audit
@@ -260,6 +274,42 @@ Found in this session, 2026-11-30:
 - [D-H-4-26 blocked_by:owner cat:fix_tested files:core/rig/config.py,core/rig/plan_gate.py] Everything else in the config is read from the working copy too: a commit could widen `code.not_code` to take its own code out of the plan gate.
 - [D-H-4-27 blocked_by:owner cat:fix_tested files:adapters/claude-code/rig_guard.py] The session guard's plan check reads `plan.enforce` and the not-code globs from the working copy; the commit gate catches what it lets through.
 - [D-H-4-28 blocked_by:owner cat:harness files:core/rig/__main__.py,core/hooks/pre-commit] In this repository the supply-chain pack is not on the hook's import path and `rig sweep` does not find it, so the sweep runs only by hand and its gate does not run here.
+
+## Amendment 1: The commit-time hold on manual rows becomes a deferral, and the waiver is recorded
+
+The first code commit of this unit (A) was refused by the plan gate:
+acceptance rows M1 and M2 are manual and open, and both can be checked only
+after the unit's closing entry and its scores. The plan gate holds every code
+commit of a unit until all its manual rows are settled.
+
+The owner waived the hold in words, for the A and D commits only, with
+`RIG_ALLOW_UNVERIFIED=1`. A was committed under it as `0187108`; the gate
+recorded "WAIVED by RIG_ALLOW_UNVERIFIED=1: ... acceptance still open for M1,
+M2". M1 and M2 stay open until the owner checks them in the browser.
+
+This amendment adds:
+
+- The closing change-log entry says the waiver was used, on which commits
+  (A and D), and why.
+- One more deferral, declared in the closing entry with the others:
+  - [D-H-4-29 blocked_by:owner cat:decision] The plan gate holds every code commit of a unit until all its manual acceptance rows are settled, so a unit with several commits cannot commit its first one when a manual row depends on a later one.
+- The expected count in L4 and M1 becomes 29, marked (Amendment 1) in the
+  acceptance table.
+
+## Amendment 2: A waiver of the plan gate leaves no trace in the repository
+
+The waiver used for commit A shows only in this machine's run log
+(`rig/reports/checks.jsonl`, which git ignores) and in the commit message,
+because the commit message happened to say so. Nothing in the gate makes the
+waiver part of the repository's record.
+
+This amendment adds one more deferral, declared in the closing entry with
+the others:
+
+- [D-H-4-30 blocked_by:owner cat:harness files:core/rig/plan_gate.py,core/rig/gates.py] A waiver of the plan gate is recorded only in the local run log; nothing in the repository shows it unless the commit message or the log entry says so.
+
+The expected count in L4 and M1 becomes 30, marked (Amendments 1, 2) in the
+acceptance table.
 
 ## Appendix: decision history
 
