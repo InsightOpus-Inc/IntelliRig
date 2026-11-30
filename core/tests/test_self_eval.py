@@ -390,7 +390,9 @@ def test_receipts_count_the_record_at_the_as_of_commit(history):
     assert r["discipline"] == {"k": 11, "n": 15, "units": 3} and r["percent"]["discipline"] == 73
     assert r["integrity"] is None and r["verification"] == {"passed": 0, "rows": 0}
     assert r["score"] == 74 and r["score_excludes"] == ["integrity", "verification"]     # named, never zeroed
+    assert r["strikes_by_origin"] == {"ruled": 1}
     text = receipts.render(r)
+    assert "mistakes      1 dated strike(s) on rules: ruled 1" in text and "corrections   1 of those are on rules the owner ruled" in text
     assert "integrity     not measured: no run log on this machine" in text and "score         74%, excluding" in text
 
     early = receipts.build(root, cfg, "2026-03-05")

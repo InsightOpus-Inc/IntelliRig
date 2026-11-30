@@ -15,6 +15,7 @@ Definitions (one place; a report quotes these)
   plans         plan files in the plans folder at the as-of commit
   rulings       entries in the rulings file dated on or before the as-of date
   rules         rule files at the as-of commit, by origin
+  mistakes      every dated strike on a rule, by the rule's origin
   corrections   dated strikes, not deduplicated, on rules whose origin is in
                 `receipts.correction_origins` (by default the owner's rulings)
   discipline    duty adherence over the last `receipts.discipline_window`
@@ -84,6 +85,7 @@ def rules_at(root: Path, cfg: dict, ref: str, through: str) -> dict:
     origins = cfg["receipts"]["correction_origins"]
     by_origin: dict[str, int] = {}
     strikes, unreadable = [], 0
+    struck: dict[str, int] = {}                           # every dated strike, by the origin of the rule it is on
     for path in _tree(root, ref, cfg["paths"]["rules"]):
         if not path.endswith(".md") or path.rsplit("/", 1)[-1].lower() == "readme.md":
             continue
@@ -94,10 +96,14 @@ def rules_at(root: Path, cfg: dict, ref: str, through: str) -> dict:
             continue
         origin = str(meta.get("origin"))
         by_origin[origin] = by_origin.get(origin, 0) + 1
+        dated = [str(d)[:10] for d in meta.get("occurrences") or [] if str(d)[:10] <= through]
+        if dated:
+            struck[origin] = struck.get(origin, 0) + len(dated)
         if origin in origins:
-            strikes += [str(d)[:10] for d in meta.get("occurrences") or [] if str(d)[:10] <= through]
+            strikes += dated
     return {"rules": sum(by_origin.values()), "by_origin": dict(sorted(by_origin.items())),
-            "corrections": len(strikes), "strike_dates": sorted(strikes), "unreadable": unreadable}
+            "corrections": len(strikes), "strikes_by_origin": dict(sorted(struck.items())),
+            "strike_dates": sorted(strikes), "unreadable": unreadable}
 
 
 def verification(root: Path, cfg: dict, ref: str) -> tuple[int, int]:
@@ -189,7 +195,7 @@ def build(root: Path, cfg: dict, through: str | None = None) -> dict:
     plans = [p for p in _tree(root, ref, cfg["paths"]["plans"])
              if p.endswith(".md") and p.rsplit("/", 1)[-1].lower() != "readme.md"]
     return {
-        "as_of": through, "commit": ref,
+        "as_of": through, "commit": ref, "owner_role": cfg["owner_role"],
         "changes": len(commit_days), "releases": len(entries),
         "weeks_spanned": span, "weeks_with_work": held,
         "plans": len(plans),
@@ -202,6 +208,10 @@ def build(root: Path, cfg: dict, through: str | None = None) -> dict:
         "score": round(sum(measured.values()) / len(measured)) if measured else None,
         "score_excludes": sorted(set(parts) - set(measured)),
     }
+
+
+def cfg_owner(r: dict) -> str:
+    return r.get("owner_role") or "owner"
 
 
 def render(r: dict) -> str:
@@ -217,7 +227,11 @@ def render(r: dict) -> str:
         f"  plans         {r['plans']}",
         f"  rulings       {r['rulings']}",
         f"  rules         {r['rules']} " + ", ".join(f"{k} {v}" for k, v in r["by_origin"].items()),
-        f"  corrections   {r['corrections']} dated strikes",
+        # A correction is the owner's: a strike on a rule the owner ruled. A strike on a rule induced from a
+        # failure, or on an adopted one, is a mistake the record caught, and is shown beside it, not hidden.
+        f"  mistakes      {sum(r['strikes_by_origin'].values())} dated strike(s) on rules"
+        + (": " + ", ".join(f"{k} {v}" for k, v in r["strikes_by_origin"].items()) if r["strikes_by_origin"] else ""),
+        f"  corrections   {r['corrections']} of those are on rules the {cfg_owner(r)} ruled",
         (f"  discipline    {r['discipline']['k']}/{r['discipline']['n']} duty bits over the last "
          f"{r['discipline']['units']} scored unit(s) ({show(p['discipline'])})" if r["discipline"]["units"] else
          "  discipline    not measured: no unit of work has been closed yet. A unit closes when a change-log entry "

@@ -160,7 +160,8 @@ python -m rig.receipts --json
 | plans | Plan files at the as-of commit |
 | rulings | Rulings dated on or before the as-of date |
 | rules | Rule files at the as-of commit, by origin |
-| corrections | Dated strikes on rules whose origin is in `receipts.correction_origins` |
+| mistakes | Every dated strike on a rule, by the rule's origin: `induced 2` is two failures the record caught and wrote a rule from |
+| corrections | The share of those on rules whose origin is in `receipts.correction_origins` |
 | discipline | Duty adherence over the last `receipts.discipline_window` scored units |
 | verification | Acceptance rows of a blocking kind recorded `PASS`, over all such rows |
 | integrity | Commits since the run log began that have a gate run beside them |
