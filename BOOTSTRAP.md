@@ -244,9 +244,11 @@ answers into the last section as articles. They ratify it; you never do:
 `rig constitution --ratify --reason "<why>"`. Until then it is a draft, and
 `rig status` says so.
 
-If the person chose plan enforcement, set `plan.enforce` to true now, in a
-commit of its own, after the bootstrap commit. Turning it on earlier would
-refuse the bootstrap itself.
+If the person left plans off and wants them later, set `plan.enforce` to true
+in `rig.config.json` and commit that change on its own. A commit is judged by
+the config committed before it, so that commit needs no plan, and every commit
+after it does. Turning plans off again is judged the same way: it needs a plan
+the owner approved.
 
 If the person chose to classify documents, adopt the librarian now, following
 "Adopting it in an existing project" in `spec/librarian.md`: propose classes,

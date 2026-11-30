@@ -447,7 +447,8 @@
   "BOOTSTRAP.md": [
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-e43c9f",
-   "entry:2026-11-30-47e0bb"
+   "entry:2026-11-30-47e0bb",
+   "entry:2026-11-30-86b28f"
   ],
   "CONTRIBUTING.md": [
    "entry:2026-11-29-96fff2"
@@ -559,7 +560,8 @@
    "entry:2026-11-29-0616fb",
    "entry:2026-11-29-458c5d",
    "entry:2026-11-29-c79009",
-   "entry:2026-11-29-df39ad"
+   "entry:2026-11-29-df39ad",
+   "entry:2026-11-30-86b28f"
   ],
   "core/rig/receipts.py": [
    "entry:2026-11-29-c79009",
@@ -612,6 +614,9 @@
    "rule:check-the-environment-the-person-runs",
    "rule:normalise-before-converting-a-fixture",
    "rule:read-back-what-a-tool-wrote"
+  ],
+  "core/tests/test_plan_gate.py": [
+   "entry:2026-11-30-86b28f"
   ],
   "core/tests/test_settlement.py": [
    "entry:2026-11-29-c90400"
@@ -685,6 +690,9 @@
   "spec/memory.md": [
    "entry:2026-11-30-d96529"
   ],
+  "spec/plans.md": [
+   "entry:2026-11-30-86b28f"
+  ],
   "spec/self-evaluation.md": [
    "entry:2026-11-30-784a76"
   ],
@@ -720,6 +728,9 @@
   ],
   "tests/test_self_hosted.py": [
    "entry:2026-11-30-e9b60f"
+  ],
+  "tests/test_update.py": [
+   "entry:2026-11-30-86b28f"
   ],
   "update.py": [
    "entry:2026-11-29-0616fb",
@@ -1197,6 +1208,20 @@
    ],
    "plan": null,
    "title": "Receipts show every recorded mistake, not only the owner's corrections",
+   "type": "entry"
+  },
+  "entry:2026-11-30-86b28f": {
+   "cause": "audit",
+   "date": "2026-11-30",
+   "files": [
+    "BOOTSTRAP.md",
+    "core/rig/plan_gate.py",
+    "core/tests/test_plan_gate.py",
+    "spec/plans.md",
+    "tests/test_update.py"
+   ],
+   "plan": null,
+   "title": "H-3: The plan gate judges a commit by the config committed before it",
    "type": "entry"
   },
   "entry:2026-11-30-baee44": {

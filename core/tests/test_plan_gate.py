@@ -156,8 +156,55 @@ def test_the_gate_is_off_until_enforced_and_status_reports(project, monkeypatch,
     project.write_plan(plan_text(m1="OPEN", ev=""))
     assert plan_gate.main(["--status"]) == 0
     assert "unit-7-plan.md: approved; acceptance open: M1" in capsys.readouterr().out
-    project.configure(plan={"enforce": False})
+    project.configure(plan={"enforce": False})                # off in the working copy only: still judged as on
+    assert plan_gate.main([]) == 1 and "turns plans off" in capsys.readouterr().out
+    project.git("add", "-A")
+    project.git("commit", "-qm", "plans off, as if a plan had allowed it")
     assert plan_gate.main([]) == 0 and "nothing is required" in capsys.readouterr().out
+
+
+# ------------------------------------- a commit is judged by the config before it
+
+
+def commit_all(repo, message):
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", message)
+
+
+def test_a_commit_may_turn_plans_on_by_itself(repo, monkeypatch, capsys):
+    monkeypatch.chdir(repo)
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("x = 1\n")
+    repo.configure(plan={"enforce": False})
+    commit_all(repo, "installed with plans off")
+    repo.configure(plan={"enforce": True, "sealed_from": "2026-11-30"})
+    repo.git("add", "rig.config.json")                        # rig.config.json is code, and there is no plan
+    assert plan_gate.main([]) == 0 and "plans are required from the next commit" in capsys.readouterr().out
+    repo.git("commit", "-qm", "plans on")
+    (repo / "src" / "app.py").write_text("x = 2\n")
+    repo.git("add", "src/app.py")
+    assert plan_gate.main([]) == 1 and "there is no open plan" in capsys.readouterr().out
+
+
+def test_a_commit_that_turns_plans_off_needs_a_plan(repo, monkeypatch, capsys):
+    monkeypatch.chdir(repo)
+    repo.configure(plan={"enforce": True})
+    commit_all(repo, "installed with plans on")
+    repo.configure(plan={"enforce": False})
+    repo.git("add", "rig.config.json")
+    out = (plan_gate.main([]), capsys.readouterr().out)
+    assert out[0] == 1 and "turns plans off" in out[1] and "rig.config.json is code, and there is no open plan" in out[1]
+    assert "enforcement is on (the working copy turns it off with its commit)" in (
+        plan_gate.main(["--status"]), capsys.readouterr().out)[1]
+
+
+def test_the_commit_that_installs_the_harness_still_needs_no_plan(repo, monkeypatch, capsys):
+    monkeypatch.chdir(repo)                                   # no commit yet, so no committed config
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("x = 1\n")
+    repo.configure(plan={"enforce": True})
+    repo.git("add", "-A")
+    assert plan_gate.main([]) == 0 and "this commit installs the harness" in capsys.readouterr().out
 
 
 # --------------------------------------------------------- the acceptance table

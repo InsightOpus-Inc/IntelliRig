@@ -127,9 +127,15 @@ def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     cfg = json.loads((project / "rig.config.json").read_text())
     cfg["plan"] = {"enforce": True}
     (project / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    log = project / "docs/history/harness-log.md"                   # a change to the harness is logged
+    head, rest = log.read_text().split("\n- ", 1)
+    log.write_text(f"{head}\n- **2026-05-02** H-2: Plans required\n  **Trigger:** [cause:owner] the owner turned plans on\n\n- {rest}")
+    status = project / "rig/tools/rig/status.py"                    # committed as an older install would have it,
+    status.write_text("# an old version\n" + status.read_text())    # so the update has code to change
+    subprocess.run([sys.executable, "rig/tools/rig", "regen"], cwd=project, capture_output=True, env=ENV, check=True)
     git(project, "add", "-A")
-    git(project, "commit", "-m", "require plans")
-    (project / "rig/tools/rig/status.py").write_text("# an old version\nRIG = {}\n")
+    on = git(project, "commit", "-m", "require plans")              # a commit may turn plans on by itself
+    assert on.returncode == 0, on.stdout + on.stderr
     out = run(project, "--update")
     assert out.returncode == 0, out.stdout + out.stderr
     assert "Plans are required here" in out.stdout

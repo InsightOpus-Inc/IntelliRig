@@ -45,6 +45,12 @@ Whether the gate is enforced (`plan.enforce`, off by default), the not-code
 globs, the required sections, which acceptance kinds block a commit, and where
 plans live.
 
+The gate reads `plan.enforce` from the config committed at HEAD, not from the
+working copy: a commit is judged by the rules in force before it. A commit may
+turn plans on by itself; a commit that turns them off needs a plan. Only the
+commit that installs the harness, with no config committed yet, is judged by
+the working copy, and it is exempt while it only adds files.
+
 ## The seal, and amendments
 
 An approval names a text. The record therefore carries a fingerprint of the
