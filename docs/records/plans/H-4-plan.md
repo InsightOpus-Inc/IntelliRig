@@ -197,13 +197,13 @@ carry them, and `causal_lint`. The handoff file itself is not edited.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
-| A1 | auto | OPEN | n/a | `core/tests/test_self_eval.py` | the new shard and committed-config cases pass; they fail on the scorecard before A | |
+| A1 | auto | PASS | n/a | `core/tests/test_self_eval.py` | the new shard and committed-config cases pass; they fail on the scorecard before A | core/tests/test_self_eval.py 25 passed; the 2 new cases fail on the scorecard at 709c6fb (assert release_checks_passed is True); committed in 0187108 |
 | A2 | auto | OPEN | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | |
-| L1 | local | OPEN | this repository, this machine's run log | `python core/rig scorecard --unit 709c6fb` | `release_checks_passed` yes, 2/2 runs (tests 4/4 shards) | |
-| L2 | local | OPEN | this repository, this machine's run log | `python core/rig scorecard --unit "release run cannot be failed"` | `guard lint` is not expected of it | |
+| L1 | local | PASS | this repository, this machine's run log | `python core/rig scorecard --unit 709c6fb` | `release_checks_passed` yes, 2/2 runs (tests 4/4 shards) | this machine's run log: H-2 709c6fb release_checks_passed yes, 2/2 level-2 run(s) passed within 10 min (tests: 4/4 shards) |
+| L2 | local | PASS | this repository, this machine's run log | `python core/rig scorecard --unit "release run cannot be failed"` | `guard lint` is not expected of it | this machine's run log: 680ee2d release_checks_passed yes, 1/1 level-2 run(s): guard lint not expected |
 | L3 | local | OPEN | this repository | `python core/rig scorecard --check` after B | passes; one row per change-log entry | |
-| L4 | local | OPEN | this repository | `python -m rig.causal_lint`, then `python -m rig.causal_graph --check` | 0 failing; the graph holds 30 open deferrals (Amendments 1, 2) | |
-| L5 | local | OPEN | this repository | `PYTHONPATH="core;packs/supply-chain" python -m rig_supply_chain.sweep --show` | a record dated 2026-11-30 or later, method osv-api, 2 packages, `core/requirements.txt` not covered, every finding answered | |
+| L4 | local | PASS | this repository | `python -m rig.causal_lint`, then `python -m rig.causal_graph --check` | 0 failing; the graph holds 30 open deferrals (Amendments 1, 2) | causal_lint 0 failing, 0 legacy; causal_graph --check current: 45 entries, 30 deferrals; --open lists D-H-4-1 to D-H-4-30 |
+| L5 | local | PASS | this repository | `PYTHONPATH="core;packs/supply-chain" python -m rig_supply_chain.sweep --show` | a record dated 2026-11-30 or later, method osv-api, 2 packages, `core/requirements.txt` not covered, every finding answered | sweep-2026-11-30.json at 2026-11-30T16:32:00Z, osv-api, 2 packages, core/requirements.txt not covered; GHSA-6w46-j5rx-g56g held by the owner; sweep --check: current, every finding answered |
 | M1 | manual | OPEN | the owner's browser | run `rig story`; on the page, look at the deferrals by category | 30 open deferrals, in the categories listed under "Deferred" and in Amendments 1 and 2 (Amendments 1, 2) | |
 | M2 | manual | OPEN | the owner's browser | run `rig status`; read the scorecard row | every unit scored; the misses before H-4 are shown, not hidden | |
 

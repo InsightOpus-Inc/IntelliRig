@@ -17,6 +17,156 @@
    "t": "rule:read-back-what-a-tool-wrote"
   },
   {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-1"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-10"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-11"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-12"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-13"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-14"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-15"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-16"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-17"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-18"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-19"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-2"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-20"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-21"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-22"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-23"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-24"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-25"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-26"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-27"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-28"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-29"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-3"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-30"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-4"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-5"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-6"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-7"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-8"
+  },
+  {
+   "f": "entry:2026-11-30-a12e6b",
+   "kind": "declares",
+   "t": "D-H-4-9"
+  },
+  {
    "f": "rule:a-miss-stays-on-the-record",
    "kind": "relates:see-also",
    "t": "rule:two-strike-compile"
@@ -454,11 +604,14 @@
    "entry:2026-11-29-96fff2"
   ],
   "adapters/claude-code/guard-rules.json": [
+   "D-H-4-24",
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-bd1797",
    "entry:2026-11-30-e2bfad"
   ],
   "adapters/claude-code/rig_guard.py": [
+   "D-H-4-11",
+   "D-H-4-27",
    "entry:2026-11-30-baee44",
    "entry:2026-11-30-e2bfad",
    "entry:2026-11-30-e9b60f"
@@ -472,8 +625,17 @@
   "adapters/claude-code/transcripts.py": [
    "entry:2026-11-29-47007b"
   ],
+  "adapters/codex/codex_guard.py": [
+   "D-H-4-21",
+   "D-H-4-9"
+  ],
   "adapters/codex/tests/test_codex_guard.py": [
    "entry:2026-11-29-c90400"
+  ],
+  "adapters/cursor/cursor_guard.py": [
+   "D-H-4-21",
+   "D-H-4-22",
+   "D-H-4-9"
   ],
   "adapters/cursor/tests/test_cursor_guard.py": [
    "entry:2026-11-29-c90400"
@@ -486,9 +648,14 @@
    "entry:2026-11-30-e9b60f"
   ],
   "core/hooks/pre-commit": [
+   "D-H-4-28",
    "entry:2026-11-28-510dcb"
   ],
+  "core/requirements.txt": [
+   "entry:2026-11-30-a12e6b"
+  ],
   "core/rig/__main__.py": [
+   "D-H-4-28",
    "entry:2026-11-29-199695",
    "entry:2026-11-29-bd1797"
   ],
@@ -496,10 +663,14 @@
    "entry:2026-11-30-68c64e"
   ],
   "core/rig/approve.py": [
+   "D-H-4-16",
+   "D-H-4-6",
+   "D-H-4-7",
    "entry:2026-11-29-458c5d",
    "entry:2026-11-30-68c64e"
   ],
   "core/rig/bench.py": [
+   "D-H-4-15",
    "entry:2026-11-29-3ed800",
    "entry:2026-11-29-458c5d",
    "entry:2026-11-29-89ad20"
@@ -523,6 +694,7 @@
    "entry:2026-11-29-aa954d"
   ],
   "core/rig/config.py": [
+   "D-H-4-26",
    "entry:2026-11-29-0523b4"
   ],
   "core/rig/constitution.py": [
@@ -533,15 +705,22 @@
    "entry:2026-11-29-d3f1ed"
   ],
   "core/rig/contribute.py": [
+   "D-H-4-20",
    "entry:2026-11-29-96fff2"
   ],
   "core/rig/enforcers.py": [
+   "D-H-4-14",
    "entry:2026-11-29-3ed800"
   ],
   "core/rig/gates.py": [
+   "D-H-4-13",
+   "D-H-4-30",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-2fcdff",
    "entry:2026-11-29-704ad0"
+  ],
+  "core/rig/graph_server.py": [
+   "D-H-4-19"
   ],
   "core/rig/join.py": [
    "entry:2026-11-28-2c534e",
@@ -550,12 +729,19 @@
    "entry:2026-11-29-e38e0a"
   ],
   "core/rig/librarian.py": [
+   "D-H-4-25",
    "entry:2026-11-30-68c64e"
   ],
   "core/rig/memory.py": [
+   "D-H-4-17",
+   "D-H-4-25",
    "entry:2026-11-29-47007b"
   ],
   "core/rig/plan_gate.py": [
+   "D-H-4-12",
+   "D-H-4-26",
+   "D-H-4-30",
+   "D-H-4-6",
    "entry:2026-11-28-6fd52a",
    "entry:2026-11-29-0616fb",
    "entry:2026-11-29-458c5d",
@@ -572,9 +758,12 @@
    "entry:2026-11-29-685f7c"
   ],
   "core/rig/scorecard.py": [
-   "entry:2026-11-28-6fd52a"
+   "D-H-4-19",
+   "entry:2026-11-28-6fd52a",
+   "entry:2026-11-30-a12e6b"
   ],
   "core/rig/separation.py": [
+   "D-H-4-25",
    "entry:2026-11-28-2c534e",
    "entry:2026-11-29-45f36e"
   ],
@@ -591,6 +780,7 @@
    "entry:2026-11-30-e2bfad"
   ],
   "core/rig/story.py": [
+   "D-H-4-1",
    "entry:2026-11-30-531f0e"
   ],
   "core/rig/story_page.html": [
@@ -618,10 +808,18 @@
   "core/tests/test_plan_gate.py": [
    "entry:2026-11-30-86b28f"
   ],
+  "core/tests/test_self_eval.py": [
+   "entry:2026-11-30-a12e6b"
+  ],
   "core/tests/test_settlement.py": [
    "entry:2026-11-29-c90400"
   ],
+  "docs/records/handoff-2026-11-30.md": [
+   "entry:2026-11-30-a12e6b"
+  ],
   "install.py": [
+   "D-H-4-2",
+   "D-H-4-4",
    "entry:2026-11-28-2c534e",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-0523b4",
@@ -638,11 +836,18 @@
    "entry:2026-11-30-531f0e",
    "entry:2026-11-30-68c64e"
   ],
+  "packs/supply-chain/rig_supply_chain/currency.py": [
+   "D-H-4-10"
+  ],
   "packs/supply-chain/rig_supply_chain/runners.py": [
    "entry:2026-11-29-0523b4"
   ],
   "packs/supply-chain/rig_supply_chain/sweep.py": [
+   "D-H-4-5",
    "entry:2026-11-29-0523b4"
+  ],
+  "paper/judgment-compiler.md": [
+   "D-H-4-23"
   ],
   "preflight.py": [
    "entry:2026-11-28-4bf902",
@@ -651,19 +856,28 @@
    "rule:read-back-what-a-tool-wrote"
   ],
   "product.json": [
+   "entry:2026-11-30-a12e6b",
    "entry:2026-11-30-e9b60f"
   ],
+  "requirements-harness.txt": [
+   "entry:2026-11-30-a12e6b"
+  ],
   "rig.config.json": [
+   "D-H-4-24",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-2fcdff",
    "entry:2026-11-29-704ad0",
    "entry:2026-11-30-1d0724",
+   "entry:2026-11-30-a12e6b",
    "entry:2026-11-30-baee44",
    "entry:2026-11-30-e9b60f"
   ],
   "rig/constitution.md": [
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-bc30fc"
+  ],
+  "rig/supply-chain.json": [
+   "entry:2026-11-30-a12e6b"
   ],
   "rig/surface.json": [
    "entry:2026-11-28-510dcb",
@@ -734,6 +948,9 @@
    "entry:2026-11-30-86b28f"
   ],
   "update.py": [
+   "D-H-4-2",
+   "D-H-4-3",
+   "D-H-4-8",
    "entry:2026-11-29-0616fb",
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-69d4cd",
@@ -744,6 +961,403 @@
   ]
  },
  "nodes": {
+  "D-H-4-1": {
+   "blocked_by": "owner",
+   "cat": "fix_visual",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/story.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-10": {
+   "blocked_by": "owner",
+   "cat": "dependency",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "packs/supply-chain/rig_supply_chain/currency.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-11": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "adapters/claude-code/rig_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-12": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/plan_gate.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-13": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/gates.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-14": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/enforcers.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-15": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/bench.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-16": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/approve.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-17": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/memory.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-18": {
+   "blocked_by": "owner",
+   "cat": "decision",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-19": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/graph_server.py",
+    "core/rig/scorecard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-2": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "install.py",
+    "update.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-20": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/contribute.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-21": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "adapters/codex/codex_guard.py",
+    "adapters/cursor/cursor_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-22": {
+   "blocked_by": "vendor",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "adapters/cursor/cursor_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "external",
+   "type": "deferral"
+  },
+  "D-H-4-23": {
+   "blocked_by": "owner",
+   "cat": "close",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "paper/judgment-compiler.md"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-24": {
+   "blocked_by": "owner",
+   "cat": "decision",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "adapters/claude-code/guard-rules.json",
+    "rig.config.json"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-25": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/librarian.py",
+    "core/rig/memory.py",
+    "core/rig/separation.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-26": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/config.py",
+    "core/rig/plan_gate.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-27": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "adapters/claude-code/rig_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-28": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/hooks/pre-commit",
+    "core/rig/__main__.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-29": {
+   "blocked_by": "owner",
+   "cat": "decision",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-3": {
+   "blocked_by": "owner",
+   "cat": "decision",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "update.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-30": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/gates.py",
+    "core/rig/plan_gate.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-4": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "install.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-5": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "packs/supply-chain/rig_supply_chain/sweep.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-6": {
+   "blocked_by": "owner",
+   "cat": "fix_tested",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/approve.py",
+    "core/rig/plan_gate.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-7": {
+   "blocked_by": "owner",
+   "cat": "decision",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "core/rig/approve.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-8": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "update.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-4-9": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-a12e6b",
+   "files": [
+    "adapters/codex/codex_guard.py",
+    "adapters/cursor/cursor_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
   "entry:2026-11-28-2c534e": {
    "cause": "owner",
    "date": "2026-11-28",
@@ -1233,6 +1847,23 @@
    ],
    "plan": null,
    "title": "H-3: The plan gate judges a commit by the config committed before it",
+   "type": "entry"
+  },
+  "entry:2026-11-30-a12e6b": {
+   "cause": "owner",
+   "date": "2026-11-30",
+   "files": [
+    "core/requirements.txt",
+    "core/rig/scorecard.py",
+    "core/tests/test_self_eval.py",
+    "docs/records/handoff-2026-11-30.md",
+    "product.json",
+    "requirements-harness.txt",
+    "rig.config.json",
+    "rig/supply-chain.json"
+   ],
+   "plan": "docs/records/plans/H-4-plan.md",
+   "title": "H-4: Every unit is scored, the known gaps are deferrals, and this repository's dependencies are swept",
    "type": "entry"
   },
   "entry:2026-11-30-baee44": {
