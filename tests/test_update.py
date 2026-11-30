@@ -189,3 +189,12 @@ def test_a_document_class_the_project_recorded_is_not_a_change_to_the_document()
         new = original.replace("old", "new")
         assert update.decide("docs/templates/x.md", cur, new, original, {})[0] == "replace"
         assert update.with_class(new, kept) == classed.replace("old", "new")           # the class comes back
+
+
+def test_a_second_update_over_an_uncommitted_one_is_refused(project):
+    (project / "rig/tools/rig/status.py").write_text("# an old version\nRIG = {}\n")
+    assert run(project, "--update").returncode == 0
+    (project / "rig/tools/rig/status.py").write_text("# an old version\nRIG = {}\n")
+    again = run(project, "--update")
+    assert again.returncode == 1 and "an earlier update is applied here and not committed" in again.stdout
+    assert (project / "docs/history/harness-log.md").read_text().count("Harness updated from") == 1

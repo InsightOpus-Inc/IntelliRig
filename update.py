@@ -309,12 +309,25 @@ entry.
 """
 
 
+def unfinished_update(target: Path, paths: dict) -> str | None:
+    """An earlier update that was applied and never committed: running another on top would record it twice."""
+    r = subprocess.run(["git", "-C", str(target), "diff", "HEAD", "--", paths["harness_log"]], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    m = re.search(r"^\+- \*\*[\d-]+\*\* (Harness updated from \S+ to \S+)", r.stdout, re.M)
+    return m.group(1) if m else None
+
+
 def apply(u: dict, say=print) -> int:
     from rig import config as rig_config, surface as rig_surface
 
     target, answers, plan = u["plan"].target, u["answers"], u["plan"]
     cfg = rig_config.load(target)[1]
     paths = cfg["paths"]
+    pending = unfinished_update(target, paths)
+    if pending:
+        say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or discard it "
+            "(git checkout -- . and delete its drafted plan), then update again")
+        return 1
     for a in u["actions"]:
         if a["do"] in ("add", "replace"):
             inst.write(target, a["rel"], a["src"])
@@ -328,7 +341,10 @@ def apply(u: dict, say=print) -> int:
         surface = rig_surface.merge(surface, json.loads(frag.read_text(encoding="utf-8")))
     existing = inst.read_json(target / paths["surface"])
     merged = rig_surface.merge(existing, surface)
-    surface_changed = merged != existing
+
+    def canon(x):                                          # the order of a list in the surface file carries no meaning
+        return {k: canon(v) for k, v in x.items()} if isinstance(x, dict) else sorted(map(str, x)) if isinstance(x, list) else x
+    surface_changed = canon(merged) != canon(existing)
     if surface_changed:
         inst.write(target, paths["surface"], json.dumps(merged, indent=2) + "\n")
 

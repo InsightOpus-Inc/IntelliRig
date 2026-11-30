@@ -102,7 +102,7 @@ def staged_code(root: Path, cfg: dict) -> list[str]:
 
 # ------------------------------------------------------------------ open plans
 
-def cited_plans(root: Path, cfg: dict) -> set[str]:
+def cited_plans(root: Path, cfg: dict, rev: str = "HEAD") -> set[str]:
     """Plans cited by either log AS COMMITTED. The entry that closes a plan
     is often staged together with the plan's last code, and that commit must
     still count as being under the plan. A plan for a change to the harness
@@ -110,7 +110,7 @@ def cited_plans(root: Path, cfg: dict) -> set[str]:
     grammar = Grammar(cfg["grammar"])
     out = set()
     for log in (cfg["paths"]["change_log"], cfg["paths"]["harness_log"]):
-        r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{log}"],
+        r = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{log}"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL)
         for e in changelog.entries(r.stdout if r.returncode == 0 else ""):
@@ -256,15 +256,17 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
     rel = plan.relative_to(root).as_posix()
     # A finished unit is closed before the next one is committed. Left open, it is never scored, and an
     # approved plan with nothing left to verify would go on allowing code.
+    closing_now = cited_plans(root, cfg, rev="")          # the logs as staged: this commit may be what closes it
     for other in open_plans(root, cfg):
-        if other == plan:
+        if other == plan or other.relative_to(root).as_posix() in closing_now:
             continue
         text = other.read_text(encoding="utf-8", errors="replace")
         rec = approval_record(text)
         if rec and not record_problems(rec) and not at.unsettled(text, cfg["plan"]["blocking_kinds"]):
             o = other.relative_to(root).as_posix()
             return [f"{o} is finished and not closed: it is approved, its acceptance is settled, and no log entry cites it. "
-                    f"Write the entry for that work with plan:{o} in its annotation, commit it, then commit this"], notes
+                    f"Write the entry for that work with plan:{o} in its annotation. Commit it first, or stage it with this "
+                    "commit"], notes
     pending = at.unsettled(plan.read_text(encoding="utf-8", errors="replace"), cfg["plan"]["blocking_kinds"])
     if pending:
         line = (f"{rel}: acceptance still open for {', '.join(pending)}. The work is unverified by its own "

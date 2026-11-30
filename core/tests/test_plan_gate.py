@@ -297,6 +297,7 @@ def test_a_finished_unit_is_closed_before_the_next_is_committed(project):
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text("# Harness log\n\n- **2026-03-03** Unit 6\n  **Trigger:** [cause:planned plan:docs/records/plans/unit-6-plan.md] done\n")
     project.git("add", "-A")
+    assert decide(project)[0] == []                                                    # staged with this commit is enough
     project.git("commit", "-qm", "close unit 6")
     assert decide(project)[0] == []
     # A unit still being verified does not block another.

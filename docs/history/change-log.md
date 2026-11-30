@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-29** A commit may close the finished units it would otherwise wait for
+  **Trigger:** [cause:incident files:core/rig/plan_gate.py,update.py] The owner applied the first real update to a project that had two finished units not yet closed. The rule added earlier today refuses a code commit until such units are closed, and counted only entries already committed. The update had written its own entry into the same log the closing entries belong in, so closing first meant committing part of a file. An entry staged with the commit now counts. The same run showed the update reporting the surface as extended when only the order of a list had changed, and nothing stopped a second update being applied over an uncommitted one; both are fixed.
+
 - **2026-11-29** An update does not mistake a document class for a change to the document
   **Trigger:** [cause:incident files:update.py] The first dry run of the update against a project really installed from an older commit listed all nine templates as changed by the project. They were not: the project had classified its documents, which writes a class into each file's metadata. Every project that classifies would then have kept its templates at the installed text for good. The class block is set aside before comparing and put back when the newer text is taken.
 

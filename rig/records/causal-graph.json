@@ -479,6 +479,7 @@
   ],
   "core/rig/plan_gate.py": [
    "entry:2026-11-28-6fd52a",
+   "entry:2026-11-29-0616fb",
    "entry:2026-11-29-c79009",
    "entry:2026-11-29-df39ad"
   ],
@@ -589,6 +590,7 @@
    "entry:2026-11-29-45f36e"
   ],
   "update.py": [
+   "entry:2026-11-29-0616fb",
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-e9b2d8"
   ]
@@ -643,6 +645,17 @@
    ],
    "plan": null,
    "title": "Every plan pays down deferred work",
+   "type": "entry"
+  },
+  "entry:2026-11-29-0616fb": {
+   "cause": "incident",
+   "date": "2026-11-29",
+   "files": [
+    "core/rig/plan_gate.py",
+    "update.py"
+   ],
+   "plan": null,
+   "title": "A commit may close the finished units it would otherwise wait for",
    "type": "entry"
   },
   "entry:2026-11-29-199695": {
