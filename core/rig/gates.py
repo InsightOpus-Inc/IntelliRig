@@ -71,8 +71,11 @@ COMMIT_PREFIXES = ("GIT_CONFIG_", "GIT_AUTHOR_", "GIT_COMMITTER_")
 def _run(cmd: list[str], cwd: Path, detached: bool = False, extra: dict | None = None) -> subprocess.CompletedProcess:
     # stdin is closed on purpose: a child that inherits the hook's stdin can
     # hang waiting on it.
+    # A detached run (level 2: the test suite) builds repositories of its own, so it
+    # inherits neither the commit's bindings nor the switch to the committed config.
     env = {k: v for k, v in os.environ.items()
-           if k not in COMMIT_BINDINGS and not k.startswith(COMMIT_PREFIXES)} if detached else None
+           if k not in COMMIT_BINDINGS and k != rig_config.JUDGE_ENV
+           and not k.startswith(COMMIT_PREFIXES)} if detached else None
     if extra:
         env = {**(os.environ if env is None else env), **{str(k): str(v) for k, v in extra.items()}}
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
@@ -214,12 +217,25 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
+    # A commit is judged by the rules in force before it: this runner and every gate
+    # it starts read the config committed at HEAD (the working copy when none is).
+    os.environ[rig_config.JUDGE_ENV] = "1"
     try:
-        root, cfg = rig_config.load()
-    except rig_config.ConfigError as e:
+        root = rig_config.find_root()
+        got = rig_config.committed(root)
+        cfg = got[0] if got else rig_config.working(root)
+    except (OSError, rig_config.ConfigError) as e:
         # Fail closed: a harness that cannot read its config guards nothing.
         print(f"rig gates: {e}\ncommit blocked: repair rig.config.json")
         return 1
+    if got and got[1] != "committed":
+        print(f"rig gates: judged by the {got[1]}")
+    elif got:
+        try:
+            if rig_config.working(root) != cfg:
+                print("rig gates: judged by the committed config; rig.config.json changes with this commit")
+        except (OSError, rig_config.ConfigError):
+            print("rig gates: judged by the committed config; the working copy's rig.config.json cannot be read")
     return Runner(root, cfg).main()
 
 

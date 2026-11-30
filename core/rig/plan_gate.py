@@ -41,7 +41,6 @@ it names the deferral under which the full plan will be written.
 from __future__ import annotations
 
 import fnmatch
-import json
 import os
 import re
 import subprocess
@@ -318,20 +317,22 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
 def enforced(root: Path, cfg: dict) -> tuple[bool, bool]:
     """(plans required for this commit, whether that came from a committed config).
 
-    A commit is judged by the rules in force before it: `plan.enforce` is read
-    from the config at HEAD, not the working copy. So a commit may turn plans
-    on by itself, and a commit that turns them off needs a plan. Only with no
-    committed config (the commit that installs the harness) does the working
-    copy decide. A committed config that cannot be read counts as enforcing."""
-    text = _git(root, "show", f"HEAD:{rig_config.CONFIG_NAME}")
-    if not text:
+    A commit is judged by the rules in force before it (config.committed): so a
+    commit may turn plans on by itself, and a commit that turns them off needs a
+    plan. Only with no committed config (the commit that installs the harness)
+    does the working copy decide. A committed config that cannot be read counts
+    as enforcing."""
+    got = rig_config.committed(root)
+    if got is None:
         return bool(cfg["plan"]["enforce"]), False
+    return bool(got[0]["plan"]["enforce"]), True
+
+
+def _working_enforce(root: Path, cfg: dict) -> bool:
     try:
-        raw = json.loads(text)
-        committed = rig_config._merge(rig_config.DEFAULTS, raw if isinstance(raw, dict) else {})
-    except (ValueError, rig_config.ConfigError):
-        return True, True
-    return bool(committed["plan"]["enforce"]), True
+        return bool(rig_config.working(root)["plan"]["enforce"])
+    except (OSError, rig_config.ConfigError):
+        return bool(cfg["plan"]["enforce"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -353,17 +354,18 @@ def main(argv: list[str] | None = None) -> int:
                   + ("; ".join(problems) if problems else "approved")
                   + (f"; acceptance open: {', '.join(pending)}" if pending else ""))
         on, _ = enforced(root, cfg)
-        change = ("" if on == bool(cfg["plan"]["enforce"])
-                  else f" (the working copy turns it {'on' if cfg['plan']['enforce'] else 'off'} with its commit)")
+        wc = _working_enforce(root, cfg)
+        change = "" if on == wc else f" (the working copy turns it {'on' if wc else 'off'} with its commit)"
         print(f"{len(plans)} open plan(s); enforcement is {'on' if on else 'off'}{change}")
         return 0
     on, committed = enforced(root, cfg)
+    wc = _working_enforce(root, cfg)
     if not on:
         print("rig.plan_gate: plan.enforce is false" + (" in the committed config" if committed else "")
               + ", so nothing is required" + ("; plans are required from the next commit"
-                                               if committed and cfg["plan"]["enforce"] else ""))
+                                               if committed and wc else ""))
         return 0
-    if committed and not cfg["plan"]["enforce"]:
+    if committed and not wc:
         print("rig.plan_gate: this commit turns plans off, and is judged by the committed config, which requires them")
     added = subprocess.run(["git", "-C", str(root), "diff", "--cached", "--name-only", "--diff-filter=A"],
                            capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.split()

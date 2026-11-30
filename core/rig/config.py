@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import subprocess
 from pathlib import Path
 
 RIG = {
@@ -339,11 +341,14 @@ def validate(cfg: dict) -> list[str]:
     return out
 
 
-def load(start: Path | None = None) -> tuple[Path, dict]:
-    """(repo root, merged config). Raises ConfigError with every problem."""
-    root = find_root(start)
+# Set to 1 by the commit runner: every gate it starts judges the commit by the
+# config committed before it, not the working copy.
+JUDGE_ENV = "RIG_JUDGE_COMMITTED"
+
+
+def _from_text(text: str) -> dict:
     try:
-        raw = json.loads((root / CONFIG_NAME).read_text(encoding="utf-8"))
+        raw = json.loads(text)
     except json.JSONDecodeError as e:
         raise ConfigError(f"{CONFIG_NAME} is not valid JSON: {e}") from e
     if not isinstance(raw, dict):
@@ -352,4 +357,45 @@ def load(start: Path | None = None) -> tuple[Path, dict]:
     problems = validate(cfg)
     if problems:
         raise ConfigError("; ".join(problems))
-    return root, cfg
+    return cfg
+
+
+def _all_switches_on(cfg: dict) -> dict:
+    out = copy.deepcopy(cfg)
+    for section in out.values():
+        if isinstance(section, dict) and "enforce" in section:
+            section["enforce"] = True
+    return out
+
+
+def committed(root: Path) -> tuple[dict, str] | None:
+    """(config, where it came from) for the rules in force before the next commit:
+    the config at HEAD. None when nothing is committed (the commit that installs
+    the harness), and the working copy decides. A committed config that cannot be
+    read or does not validate gives the working copy's config with every `enforce`
+    switch on: it counts as enforcing, and the commit that repairs it can be made."""
+    r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{CONFIG_NAME}"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    if r.returncode != 0:
+        return None
+    try:
+        return _from_text(r.stdout), "committed"
+    except ConfigError as e:
+        why = str(e)
+    return _all_switches_on(_from_text((root / CONFIG_NAME).read_text(encoding="utf-8"))),         f"working copy, every switch on: the committed config cannot be read ({why})"
+
+
+def working(root: Path) -> dict:
+    """The working copy's config, whatever the commit runner judges by."""
+    return _from_text((root / CONFIG_NAME).read_text(encoding="utf-8"))
+
+
+def load(start: Path | None = None) -> tuple[Path, dict]:
+    """(repo root, merged config). Raises ConfigError with every problem.
+    Under the commit runner (JUDGE_ENV=1) the committed config, when there is one."""
+    root = find_root(start)
+    if os.environ.get(JUDGE_ENV) == "1":
+        got = committed(root)
+        if got is not None:
+            return root, got[0]
+    return root, working(root)

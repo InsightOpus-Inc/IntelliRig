@@ -94,6 +94,7 @@ def test_a_missing_requirement_fails_with_no_fallback(repo, monkeypatch, capsys)
 def test_a_broken_config_blocks_the_commit(repo, monkeypatch, capsys):
     (repo / "rig.config.json").write_text("{broken")
     monkeypatch.chdir(repo)
+    monkeypatch.setenv("RIG_JUDGE_COMMITTED", "0")       # registered, so the runner's setting is undone after the test
     assert gates.main() == 1
     assert "repair rig.config.json" in capsys.readouterr().out
 
@@ -236,3 +237,107 @@ def test_level_2_runs_go_at_once_and_one_failure_does_not_cancel_the_others(repo
     out = capsys.readouterr().out
     assert code == 1 and took < 3.0, took                                # four runs of 1.2s in series would be over 3.6s
     assert all(f"ok   {x}" in out for x in ("a", "c [1/2]", "c [2/2]")) and "FAIL b" in out
+
+
+# ------------------------------------- a commit is judged by the committed config
+
+PROBE = "python -c \"from rig import config; print('seen', config.load()[1]['separation']['enforce'])\""
+
+
+def judge(repo, monkeypatch, *lines):
+    """Run the commit runner as the hook does, from the repository, with the core importable."""
+    manifest(repo, *lines)
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("PYTHONPATH", str(CORE))
+    monkeypatch.setenv("RIG_JUDGE_COMMITTED", "0")       # registered, so the runner's setting is undone after the test
+    return gates.main()
+
+
+def settle(repo, **cfg):
+    """Commit `cfg` as the config in force; nothing else is judged here."""
+    repo.configure(**cfg)
+    (repo / ".gitignore").write_text("rig/reports/\n__pycache__/\n")
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "config in force")
+
+
+def detail(repo, check):
+    return [r for r in log(repo) if r["check"] == check][-1]
+
+
+def test_every_gate_reads_the_committed_config_not_the_working_copy(repo, monkeypatch, capsys):
+    settle(repo, separation={"enforce": True})
+    repo.configure(separation={"enforce": False})                        # an edit, not even staged
+    assert judge(repo, monkeypatch, PROBE) == 0
+    assert detail(repo, PROBE.replace('\\"', '"'))["detail"] == "seen True"
+    assert "judged by the committed config; rig.config.json changes with this commit" in capsys.readouterr().out
+
+
+def test_a_commit_that_turns_separation_off_is_judged_by_separation(repo, monkeypatch, capsys):
+    settle(repo, separation={"enforce": True})
+    repo.configure(separation={"enforce": False})
+    (repo / "src").mkdir()
+    (repo / "src" / "a.py").write_text("x = 1\n")
+    repo.git("add", "-A")
+    assert judge(repo, monkeypatch, "python -m rig.separation") == 1
+    assert "and the product (src/a.py)" in capsys.readouterr().out
+
+
+def test_a_commit_may_turn_separation_on_by_itself(repo, monkeypatch):
+    settle(repo, separation={"enforce": False})
+    repo.configure(separation={"enforce": True})
+    (repo / "src").mkdir()
+    (repo / "src" / "a.py").write_text("x = 1\n")
+    repo.git("add", "-A")
+    assert judge(repo, monkeypatch, "python -m rig.separation") == 0
+    assert "not enforced" in detail(repo, "python -m rig.separation")["detail"]
+
+
+def test_librarian_and_memory_are_judged_by_the_committed_switch(repo, monkeypatch):
+    settle(repo, librarian={"enforce": True}, memory={"enforce": True})
+    (repo / "rig" / "rules" / "r.md").write_text(RULE % "")              # a rule the manifest does not hold
+    repo.configure(librarian={"enforce": False}, memory={"enforce": False})
+    repo.git("add", "-A")
+    assert judge(repo, monkeypatch, "python -m rig.librarian --check", "python -m rig.memory --check") == 1
+    assert detail(repo, "python -m rig.librarian --check")["status"] == "fail"
+    assert detail(repo, "python -m rig.memory --check")["status"] == "fail"
+    monkeypatch.delenv("RIG_JUDGE_COMMITTED", raising=False)                     # by hand: the working copy, switched off
+    from rig import librarian, memory
+    root, cfg = config.load(repo)
+    assert librarian.check(root, cfg)[0] == 0 and memory.check(root, cfg)[0] == 0
+
+
+def test_widening_not_code_does_not_take_a_commit_out_of_the_plan_gate(repo, monkeypatch):
+    settle(repo, plan={"enforce": True})
+    (repo / "src").mkdir()
+    (repo / "src" / "a.py").write_text("x = 1\n")
+    repo.git("add", "src/a.py")
+    repo.configure(plan={"enforce": True}, code={"not_code": ["src/**"]})   # unstaged: the commit stages code only
+    assert judge(repo, monkeypatch, "python -m rig.plan_gate") == 1
+    assert "no open plan" in detail(repo, "python -m rig.plan_gate")["detail"]
+
+
+def test_a_broken_committed_config_is_judged_with_every_switch_on(repo, monkeypatch, capsys):
+    (repo / "rig.config.json").write_text("{broken")
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "broken")
+    repo.configure(separation={"enforce": False})                        # the repair
+    assert judge(repo, monkeypatch, PROBE) == 0
+    assert detail(repo, PROBE.replace('\\"', '"'))["detail"] == "seen True"
+    assert "judged by the working copy, every switch on: the committed config cannot be read" in capsys.readouterr().out
+
+
+def test_with_no_committed_config_the_working_copy_decides(repo, monkeypatch, capsys):
+    repo.configure(separation={"enforce": False})
+    assert judge(repo, monkeypatch, PROBE) == 0
+    assert detail(repo, PROBE.replace('\\"', '"'))["detail"] == "seen False"
+    assert "judged by" not in capsys.readouterr().out
+
+
+def test_a_level2_run_does_not_read_the_committed_config(repo, monkeypatch):
+    show = "import os; print('judge=' + os.environ.get('RIG_JUDGE_COMMITTED', 'none'))"
+    settle(repo, release={"level2": [{"label": "suite", "cmd": ["python", "-c", show]}]})
+    monkeypatch.setenv("RIG_FULL", "1")
+    assert judge(repo, monkeypatch, f'python -c "{show}"') == 0
+    assert detail(repo, f'python -c "{show}"')["detail"] == "judge=1"         # a gate judges the commit
+    assert detail(repo, "suite")["detail"] == "judge=none"                    # the suite builds its own repositories
