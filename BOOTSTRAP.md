@@ -248,7 +248,10 @@ If the person left plans off and wants them later, set `plan.enforce` to true
 in `rig.config.json` and commit that change on its own. A commit is judged by
 the config committed before it, so that commit needs no plan, and every commit
 after it does. Turning plans off again is judged the same way: it needs a plan
-the owner approved.
+the owner approved. Every gate reads the committed config, not only the plan
+gate: a commit that turns off `separation.enforce`, `librarian.enforce` or
+`memory.enforce` is still checked by that gate, and an edit to
+`rig.config.json` takes effect from the commit after the one that commits it.
 
 If the person chose to classify documents, adopt the librarian now, following
 "Adopting it in an existing project" in `spec/librarian.md`: propose classes,

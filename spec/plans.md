@@ -45,11 +45,17 @@ Whether the gate is enforced (`plan.enforce`, off by default), the not-code
 globs, the required sections, which acceptance kinds block a commit, and where
 plans live.
 
-The gate reads `plan.enforce` from the config committed at HEAD, not from the
-working copy: a commit is judged by the rules in force before it. A commit may
-turn plans on by itself; a commit that turns them off needs a plan. Only the
-commit that installs the harness, with no config committed yet, is judged by
-the working copy, and it is exempt while it only adds files.
+The gate reads `plan.enforce`, the not-code globs and the rest of its config
+from the config committed at HEAD, not from the working copy: a commit is
+judged by the rules in force before it. So is every other gate the commit
+runner starts, and the session guard's plan check. A commit may turn plans on
+by itself; a commit that turns them off, or widens the not-code globs, needs a
+plan. Only the commit that installs the harness, with no config committed yet,
+is judged by the working copy, and it is exempt while it only adds files. A
+committed config that cannot be read is judged as the working copy's with
+every `enforce` switch on, so the commit that repairs it can be made. The
+scorecard holds a commit to the plan duty only when plans were on both before
+it and at it.
 
 ## The seal, and amendments
 
