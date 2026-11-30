@@ -172,10 +172,10 @@ H-8's score.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
-| A1 | auto | OPEN | n/a | the tests listed under A | pass; the added, removed and kind-changed cases fail before A | |
-| A2 | auto | OPEN | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | |
-| L1 | local | OPEN | this repository | `python -m rig.plan_gate` on the commit of A | passes; pickup owed 2, took 0, left by the owner 2 (H-8's approval carries no `acceptance:`, so its table is read as before) | |
-| L2 | local | OPEN | this repository | after the closing commit: `python -m rig.causal_graph --query-files core/rig/approve.py`; `scorecard --unit "H-8:" --write`, read back | D-H-4-7 no longer open; 27 open deferrals; H-8 scored, with no miss | |
+| A1 | auto | PASS | n/a | the tests listed under A | pass; the added, removed and kind-changed cases fail before A | core/tests/test_approve.py: the added, removed, kind-changed and expected-changed cases fail on the code before A (the gate accepted them); settling a row and an old approval pass; full suite 618 passed; committed in 66ad510 |
+| A2 | auto | PASS | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | release run at 9457d86: 12 level-1 gates, tests [1/4]-[4/4] and guard lint all ok |
+| L1 | local | PASS | this repository | `python -m rig.plan_gate` on the commit of A | passes; pickup owed 2, took 0, left by the owner 2 (H-8's approval carries no `acceptance:`, so its table is read as before) | rig.plan_gate on 66ad510: passed; pickup: owed 2, took 0, left by the owner 2, both recorded by the approval's left list |
+| L2 | local | PASS | this repository | after the closing commit: `python -m rig.causal_graph --query-files core/rig/approve.py`; `scorecard --unit "H-8:" --write`, read back | D-H-4-7 no longer open; 27 open deferrals; H-8 scored, with no miss | after 9457d86: the lookup on core/rig/approve.py no longer lists D-H-4-7; 27 open deferrals; scorecard --unit H-8 --write appended a79516, 11/11, no miss; scorecard --check current (49 units) |
 
 ## Post-implementation audit
 
