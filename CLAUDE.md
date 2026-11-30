@@ -9,7 +9,7 @@ IntelliRig runs under its own harness. Read these before changing anything:
 1. `CONTRIBUTING.md`, the sections "The boundary" and "Working under the
    harness": which files are the product and which are this repository's own,
    and how a commit is made here.
-2. `docs/records/handoff-2026-11-29.md`: the state of the work, what has and
+2. `docs/records/handoff-2026-11-30.md`: the state of the work, what has and
    has not been verified, and what is open.
 
 The short version:
