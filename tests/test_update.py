@@ -198,3 +198,23 @@ def test_a_second_update_over_an_uncommitted_one_is_refused(project):
     again = run(project, "--update")
     assert again.returncode == 1 and "an earlier update is applied here and not committed" in again.stdout
     assert (project / "docs/history/harness-log.md").read_text().count("Harness updated from") == 1
+
+
+def test_a_shipped_rule_that_resembles_a_local_one_is_put_to_the_owner(project):
+    """Found live: the source shipped a rule a project had already written under another name."""
+    (project / "rig/rules/practice/never-test-a-tool-against-a-real-record.md").unlink()     # the old source lacked it
+    (project / "rig/rules/local/test-a-harness-tool-on-a-copy.md").write_text(
+        "---\nname: test-a-harness-tool-on-a-copy\ndescription: \"Never test a harness tool by running a write against a "
+        "real record (a plan, a log, a rule); a write you expected to be refused can succeed and put an unmeasured result "
+        "on the record. Test on a copy\"\ntransfer: practice\norigin: ruled\nenforcement: {kind: prose, ref: prose}\n"
+        "trigger: [\"wanting to know whether a harness tool refuses a write\"]\nrelates: []\n"
+        "occurrences: [\"2026-11-30\"]\n---\nbody\n")
+    (project / "rig/rules/local/unrelated.md").write_text(
+        "---\nname: unrelated\ndescription: \"Colours on the pricing page come from the theme file\"\ntransfer: craft\n"
+        "origin: induced\nenforcement: {kind: prose, ref: prose}\ntrigger: [\"styling a page\"]\nrelates: []\n"
+        "occurrences: []\n---\nbody\n")
+    out = run(project, "--update", "--dry-run").stdout
+    assert "added rules that resemble one this project wrote (1): the owner decides" in out
+    assert "never-test-a-tool-against-a-real-record  resembles local  test-a-harness-tool-on-a-copy" in out
+    assert "keep both (the usual answer)" in out and "forgotten:<local rule>" in out and "do not choose for them" in out
+    assert "unrelated" not in out.split("added rules that resemble")[1].split("never touched")[0]

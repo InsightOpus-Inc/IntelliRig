@@ -210,7 +210,45 @@ def plan_update(target: Path) -> dict:
     merged, gates = merge_manifest(manifest_path.read_text(encoding="utf-8") if manifest_path.is_file() else "",
                                    inst.manifest_lines(answers))
     return {"answers": answers, "plan": plan, "from": commit, "to": now, "resolvable": resolvable, "actions": actions,
-            "manifest": merged, "gates": gates, "guard": guard}
+            "manifest": merged, "gates": gates, "guard": guard, "overlaps": overlaps(target, actions)}
+
+
+_COMMON = set("""about after against already also another any anything because before being between both cannot could does
+doing done each either every from have here into itself just kind like made make many more most must near never next none
+only other over rather same should since some such than that their them then there these they thing this those through
+under until very what when where which while with within without would your rule rules agent agents owner project""".split())
+
+
+def _words(meta: dict, stem: str) -> set[str]:
+    text = f"{stem.replace('-', ' ')} {meta.get('description') or ''} {' '.join(map(str, meta.get('trigger') or []))}"
+    return {w[:7] for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in _COMMON}
+
+
+def overlaps(target: Path, actions: list[dict], floor: float = 0.35, shared_min: int = 5) -> list[dict]:
+    """A rule this update adds that says much the same as one the project wrote itself.
+    Word overlap is a prompt for a person to look, not a finding: it can be wrong both ways."""
+    from rig import rules as rig_rules
+    local = {}
+    for path in sorted((target / "rig/rules/local").glob("*.md")):
+        try:
+            local[path.stem] = _words(rig_rules.parse(path.read_text(encoding="utf-8"), path.name)[0], path.stem)
+        except (rig_rules.RuleError, OSError):
+            continue
+    out = []
+    for a in actions:
+        if a["do"] != "add" or not a["rel"].startswith("rig/rules/") or a["rel"].startswith("rig/rules/local/"):
+            continue
+        src = a["src"]
+        try:
+            new = _words(rig_rules.parse(src.read_text(encoding="utf-8") if isinstance(src, Path) else str(src), a["rel"])[0],
+                         Path(a["rel"]).stem)
+        except (rig_rules.RuleError, OSError):
+            continue
+        for name, words in local.items():
+            shared = new & words
+            if len(shared) >= shared_min and len(shared) / max(1, min(len(new), len(words))) >= floor:
+                out.append({"shipped": Path(a["rel"]).stem, "local": name, "shared": len(shared)})
+    return out
 
 
 def render(u: dict) -> str:
@@ -236,6 +274,15 @@ def render(u: dict) -> str:
     if by["remove"]:
         out += ["", f"removed ({len(by['remove'])}):"] + [f"  {a['rel']}: {a['why']}" for a in by["remove"]]
     out += ["", f"kept as the project has them ({len(by['keep'])}):"] + [f"  {a['rel']}: {a['why']}" for a in by["keep"]]
+    if u.get("overlaps"):
+        out += ["", f"added rules that resemble one this project wrote ({len(u['overlaps'])}): the {u['plan'].config['owner_role']} decides"]
+        out += [f"  {o['shipped']}  resembles local  {o['local']}" for o in u["overlaps"]]
+        out += ["  For each pair, ask them which to do, and do not choose for them:",
+                "    keep both (the usual answer): the local rule holds this project's strikes and any ruling of theirs. "
+                "Add {to: <shipped rule>, kind: specializes} to the local rule's relates",
+                "    retire the local rule: record a ruling with the id forgotten:<local rule> in the rulings file, then "
+                "delete the file, in one commit (spec: memory, Retiring a rule)",
+                "    neither: the resemblance is in the words only"]
     out += ["", "never touched: rig.config.json, rig/constitution.md, both logs, the plans, rig/rules/local, recorded strikes",
             "also refreshed: the declared surface, each agent's hook registration and guard entries, the harness section "
             "of the instruction file"]

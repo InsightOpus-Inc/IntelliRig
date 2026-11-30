@@ -295,6 +295,12 @@ python <source>/install.py --target . --update --dry-run
 Show the person what it prints, and wait for a yes. Then run it again without
 `--dry-run`. It prints what to do next; the last step is a commit on its own.
 
+If it lists added rules that resemble one the project wrote, put each pair to
+the person and let them choose: keep both and link the local rule to the
+shipped one (the usual answer, because the local rule holds the project's own
+strikes and rulings), retire the local one by ruling, or neither. Do not
+choose for them, and do not retire a rule by deleting its file.
+
 What an update does, and never does:
 
 | | |

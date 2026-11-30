@@ -3,6 +3,9 @@
 One entry per release of this repository, newest first. Each entry carries a
 cause annotation; the format is in `spec/causal-grammar.md`.
 
+- **2026-11-30** An update names shipped rules that resemble a local one, for the owner to decide
+  **Trigger:** [cause:owner files:update.py,BOOTSTRAP.md] Three times in one live run, a fix shipped from the source met something a project had already done locally; the last was a rule the project had written under another name. Its agent noticed the pair by itself and asked the owner which to keep. The owner ruled that an update should compare what it adds against the local rules and put any duplicate to the owner the same way, and that an explicit instruction was welcome. The update now lists each added rule that shares enough of its wording with a local one, and tells the agent to ask: keep both and link them, retire the local one by ruling, or neither. The comparison is by shared words, so it is a prompt to look and can be wrong in both directions.
+
 - **2026-11-30** A rule retired by ruling may still be named by the entries that struck it
   **Trigger:** [cause:audit files:core/rig/causal_lint.py,spec/memory.md] The source shipped a rule that a project had already written locally under another name. Its agent went to retire the local one and found two gates in conflict: the memory gate lets a rule be retired by a recorded ruling, and the causal lint required every rule named by a past log entry to exist, so a properly retired rule would have failed every later commit. The owner asked whether the harness had a clear guideline for retiring a rule; it had one sentence and no procedure. The lint now accepts a pattern naming a retired rule, and the memory spec says how a rule is retired and that a local rule later shipped by the source is better kept as a specialization than retired.
 
