@@ -1,0 +1,12 @@
+{
+  "_about": "Who ratified which text of the constitution. Append-only: written by `rig constitution --ratify`, never edited.",
+  "ratifications": [
+    {
+      "sha256": "6f9e8fa757b53a5036fbea6aa7edd2348255d415d6fbffe57cc53281522a7155",
+      "by": "balajilx <balajilx@gmail.com>",
+      "at": "2026-12-01T01:06:21Z",
+      "reason": "Founders edition, first version",
+      "articles": 17
+    }
+  ]
+}

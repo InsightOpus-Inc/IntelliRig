@@ -1,12 +1,5 @@
 # Constitution of IntelliRig
 
-> **This is a draft**, written by an agent from the founder's choices of
-> 2026-11-30: an open-source project under the Apache License 2.0, with the
-> articles reviewed in that session. It binds nothing until the founder has
-> read it, changed what is wrong, and ratified it:
-> `python core/rig constitution --ratify --reason "<why>"`. Ratifying removes
-> this note.
-
 IntelliRig is an open-source harness that other projects install, and it is
 built under that same harness. This constitution binds it in both roles: as a
 product, it is a promise to every project that installs it; as a project, it
