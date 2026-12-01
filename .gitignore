@@ -6,3 +6,5 @@ venv/
 rig/reports/
 .mcp.json
 adapters/*/.trace
+# Each person's own Claude Code settings; never shared.
+.claude/settings.local.json
