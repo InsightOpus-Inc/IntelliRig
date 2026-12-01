@@ -312,12 +312,12 @@ the constitution and ratifies it.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
-| A1 | auto | OPEN | n/a | the tests listed under A | pass; the identifier and license-copy cases fail before A | |
-| A2 | auto | OPEN | n/a | the tests listed under B | pass; the missing sign-off and missing waiver cases fail before B | |
-| A3 | auto | OPEN | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | |
-| L1 | local | OPEN | this repository | after the config commit: a commit message without `Signed-off-by`, tried with `git commit` on a scratch branch and then deleted | refused by the commit-msg gate, which names `git commit -s`; the run log has a `commit-msg` record | |
-| L2 | local | OPEN | this repository | `python core/rig constitution` after the closing commit | Articles 10, 11 and 16 no longer kept by people alone; 15 and 16 name D-H-9-1 and D-H-9-2; the check passes | |
-| L3 | local | OPEN | this repository | `LICENSE` and `CODE_OF_CONDUCT.md` read back against their publishers' texts | identical apart from the contact marked as not set | |
+| A1 | auto | PASS | n/a | the tests listed under A | pass; the identifier and license-copy cases fail before A | tests/test_self_hosted.py, test_bootstrap.py, test_update.py: the license, identifier and license-copy cases fail before A and pass after; full suite 622 passed; committed in 779d0c9 |
+| A2 | auto | PASS | n/a | the tests listed under B | pass; the missing sign-off and missing waiver cases fail before B | core/tests/test_commit_msg.py 5 passed (missing sign-off, sign-off naming another, missing waiver words, both off by default, committed config decides, a real refused commit); the module did not exist before B; full suite 629 passed; committed in 0431b90 |
+| A3 | auto | PASS | n/a | the release run at the closing commit | every gate, all four shards and the guard lint pass | release run at 0431b90: 12 level-1 gates, tests [1/4]-[4/4] and guard lint all ok; two earlier attempts at that commit were refused by the registry (see the entry, D-H-9-3) |
+| L1 | local | PASS | this repository | after the config commit: a commit message without `Signed-off-by`, tried with `git commit` on a scratch branch and then deleted | refused by the commit-msg gate, which names `git commit -s`; the run log has a `commit-msg` record | after 0431b90, on a scratch branch since deleted: git commit --allow-empty without a sign-off was refused by the commit-msg gate naming git commit -s; run log: commit-msg fail at 2026-12-01T00:58:00Z; no commit was made |
+| L2 | local | FAIL | this repository | `python core/rig constitution` after the closing commit | Articles 10, 11 and 16 no longer kept by people alone; 15 and 16 name D-H-9-1 and D-H-9-2; the check passes | rig constitution after 0431b90: Articles 10 and 11 enforced; 15 and 16 name D-H-9-2 and D-H-9-1; check passes; but Article 16 is still kept by people: its test citation was dropped because the test checks the document's text, not conduct. Not met as written |
+| L3 | local | PASS | this repository | `LICENSE` and `CODE_OF_CONDUCT.md` read back against their publishers' texts | identical apart from the contact marked as not set | LICENSE sha256 cfc7749b...3d30, the apache.org text read back whole; CODE_OF_CONDUCT.md differs from contributor-covenant.org v2.1 only on line 40, the contact (D-H-9-1); both pinned by tests in tests/test_self_hosted.py |
 
 ## Post-implementation audit
 
