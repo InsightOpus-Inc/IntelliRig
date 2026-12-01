@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The harness catalogues its own tools, from declarations beside the code.
 
 Every file the harness owns says what it is:

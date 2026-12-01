@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Harness changes and product changes do not share a commit.
 
 A project that carries a harness has two kinds of change. One changes what

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Session guard for Cursor: its hooks, translated for the shared guard.
 
 Cursor runs a command before a shell command, before an MCP call and before a

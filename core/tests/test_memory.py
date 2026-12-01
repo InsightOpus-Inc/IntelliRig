@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Memory: the append-only manifest, recall routes, ranking rules for a task,
 the health check, and the replay against the corpus as it stood."""
 import json

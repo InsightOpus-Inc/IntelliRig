@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The scorecard: the harness evaluates itself, one row per unit of work.
 
 Run by hand at the end of a unit, never on a schedule: a scheduler's failure

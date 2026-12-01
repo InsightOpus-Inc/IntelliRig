@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """A minimal MCP stdio client, so the harness can ask a server directly.
 
 A coding agent reaches local MCP servers over stdio. To check that a server

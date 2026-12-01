@@ -569,3 +569,15 @@ def test_pack_tools_answer_to_the_rig_command(target):
     assert install(target, {"packs": ["supply-chain"]}).returncode == 0
     assert "ready: no dependency sweep is configured" in tool(target, "sweep", "--ready").stdout
     assert "From installed packs:" in tool(target, "help").stdout
+
+
+def test_the_license_travels_with_the_files_the_installer_copies(target):
+    out = install(target, {"agents": ["claude-code"], "stack": ["python"]})
+    assert out.returncode == 0, out.stdout + out.stderr
+    for name in ("LICENSE", "NOTICE"):
+        assert (target / "rig/tools" / name).read_text(encoding="utf-8") == (SOURCE / name).read_text(encoding="utf-8")
+    assert "SPDX-License-Identifier: Apache-2.0" in (target / "rig/tools/rig/gates.py").read_text(encoding="utf-8")
+    # A template becomes the project's own document: it never carries IntelliRig's license.
+    for doc in [target / "rig/constitution.md", *(target / "docs/templates").glob("*.md")]:
+        text = doc.read_text(encoding="utf-8")
+        assert "SPDX" not in text and "IntelliRig Authors" not in text, doc

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Session guard for Codex: a PreToolUse hook that reuses the shared guard.
 
 Codex's hook contract is close to the one the Claude Code guard was written

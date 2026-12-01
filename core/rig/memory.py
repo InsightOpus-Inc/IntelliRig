@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Memory: the rule corpus is never silently lost, and recall is proven.
 
 Two principles, from the originating practice:

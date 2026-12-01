@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Can a harness be bootstrapped on this machine? Run this first.
 
     python preflight.py            # every check, and what to install for each one that fails

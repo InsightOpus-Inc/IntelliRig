@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Install a harness into a repository from an answers file.
 
 This is Step 5 of BOOTSTRAP.md as one command. The agent still inspects the
@@ -367,6 +369,9 @@ class Plan:
             self.conflicts += [f"an existing git hook would stop running: .git/hooks/{n}" for n in sorted(live)]
 
         self.tree(SOURCE / "core" / "rig", "rig/tools/rig")
+        # The license travels with the files: whoever reads a copied file finds it beside them (Apache-2.0, section 4).
+        for name in ("LICENSE", "NOTICE"):
+            self.add(f"rig/tools/{name}", SOURCE / name)
         self.add("rig.config.json", json.dumps(self.config, indent=2) + "\n")
         for p in self.rules:
             self.add(f"rig/rules/{p.relative_to(SOURCE / 'rules').as_posix()}", p)

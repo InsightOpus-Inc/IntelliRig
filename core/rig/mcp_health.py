@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Does each declared MCP server work? Probe it; never repair it, never route around it.
 
 MCP servers drop out of a session: a crashed process, a reloaded window, a lost

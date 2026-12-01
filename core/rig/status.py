@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The rig's status as one HTML page: every component, where it fires, and its state.
 
     rig status              # print the summary, write the page, open it in the browser

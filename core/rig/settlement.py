@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The deferral ledger as a settlement schedule.
 
 Every `[D-...]` in the change log is an IOU: work deferred because some

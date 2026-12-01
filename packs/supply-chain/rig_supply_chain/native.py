@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Native code in an image that no package manager installed.
 
 A vulnerability scanner inventories what package managers recorded. A library

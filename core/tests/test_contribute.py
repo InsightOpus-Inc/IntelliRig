@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Offering a local rule upstream: qualify, rewrite to the adopted form, list what may identify the project."""
 import json
 import subprocess

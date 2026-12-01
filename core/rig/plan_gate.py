@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """No code change without a plan the owner approved, whatever its size.
 
 Nothing here weighs size: "small" is the judgement that failed every time this

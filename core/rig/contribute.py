@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Offer one of this project's rules to the harness it was bootstrapped from.
 
     python rig/tools/rig contribute <rule>              # write the draft and say what to check

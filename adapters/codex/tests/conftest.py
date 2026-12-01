@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Every test runs against a project laid out the way bootstrap leaves one for Codex."""
 import json
 import shutil

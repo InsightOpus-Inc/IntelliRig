@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Record an approval, and seal what was approved.
 
 An approval names a text. Without a seal it names whatever the plan says

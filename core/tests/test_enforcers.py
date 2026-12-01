@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Leased enforcers: a black-box engine runs only under a recorded delegation, pinned, with the project's policy."""
 import json
 import subprocess

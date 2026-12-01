@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The acceptance table, defined once and read exactly.
 
 A plan lists its acceptance cases in one table:

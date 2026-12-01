@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The judgment compiler's promotion check: a rule that keeps recurring is
 promoted to a check, or explicitly decided to stay prose.
 

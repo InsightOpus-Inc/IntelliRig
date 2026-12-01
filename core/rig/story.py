@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The story of a project under the rig: how it changed over time.
 
 `rig status` is the rig today. This is the rig across its whole record, on one

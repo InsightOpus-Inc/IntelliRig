@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The bench: who has ruled on each class of decision, and how often they were reversed.
 
     rig bench                 # depth per decision class, and each person's record

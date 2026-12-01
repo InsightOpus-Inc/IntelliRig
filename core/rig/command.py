@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Install the `rig` command, so no one types the Python path.
 
     rig command              # install or refresh it (join and bootstrap do this)

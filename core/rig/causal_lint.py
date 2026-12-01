@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The change-log lint: every entry carries its cause, and every strike reaches its rule.
 
 A commit gate. It reads the change log once and checks, for each entry:

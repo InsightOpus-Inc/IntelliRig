@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The files that run the harness may hold only what the surface declares.
 
 The harness judges every change from a handful of files: an agent's settings

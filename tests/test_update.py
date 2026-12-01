@@ -247,3 +247,12 @@ def test_the_installer_dates_its_records_in_utc():
     import install
     from datetime import datetime, timezone
     assert install.utc_today() == datetime.now(timezone.utc).date().isoformat()
+
+
+def test_an_update_brings_the_license_to_an_install_made_before_it(project):
+    for name in ("LICENSE", "NOTICE"):
+        (project / "rig/tools" / name).unlink(missing_ok=True)                  # an install from before H-9
+    out = run(project, "--update")
+    assert out.returncode == 0, out.stdout + out.stderr
+    for name in ("LICENSE", "NOTICE"):
+        assert (project / "rig/tools" / name).read_text(encoding="utf-8") == (SOURCE / name).read_text(encoding="utf-8")

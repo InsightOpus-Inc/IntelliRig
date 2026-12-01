@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Is each dependency still alive? A report, never a gate.
 
 Three questions about a dependency have three different tools, with no overlap:

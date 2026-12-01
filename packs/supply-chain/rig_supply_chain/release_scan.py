@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The release scan: no image ships unscanned, and a showstopper stops the release.
 
 Run between BUILD and PUSH, against the exact images that were just built.

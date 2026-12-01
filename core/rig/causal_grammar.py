@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The causal grammar: how cause -> effect edges are written into the change
 record as data, and the single parser every consumer uses.
 

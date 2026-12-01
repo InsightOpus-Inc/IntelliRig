@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Is there a newer version? Asked of an update tool, never answered here.
 
 Three questions about a dependency, three tools, no overlap:

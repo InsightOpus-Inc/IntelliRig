@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The pre-commit gate runner: the harness's only enforcement trigger.
 
 Two levels inside one hook:

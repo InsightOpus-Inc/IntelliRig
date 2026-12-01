@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """How units of work are numbered, and what the next number is.
 
     rig units            # the last unit of each kind, and the next numbers

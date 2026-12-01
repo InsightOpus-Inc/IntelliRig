@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The ways a dependency sweep can be run, and which of them this machine has.
 
 A project picks ONE method and writes it in rig/supply-chain.json. Every

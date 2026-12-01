@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The one reader of the change log: a file of dated entries.
 
 An entry starts on a line that opens with a list marker or heading followed by

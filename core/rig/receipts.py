@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Judgment receipts: what the record shows about how the work was governed.
 
 Every figure is computed from the record, at a commit, so an edition can be

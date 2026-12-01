@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The constitution: well formed, each article held by something, and changed only by a person's signature."""
 import json
 import subprocess

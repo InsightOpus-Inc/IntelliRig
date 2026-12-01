@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Leased enforcers: gates supplied by an outside authority, run under a recorded delegation.
 
     rig enforcers                                  # each leased enforcer and its state

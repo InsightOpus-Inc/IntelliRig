@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """One reader of rig.config.json, used by every tool.
 
 Everything a project can vary lives in the config: who approves, how work is

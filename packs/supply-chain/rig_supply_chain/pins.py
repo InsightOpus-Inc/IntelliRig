@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The tools that judge a release are themselves pinned and checked.
 
 Every container the release path runs to judge an image (a vulnerability

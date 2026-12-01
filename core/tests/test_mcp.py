@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The MCP probe, against small fake servers that speak the real protocol over stdio."""
 import importlib
 import sys

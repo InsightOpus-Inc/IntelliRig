@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 # RIG: {"scope": "harness", "block": "gates", "role": "hook", "fires": ["commit-l1", "commit-l2"], "summary": "git pre-commit shim: runs rig.gates"}
 # The harness enforcement trigger. Logic lives in Python (testable, recorded);
 # this shim only locates it. Add a gate in fast-gates.txt, never here.

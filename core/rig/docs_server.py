@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The librarian as MCP query tools.
 
 Start it by path, so any agent can register it without setting an environment:

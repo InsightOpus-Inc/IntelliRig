@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Every guard test runs against a project laid out the way bootstrap leaves one."""
 import json
 import shutil

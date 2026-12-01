@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Differential oracles: two sources that must agree, compared.
 
 A lint checks one thing against a rule. An oracle compares two things that are

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 import pytest
 
 from rig import acceptance_table as at, config, plan_gate

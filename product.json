@@ -3,7 +3,8 @@
   "shipped": {
     "_about": "The product. The installer copies from these and from nowhere else.",
     "paths": ["core", "rules/practice", "rules/craft", "templates", "adapters", "packs", "skills",
-              "install.py", "update.py", "preflight.py", "prerequisites.json", "rig.config.example.json"]
+              "install.py", "update.py", "preflight.py", "prerequisites.json", "rig.config.example.json",
+              "LICENSE", "NOTICE"]
   },
   "guides": {
     "_about": "Read by agents and people. Never copied into a project.",

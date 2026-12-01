@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Run a harness tool by path, with nothing to set first.
 
     rig <tool> [arguments]                       once the rig command is installed (join does it)

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The supply-chain pack: pinned scanners, a release scan that gates, and a
 dependency report that never does."""
 

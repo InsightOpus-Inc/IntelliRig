@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Set up this clone, or regenerate what a change made stale.
 
     rig join             # once, after cloning a project that carries a harness

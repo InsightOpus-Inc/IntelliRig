@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """intellirig core: the small set of harness tools every bootstrapped project gets.
 
 Each module declares itself in a RIG dict (scope, block, role, summary) so a

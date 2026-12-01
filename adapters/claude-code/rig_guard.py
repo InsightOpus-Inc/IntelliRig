@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Session guard for Claude Code: a PreToolUse hook that sees the call itself.
 
 Commit gates see a diff. Most rules about how a session works (do not skip a

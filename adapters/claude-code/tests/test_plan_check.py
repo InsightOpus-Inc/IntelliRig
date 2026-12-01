@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The plan-approval check, through the real hook boundary, in an installed layout."""
 import json
 import os

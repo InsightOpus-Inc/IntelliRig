@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Would this harness work on this machine: every check printed with its verdict.
 
 The last step of bootstrap, and the first thing to run on a fresh clone. It

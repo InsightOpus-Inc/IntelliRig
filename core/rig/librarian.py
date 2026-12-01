@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The librarian: every document classified, catalogued, and answerable.
 
 WHY: a session that needs a fact finds three documents that state it, written

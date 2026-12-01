@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Where a project already records that a dependency is held back on purpose.
 
 A scanner finding that the owner has already decided about should not raise

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The causal graph: why every change happened, built from the records.
 
 The graph is a build product. Its sources are the change log, the rule files

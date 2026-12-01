@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The status page: reads, reports, and never shows what it could not measure as a pass."""
 import json
 import subprocess

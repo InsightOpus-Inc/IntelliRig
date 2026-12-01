@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Self-evaluation: the scorecard, the oracles and the receipts, over a real
 repository with real commits. Rows are read at each entry's commit."""
 import json

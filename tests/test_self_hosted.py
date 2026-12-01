@@ -1,4 +1,5 @@
 """IntelliRig runs under its own harness, from core/, with nothing copied."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -121,3 +122,27 @@ def test_the_shards_of_this_suite_are_a_partition():
     cfg = json.loads((SOURCE / "rig.config.json").read_text())
     run = cfg["release"]["level2"][0]
     assert run["shards"] == cfg["release"]["parallel"] and "RIG_SHARD" not in run.get("set", {})
+
+
+# ------------------------------------------------------------ the license (Article 10)
+
+SPDX = "SPDX-License-Identifier: Apache-2.0"
+APACHE_2_0_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"   # apache.org/licenses/LICENSE-2.0.txt
+
+
+def shipped_files() -> list[str]:
+    paths = json.loads((SOURCE / "product.json").read_text(encoding="utf-8"))["shipped"]["paths"]
+    return subprocess.run(["git", "ls-files", "--", *paths], cwd=SOURCE, capture_output=True, text=True).stdout.split()
+
+
+def test_intellirig_is_under_the_apache_license_with_its_notice():
+    text = (SOURCE / "LICENSE").read_bytes().decode("utf-8").replace(chr(13) + chr(10), chr(10))
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() == APACHE_2_0_SHA256       # the publisher's text, unchanged
+    notice = (SOURCE / "NOTICE").read_text(encoding="utf-8")
+    assert "Copyright The IntelliRig Authors" in notice and "Apache License, Version 2.0" in notice
+
+
+def test_every_shipped_file_that_can_carry_its_license_does():
+    files = [f for f in shipped_files() if f.endswith(".py") or (f.startswith("core/hooks/") and "." not in Path(f).name)]
+    head = lambda f: "".join((SOURCE / f).read_text(encoding="utf-8").splitlines(keepends=True)[:6])   # noqa: E731
+    assert len(files) > 90 and [f for f in files if SPDX not in head(f)] == []

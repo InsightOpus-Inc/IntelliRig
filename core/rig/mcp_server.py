@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """A minimal MCP server over stdio, with no dependency beyond the standard library.
 
 The harness's servers offer a handful of read-mostly tools. That needs four

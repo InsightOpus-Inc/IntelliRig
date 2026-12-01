@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The graph server, over real stdio: the transport an agent uses. A test that
 calls a handler in-process passes while the server is hung."""
 import asyncio

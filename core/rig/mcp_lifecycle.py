@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Layer 0 of the MCP lifecycle contract: is the server's own code still current?
 
 A local MCP server is a long-lived process. It imports the harness modules at

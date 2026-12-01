@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Proof that an approval was typed by a person: the message, in a user turn,
 at the recorded time, in this project's session transcripts.
 

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The guard's registry and the rule files agree, in both directions.
 
 A commit gate. A guard entry that names no rule enforces something nobody wrote

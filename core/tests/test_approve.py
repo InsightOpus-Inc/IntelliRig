@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """An approval is sealed to the text approved; what is added later is an amendment with a ruling of its own."""
 import pytest
 

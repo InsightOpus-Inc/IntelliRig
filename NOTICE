@@ -1,0 +1,12 @@
+IntelliRig
+Copyright The IntelliRig Authors
+
+This product is licensed under the Apache License, Version 2.0 (the
+"License"); see the LICENSE file beside this one, or
+http://www.apache.org/licenses/LICENSE-2.0.
+
+A project that installs IntelliRig receives a copy of this NOTICE and of the
+License in rig/tools/. The files the installer copies into that project from
+IntelliRig (under rig/tools/, .githooks/, rig/rules/ and the agent hook
+folders) remain under the License. The project's own files, including the
+documents it writes from IntelliRig's templates, are its own.

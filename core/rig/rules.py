@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The one reader of rule files.
 
 A rule is one markdown file: YAML frontmatter (the typed metadata a tool reads)

@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The pack's settings: rig/supply-chain.json beside the harness config.
 
 The core refuses config keys it does not know, so a pack keeps its own file.

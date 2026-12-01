@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The constitution: the few things this project holds whatever else changes, and who may change them.
 
     rig constitution                      # the articles, what holds each, and whether it is ratified

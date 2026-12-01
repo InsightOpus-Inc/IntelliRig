@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """Bring an installed harness up to this source, without touching what the project decided.
 
     python install.py --target <repository> --update --dry-run     # what would change

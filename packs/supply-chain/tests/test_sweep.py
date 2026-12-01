@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The dependency sweep: one method for every member, a record, and a gate that reads only the record."""
 import datetime as dt
 import json

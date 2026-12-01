@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The rig command: installed where the shell already looks, never over someone else's program."""
 import os
 

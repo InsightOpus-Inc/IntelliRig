@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The dependency sweep: what is known to be wrong with what the project locks.
 
 Run at the start of each unit of work, so the plan starts from current

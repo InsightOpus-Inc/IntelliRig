@@ -116,4 +116,9 @@ see [`paper/README.md`](paper/README.md).
 
 ## License
 
-Not yet chosen. Until a license file is added, no rights are granted.
+IntelliRig is licensed under the [Apache License, Version 2.0](LICENSE); see
+also [`NOTICE`](NOTICE). Every shipped file whose format allows a comment says
+so in its header (`SPDX-License-Identifier: Apache-2.0`), and the installer
+copies `LICENSE` and `NOTICE` into each project's `rig/tools/`, beside the files
+it copies. A project's own files, including the documents it writes from
+IntelliRig's templates, remain its own.

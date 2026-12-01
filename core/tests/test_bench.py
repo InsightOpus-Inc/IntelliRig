@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The bench: rulings attributed from git and the approval record, depth per class, reversals by cause."""
 import json
 import subprocess

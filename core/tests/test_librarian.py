@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The librarian: classification, one authority per topic, the catalogue gate,
 the adoption path, and the server over real stdio."""
 import json

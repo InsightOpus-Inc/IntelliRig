@@ -1,3 +1,5 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
 """The templates teach formats the tools accept."""
 from pathlib import Path
 
