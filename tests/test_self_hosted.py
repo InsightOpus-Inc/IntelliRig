@@ -146,3 +146,15 @@ def test_every_shipped_file_that_can_carry_its_license_does():
     files = [f for f in shipped_files() if f.endswith(".py") or (f.startswith("core/hooks/") and "." not in Path(f).name)]
     head = lambda f: "".join((SOURCE / f).read_text(encoding="utf-8").splitlines(keepends=True)[:6])   # noqa: E731
     assert len(files) > 90 and [f for f in files if SPDX not in head(f)] == []
+
+
+COVENANT_2_1_SHA256 = "977d781349351fd7c1f076e4c7dc7de2a05b40e12c773542c3815dd4ce7f37ba"   # contributor-covenant.org, v2.1
+
+
+def test_the_code_of_conduct_is_the_contributor_covenant_with_only_its_contact_filled():
+    import re
+    text = (SOURCE / "CODE_OF_CONDUCT.md").read_bytes().decode("utf-8").replace(chr(13) + chr(10), chr(10))
+    restored = re.sub(r"(for enforcement at ).*?(\. All complaints)", r"\1[INSERT CONTACT METHOD]\2", text, count=1)
+    assert hashlib.sha256(restored.encode("utf-8")).hexdigest() == COVENANT_2_1_SHA256
+    security = (SOURCE / "SECURITY.md").read_text(encoding="utf-8")
+    assert "Report a vulnerability" in security and "public issue" in security

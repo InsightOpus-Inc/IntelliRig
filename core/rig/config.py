@@ -170,7 +170,8 @@ DEFAULTS: dict = {
     },
     "registry": {
         # Every file matching these globs is a harness file and declares itself.
-        "scope": ["rig/tools/*/*.py", ".claude/hooks/*.py", ".codex/hooks/*.py", ".cursor/hooks/*.py", ".githooks/pre-commit"],
+        "scope": ["rig/tools/*/*.py", ".claude/hooks/*.py", ".codex/hooks/*.py", ".cursor/hooks/*.py", ".githooks/pre-commit",
+                  ".githooks/commit-msg"],
         # Where `python -m package.module` in a manifest resolves to.
         "tools_dir": "rig/tools",
         # A session guard's registry, read into the catalogue when present.
@@ -251,6 +252,16 @@ DEFAULTS: dict = {
         # commit. Earlier strikes are backlog: reported and triaged once.
         "promotion_adopted": None,
         "promoted_kinds": ["gate", "hook", "oracle", "test"],
+    },
+    # The commit-msg gate (rig.commit_msg). Both off by default: a project
+    # chooses its own contribution policy.
+    "commit_msg": {
+        # Each commit carries `Signed-off-by:` naming its committer (the
+        # Developer Certificate of Origin; `git commit -s`).
+        "sign_off": False,
+        # A commit made under the plan gate's waiver carries `Waived-by:` with
+        # the owner's words, so the waiver is on the record in the repository.
+        "waiver_words": False,
     },
     # MCP servers the harness depends on, by name. Each:
     #   {"command": "...", "args": [...], "tools": [...], "freshness_tool": "check_freshness"}
@@ -338,6 +349,8 @@ def validate(cfg: dict) -> list[str]:
         if not isinstance(c, dict) or not c.get("name") or not c.get("cmd") \
                 or c.get("triage", "PROPOSE") not in ("AUTO", "PROPOSE", "ASK"):
             out.append(f"oracles.commands[{i}]: needs a name, a cmd, and a triage of AUTO, PROPOSE or ASK")
+    out += [f"commit_msg.{k} is true or false" for k in ("sign_off", "waiver_words")
+            if not isinstance(cfg["commit_msg"].get(k), bool)]
     if cfg["compiler"]["strike_threshold"] < 1:
         out.append("compiler.strike_threshold must be at least 1")
     return out

@@ -68,7 +68,7 @@ and waive, in a terminal and in words that stay on the record. An agent
 cannot skip a gate, unset the hooks, ratify this constitution or delegate
 authority.
 
-**Held by:** test:adapters/claude-code/tests/test_guard.py, test:tests/test_bootstrap.py, judgment: a waiver of the plan gate is kept only in the local run log, unless the commit message says so (D-H-4-30)
+**Held by:** test:adapters/claude-code/tests/test_guard.py, test:tests/test_bootstrap.py, test:core/tests/test_commit_msg.py
 
 ## Article 7: Standing is earned on the record, and never declared
 
@@ -100,13 +100,14 @@ vote and it is kept.
 
 ## Article 10: IntelliRig is open source, under one license
 
-Everything IntelliRig ships is licensed under the Apache License 2.0, and
-every shipped file says so, so the license travels with each file the
-installer copies into a project. Nothing shipped depends on code whose
-license cannot be combined with it. Contributions come in under the same
-license they go out under.
+Everything IntelliRig ships is licensed under the Apache License 2.0. Every
+shipped file whose format allows a comment says so in its header, and the
+installer copies the license and its notice beside the files it copies into
+a project, so the license travels with them. Nothing shipped depends on code
+whose license cannot be combined with it. Contributions come in under the
+same license they go out under.
 
-**Held by:** judgment: there is no LICENSE, NOTICE or SPDX identifier in the repository yet; a planned unit adds them, a test that every shipped file carries its identifier, and the installer copying the license text
+**Held by:** file:LICENSE, file:NOTICE, test:tests/test_self_hosted.py, test:tests/test_bootstrap.py, judgment: no check yet reads the licenses of the dependencies; the runtime needs only PyYAML, under the MIT license
 
 ## Article 11: A person answers for every contribution
 
@@ -115,7 +116,7 @@ Origin, with a `Signed-off-by` line in that person's name. Work an agent
 wrote is disclosed in the commit, and the person who signs it answers for it
 as if they had written it: its correctness, and their right to contribute it.
 
-**Held by:** judgment: no gate checks a commit message yet; the commit-msg hook point is declared and empty (D-H-4-13)
+**Held by:** test:core/tests/test_commit_msg.py, file:CONTRIBUTING.md, judgment: the commits made before H-9 turned the check on carry no sign-off
 
 ## Article 12: Decisions are made on the open record
 
@@ -124,7 +125,7 @@ plans and their approvals, amendments, deferrals and why each was left,
 waivers, and the signatures on this constitution. A decision that is not on
 the record has not been made.
 
-**Held by:** test:core/tests/test_approve.py, test:core/tests/test_plan_gate.py, judgment: a waiver of the plan gate is kept only in the local run log, unless the commit message says so (D-H-4-30)
+**Held by:** test:core/tests/test_approve.py, test:core/tests/test_plan_gate.py, test:core/tests/test_commit_msg.py
 
 ## Article 13: The maker keeps its own rules first
 
@@ -152,7 +153,7 @@ then disclosed publicly, with an advisory. The dependencies IntelliRig ships
 or runs on are swept for known vulnerabilities, and every finding is answered
 on the record.
 
-**Held by:** file:rig/supply-chain.json, judgment: there is no SECURITY.md with a private reporting channel yet, and the sweep's gate does not run in this repository (D-H-4-28)
+**Held by:** file:SECURITY.md, file:rig/supply-chain.json, judgment: the private channel opens when the repository is public (D-H-9-2), and the sweep's gate does not run in this repository (D-H-4-28)
 
 ## Article 16: Contributors are treated with respect
 
@@ -160,7 +161,7 @@ Everyone who takes part in IntelliRig, in its repository, its issues and its
 reviews, is held to a code of conduct, and the stewards enforce it.
 Disagreement is about the work, never the person.
 
-**Held by:** judgment: there is no CODE_OF_CONDUCT.md yet
+**Held by:** file:CODE_OF_CONDUCT.md, judgment: it names no reporting contact yet (D-H-9-1), and its enforcement rests with the stewards
 
 ## Article 17: A project can always leave with what it recorded
 

@@ -2,6 +2,7 @@
   "_about": "What IntelliRig's own harness files may consist of. The live hook directory is core/hooks: the files adopters receive are the files that run here. The Claude Code guard runs from adapters/claude-code/, where it lives, so nothing is copied into .claude/hooks/: .claude holds only settings, and the hook command names the adapter's own file.",
   "directories": {
     "core/hooks": [
+      "commit-msg",
       "fast-gates.txt",
       "pre-commit"
     ],

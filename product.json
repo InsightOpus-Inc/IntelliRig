@@ -9,7 +9,8 @@
   "guides": {
     "_about": "Read by agents and people. Never copied into a project.",
     "paths": ["README.md", "AGENTS.md", "BOOTSTRAP.md", "CONTRIBUTING.md", "principles", "spec", "layouts", "paper",
-              "rules/README.md", "product.json"]
+              "rules/README.md", "product.json",
+              "CODE_OF_CONDUCT.md", "SECURITY.md"]
   },
   "own": {
     "_about": "This repository's own harness: its settings, records, change log, rules compiled from its own failures, and its tests. An agent bootstrapping another project ignores all of these.",

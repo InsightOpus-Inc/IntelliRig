@@ -5,14 +5,14 @@
    "artifacts": 4,
    "causality": 6,
    "compiler": 2,
-   "gates": 2,
+   "gates": 3,
    "integrity": 14,
    "librarian": 2,
    "memory": 2,
    "self-eval": 6
   },
   "by_role": {
-   "gate": 13,
+   "gate": 14,
    "hook": 2,
    "library": 8,
    "mcp-server": 2,
@@ -20,7 +20,7 @@
    "report": 4,
    "tool": 8
   },
-  "harness_tools": 38,
+  "harness_tools": 39,
   "level1_gates": 12,
   "level1_gates_off": 0,
   "level2_runs": 2,
@@ -285,6 +285,21 @@
    "summary": "installs the `rig` command on this machine, so tools run as `rig status`, `rig join`, `rig regen`",
    "writes": [
     "user-command"
+   ]
+  },
+  "core/rig/commit_msg.py": {
+   "block": "gates",
+   "fires": [
+    "commit-msg"
+   ],
+   "reads": [
+    "config"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "the commit-msg gate: a Signed-off-by naming the committer, and a waiver's words in the message",
+   "writes": [
+    "run-log"
    ]
   },
   "core/rig/compiler.py": {

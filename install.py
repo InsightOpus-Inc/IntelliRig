@@ -70,7 +70,7 @@ SKILL_HOMES = (".claude/skills", ".agents/skills")       # Claude Code; Codex an
 IGNORES = ("rig/reports/", "__pycache__/", ".mcp.json", ".cursor/mcp.json")
 # The hook runs under a POSIX shell on every platform, and a checkout that
 # converts it to CRLF breaks it.
-ATTRIBUTES = (".githooks/pre-commit text eol=lf", ".githooks/fast-gates.txt text eol=lf")
+ATTRIBUTES = (".githooks/pre-commit text eol=lf", ".githooks/commit-msg text eol=lf", ".githooks/fast-gates.txt text eol=lf")
 HOOK_MANAGERS = (".husky", ".pre-commit-config.yaml", "lefthook.yml", "lefthook.yaml")
 
 
@@ -377,6 +377,7 @@ class Plan:
             self.add(f"rig/rules/{p.relative_to(SOURCE / 'rules').as_posix()}", p)
         self.add("rig/rules/local/.gitkeep", "")
         self.add(".githooks/pre-commit", SOURCE / "core" / "hooks" / "pre-commit")
+        self.add(".githooks/commit-msg", SOURCE / "core" / "hooks" / "commit-msg")
         self.add(".githooks/fast-gates.txt", manifest_lines(a))
         self.tree(SOURCE / "templates", "docs/templates")
         # A draft constitution, for the person to make true of this project and ratify. A draft binds nothing.
@@ -574,13 +575,14 @@ def apply(plan: Plan, say=print) -> int:
             say(f"added the harness section to {name}")
 
     subprocess.run(["git", "-C", str(t), "config", "core.hooksPath", ".githooks"], check=True, stdin=subprocess.DEVNULL)
-    subprocess.run(["git", "-C", str(t), "add", ".githooks/pre-commit"], check=True, stdin=subprocess.DEVNULL)
-    subprocess.run(["git", "-C", str(t), "update-index", "--chmod=+x", ".githooks/pre-commit"], check=True,
-                   stdin=subprocess.DEVNULL)
-    try:
-        (t / ".githooks" / "pre-commit").chmod(0o755)
-    except OSError:
-        pass
+    for hook in ("pre-commit", "commit-msg"):
+        subprocess.run(["git", "-C", str(t), "add", f".githooks/{hook}"], check=True, stdin=subprocess.DEVNULL)
+        subprocess.run(["git", "-C", str(t), "update-index", "--chmod=+x", f".githooks/{hook}"], check=True,
+                       stdin=subprocess.DEVNULL)
+        try:
+            (t / ".githooks" / hook).chmod(0o755)
+        except OSError:
+            pass
 
     for module in ("memory", "causal_graph", "registry"):
         code, out = run_tool(t, module, "--write")

@@ -29,6 +29,7 @@
   "compiler": {"promotion_adopted": "2026-11-28"},
   "memory": {"enforce": true},
   "plan": {"enforce": true, "sealed_from": "2026-11-30"},
+  "commit_msg": {"sign_off": true, "waiver_words": true},
   "separation": {"enforce": false},
   "mcp_servers": {
     "rig-graph": {

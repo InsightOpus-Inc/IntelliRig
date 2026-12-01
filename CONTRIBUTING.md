@@ -129,6 +129,36 @@ it: written in advance, on evidence from elsewhere. That sets the bar.
 The format is in [`spec/rule-format.md`](spec/rule-format.md), and
 `core/tests/test_compiler.py` checks every shipped rule against it.
 
+## Signing off: the Developer Certificate of Origin
+
+IntelliRig is licensed under the Apache License 2.0, and a contribution comes
+in under the same license. Every commit is signed off by the person who makes
+it, under the [Developer Certificate of Origin 1.1](https://developercertificate.org):
+by adding the line, you certify that you have the right to submit the work
+under the project's license. Commit with `git commit -s`, which adds
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+naming you as git knows you. The commit-msg gate refuses a commit without it,
+or with a sign-off that names someone other than the committer.
+
+Work an agent wrote is disclosed in the commit, with a `Co-Authored-By:` line
+naming the agent. The person who signs off answers for it as if they had
+written it: its correctness, and their right to contribute it.
+
+A commit made under a waiver of the plan gate carries the owner's words in
+its message, so the waiver is on the record:
+
+```
+Waived-by: Owner Name <owner@example.com>: "the words the owner used"
+```
+
+Everyone who takes part is held to the [code of conduct](CODE_OF_CONDUCT.md).
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in
+a public issue.
+
 ## Before you open a pull request
 
 ```

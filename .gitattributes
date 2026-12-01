@@ -4,6 +4,7 @@
 # These run under a POSIX shell or are parsed line by line by one, on every
 # platform. A CRLF checkout breaks them.
 core/hooks/pre-commit text eol=lf
+core/hooks/commit-msg text eol=lf
 core/hooks/fast-gates.txt text eol=lf
 *.sh text eol=lf
 

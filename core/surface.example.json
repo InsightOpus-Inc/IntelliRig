@@ -3,6 +3,7 @@
   "directories": {
     ".githooks": [
       "pre-commit",
+      "commit-msg",
       "fast-gates.txt"
     ]
   },

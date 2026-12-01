@@ -581,3 +581,13 @@ def test_the_license_travels_with_the_files_the_installer_copies(target):
     for doc in [target / "rig/constitution.md", *(target / "docs/templates").glob("*.md")]:
         text = doc.read_text(encoding="utf-8")
         assert "SPDX" not in text and "IntelliRig Authors" not in text, doc
+
+
+def test_the_commit_msg_hook_is_installed_and_off_until_the_project_chooses(target):
+    out = install(target, {"agents": ["claude-code"], "stack": ["python"]})
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert git(target, "ls-files", "-s", ".githooks/commit-msg").stdout.startswith("100755")
+    assert git(target, "add", "-A").returncode == 0
+    r = git(target, "commit", "-q", "-m", "Bootstrap the harness")                  # no sign-off: the project has not chosen one
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert '"check": "commit-msg", "status": "pass"' in (target / "rig/reports/checks.jsonl").read_text(encoding="utf-8")

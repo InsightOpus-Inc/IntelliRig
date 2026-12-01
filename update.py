@@ -39,7 +39,7 @@ from pathlib import Path
 import install as inst
 
 SOURCE = inst.SOURCE
-MACHINERY = ("rig/tools/", ".githooks/pre-commit", ".claude/hooks/", ".codex/hooks/", ".cursor/hooks/",
+MACHINERY = ("rig/tools/", ".githooks/pre-commit", ".githooks/commit-msg", ".claude/hooks/", ".codex/hooks/", ".cursor/hooks/",
              ".codex/hooks.json", ".cursor/hooks.json")
 RECONCILED = ("rig/rules/", "docs/templates/")
 RECORD = "rig/BOOTSTRAP-RECORD.md"

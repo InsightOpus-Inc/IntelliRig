@@ -1,0 +1,30 @@
+#!/bin/sh
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
+# RIG: {"scope": "harness", "block": "gates", "role": "hook", "fires": ["commit-msg"], "summary": "git commit-msg shim: runs rig.commit_msg on the message"}
+# Checks the message git is about to record (a sign-off, a waiver's words).
+# Logic lives in Python (testable, recorded); this shim only locates it.
+root="$(git rev-parse --show-toplevel)"
+# A name can exist and not work (on Windows, python3 is often a stub), so each
+# candidate is run, not just found.
+py=""
+for c in python3 python py; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+    py="$c"
+    break
+  fi
+done
+if [ -z "$py" ]; then
+  echo "rig gates: no Python 3.10 or later on PATH; commit blocked until the harness can run" >&2
+  exit 1
+fi
+# A native Windows interpreter splits PYTHONPATH on ";", every other on ":".
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*) sep=";" ;;
+  *) sep=":" ;;
+esac
+# An adopting project holds the tools in rig/tools. The intellirig repository
+# itself runs them from core/, where they are written.
+tools="$root/rig/tools"
+[ -d "$tools/rig" ] || tools="$root/core"
+PYTHONPATH="$tools${PYTHONPATH:+$sep$PYTHONPATH}" exec "$py" -m rig.commit_msg "$1"

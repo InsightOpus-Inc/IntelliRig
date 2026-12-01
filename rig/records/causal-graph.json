@@ -197,6 +197,26 @@
    "t": "rule:look-up-a-record-by-the-name-its-writer-gave-it"
   },
   {
+   "f": "entry:2026-11-30-f04f0a",
+   "kind": "declares",
+   "t": "D-H-9-1"
+  },
+  {
+   "f": "entry:2026-11-30-f04f0a",
+   "kind": "declares",
+   "t": "D-H-9-2"
+  },
+  {
+   "f": "entry:2026-11-30-f04f0a",
+   "kind": "declares",
+   "t": "D-H-9-3"
+  },
+  {
+   "f": "entry:2026-11-30-f04f0a",
+   "kind": "resolves",
+   "t": "D-H-4-30"
+  },
+  {
    "f": "rule:a-miss-stays-on-the-record",
    "kind": "relates:see-also",
    "t": "rule:two-strike-compile"
@@ -626,6 +646,9 @@
   ".claude/settings.json": [
    "entry:2026-11-30-e9b60f"
   ],
+  ".gitattributes": [
+   "entry:2026-11-30-f04f0a"
+  ],
   ".gitignore": [
    "entry:2026-11-30-e9b60f"
   ],
@@ -636,8 +659,26 @@
    "entry:2026-11-30-6636e0",
    "entry:2026-11-30-86b28f"
   ],
+  "CODE_OF_CONDUCT.md": [
+   "D-H-9-1",
+   "entry:2026-11-30-f04f0a"
+  ],
   "CONTRIBUTING.md": [
-   "entry:2026-11-29-96fff2"
+   "entry:2026-11-29-96fff2",
+   "entry:2026-11-30-f04f0a"
+  ],
+  "LICENSE": [
+   "entry:2026-11-30-f04f0a"
+  ],
+  "NOTICE": [
+   "entry:2026-11-30-f04f0a"
+  ],
+  "README.md": [
+   "entry:2026-11-30-f04f0a"
+  ],
+  "SECURITY.md": [
+   "D-H-9-2",
+   "entry:2026-11-30-f04f0a"
   ],
   "adapters/claude-code/guard-rules.json": [
    "D-H-4-24",
@@ -682,6 +723,9 @@
   ],
   "conftest.py": [
    "entry:2026-11-29-704ad0"
+  ],
+  "core/hooks/commit-msg": [
+   "entry:2026-11-30-f04f0a"
   ],
   "core/hooks/fast-gates.txt": [
    "D-H-5-1",
@@ -737,10 +781,14 @@
    "entry:2026-11-29-199695",
    "entry:2026-11-29-aa954d"
   ],
+  "core/rig/commit_msg.py": [
+   "entry:2026-11-30-f04f0a"
+  ],
   "core/rig/config.py": [
    "D-H-4-26",
    "entry:2026-11-29-0523b4",
-   "entry:2026-11-30-6636e0"
+   "entry:2026-11-30-6636e0",
+   "entry:2026-11-30-f04f0a"
   ],
   "core/rig/constitution.py": [
    "entry:2026-11-29-287389",
@@ -761,6 +809,7 @@
    "D-H-4-13",
    "D-H-4-30",
    "D-H-5-1",
+   "D-H-9-3",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-2fcdff",
    "entry:2026-11-29-704ad0",
@@ -804,6 +853,7 @@
    "entry:2026-11-30-784a76"
   ],
   "core/rig/registry.py": [
+   "D-H-9-3",
    "entry:2026-11-29-685f7c"
   ],
   "core/rig/scorecard.py": [
@@ -846,6 +896,9 @@
    "entry:2026-11-29-0523b4",
    "entry:2026-11-29-df39ad"
   ],
+  "core/surface.example.json": [
+   "entry:2026-11-30-f04f0a"
+  ],
   "core/tests/test_approve.py": [
    "entry:2026-11-30-51e4db",
    "entry:2026-11-30-a79516"
@@ -855,6 +908,9 @@
   ],
   "core/tests/test_command.py": [
    "entry:2026-11-29-aa954d"
+  ],
+  "core/tests/test_commit_msg.py": [
+   "entry:2026-11-30-f04f0a"
   ],
   "core/tests/test_gates.py": [
    "entry:2026-11-30-6636e0"
@@ -901,7 +957,8 @@
    "entry:2026-11-29-e43c9f",
    "entry:2026-11-30-0b3705",
    "entry:2026-11-30-531f0e",
-   "entry:2026-11-30-68c64e"
+   "entry:2026-11-30-68c64e",
+   "entry:2026-11-30-f04f0a"
   ],
   "packs/supply-chain/rig_supply_chain/currency.py": [
    "D-H-4-10"
@@ -924,13 +981,15 @@
   ],
   "product.json": [
    "entry:2026-11-30-a12e6b",
-   "entry:2026-11-30-e9b60f"
+   "entry:2026-11-30-e9b60f",
+   "entry:2026-11-30-f04f0a"
   ],
   "requirements-harness.txt": [
    "entry:2026-11-30-a12e6b"
   ],
   "rig.config.json": [
    "D-H-4-24",
+   "D-H-9-3",
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-2fcdff",
    "entry:2026-11-29-704ad0",
@@ -938,11 +997,13 @@
    "entry:2026-11-30-6636e0",
    "entry:2026-11-30-a12e6b",
    "entry:2026-11-30-baee44",
-   "entry:2026-11-30-e9b60f"
+   "entry:2026-11-30-e9b60f",
+   "entry:2026-11-30-f04f0a"
   ],
   "rig/constitution.md": [
    "entry:2026-11-29-a09581",
-   "entry:2026-11-29-bc30fc"
+   "entry:2026-11-29-bc30fc",
+   "entry:2026-11-30-f04f0a"
   ],
   "rig/supply-chain.json": [
    "entry:2026-11-30-a12e6b"
@@ -950,7 +1011,8 @@
   "rig/surface.json": [
    "entry:2026-11-28-510dcb",
    "entry:2026-11-29-e38e0a",
-   "entry:2026-11-30-e9b60f"
+   "entry:2026-11-30-e9b60f",
+   "entry:2026-11-30-f04f0a"
   ],
   "rules/local/look-up-a-record-by-the-name-its-writer-gave-it.md": [
    "entry:2026-11-30-daecbe",
@@ -1015,15 +1077,18 @@
    "entry:2026-11-29-5afa97"
   ],
   "tests/test_bootstrap.py": [
-   "entry:2026-11-29-45f36e"
+   "entry:2026-11-29-45f36e",
+   "entry:2026-11-30-f04f0a"
   ],
   "tests/test_self_hosted.py": [
    "entry:2026-11-30-daecbe",
    "entry:2026-11-30-e9b60f",
+   "entry:2026-11-30-f04f0a",
    "rule:look-up-a-record-by-the-name-its-writer-gave-it"
   ],
   "tests/test_update.py": [
-   "entry:2026-11-30-86b28f"
+   "entry:2026-11-30-86b28f",
+   "entry:2026-11-30-f04f0a"
   ],
   "update.py": [
    "D-H-4-2",
@@ -1035,7 +1100,8 @@
    "entry:2026-11-29-e9b2d8",
    "entry:2026-11-30-0b3705",
    "entry:2026-11-30-47e0bb",
-   "entry:2026-11-30-531f0e"
+   "entry:2026-11-30-531f0e",
+   "entry:2026-11-30-f04f0a"
   ]
  },
  "nodes": {
@@ -1351,7 +1417,7 @@
     "core/rig/gates.py",
     "core/rig/plan_gate.py"
    ],
-   "open": true,
+   "open": false,
    "ref": null,
    "scope": "internal",
    "type": "deferral"
@@ -1444,6 +1510,47 @@
    "files": [
     "core/hooks/fast-gates.txt",
     "core/rig/gates.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-9-1": {
+   "blocked_by": "owner",
+   "cat": "decision",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-f04f0a",
+   "files": [
+    "CODE_OF_CONDUCT.md"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-9-2": {
+   "blocked_by": "owner",
+   "cat": "close",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-f04f0a",
+   "files": [
+    "SECURITY.md"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-9-3": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-11-30",
+   "declared_by": "entry:2026-11-30-f04f0a",
+   "files": [
+    "core/rig/gates.py",
+    "core/rig/registry.py",
+    "rig.config.json"
    ],
    "open": true,
    "ref": null,
@@ -2074,6 +2181,36 @@
    ],
    "plan": null,
    "title": "H-2: This repository runs the Claude Code session guard, from where the adapter lives",
+   "type": "entry"
+  },
+  "entry:2026-11-30-f04f0a": {
+   "cause": "owner",
+   "date": "2026-11-30",
+   "files": [
+    ".gitattributes",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "SECURITY.md",
+    "core/hooks/commit-msg",
+    "core/rig/commit_msg.py",
+    "core/rig/config.py",
+    "core/surface.example.json",
+    "core/tests/test_commit_msg.py",
+    "install.py",
+    "product.json",
+    "rig.config.json",
+    "rig/constitution.md",
+    "rig/surface.json",
+    "tests/test_bootstrap.py",
+    "tests/test_self_hosted.py",
+    "tests/test_update.py",
+    "update.py"
+   ],
+   "plan": "docs/records/plans/H-9-plan.md",
+   "title": "H-9: The open-source foundation: the license, the contribution sign-off, and the community files",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {
