@@ -294,6 +294,21 @@ def test_a_plan_owes_the_eligible_deferrals_on_the_files_it_changes(project):
     assert decide(project, files=("src/new.py",))[0] == []         # a file no deferral names owes nothing
 
 
+def test_a_unit_owes_nothing_on_the_deferrals_its_own_commit_declares(project):
+    log = project / "docs" / "history" / "change-log.md"
+    with_debt(project, log=LOG.split("  **Deferred:**")[0]
+              + "  **Deferred:** [D-1-1 blocked_by:owner cat:fix_tested files:src/app.py] tidy the parser\n")
+    project.git("add", "-A")
+    project.git("commit", "-qm", "earlier")
+    log.write_text(log.read_text() + "  [D-7-1 blocked_by:owner cat:harness files:src/app.py] this unit's own\n")
+    project.git("add", str(log))
+    failures, _ = decide(project)
+    assert len(failures) == 1 and "the plan owes 1" in failures[0] and failures[0].endswith("D-1-1")
+    log.write_text(log.read_text().replace("[D-1-1 ", "[X-1-1 "))   # only the unit's own is open
+    project.git("add", str(log))
+    assert decide(project)[0] == []
+
+
 def test_a_deferral_is_taken_by_the_plan_or_left_by_the_owner_never_by_the_agent(project):
     with_debt(project, taken="## Deferrals taken: 1 (1 agent)\n| id | cat |\n|---|---|\n| D-1-1 | fix_tested |\n",
               path="## Deferrals on the path\n| id | cat | take / leave | reason |\n|---|---|---|---|\n"

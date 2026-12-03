@@ -17,8 +17,8 @@
       "rule": "never-bypass-a-gate",
       "kind": "command",
       "decision": "deny",
-      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b|\\bgit\\b[^|;&]*\\bconfig\\b[^|;&]*--unset(?:-all)?\\s+core\\.hooksPath\\b|(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?rig(?:\\.cmd)?\\s+(?:leave\\b|join\\s+--leave\\b)",
-      "why": "a failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag. Switching the hooks off for a clone (rig leave) is the owner's to do, in a terminal"
+      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b|\\bgit\\b[^|;&]*\\bconfig\\b[^|;&]*--unset(?:-all)?\\s+core\\.hooksPath\\b|(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?rig(?:\\.cmd)?\\s+(?:leave\\b|join\\s+--leave\\b)|\\bgit(?:\\s+-[cC]\\s+\\S+|\\s+--[\\w-]+(?:=\\S+)?)*\\s+commit\\b[^|;&]*\\s-(?![-u])[A-Za-z]*n[A-Za-z]*(?=\\s|$|[;&|])|\\bgit\\b[^|;&]*\\s-c\\s*[\\\"']?(?i:core\\.hookspath)\\s*=|\\bgit\\b[^|;&]*--config-env[=\\s]+[\\\"']?(?i:core\\.hookspath)\\b|\\bGIT_CONFIG_(?:PARAMETERS|KEY_\\d+)\\b[^|;&]*?(?i:core\\.hookspath)",
+      "why": "a failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag. Switching the hooks off for a clone (rig leave) is the owner's to do, in a terminal. The guard refuses the plain form of a bypass; it cannot refuse every form, and a refused attempt is visible in the session"
     },
     "gate_output_truncated": {
       "rule": "never-truncate-a-gate",
@@ -31,8 +31,37 @@
       "rule": "no-secret-values-in-the-transcript",
       "kind": "command",
       "decision": "deny",
-      "pattern": "\\b(cat|less|more|head|tail|type|Get-Content|gc)\\b[^|;&]*[\\s/\\\\]\\.env(?!\\.(?:example|sample|template)\\b)(\\.[\\w.-]+)?(\\s|$|[|;&])",
-      "why": "a secret's value never appears in a transcript; confirm that the variable is set and diagnose from other signals"
+      "pattern": "(?:^|[;&|(`]\\s*|\\$\\(\\s*|\\bxargs\\s+(?:-\\S+\\s+)*|\\bsudo\\s+)(?i:cat|less|more|head|tail|type|Get-Content|gc|bat|nl|tac|grep|egrep|fgrep|rg|sed|awk|cut|diff|findstr|Select-String|sls|strings|xxd|od|hexdump|base64)\\b[^|;&]*?{paths}|(?:^|[;&|(]\\s*)(?i:cp|mv|scp|rsync|Copy-Item|Move-Item|copy|move)\\b(?:\\s+-{1,2}[\\w-]+)*\\s+[\\\"']?(?:[^\\s\\\"';&|]*[/\\\\])?{paths}|(?:^|[;&|(]\\s*)(?:python[\\d.]*|py|node|ruby|perl|php)\\b[^|;&]*?\\s-(?:c|e|E)\\s.*?{paths}",
+      "basenames": [".env", ".env.*", "*.pem", "*.key", "id_rsa", "id_rsa.*", "id_ed25519", "id_ed25519.*", "id_ecdsa",
+                    "id_ecdsa.*", "id_dsa", "id_dsa.*", "credentials.json", "service-account*.json", "*.tfstate",
+                    "*.tfstate.*"],
+      "except": [".env.example", ".env.sample", ".env.template", "*.pub"],
+      "why": "a secret's value never appears in a transcript. The guard refuses the plain forms of reading a secret file; it cannot refuse every form. Confirm that the file or variable is set (test -f, Test-Path), read the error message, or ask the owner to read the value privately"
+    },
+    "secret_file_read_by_tool": {
+      "rule": "no-secret-values-in-the-transcript",
+      "kind": "path",
+      "decision": "deny",
+      "tools": ["Read", "Grep"],
+      "basenames": [".env", ".env.*", "*.pem", "*.key", "id_rsa", "id_rsa.*", "id_ed25519", "id_ed25519.*", "id_ecdsa",
+                    "id_ecdsa.*", "id_dsa", "id_dsa.*", "credentials.json", "service-account*.json", "*.tfstate",
+                    "*.tfstate.*"],
+      "except": [".env.example", ".env.sample", ".env.template", "*.pub"],
+      "why": "a secret's value never appears in a transcript, and what the Read and Grep tools return is in it. Confirm that the file is there without reading it, or ask the owner"
+    },
+    "environment_dumped": {
+      "rule": "no-secret-values-in-the-transcript",
+      "kind": "command",
+      "decision": "deny",
+      "pattern": "(?:^|[;&|(]\\s*)(?:env|printenv|set|export\\s+-p|declare\\s+-p|compgen\\s+-v)\\s*(?=$|[;&|)>])|(?i:\\b(?:Get-ChildItem|gci|dir|ls|Get-Item|gi)\\s+(?:-Path\\s+)?env:[\\\\/]?\\*?\\s*(?=$|[;&|)>]))|(?i:\\[(?:System\\.)?Environment\\]::GetEnvironmentVariables\\s*\\()",
+      "why": "printing the whole environment prints every secret in it. Ask for the one variable you need, by name, and confirm it is set rather than printing it"
+    },
+    "secret_variable_printed": {
+      "rule": "no-secret-values-in-the-transcript",
+      "kind": "command",
+      "decision": "warn",
+      "pattern": "(?:\\becho\\b|\\bprintf\\b|\\bWrite-(?:Host|Output)\\b)[^|;&]*?(?:\\$\\{?|\\$env:|%)(?:[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*|DATABASE_URL)\\b|\\bprintenv\\s+(?:[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*|DATABASE_URL)\\b|(?:^|[;&|(]\\s*)\\$env:(?:[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*|DATABASE_URL)\\b\\s*(?=$|[;&|)])",
+      "why": "the variable's name looks like a secret's, so printing it may put the value in the transcript. Check that it is set (for example `test -n \"$X\"`) instead"
     },
     "outward_publish": {
       "rule": "no-outward-publish-without-asking",
@@ -73,6 +102,19 @@
       "decision": "warn",
       "pattern": "(?:>>?|\\btee\\b|\\bSet-Content\\b|\\bAdd-Content\\b|\\bOut-File\\b|\\bcp\\b|\\bcopy\\b|\\bCopy-Item\\b)[^|;&]*\\.claude[/\\\\]projects[/\\\\][^/\\\\\\s]+[/\\\\]memory[/\\\\]",
       "why": "this looks like a write into the agent's own memory folder, which is outside the repository: unshared, unchecked, and the agent's to delete. Put what is worth keeping in a rule, a log entry or the plan"
+    },
+    "hooks_path_moved": {
+      "rule": "never-bypass-a-gate",
+      "kind": "hooks_path",
+      "decision": "deny",
+      "why": "pointing git at another hooks directory switches the gates off for this clone. The hooks are where rig join put them; moving them is the owner's to do, in a terminal"
+    },
+    "harness_file_written_by_shell": {
+      "rule": "harness-surface-is-declared",
+      "kind": "command",
+      "decision": "deny",
+      "pattern": "(?:(?<![<>=-])[0-9&]?>{1,2}\\|?\\s*|\\btee\\b(?:\\s+-{1,2}[\\w-]+)*\\s+|(?i:\\b(?:Set-Content|Add-Content|Out-File|Clear-Content|New-Item|sc|ac)\\b)[^|;&]*?\\s|(?i:-Destination)\\s+|(?:^|[;&|(]\\s*)(?:sed|perl)\\s+(?:[^|;&]*\\s)?-[a-zA-Z]*i[^|;&]*\\s|(?:^|[;&|(]\\s*)(?i:rm|rmdir|unlink|del|erase|rd|Remove-Item|ri|chmod|chown|chgrp|icacls|attrib|takeown|truncate)\\b[^|;&]*\\s)[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\]surface\\.json|\\.git[/\\\\](?:config|hooks[/\\\\][^\\s\\\"'|;&]*))|(?:^|[;&|(]\\s*)(?i:cp|mv|install|ln|rsync|Copy-Item|Move-Item|copy|move|xcopy|robocopy)\\b[^|;&]*\\s[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\]surface\\.json|\\.git[/\\\\](?:config|hooks[/\\\\][^\\s\\\"'|;&]*))[\\\"']?\\s*(?=$|[;&|)])",
+      "why": "a harness file is changed through the editor, where the surface check sees it, or by the owner in a terminal; a shell write bypasses the session check and is caught only at commit. The guard refuses the plain forms; it cannot refuse every form"
     }
   }
 }

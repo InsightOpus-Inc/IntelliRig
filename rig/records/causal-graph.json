@@ -217,6 +217,61 @@
    "t": "D-H-4-30"
   },
   {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-1"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-10"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-2"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-3"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-4"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-5"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-6"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-7"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-8"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "declares",
+   "t": "D-H-10-9"
+  },
+  {
+   "f": "entry:2026-12-01-8a8d70",
+   "kind": "resolves",
+   "t": "D-H-4-11"
+  },
+  {
    "f": "rule:a-miss-stays-on-the-record",
    "kind": "relates:see-also",
    "t": "rule:two-strike-compile"
@@ -665,7 +720,8 @@
   ],
   "CONTRIBUTING.md": [
    "entry:2026-11-29-96fff2",
-   "entry:2026-11-30-f04f0a"
+   "entry:2026-11-30-f04f0a",
+   "entry:2026-12-01-8a8d70"
   ],
   "LICENSE": [
    "entry:2026-11-30-f04f0a"
@@ -674,39 +730,53 @@
    "entry:2026-11-30-f04f0a"
   ],
   "README.md": [
-   "entry:2026-11-30-f04f0a"
+   "entry:2026-11-30-f04f0a",
+   "entry:2026-12-01-8a8d70"
   ],
   "SECURITY.md": [
    "D-H-9-2",
    "entry:2026-11-30-f04f0a"
   ],
+  "adapters/claude-code/README.md": [
+   "entry:2026-12-01-8a8d70"
+  ],
   "adapters/claude-code/guard-rules.json": [
+   "D-H-10-4",
    "D-H-4-24",
    "entry:2026-11-29-a09581",
    "entry:2026-11-29-bd1797",
-   "entry:2026-11-30-e2bfad"
+   "entry:2026-11-30-e2bfad",
+   "entry:2026-12-01-8a8d70"
   ],
   "adapters/claude-code/rig_guard.py": [
+   "D-H-10-1",
+   "D-H-10-4",
+   "D-H-10-8",
+   "D-H-10-9",
    "D-H-4-11",
    "D-H-4-27",
    "entry:2026-11-30-6636e0",
    "entry:2026-11-30-baee44",
    "entry:2026-11-30-e2bfad",
-   "entry:2026-11-30-e9b60f"
+   "entry:2026-11-30-e9b60f",
+   "entry:2026-12-01-8a8d70"
   ],
   "adapters/claude-code/settings.example.json": [
    "entry:2026-11-29-47007b"
   ],
   "adapters/claude-code/tests/test_guard.py": [
-   "entry:2026-11-30-baee44"
+   "entry:2026-11-30-baee44",
+   "entry:2026-12-01-8a8d70"
   ],
   "adapters/claude-code/tests/test_plan_check.py": [
    "entry:2026-11-30-6636e0"
   ],
   "adapters/claude-code/transcripts.py": [
+   "D-H-10-2",
    "entry:2026-11-29-47007b"
   ],
   "adapters/codex/codex_guard.py": [
+   "D-H-10-10",
    "D-H-4-21",
    "D-H-4-9"
   ],
@@ -714,6 +784,7 @@
    "entry:2026-11-29-c90400"
   ],
   "adapters/cursor/cursor_guard.py": [
+   "D-H-10-10",
    "D-H-4-21",
    "D-H-4-22",
    "D-H-4-9"
@@ -749,6 +820,8 @@
    "entry:2026-11-30-a79516"
   ],
   "core/rig/approve.py": [
+   "D-H-10-2",
+   "D-H-10-9",
    "D-H-4-16",
    "D-H-4-6",
    "D-H-4-7",
@@ -784,7 +857,12 @@
   "core/rig/commit_msg.py": [
    "entry:2026-11-30-f04f0a"
   ],
+  "core/rig/compiler.py": [
+   "D-H-10-6"
+  ],
   "core/rig/config.py": [
+   "D-H-10-1",
+   "D-H-10-8",
    "D-H-4-26",
    "entry:2026-11-29-0523b4",
    "entry:2026-11-30-6636e0",
@@ -819,6 +897,7 @@
    "D-H-4-19"
   ],
   "core/rig/join.py": [
+   "D-H-10-3",
    "entry:2026-11-28-2c534e",
    "entry:2026-11-29-199695",
    "entry:2026-11-29-bd1797",
@@ -829,11 +908,13 @@
    "entry:2026-11-30-68c64e"
   ],
   "core/rig/memory.py": [
+   "D-H-10-6",
    "D-H-4-17",
    "D-H-4-25",
    "entry:2026-11-29-47007b"
   ],
   "core/rig/plan_gate.py": [
+   "D-H-10-2",
    "D-H-4-12",
    "D-H-4-26",
    "D-H-4-30",
@@ -845,7 +926,8 @@
    "entry:2026-11-29-df39ad",
    "entry:2026-11-30-51e4db",
    "entry:2026-11-30-6636e0",
-   "entry:2026-11-30-86b28f"
+   "entry:2026-11-30-86b28f",
+   "entry:2026-12-01-8a8d70"
   ],
   "core/rig/receipts.py": [
    "entry:2026-11-29-c79009",
@@ -855,6 +937,9 @@
   "core/rig/registry.py": [
    "D-H-9-3",
    "entry:2026-11-29-685f7c"
+  ],
+  "core/rig/rules.py": [
+   "D-H-10-6"
   ],
   "core/rig/scorecard.py": [
    "D-H-4-19",
@@ -888,6 +973,9 @@
   ],
   "core/rig/story_page.html": [
    "entry:2026-11-30-531f0e"
+  ],
+  "core/rig/surface.py": [
+   "D-H-10-7"
   ],
   "core/rig/units.py": [
    "entry:2026-11-29-69d4cd"
@@ -923,7 +1011,8 @@
   ],
   "core/tests/test_plan_gate.py": [
    "entry:2026-11-30-51e4db",
-   "entry:2026-11-30-86b28f"
+   "entry:2026-11-30-86b28f",
+   "entry:2026-12-01-8a8d70"
   ],
   "core/tests/test_self_eval.py": [
    "entry:2026-11-30-51e4db",
@@ -941,6 +1030,8 @@
    "entry:2026-11-30-a12e6b"
   ],
   "install.py": [
+   "D-H-10-3",
+   "D-H-10-7",
    "D-H-4-2",
    "D-H-4-4",
    "entry:2026-11-28-2c534e",
@@ -980,6 +1071,7 @@
    "rule:read-back-what-a-tool-wrote"
   ],
   "product.json": [
+   "D-H-10-5",
    "entry:2026-11-30-a12e6b",
    "entry:2026-11-30-e9b60f",
    "entry:2026-11-30-f04f0a"
@@ -1024,6 +1116,9 @@
   "rules/practice/a-requirement-added-after-approval-is-an-amendment.md": [
    "entry:2026-11-29-458c5d"
   ],
+  "rules/practice/harness-surface-is-declared.md": [
+   "entry:2026-12-01-8a8d70"
+  ],
   "rules/practice/never-test-a-tool-against-a-real-record.md": [
    "entry:2026-11-30-e2bfad"
   ],
@@ -1036,6 +1131,9 @@
   "skills/intellirig-bootstrap/SKILL.md": [
    "entry:2026-11-29-e43c9f"
   ],
+  "spec/README.md": [
+   "entry:2026-12-01-8a8d70"
+  ],
   "spec/memory.md": [
    "entry:2026-11-30-d96529"
   ],
@@ -1045,9 +1143,15 @@
    "entry:2026-11-30-86b28f",
    "entry:2026-11-30-a79516"
   ],
+  "spec/sealed-mode.md": [
+   "entry:2026-12-01-8a8d70"
+  ],
   "spec/self-evaluation.md": [
    "entry:2026-11-30-51e4db",
    "entry:2026-11-30-784a76"
+  ],
+  "spec/threat-model.md": [
+   "entry:2026-12-01-8a8d70"
   ],
   "templates/README.md": [
    "entry:2026-11-29-5afa97"
@@ -1105,6 +1209,147 @@
   ]
  },
  "nodes": {
+  "D-H-10-1": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "adapters/claude-code/rig_guard.py",
+    "core/rig/config.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-10": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "adapters/codex/codex_guard.py",
+    "adapters/cursor/cursor_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-2": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "adapters/claude-code/transcripts.py",
+    "core/rig/approve.py",
+    "core/rig/plan_gate.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-3": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "core/rig/join.py",
+    "install.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-4": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "adapters/claude-code/guard-rules.json",
+    "adapters/claude-code/rig_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-5": {
+   "blocked_by": "consent",
+   "cat": "ops",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "product.json"
+   ],
+   "open": true,
+   "ref": "owner-publish-to-github",
+   "scope": "external",
+   "type": "deferral"
+  },
+  "D-H-10-6": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "core/rig/compiler.py",
+    "core/rig/memory.py",
+    "core/rig/rules.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-7": {
+   "blocked_by": "owner",
+   "cat": "sensitive",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "core/rig/surface.py",
+    "install.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-8": {
+   "blocked_by": "owner",
+   "cat": "sensitive",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "adapters/claude-code/rig_guard.py",
+    "core/rig/config.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-10-9": {
+   "blocked_by": "owner",
+   "cat": "sensitive",
+   "declared": "2026-12-01",
+   "declared_by": "entry:2026-12-01-8a8d70",
+   "files": [
+    "adapters/claude-code/rig_guard.py",
+    "core/rig/approve.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
   "D-H-4-1": {
    "blocked_by": "owner",
    "cat": "fix_visual",
@@ -1139,7 +1384,7 @@
    "files": [
     "adapters/claude-code/rig_guard.py"
    ],
-   "open": true,
+   "open": false,
    "ref": null,
    "scope": "internal",
    "type": "deferral"
@@ -2211,6 +2456,27 @@
    ],
    "plan": "docs/records/plans/H-9-plan.md",
    "title": "H-9: The open-source foundation: the license, the contribution sign-off, and the community files",
+   "type": "entry"
+  },
+  "entry:2026-12-01-8a8d70": {
+   "cause": "owner",
+   "date": "2026-12-01",
+   "files": [
+    "CONTRIBUTING.md",
+    "README.md",
+    "adapters/claude-code/README.md",
+    "adapters/claude-code/guard-rules.json",
+    "adapters/claude-code/rig_guard.py",
+    "adapters/claude-code/tests/test_guard.py",
+    "core/rig/plan_gate.py",
+    "core/tests/test_plan_gate.py",
+    "rules/practice/harness-surface-is-declared.md",
+    "spec/README.md",
+    "spec/sealed-mode.md",
+    "spec/threat-model.md"
+   ],
+   "plan": "docs/records/plans/H-10-plan.md",
+   "title": "H-10: The threat model, the design for sealing the rig, and the plain forms of a bypass, a harness write and a secret read refused",
    "type": "entry"
   },
   "rule:a-miss-stays-on-the-record": {

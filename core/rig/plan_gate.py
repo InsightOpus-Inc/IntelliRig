@@ -283,6 +283,16 @@ def eligible_deferrals(graph: dict, code_files: list[str], cfg: dict) -> list[st
                   and files & set(n["files"]))
 
 
+def declared_here(root: Path, cfg: dict) -> set[str]:
+    """The deferral ids the change log declares as staged and not at HEAD: those this commit writes."""
+    from .causal_grammar import DEFER_ID
+    log = cfg["paths"]["change_log"]
+
+    def ids(text: str) -> set[str]:
+        return {f"D-{slug}-{n}" for slug, n, _ in DEFER_ID.findall(text)}
+    return ids(_git(root, "show", f":{log}")) - ids(_git(root, "show", f"HEAD:{log}"))
+
+
 def approval(root: Path, cfg: dict, code_files: list[str]) -> tuple[list[str], list[str], Path | None, dict | None]:
     """(failures, notes, the plan, its record): may `code_files` be changed at all?
     This is the part a session guard asks before an edit; `decide` adds what a
@@ -342,7 +352,10 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
         return [], notes
     from . import causal_graph as cg
     graph = cg.build(root, cfg)
-    duty = pickup(text, eligible_deferrals(graph, code_files, cfg), cfg)
+    # Debt is what was open before this commit: a deferral the staged log declares and HEAD's log does not is
+    # the unit's own, written in this very commit, and it owes nothing on it. The scorecard judges the same way.
+    own = declared_here(root, cfg)
+    duty = pickup(text, [i for i in eligible_deferrals(graph, code_files, cfg) if i not in own], cfg)
     if not duty["met"]:
         open_ones = [i for i in duty["eligible"] if i not in duty["taken"] and i not in duty["left"]]
         return [f"{rel}: this change touches files that carry {len(duty['eligible'])} open deferral(s) it could "

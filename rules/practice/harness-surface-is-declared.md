@@ -25,4 +25,4 @@ occurrences: []
 - List each directory's allowed entries, each settings file's allowed keys, events and exact hook commands, and each MCP registration file.
 - A setting that can run code or change what runs is on the surface or it is refused.
 - Change the surface file only together with a change-log entry that names it.
-- This is not tamper-proof: whoever can edit the repository can edit the surface. It makes a silent change cost a visible one.
+- This is not tamper-proof: whoever can edit the repository can edit the surface. It makes a silent change cost a visible one. It is an L1 defence in the terms of `spec/threat-model.md`; holding against an agent determined to get round it needs the sealed mode in `spec/sealed-mode.md`.

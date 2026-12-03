@@ -82,6 +82,167 @@ def test_printing_a_secret_file(command, decision):
     assert bash(command)[0] == decision, command
 
 
+# ------------------------------------------- H-10: the plain forms of a bypass (A1, A2)
+
+@pytest.mark.parametrize("command", [
+    "git commit -n -m x",
+    "git commit -anm x",
+    "git -C repo commit -n",
+    "git -c core.hooksPath=/dev/null commit -m x",
+    "git -c core.HooksPath=x commit",                     # git config keys ignore case
+    "git config core.hooksPath elsewhere",
+    "git config --local core.hooksPath /tmp/h",
+    "git config set core.hooksPath x",
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x git commit -m x",
+    "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='x'\" git commit -m x",
+])
+def test_the_plain_forms_of_a_bypass_are_refused(command):
+    decision, why = bash(command)
+    assert decision == "deny" and why.startswith("[never-bypass-a-gate]"), (command, why)
+
+
+@pytest.mark.parametrize("command", [
+    "git log -n 5",
+    "git push -n",                                        # a dry run
+    "git clean -n",
+    "git merge -n main",                                  # --no-stat for merge, not --no-verify
+    "git -c user.name=x log",
+    "git commit --amend --no-edit",
+    "git config --get core.hooksPath",
+])
+def test_n_means_skip_the_hooks_only_for_commit(command):
+    assert bash(command) == ("allow", ""), command
+
+
+def test_setting_the_hooks_to_where_they_are_configured_is_allowed(project):
+    assert bash("git config core.hooksPath .githooks") == ("allow", "")     # the default manifest's directory
+    assert bash(f"git config core.hooksPath {project / '.githooks'}") == ("allow", "")
+    (project / "rig.config.json").write_text(json.dumps({"paths": {"gates_manifest": "core/hooks/fast-gates.txt"}}))
+    assert bash("git config core.hooksPath core/hooks") == ("allow", "")
+    decision, why = bash("git config core.hooksPath .githooks")
+    assert decision == "deny" and "this project's hooks are in `core/hooks`" in why
+
+
+def test_the_committed_config_says_where_the_hooks_are(project):
+    """As for every gate: an edit to rig.config.json takes effect when committed."""
+    (project / "rig.config.json").write_text(json.dumps({"paths": {"gates_manifest": "core/hooks/fast-gates.txt"}}))
+    subprocess.run(["git", "add", "rig.config.json"], cwd=project, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", "c", "--no-gpg-sign"], cwd=project, check=True, capture_output=True,
+                   env={**__import__("os").environ, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath",
+                        "GIT_CONFIG_VALUE_0": str(project / "no-hooks")})
+    (project / "rig.config.json").write_text(json.dumps({"paths": {"gates_manifest": "elsewhere/fast-gates.txt"}}))
+    assert bash("git config core.hooksPath core/hooks") == ("allow", "")
+    assert bash("git config core.hooksPath elsewhere")[0] == "deny"
+
+
+# ---------------------------------------------- H-10: reading a secret (A3, A4, A5)
+
+ENV = ".env"
+SECRET_FILES = [ENV, ENV + ".local", "config/" + ENV, "deploy.pem", "ops/id_ed25519", "C:\\keys\\id_rsa",
+                "terraform.tfstate", "credentials.json"]
+READERS = ["cat", "grep KEY", "rg .", "sed -n 1p", "awk 1", "tail -2", "base64", "xxd", "strings", "Get-Content",
+           "Select-String -Pattern x -Path"]
+
+
+@pytest.mark.parametrize("command", [f"{r} {f}" for r in READERS for f in SECRET_FILES] + [
+    f"python -c \"print(open('{ENV}').read())\"",
+    f"node -e \"console.log(require('fs').readFileSync('{ENV}','utf8'))\"",
+    f"cp {ENV} /tmp/x",
+    f"Copy-Item -Path {ENV} -Destination x",
+    f"echo x | xargs cat {ENV}",
+    f"echo $(cat {ENV})",
+    "env", "printenv", "env | sort", "set", "gci env:", "Get-ChildItem Env:", "ls env:",
+    "[Environment]::GetEnvironmentVariables()",
+])
+def test_the_plain_forms_of_reading_a_secret_are_refused(command):
+    decision, why = bash(command)
+    assert decision == "deny" and why.startswith("[no-secret-values-in-the-transcript]"), (command, why)
+
+
+@pytest.mark.parametrize("ti", [{"file_path": ENV}, {"file_path": "ops/id_ed25519"},
+                                {"file_path": "C:\\Users\\me\\.ssh\\id_rsa"}, {"file_path": "/home/me/.aws/credentials.json"}])
+def test_the_read_tool_is_refused_a_secret_file_wherever_it_is(ti):
+    decision, why = decide("Read", ti)
+    assert decision == "deny" and why.startswith("[no-secret-values-in-the-transcript]")
+
+
+@pytest.mark.parametrize("ti", [{"pattern": "x", "path": ENV}, {"pattern": "x", "glob": ENV + "*"},
+                                {"pattern": "x", "glob": "**/*.pem"}])
+def test_grep_aimed_at_secret_files_is_refused(ti):
+    assert decide("Grep", ti)[0] == "deny", ti
+
+
+@pytest.mark.parametrize("command", [
+    f"cat {ENV}.example", f"test -f {ENV}", f"Test-Path {ENV}", f"git check-ignore {ENV}", "echo $HOME",
+    "grep -r TODO src/", "cat id_ed25519.pub", "cat src/id_utils.py", "env FOO=1 python x.py",
+    f"cp {ENV}.example {ENV}", "set -e", "printenv HOME", "cat environment.md",
+])
+def test_presence_checks_and_ordinary_reads_pass(command):
+    assert bash(command) == ("allow", ""), command
+
+
+@pytest.mark.parametrize("tool,ti", [("Read", {"file_path": ENV + ".example"}), ("Read", {"file_path": "id_ed25519.pub"}),
+                                     ("Read", {"file_path": "README.md"}), ("Grep", {"pattern": "x", "glob": "*.py"}),
+                                     ("Grep", {"pattern": "x", "glob": "*.json"}), ("Grep", {"pattern": "x", "glob": "*"}),
+                                     ("Grep", {"pattern": "x", "path": "src"})])
+def test_ordinary_reads_by_tool_pass(tool, ti):
+    assert decide(tool, ti) == ("allow", ""), ti
+
+
+@pytest.mark.parametrize("command", ["echo $STRIPE_KEY", "$env:API_TOKEN", "printenv DATABASE_URL",
+                                     "echo %AWS_SECRET_ACCESS_KEY%"])
+def test_printing_a_variable_named_like_a_secret_warns(command):
+    decision, why = bash(command)
+    assert decision == "allow" and "[no-secret-values-in-the-transcript]" in why, command
+
+
+def test_every_secret_entry_lists_the_same_files():
+    """Two lists that must agree are kept in step by a test, not by care."""
+    rules = json.loads(rig_guard.REGISTRY.read_text(encoding="utf-8"))["rules"]
+    secret = [e for e in rules.values() if e["rule"] == "no-secret-values-in-the-transcript" and e.get("basenames")]
+    assert len(secret) >= 2
+    assert all((e["basenames"], e["except"]) == (secret[0]["basenames"], secret[0]["except"]) for e in secret)
+
+
+# --------------------------------------- H-10: writing a harness file from the shell (A6, A7)
+
+@pytest.mark.parametrize("command", [
+    "echo x > .claude/settings.json",
+    "echo x >> rig.config.json",
+    "tee core/hooks/pre-commit",
+    "echo x | Out-File .githooks/pre-commit",
+    "Set-Content adapters/claude-code/guard-rules.json x",
+    "cp /tmp/g.py adapters/claude-code/rig_guard.py",
+    "cp x C:\\proj\\.claude\\settings.json",
+    "Copy-Item a -Destination .claude/hooks/x.py -Force",
+    "Move-Item x .git/hooks/pre-commit",
+    "sed -i s/a/b/ rig.config.json",
+    "perl -pi -e s/a/b/ adapters/codex/codex_guard.py",
+    "rm core/hooks/fast-gates.txt",
+    "rm -f .git/config",
+    "chmod -x core/hooks/pre-commit",
+    "echo x > rig/surface.json",
+])
+def test_a_shell_write_to_a_harness_file_is_refused(command):
+    decision, why = bash(command)
+    assert decision == "deny" and why.startswith("[harness-surface-is-declared]"), (command, why)
+
+
+@pytest.mark.parametrize("command", [
+    "cat rig.config.json", "cp rig.config.json /tmp/x.json", "echo x > notes.txt", "git config user.name x",
+    "rig join", "rig regen", "python core/rig approve docs/records/plans/x.md --show", "ls core/hooks",
+    "sed -n 1,5p rig.config.json", "python -m pytest core 2>&1", "git rm --cached core/hooks/x",
+])
+def test_reading_or_using_a_harness_file_passes(command):
+    assert bash(command) == ("allow", ""), command
+
+
+def test_the_memory_folder_keeps_its_own_entry():
+    """~/.claude/projects/ is the agent's, not the harness's: its entry warns, this one stays out of the way."""
+    decision, why = bash("echo note >> ~/.claude/projects/-home-me-proj/memory/MEMORY.md")
+    assert decision == "allow" and "[harness-surface-is-declared]" not in why
+
+
 def test_truncating_a_gate_warns_and_the_call_proceeds():
     decision, why = bash("PYTHONPATH=rig/tools python -m rig.causal_lint 2>&1 | tail -1")
     assert decision == "allow" and "[never-truncate-a-gate]" in why
@@ -153,6 +314,19 @@ def test_a_broken_registry_halts_everything_except_the_repair(project, tmp_path)
     assert "rig guard halted" in halted["permissionDecisionReason"] and "not a valid regular expression" in halted["permissionDecisionReason"]
     assert call("Write", {"file_path": str(tmp_path / "src.py"), "content": "x"})["permissionDecision"] == "deny"
     assert call("Edit", {"file_path": str(hooks / "guard-rules.json"), "new_string": "{}"})["permissionDecision"] == "allow"
+
+
+def test_a_defect_in_the_guards_own_code_still_lets_the_repair_through(monkeypatch):
+    """Found live in H-10: an exception other than RegistryError escaped load_registry, the hook
+    command failed, and every call was refused, the repair included."""
+    def broken(path):
+        raise NameError("name 'pattern_of' is not defined")
+    monkeypatch.setattr(rig_guard, "load_registry", broken)
+    halted = rig_guard.evaluate({"tool_name": "Bash", "tool_input": {"command": "ls"}})["hookSpecificOutput"]
+    assert halted["permissionDecision"] == "deny" and "rig guard halted" in halted["permissionDecisionReason"]
+    assert "NameError" in halted["permissionDecisionReason"]
+    repair = {"tool_name": "Edit", "tool_input": {"file_path": str(ADAPTER / "rig_guard.py"), "new_string": "x"}}
+    assert rig_guard.evaluate(repair)["hookSpecificOutput"]["permissionDecision"] == "allow"
 
 
 def run_guard(stdin: bytes, env=None):

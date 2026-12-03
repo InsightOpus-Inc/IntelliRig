@@ -546,6 +546,13 @@
    "supersedes": null,
    "version": 1,
    "written_at": "2026-11-30T21:02:32Z"
+  },
+  {
+   "sha256": "3b42385ec2684cc78b49336e281b397d90c6f9407815433f5d86f5e766067e71",
+   "slug": "harness-surface-is-declared",
+   "supersedes": "7e5624ec8ff2e7b4e81dce3939643e214390c56b8307f488f9fde8b2909d588d",
+   "version": 2,
+   "written_at": "2026-12-01T02:14:40Z"
   }
  ]
 }

@@ -59,6 +59,11 @@ To commit:
 
 A gate that fails is fixed. It is never skipped with `--no-verify`.
 
+This repository runs in development mode: a change to a gate is checked by
+that same change. IntelliRig currently defends at L0 and partly L1; see
+[spec/threat-model.md](spec/threat-model.md) for what that covers and what it
+doesn't.
+
 ## Contributing a rule from your project
 
 A rule your project compiled from its own failure can be offered here, so

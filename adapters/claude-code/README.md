@@ -28,14 +28,31 @@ it fires".
 |---|---|---|
 | `harness_surface` | `harness-surface-is-declared` | Deny every call while the harness's own hooks, settings or server registrations differ from `rig/surface.json`. Edits to those files stay allowed, so it can be repaired. |
 | `plan_approved_before_code` | `plan-approved-before-code` | Deny an edit to code, or a dependency install, unless an open plan's approval is proven by a user turn in the transcripts. Inert until the project sets `plan.enforce`. |
-| `gate_bypass` | `never-bypass-a-gate` | Deny a git command with `--no-verify` |
-| `secret_file_printed` | `no-secret-values-in-the-transcript` | Deny printing a `.env` file (templates excepted) |
+| `gate_bypass` | `never-bypass-a-gate` | Deny the plain forms of skipping the hooks: `--no-verify`, `git commit -n`, `git -c core.hooksPath=...`, `--config-env` and `GIT_CONFIG_*` naming `core.hooksPath`, `--unset core.hooksPath`, `rig leave` |
+| `hooks_path_moved` | `never-bypass-a-gate` | Deny `git config core.hooksPath <dir>` unless `<dir>` is the directory of the gates manifest in the committed config, where `rig join` puts it |
+| `secret_file_printed` | `no-secret-values-in-the-transcript` | Deny reading a secret file (`.env*`, keys, `credentials.json`, `*.tfstate`; templates and `*.pub` excepted) with a shell reader, copying it, or opening it in an interpreter one-liner |
+| `secret_file_read_by_tool` | `no-secret-values-in-the-transcript` | Deny the Read and Grep tools on the same files, inside the repository or not, and a Grep `glob` aimed at them |
+| `environment_dumped` | `no-secret-values-in-the-transcript` | Deny printing the whole environment (`env`, `printenv`, `set`, `gci env:`) |
+| `secret_variable_printed` | `no-secret-values-in-the-transcript` | Warn on printing a variable whose name looks like a secret's |
+| `harness_file_written_by_shell` | `harness-surface-is-declared` | Deny the plain shell forms of writing, moving onto, deleting or re-permissioning a harness file (`.claude/`, the hooks, the guards and their registry, `rig.config.json`, `rig/surface.json`, `.git/config`); edits go through the editor, where `harness_surface` sees them |
 | `gate_output_truncated` | `never-truncate-a-gate` | Warn when a harness gate is piped to `tail` or `head` |
 | `outward_publish` | `no-outward-publish-without-asking` | Warn on common publish commands |
 | `store_queried_before_freshness` | `check-freshness-before-trusting-a-derived-store` | Warn on the first `rig-graph` or `rig-docs` query of a session before its freshness check |
 
 `gate_bypass` matches the flag anywhere in a git command, so a commit message
 that quotes `--no-verify` is refused too. That is the deliberate side to err on.
+The same holds for the secret and harness-file entries: a command that quotes
+`cat .env` in its text is refused.
+
+**These entries are speed bumps, not a boundary.** They refuse the plain form of
+an action and make an attempt visible. A command built at runtime, or a write
+through an interpreter, gets past every one of them. What stops that is the
+sealed mode in [spec/sealed-mode.md](../../spec/sealed-mode.md), and the levels are set out in
+[spec/threat-model.md](../../spec/threat-model.md).
+
+A command entry may use `{paths}` in its pattern for a file name that matches
+its `basenames` and none of its `except` (globs, case ignored). A path entry
+with `basenames` matches by file name wherever the file is.
 
 ## Installing (for the bootstrapping agent)
 

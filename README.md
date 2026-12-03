@@ -61,6 +61,14 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).
 
+**How far the protection goes.** IntelliRig currently defends at L0 and partly
+L1: it stops an agent that drifts, and refuses the plain forms of a bypass, of
+a shell write to a harness file and of reading a secret. It does not stop an
+agent determined to get around it within its own account. That needs sealed
+mode, which is designed and not yet built. See
+[`spec/threat-model.md`](spec/threat-model.md) and
+[`spec/sealed-mode.md`](spec/sealed-mode.md).
+
 ## Quick start
 
 You need a coding agent (Claude Code, Codex or similar) and this repository's

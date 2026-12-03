@@ -28,9 +28,16 @@ The guard imports only the standard library, so nothing it depends on can
 break it.
 
 Entry kinds in guard-rules.json
-    command        `pattern` (a regular expression) found in a shell command
+    command        `pattern` (a regular expression) found in a shell command.
+                   `{paths}` in the pattern stands for a file name matching one
+                   of the entry's `basenames` and none of its `except` (globs)
     path           the edited file matches one of `paths` (globs, relative to the
-                   repository), and `content`, if given, is found in the new text
+                   repository), and `content`, if given, is found in the new text;
+                   or its file name matches `basenames` and not `except`, inside
+                   the repository or not (for Grep, also a `glob` aimed at such
+                   files)
+    hooks_path     a shell command that sets core.hooksPath to anything but the
+                   directory of the committed config's gates manifest
     tool           any call to one of `tools`
     mcp_freshness  the first query to one of `servers` in a session, before one
                    of that server's `freshness_tools` has been called
@@ -50,6 +57,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -62,7 +70,7 @@ RIG = {
 HERE = Path(__file__).resolve().parent
 REGISTRY = HERE / "guard-rules.json"
 TRACE = HERE / ".trace"
-KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface")
+KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -97,9 +105,11 @@ def load_registry(path: Path = REGISTRY) -> dict:
         for key in ("pattern", "content"):
             if e.get(key):
                 try:
-                    re.compile(e[key])
+                    re.compile(pattern_of(e) if key == "pattern" else e[key])
                 except re.error as err:
                     problems.append(f"{rid}: {key} is not a valid regular expression ({err})")
+        if "{paths}" in str(e.get("pattern") or "") and not e.get("basenames"):
+            problems.append(f"{rid}: the pattern uses {{paths}}, so the entry needs basenames")
         for rx in e.get("outside") or []:
             try:
                 re.compile(rx)
@@ -107,9 +117,9 @@ def load_registry(path: Path = REGISTRY) -> dict:
                 problems.append(f"{rid}: outside holds an invalid regular expression ({err})")
         if e.get("kind") == "command" and not e.get("pattern"):
             problems.append(f"{rid}: a command entry needs a pattern")
-        if e.get("kind") == "path" and not (e.get("paths") or e.get("outside")):
-            problems.append(f"{rid}: a path entry needs paths (globs inside the repository) or outside "
-                            "(regular expressions over a full path beyond it)")
+        if e.get("kind") == "path" and not (e.get("paths") or e.get("outside") or e.get("basenames")):
+            problems.append(f"{rid}: a path entry needs paths (globs inside the repository), basenames (file "
+                            "names, anywhere) or outside (regular expressions over a full path beyond it)")
         if e.get("kind") == "tool" and not e.get("tools"):
             problems.append(f"{rid}: a tool entry needs tools")
         if e.get("kind") == "mcp_freshness" and not e.get("servers"):
@@ -117,6 +127,45 @@ def load_registry(path: Path = REGISTRY) -> dict:
     if problems:
         raise RegistryError("; ".join(problems))
     return rules
+
+
+# A file name in a shell command: it starts the string or follows a space, a
+# separator, a quote, `=` or `(`, and ends at the end, a space, a quote or a separator.
+_NAME_START = r"(?:^|(?<=[\s/\\\"'=(]))"
+_NAME_END = r"(?=$|[\s|;&\"')>,])"
+
+
+def _glob_rx(glob: str) -> str:
+    return "".join("[\\w.-]*" if c == "*" else "[\\w.-]" if c == "?" else re.escape(c) for c in glob)
+
+
+def pattern_of(entry: dict) -> str:
+    """The entry's pattern, with `{paths}` expanded from its basenames and except."""
+    pattern = str(entry.get("pattern") or "")
+    if "{paths}" not in pattern:
+        return pattern
+    names = "|".join(_glob_rx(g) for g in entry.get("basenames") or []) or "(?!)"
+    excepts = "|".join(_glob_rx(g) for g in entry.get("except") or [])
+    not_excepted = f"(?!(?:{excepts}){_NAME_END})" if excepts else ""
+    return pattern.replace("{paths}", f"(?i:{_NAME_START}{not_excepted}(?:{names}){_NAME_END})")
+
+
+def _name_matches(name: str, entry: dict) -> bool:
+    name = name.lower()
+    return (any(fnmatch.fnmatchcase(name, g.lower()) for g in entry.get("basenames") or [])
+            and not any(fnmatch.fnmatchcase(name, g.lower()) for g in entry.get("except") or []))
+
+
+# A glob that matches files like these is aimed at everything, not at secrets.
+_ORDINARY = ("x.py", "x.txt", "x.md", "x.json", "x.yml", "x.yaml", "x.js", "x.ts", "x.toml", "x.cfg", "x.ini")
+
+
+def _glob_aims_at(glob: str, entry: dict) -> bool:
+    last = re.split(r"[/\\]", glob)[-1]
+    if not last or any(fnmatch.fnmatchcase(o, last) for o in _ORDINARY):
+        return False
+    samples = [g.replace("*", "x").replace("?", "x") for g in entry.get("basenames") or []]
+    return any(fnmatch.fnmatchcase(s.lower(), last.lower()) for s in samples if _name_matches(s, entry))
 
 
 # -------------------------------------------------------------------- outputs
@@ -170,7 +219,8 @@ def import_core() -> None:
 
 
 def target_path(ti: dict) -> str:
-    return str(ti.get("file_path") or ti.get("notebook_path") or "")
+    """The file a call acts on. Grep names it in `path`."""
+    return str(ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or "")
 
 
 def relative(path: str) -> str | None:
@@ -272,6 +322,53 @@ def check_plan(tool: str, ti: dict, payload: dict) -> str | None:
     return None
 
 
+# `git [-c x] config [options] core.hooksPath <value>`, and the newer `git config set`.
+_HOOKS_PATH_SET = re.compile(
+    r"\bgit\b(?:\s+-[cC]\s+\S+)*\s+config\b(?:\s+set\b)?(?:\s+(?:--file|-f)\s+\S+|\s+--?[\w-]+)*"
+    r"\s+[\"']?(?i:core\.hookspath)[\"']?\s+(?P<v>\"[^\"]*\"|'[^']*'|[^\s;&|)]+)")
+
+
+def configured_hooks_dir(root: Path) -> str:
+    """The directory of the gates manifest in the committed config, as `rig join`
+    sets it; the working config before the first commit. Plain JSON, like
+    tools_dir, so a broken core cannot hide a hooks change."""
+    text = None
+    try:
+        r = subprocess.run(["git", "-C", str(root), "show", "HEAD:rig.config.json"], capture_output=True,
+                           timeout=5, stdin=subprocess.DEVNULL)
+        text = r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        text = None
+    if text is None:
+        try:
+            text = (root / "rig.config.json").read_text(encoding="utf-8")
+        except OSError:
+            text = "{}"
+    try:
+        manifest = (json.loads(text).get("paths") or {}).get("gates_manifest")
+    except (ValueError, AttributeError):
+        manifest = None
+    if not isinstance(manifest, str) or not manifest.strip():
+        manifest = ".githooks/fast-gates.txt"
+    return manifest.rsplit("/", 1)[0] if "/" in manifest else "."
+
+
+def check_hooks_path(command: str) -> str | None:
+    """Why this command moves the hooks somewhere they were not configured, or None."""
+    root = repo_root()
+    for m in _HOOKS_PATH_SET.finditer(command or ""):
+        value = m.group("v").strip("\"'")
+        want = configured_hooks_dir(root)
+        p = Path(value)
+        try:
+            same = (p if p.is_absolute() else root / p).resolve() == (root / want).resolve()
+        except OSError:
+            same = False
+        if not same:
+            return f"the command sets core.hooksPath to `{value}`; this project's hooks are in `{want}`"
+    return None
+
+
 def _seen_file(session: str) -> Path:
     d = Path(tempfile.gettempdir()) / "rig-guard"
     d.mkdir(parents=True, exist_ok=True)
@@ -322,11 +419,25 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
     if kind == "command":
         if tool not in (entry.get("tools") or SHELL_TOOLS):
             return None
-        m = re.search(entry["pattern"], str(ti.get("command") or ""))
+        m = re.search(pattern_of(entry), str(ti.get("command") or ""))
         return f"the command matches `{m.group(0)[:80]}`" if m else None
+    if kind == "hooks_path":
+        if tool not in (entry.get("tools") or SHELL_TOOLS):
+            return None
+        return check_hooks_path(str(ti.get("command") or ""))
     if kind == "path":
         if tool not in (entry.get("tools") or EDIT_TOOLS):
             return None
+        if entry.get("basenames"):
+            # By file name, wherever the file is: a key in the home folder is as secret as one in the repository.
+            name = re.split(r"[/\\]", target_path(ti).rstrip("/\\"))[-1]
+            if name and _name_matches(name, entry):
+                return f"{name} is covered by this rule"
+            glob = str(ti.get("glob") or "")
+            if glob and _glob_aims_at(glob, entry):
+                return f"the glob `{glob}` is aimed at files this rule covers"
+            if not (entry.get("paths") or entry.get("outside")):
+                return None
         # Beyond the repository: an agent's own folders, where a file is unshared, unchecked and the agent's
         # to delete. `outside` is matched against the path as given, with forward slashes, before anything
         # resolves it: a path in another system's form must not be mistaken for one inside the repository.
@@ -373,6 +484,9 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
         registry = load_registry(registry_path)
     except RegistryError as e:
         return allow() if is_repair(tool, ti) else halt(str(e))
+    except Exception as e:                                # a defect in the guard's own code: still repairable
+        return allow() if is_repair(tool, ti) else halt(f"loading {registry_path.name} raised "
+                                                        f"{type(e).__name__}: {e}")
     warnings = []
     for rid, entry in registry.items():
         if entry["kind"] in skip_kinds:

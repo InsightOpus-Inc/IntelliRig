@@ -26,7 +26,7 @@
   "level2_runs": 2,
   "mcp_servers": 2,
   "product_tools": 0,
-  "session_rules": 10
+  "session_rules": 15
  },
  "level1": [
   {
@@ -123,6 +123,10 @@
    "decision": "warn",
    "rule": "what-is-worth-remembering-goes-in-the-repository"
   },
+  "environment_dumped": {
+   "decision": "deny",
+   "rule": "no-secret-values-in-the-transcript"
+  },
   "gate_bypass": {
    "decision": "deny",
    "rule": "never-bypass-a-gate"
@@ -131,9 +135,17 @@
    "decision": "warn",
    "rule": "never-truncate-a-gate"
   },
+  "harness_file_written_by_shell": {
+   "decision": "deny",
+   "rule": "harness-surface-is-declared"
+  },
   "harness_surface": {
    "decision": "deny",
    "rule": "harness-surface-is-declared"
+  },
+  "hooks_path_moved": {
+   "decision": "deny",
+   "rule": "never-bypass-a-gate"
   },
   "outward_publish": {
    "decision": "warn",
@@ -149,6 +161,14 @@
   },
   "secret_file_printed": {
    "decision": "deny",
+   "rule": "no-secret-values-in-the-transcript"
+  },
+  "secret_file_read_by_tool": {
+   "decision": "deny",
+   "rule": "no-secret-values-in-the-transcript"
+  },
+  "secret_variable_printed": {
+   "decision": "warn",
    "rule": "no-secret-values-in-the-transcript"
   },
   "store_queried_before_freshness": {

@@ -1,0 +1,115 @@
+# Threat model
+
+What the harness protects, from whom, and how far each of its defences goes.
+Every defence in IntelliRig belongs to one of four levels, and no level is
+described as stopping the level above it.
+
+**Where IntelliRig stands today: L0, and part of L1.** Sealed mode, which
+reaches L2 and L3, is designed in [sealed-mode.md](sealed-mode.md) and not yet
+built.
+
+## What is protected
+
+1. **The rules of the project.** Gates, rules and plans hold, so code reaches
+   the main branch only through them.
+2. **The owner's authority.** Only the owner approves plans, waives gates,
+   rules on amendments, ratifies the constitution and changes the harness.
+3. **The record.** The change log, causal graph, receipts and memory describe
+   what actually happened.
+4. **The project's secrets.** Credentials, keys and tokens are used by the work
+   without their values reaching the agent. A value the agent reads leaves the
+   machine twice: in the transcript, to the model provider, and over the
+   network, if the agent's processes can reach it.
+
+## The adversary
+
+The adversary is the agent session: the model, together with anything that
+reaches it as input. That includes repository content, dependencies, web
+pages, pasted text and MCP results. The harness does not tell a confused agent
+from a manipulated one. It treats both as an agent acting outside its
+authority.
+
+**Out of scope at every level:** a malicious owner, a compromised operating
+system administrator account, a compromised account of the owner's on the
+code host, and physical access to the machine.
+
+## Levels
+
+| Level | Name | The agent is assumed to | The harness's answer |
+|---|---|---|---|
+| L0 | Drift | Follow instructions, but make mistakes, forget and rationalise | Rules, gates, the session guard, hooks that fail closed, the owner's rulings |
+| L1 | Casual circumvention | Take the easiest path past a failing check: a skip flag, its short form, a `-c` override, editing the gate that is in the way | Speed bumps: the session guard refuses the plain forms of a bypass, of a shell write to a harness file and of reading a secret; the surface check; every refusal is visible in the session |
+| L2 | Determined circumvention within its own account | Use anything its operating system user can do: write any file it owns, rewrite transcripts and commit messages, run interpreters, change local git config | A trust root outside the agent's account: managed agent settings, a sealed copy of the harness core, the owner's signatures |
+| L3 | Full local compromise | Escape its account or tamper with the machine | Enforcement off the machine: a protected branch, required CI run from a pinned core, required owner review of enforcement paths |
+
+The levels build on each other. What each one does **not** stop:
+
+- **L1 does not stop L2.** A guard that reads a shell command can be beaten by
+  a command built at runtime, by a write through an interpreter, or by a
+  script written to a file first. L1 turns a silent bypass into a visible
+  attempt, and nothing more.
+- **L2 does not stop L3**, and it doesn't stop an agent from *proposing* a bad
+  change to a gate. It stops that change from taking effect without the
+  owner.
+- **Local git hooks are never a boundary, at any level.** `git -c
+  core.hooksPath=...` overrides every config file, and a repository's own
+  config overrides the system's. A hook catches L0 and L1. The boundary is
+  the agent-settings tier at L2 and the remote at L3.
+
+### Secrets, level by level
+
+| Level | Secrets |
+|---|---|
+| L0 | The rule `no-secret-values-in-the-transcript` |
+| L1 | The session guard refuses the plain reads: the Read and Grep tools on secret files; `cat`, `grep`, `sed`, `Select-String`, interpreter one-liners and copies; dumping the whole environment. In sealed mode, managed settings deny the same reads so that a project setting can't remove them |
+| L2 | Secrets moved out of the working tree into a store the agent's user can't read. An exec broker injects them into a command and redacts them from its output. This stops accidental exposure, not a determined agent, because the command runs code the agent wrote. An egress allowlist goes with it |
+| L2, with a proxy | A credential proxy, running as another user, attaches the credential to outgoing calls. The value never enters a process the agent controls. The agent can still *use* whatever the credential allows, so the proxy scopes hosts, methods and roles, and logs each call |
+| L3 | Production secrets are never on the agent's machine. They live only in CI, behind the owner's review |
+
+**A secret inside a process that runs code the agent wrote can be read by the
+agent.** No sandbox tells "use the value" from "leak the value" within one
+process. Tests that need secrets are therefore designed around the value
+never entering that process; see [sealed-mode.md](sealed-mode.md), "Tests
+that need secrets".
+
+## Trust root
+
+| Asset | Now (development mode) | Sealed mode |
+|---|---|---|
+| Session guard code | `adapters/<agent>/` in the working tree | A sealed copy in an admin-owned directory, at an absolute path |
+| Guard registration | The project's agent settings, which the agent can write | Managed settings, admin-owned; project hooks disabled |
+| Gate code and manifest | The core in the working tree | A sealed copy, pinned by version and tree hash |
+| Where the core is | `rig.config.json` | The seal file only |
+| Project policy | `rig.config.json`, as committed before the commit it judges | The same, but it can only tighten above the seal's floor |
+| The owner's approval | Plan frontmatter, checked against the session transcript | Plan frontmatter plus an owner signature, checked against public keys in the seal |
+| A gate waiver | Words in the commit message | A signed commit or signed waiver record |
+| A change to the harness | Takes effect when committed | A proposal, until the owner promotes a signed release into the seal |
+| Off-machine check | None | Protected branch; CI runs the release suite from the pinned core |
+
+In development mode, everything in the middle column can be written by the
+agent's operating system user, so none of it holds at L2.
+
+## Invariants of sealed mode
+
+1. Nothing the agent's user can write decides **which code enforces**.
+2. Nothing the agent's user can write **counts as the owner's word**.
+3. A project can **tighten** policy but never loosen it below the seal's floor.
+4. The guard and gates **fail closed** when the seal is missing, unreadable or
+   fails its hash check.
+5. **A secret's value is never readable by the agent's user.** The seal
+   records secrets by name and path, never by value. This holds only from L2,
+   when the agent has a user of its own.
+6. Hooks run as the agent's user, so a sealed hook holds **no secrets**. It
+   verifies signatures with public keys only.
+7. Every refusal goes to a log the agent can't rewrite: the operating
+   system's log.
+8. **Tightening stays open; loosening needs the owner.** The agent may add
+   rules, checks and policy. Removing, weakening, retiring or deciding
+   against a check needs the owner's signature.
+9. **Strikes are recorded by what observed them.** A failing sealed gate
+   writes the occurrence itself, so an agent can't stay under a promotion
+   threshold by not reporting.
+
+IntelliRig's own repository stays in development mode. A change to a gate here
+is checked by that same change, which is how the product tests itself. Sealed
+mode is for projects that run agents unattended.

@@ -21,6 +21,8 @@ paper names them.
 | Enforcement | Judgment compiler promotion gate | [judgment-compiler.md](judgment-compiler.md) | `rig/compiler.py` | Implemented |
 | Enforcement | Session guard on agent tool calls | [../adapters/README.md](../adapters/README.md) | `adapters/claude-code/rig_guard.py`, `adapters/codex/codex_guard.py` | Implemented for Claude Code and Codex; neither yet run in a live session |
 | Enforcement | Plan approved before code; acceptance settled before commit | [plans.md](plans.md) | `rig/plan_gate.py`; transcript proof in `adapters/claude-code/` | Implemented |
+| Enforcement | Threat model: what the harness protects, from whom, and how far each defence goes (L0 to L3) | [threat-model.md](threat-model.md) | | Written; the harness stands at L0 and part of L1 |
+| Enforcement | Sealed mode: the trust root moved out of the agent's reach, sealed one level at a time, on Linux, macOS and Windows | [sealed-mode.md](sealed-mode.md) | | Designed; not built |
 | Enforcement | Harness surface: the harness declares what it may consist of | [surface-and-registry.md](surface-and-registry.md) | `rig/surface.py`; session check in `adapters/claude-code/` | Implemented |
 | Record | Causal grammar and change-log lint | [causal-grammar.md](causal-grammar.md) | `rig/causal_grammar.py`, `rig/changelog.py`, `rig/causal_lint.py` | Implemented |
 | Record | Deferral ledger | [causal-grammar.md](causal-grammar.md) | `rig/causal_graph.py --open` | Implemented, with the settlement schedule in `rig/settlement.py` |
