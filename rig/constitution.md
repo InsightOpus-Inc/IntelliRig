@@ -91,16 +91,22 @@ vote and it is kept.
 
 **Held by:** gate:rig.constitution --check, test:core/tests/test_constitution.py
 
-## Article 10: IntelliRig is open source, under one license
+## Article 10: The code is Apache 2.0; seeds are CC0, kept apart; what a project grows is its own
 
-Everything IntelliRig ships is licensed under the Apache License 2.0. Every
-shipped file whose format allows a comment says so in its header, and the
-installer copies the license and its notice beside the files it copies into
-a project, so the license travels with them. Nothing shipped depends on code
-whose license cannot be combined with it. Contributions come in under the
-same license they go out under.
+IntelliRig's code is the `intellirig` package, licensed under the Apache
+License 2.0, and every code file whose format allows a comment says so in its
+header. It never enters a project's tree (Article 18). What IntelliRig offers
+a project to build on (rules, templates, a constitution draft, guard entries)
+is seeds, dedicated to the public domain under CC0 1.0. A project imports
+seeds into `rig/seeds/<source>/`, by version and hash, and never edits them
+there. What the project grows from them is kept in its own files outside
+`rig/seeds/`, and is the project's own. A project may import seeds from other
+sources, each in its own folder under its own license, or import none: the
+mechanism works the same without any seed. Nothing shipped depends on code
+whose license cannot be combined with Apache 2.0. A contribution comes in
+under the license of the path it changes.
 
-**Held by:** file:LICENSE, file:NOTICE, test:tests/test_self_hosted.py, test:tests/test_bootstrap.py, judgment: no check yet reads the licenses of the dependencies; the runtime needs only PyYAML, under the MIT license
+**Held by:** file:LICENSE, file:NOTICE, test:tests/test_self_hosted.py, judgment: until the seeds unit and the package unit ship, the installer still copies code and rules into a project's tree with the Apache license beside them; no check yet reads the licenses of the dependencies; the runtime needs only PyYAML, under the MIT license
 
 ## Article 11: A person answers for every contribution
 
