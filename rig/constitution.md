@@ -164,3 +164,16 @@ Removing the harness takes nothing the project recorded. Anyone may fork
 IntelliRig itself.
 
 **Held by:** judgment: no test yet checks that a project's records read, and nothing is lost, with the harness removed
+
+## Article 18: The package carries the machinery; the project keeps what it produces
+
+IntelliRig enters a project as a development requirement, declared in the
+project's own manifest like any other tool, and its code runs from where the
+package manager installed it. Nothing IntelliRig writes into a project's tree
+is executable: it writes configuration, rules, templates and records. Everything
+the harness produces for a project (its rules, rulings, decisions, plans,
+audits, records and graph) is written into that project's tree, committed and
+shared with the team; the package keeps no state of its own. An update removes
+only code an earlier IntelliRig copied in, and only while it is unchanged.
+
+**Held by:** judgment: the tests that check it come with H-11 (no executable file written by init or update; a full cycle with the package read-only writes only into the project)
