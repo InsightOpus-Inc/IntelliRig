@@ -6,7 +6,7 @@ origin: adopted
 evidence: "In the originating practice an acceptance gate matched a verdict word inside a status cell that also carried prose, and passed an open case silently"
 enforcement:
   kind: prose
-  ref: "rig.acceptance_table compares the whole status cell and refuses anything but a verdict"
+  ref: "intellirig.acceptance_table compares the whole status cell and refuses anything but a verdict"
 trigger:
   - "filling in an acceptance or status table"
 relates:

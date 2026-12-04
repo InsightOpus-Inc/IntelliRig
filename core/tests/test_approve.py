@@ -3,7 +3,7 @@
 """An approval is sealed to the text approved; what is added later is an amendment with a ruling of its own."""
 import pytest
 
-from rig import approve, bench, config, plan_gate
+from intellirig import approve, bench, config, plan_gate
 from test_plan_gate import decide, plan_text, project  # noqa: F401
 
 WHO = "t <t@example.com>"
@@ -154,7 +154,7 @@ def test_an_amendment_ruling_is_attributed_on_the_bench(plan):
 
 def test_an_amendment_may_not_carry_its_own_acceptance_table(plan):
     """Found on the first live run: the rows would be sealed with the ruling, and shadow the plan's table."""
-    from rig import acceptance_table as at
+    from intellirig import acceptance_table as at
     from test_plan_gate import TABLE
     plan.rule()
     mine = TABLE.format(m1="OPEN", ev="").replace("| M1 |", "| M9 |")
@@ -223,7 +223,7 @@ def test_other_rows_of_the_path_may_change_and_an_old_approval_reads_its_rows(ow
 
 # ------------------------------------- an acceptance row is a requirement, held to the latest ruling
 
-from rig import acceptance_table as at                                               # noqa: E402
+from intellirig import acceptance_table as at                                               # noqa: E402
 
 AMEND = "## Amendment 1: one more check\nRow A2 checks the export.\n\n## Acceptance"
 

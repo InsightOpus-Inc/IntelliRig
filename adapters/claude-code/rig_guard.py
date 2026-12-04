@@ -68,8 +68,10 @@ RIG = {
 }
 
 HERE = Path(__file__).resolve().parent
-REGISTRY = HERE / "guard-rules.json"
-TRACE = HERE / ".trace"
+# Run as `rig guard <agent>`, the package sets these: the project's own registry (data in its tree, or the
+# packaged one), and a trace file under the project's local reports, never inside the installed package.
+REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE / "guard-rules.json")
+TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
@@ -196,14 +198,17 @@ def message(rid: str, entry: dict, detail: str) -> str:
 # --------------------------------------------------------------------- checks
 
 def repo_root() -> Path:
-    env = os.environ.get("CLAUDE_PROJECT_DIR")
+    env = os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("RIG_PROJECT_DIR")
     return Path(env).resolve() if env else HERE.parents[1]
 
 
 def tools_dir() -> Path:
     """Where the harness core is: config `registry.tools_dir`, `rig/tools` when
     unset. Read as plain JSON, because the core that loads config cannot be
-    imported until it has been found."""
+    imported until it has been found. Run by the installed package, the core is
+    that package (RIG_CORE_DIR), never code in the project's tree."""
+    if os.environ.get("RIG_CORE_DIR"):
+        return Path(os.environ["RIG_CORE_DIR"])
     root = repo_root()
     try:
         rel = (json.loads((root / "rig.config.json").read_text(encoding="utf-8")).get("registry") or {}).get("tools_dir")
@@ -250,7 +255,8 @@ def is_repair(tool: str, ti: dict) -> bool:
         target = Path(target_path(ti)).resolve()
     except OSError:
         return False
-    return target.parent == HERE or target.parent == (tools_dir() / "rig").resolve()
+    return (target.parent == HERE or target.parent == (tools_dir() / "intellirig").resolve()
+            or target == REGISTRY.resolve())
 
 
 # A shell command that writes a manifest, a lockfile or an image, in COMMAND
@@ -291,7 +297,7 @@ def check_plan(tool: str, ti: dict, payload: dict) -> str | None:
     import_core()
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
-    from rig import config as rig_config, plan_gate       # an import failure halts the guard
+    from intellirig import config as rig_config, plan_gate       # an import failure halts the guard
     import transcripts
     # The rules in force are the committed ones, as for the commit gates: an edit to
     # rig.config.json takes effect when it is committed, not before.
@@ -345,9 +351,13 @@ def configured_hooks_dir(root: Path) -> str:
         except OSError:
             text = "{}"
     try:
-        manifest = (json.loads(text).get("paths") or {}).get("gates_manifest")
+        doc = json.loads(text)
+        manifest = (doc.get("paths") or {}).get("gates_manifest")
+        in_tree = bool((doc.get("registry") or {}).get("tools_dir"))
     except (ValueError, AttributeError):
-        manifest = None
+        manifest, in_tree = None, True
+    if os.environ.get("RIG_CORE_DIR") and not in_tree:
+        return ".git/hooks"                               # installed as a package: rig join writes git's own hooks
     if not isinstance(manifest, str) or not manifest.strip():
         manifest = ".githooks/fast-gates.txt"
     return manifest.rsplit("/", 1)[0] if "/" in manifest else "."
@@ -378,7 +388,7 @@ def _seen_file(session: str) -> Path:
 def _core():
     """The harness core, imported on demand. A failure here halts the guard."""
     import_core()
-    from rig import config as rig_config, surface
+    from intellirig import config as rig_config, surface
     return rig_config, surface
 
 

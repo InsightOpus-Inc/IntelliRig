@@ -2,7 +2,7 @@
 
 How a failure becomes a rule and a rule becomes a check. The model is in the
 paper (`paper/`, sections 10 and 11); this file states what the harness
-enforces. Reference: `core/rig/compiler.py`.
+enforces. Reference: `core/intellirig/compiler.py`.
 
 ## Rule origins
 
@@ -51,7 +51,7 @@ and the owner role.
 
 ## Offering a rule to other projects
 
-`python rig/tools/rig contribute <rule>` (`core/rig/contribute.py`) prepares a
+`rig contribute <rule>` (`core/intellirig/contribute.py`) prepares a
 project's own rule for the harness it was bootstrapped from.
 
 1. **Only practice and craft rules qualify**, and an induced rule needs a

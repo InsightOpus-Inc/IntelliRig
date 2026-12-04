@@ -35,4 +35,4 @@ a command, give it.>
 > - `origin` is `induced` (from a failure), `ruled` (the owner said so) or
 >   `contained` (a known gap, fenced). `adopted` is for rules received from
 >   elsewhere.
-> - To offer the rule to other projects: `python rig/tools/rig contribute <name>`.
+> - To offer the rule to other projects: `rig contribute <name>`.

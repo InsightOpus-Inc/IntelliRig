@@ -1,7 +1,7 @@
 # Surface and registry
 
 The harness polices its own files, and catalogues its own tools. Reference:
-`core/rig/surface.py`, `core/rig/registry.py`.
+`core/intellirig/surface.py`, `core/intellirig/registry.py`.
 
 ## Surface
 
@@ -33,7 +33,7 @@ It is not tamper-proof. Whoever can edit the repository can edit the surface
 and the check together. It makes a silent change cost a visible one.
 
 An adapter or a pack ships a fragment, merged with
-`python -m rig.surface --merge <fragment>`. A merge only adds.
+`python -m intellirig.surface --merge <fragment>`. A merge only adds.
 
 ## Registry
 

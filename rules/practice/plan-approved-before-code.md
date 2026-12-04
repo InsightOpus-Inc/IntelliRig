@@ -6,7 +6,7 @@ origin: adopted
 evidence: "Eight strikes in the originating practice; every miss was justified afterwards as small or obvious, and none produced an incident that would have counted itself"
 enforcement:
   kind: prose
-  ref: "python -m rig.plan_gate at commit when plan.enforce is on; the Claude Code adapter adds the session check that proves the approval against the transcript"
+  ref: "python -m intellirig.plan_gate at commit when plan.enforce is on; the Claude Code adapter adds the session check that proves the approval against the transcript"
 trigger:
   - "about to edit code, configuration or a migration"
   - "the owner names a fix without saying to build it"

@@ -1,7 +1,7 @@
 # Copyright The IntelliRig Authors
 # SPDX-License-Identifier: Apache-2.0
 """Unit numbering: Phase MAJOR.MINOR[.PATCH] for the product, H-N for the harness, and the next of each."""
-from rig import config as rig_config, units
+from intellirig import config as rig_config, units
 
 
 def setup_repo(repo, log="", harness=""):

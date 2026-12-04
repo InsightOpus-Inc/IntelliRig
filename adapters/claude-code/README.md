@@ -3,14 +3,19 @@
 Wires the harness into Claude Code: a session guard on tool calls, and the
 registration of the graph server.
 
-| File | Installed as | What it is |
+The guard's code ships in the `intellirig` package and runs from there, as
+`rig guard claude-code`. Nothing of it is written into the project: an agent
+could edit a guard in its own tree, and a commit would carry the edit to the
+whole team.
+
+| File | In the project | What it is |
 |---|---|---|
-| `rig_guard.py` | `.claude/hooks/rig_guard.py` | The guard: a PreToolUse hook. Standard library only. |
-| `guard-rules.json` | `.claude/hooks/guard-rules.json` | What the guard checks. The project edits this. |
-| `transcripts.py` | `.claude/hooks/transcripts.py` | Finds an approval in a user turn of the session transcripts. |
-| `guard_lint.py` | `.claude/hooks/guard_lint.py` | A commit gate: guard entries and rule files agree. |
-| `settings.example.json` | merged into `.claude/settings.json` | Registers the hook. |
-| `mcp.example.json` | filled in as `.mcp.json` | Registers the graph server. |
+| `rig_guard.py` | not copied: runs from the package | The guard: a PreToolUse hook. Standard library only. |
+| `transcripts.py` | not copied: runs from the package | Finds an approval in a user turn of the session transcripts. |
+| `guard_lint.py` | not copied: the gate `python -m intellirig.guard lint` | A commit gate: guard entries and rule files agree. |
+| `guard-rules.json` | `rig/guard-rules.json` | What the guard checks. Data: the project edits this. |
+| `settings.example.json` | merged into `.claude/settings.json` | Registers the hook: the command line `rig guard claude-code`, and what to do when it cannot start. |
+| `mcp.example.json` | filled in as `.mcp.json` by `rig join` | Registers the graph server. |
 | `surface.fragment.json` | merged into `rig/surface.json` | What this adapter's files may consist of. |
 
 ## Status
@@ -56,16 +61,16 @@ with `basenames` matches by file name wherever the file is.
 
 ## Installing (for the bootstrapping agent)
 
-Only after the person approved the plan that lists these steps.
+`rig init` with `"agents": ["claude-code"]` does all of this. By hand, only
+after the person approved the plan that lists these steps:
 
-1. Copy `rig_guard.py`, `guard-rules.json`, `transcripts.py` and
-   `guard_lint.py` to `.claude/hooks/`.
+1. Copy `guard-rules.json` to `rig/guard-rules.json`.
 2. Merge the `hooks.PreToolUse` entries from `settings.example.json` into
    `.claude/settings.json`. Keep every existing hook. If the file does not
    exist, create it with only this content.
-3. Write `.mcp.json` from `mcp.example.json`, with `<REPO>` replaced by the
-   repository's absolute path. If `.mcp.json` exists, add the server to it.
-   Declare the same server in `rig.config.json` under `mcp_servers`.
+3. Declare the graph server in `rig.config.json` under `mcp_servers`
+   (`{"command": "{PYTHON}", "args": ["-m", "intellirig.graph_server", "{REPO}"]}`);
+   `rig join` writes `.mcp.json` from it for this machine.
 4. In the project's copy of each rule named in the table above, set
 
    ```yaml
@@ -75,9 +80,9 @@ Only after the person approved the plan that lists these steps.
    ```
 
    so the rule records that a mechanism now enforces it.
-5. Add a line to the gates manifest: `python .claude/hooks/guard_lint.py`
+5. Add a line to the gates manifest: `python -m intellirig.guard lint`
 6. Merge this adapter's surface fragment:
-   `python rig/tools/rig surface --merge <path to surface.fragment.json>`.
+   `rig surface --merge <path to surface.fragment.json>`.
    The fragment lists the exact hook command from `settings.example.json`. If
    you changed that command, change it in `rig/surface.json` too.
 7. Rebuild the causal graph and the registry, since rule files and harness
@@ -100,7 +105,7 @@ Add an object to `guard-rules.json`. Four kinds exist:
   "kind": "path",
   "decision": "deny",
   "paths": ["rig/records/causal-graph.json"],
-  "why": "generated; run python -m rig.causal_graph --write"
+  "why": "generated; run python -m intellirig.causal_graph --write"
 }
 ```
 
@@ -114,21 +119,24 @@ positives.
 
 ## Check that it fires
 
-Create an empty file `.claude/hooks/.trace`. The guard then appends one line
-per call it sees. In a session, ask for `git commit --no-verify -m test`: the
-call should be refused with the rule's name, and the trace should show a
-`deny`. If the trace stays empty, the hook is not firing: check the matcher
-and that `python3` or `python` is on the hook's PATH. Delete `.trace` when
-done.
+Create an empty file `rig/reports/guard.trace`. The guard then appends one
+line per call it sees. In a session, ask for `git commit --no-verify -m test`:
+the call should be refused with the rule's name, and the trace should show a
+`deny`. If the trace stays empty, the hook is not firing: check the matcher,
+and that `rig` is on the PATH the session sees (`rig --version`). Delete the
+trace when done.
 
 ## What this guard does and does not cover
 
 - **Fail closed, except for its own repair.** An unreadable registry or a
-  check that raises refuses every call, and still allows a Write or Edit to a
-  file in `.claude/hooks/`, so the session can fix the guard.
-- **A guard that cannot start blocks everything.** The hook command exits 2
-  when neither `python3` nor `python` runs the guard. The repair is then made
-  in an editor, outside the session.
+  check that raises refuses every call, and still allows a Write or Edit to
+  the registry, `rig/guard-rules.json`, so the session can fix it.
+- **A guard that cannot start blocks everything.** When `rig` is not found,
+  the hook command exits 2 with the instruction to install the project's
+  development requirements and run `rig join`, and `onFailure: "block"`
+  refuses the call. The repair is made outside the session.
+- **A version the project does not require blocks everything.** The guard
+  refuses every call with the command that installs the required version.
 - **It sees a call's input, not its result.** It cannot judge what a command
   printed.
 - **It sees only the tools its matchers name.** A new tool is unguarded until
@@ -147,10 +155,9 @@ project's session transcripts, at the recorded time. An approval the agent
 wrote into the plan itself is not in a user turn, so it is refused. A
 dependency install from the shell counts as a change to code.
 
-This check and the surface check import the harness core from `rig/tools/`, so
-the Python that runs the hook needs the core's dependency (PyYAML). If the core cannot be imported
-the guard halts, and edits to the core's own files stay allowed so it can be
-repaired.
+This check and the surface check import the harness core from the installed
+package. If it cannot be imported the guard halts every call; the package is
+mended by reinstalling it, outside the session.
 
 The transcript layout it reads is the one observed in the originating practice,
 not a documented interface. If Claude Code changes it, approvals stop being

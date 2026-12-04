@@ -1,6 +1,6 @@
 # Memory: the rule manifest and proven recall
 
-Status: implemented in `core/rig/memory.py`. The gate reports only until a
+Status: implemented in `core/intellirig/memory.py`. The gate reports only until a
 project sets `memory.enforce`.
 
 The rules are the harness's memory. Two things can go wrong with a memory
@@ -55,7 +55,7 @@ rule it is used; where it cannot, the rule stays in what every session reads.
 ## Rules for a task
 
 ```
-python -m rig.memory --for-task "what changes, what it touches, what will be asserted" --files a.py b.py
+python -m intellirig.memory --for-task "what changes, what it touches, what will be asserted" --files a.py b.py
 ```
 
 Also the `rules_for_task` tool of the `rig-graph` MCP server. Rules are
@@ -69,10 +69,10 @@ lexical overlap. It is not a judgement that the rule applies.
 ## Commands
 
 ```
-python -m rig.memory --check     the gate
-python -m rig.memory --write     append a manifest row for every changed rule
-python -m rig.memory --health    six read-only checks; any FAIL exits 1
-python -m rig.memory --replay    would each route have delivered each needed rule
+python -m intellirig.memory --check     the gate
+python -m intellirig.memory --write     append a manifest row for every changed rule
+python -m intellirig.memory --health    six read-only checks; any FAIL exits 1
+python -m intellirig.memory --replay    would each route have delivered each needed rule
 ```
 
 ### Health checks

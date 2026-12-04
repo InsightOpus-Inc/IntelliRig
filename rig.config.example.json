@@ -1,6 +1,7 @@
 {
-  "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/rig/config.py. Unknown keys are refused.",
+  "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/intellirig/config.py. Unknown keys are refused.",
 
+  "requires": ["intellirig==0.11.0"],
   "owner_role": "owner",
   "work_unit": "phase",
 
@@ -69,13 +70,13 @@
 
   "mcp_servers": {
     "rig-graph": {
-      "command": "python",
-      "args": ["{REPO}/rig/tools/rig/graph_server.py"],
+      "command": "{PYTHON}",
+      "args": ["-m", "intellirig.graph_server", "{REPO}"],
       "tools": ["check_freshness", "query_files", "query_rule", "find_rules", "rule_content", "open_deferrals"]
     },
     "rig-docs": {
-      "command": "python",
-      "args": ["{REPO}/rig/tools/rig/docs_server.py"],
+      "command": "{PYTHON}",
+      "args": ["-m", "intellirig.docs_server", "{REPO}"],
       "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]
     }
   }

@@ -1,17 +1,16 @@
 {
-  "_about": "Copy to rig/surface.json. What the harness's own files may consist of. python -m rig.surface refuses anything else, at commit and (with an adapter) in the session. An adapter adds its own directories and settings files from its surface fragment. Changing a file listed under record_required_for needs a change-log entry naming it in the same commit.",
+  "_about": "Copy to rig/surface.json. What the harness's own files may consist of. python -m intellirig.surface refuses anything else, at commit and (with an adapter) in the session. git_hooks \"rig join\": git's own hooks, each written by rig join, and core.hooksPath unset. The project commits no hook script: .githooks holds only the gates manifest, which is data. An adapter adds its own directories and settings files from its surface fragment. Changing a file listed under record_required_for needs a change-log entry naming it in the same commit.",
   "directories": {
     ".githooks": [
-      "pre-commit",
-      "commit-msg",
       "fast-gates.txt"
     ]
   },
-  "git_hooks_path": ".githooks",
+  "git_hooks": "rig join",
   "settings_files": {},
   "mcp_files": {},
   "folder_open_tasks": false,
   "record_required_for": [
+    "rig/guard-rules.json",
     "rig/surface.json"
   ]
 }

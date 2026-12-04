@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from rig import config, mcp_health, mcp_lifecycle, mcp_stdio
+from intellirig import config, mcp_health, mcp_lifecycle, mcp_stdio
 
 FAKE = r'''
 import json, sys

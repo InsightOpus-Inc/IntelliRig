@@ -19,7 +19,7 @@ anywhere. Offering a rule back is a file written for a person to read and
 send; the harness never sends it. A tool that opens a network connection
 declares what it reaches, or the commit fails.
 
-**Held by:** gate:rig.registry --check, test:core/tests/test_contribute.py, test:core/tests/test_status.py
+**Held by:** gate:intellirig.registry --check, test:core/tests/test_contribute.py, test:core/tests/test_status.py
 
 ## Article 2: Only what is generic ships
 
@@ -73,7 +73,7 @@ person decides anywhere but in the project they decided it in. A second
 steward of IntelliRig is recognised the same way, from the record; Article 9
 then requires both signatures.
 
-**Held by:** test:core/tests/test_bench.py, gate:rig.constitution --check, judgment: `join` asks nothing today; a question added to it would have to be caught in review
+**Held by:** test:core/tests/test_bench.py, gate:intellirig.constitution --check, judgment: `join` asks nothing today; a question added to it would have to be caught in review
 
 ## Article 8: The adopting project owns its policy
 
@@ -89,7 +89,7 @@ Anyone, including an agent, may propose an amendment. Only the owner ratifies
 one, and when a second steward exists, two people do. The signature is the
 vote and it is kept.
 
-**Held by:** gate:rig.constitution --check, test:core/tests/test_constitution.py
+**Held by:** gate:intellirig.constitution --check, test:core/tests/test_constitution.py
 
 ## Article 10: The code is Apache 2.0; seeds are CC0, kept apart; what a project grows is its own
 
@@ -135,7 +135,7 @@ before it; what the owner approved changes only by an amendment the owner
 rules on. A failing gate is fixed, or waived by the owner in words; it is
 never bypassed.
 
-**Held by:** test:tests/test_self_hosted.py, gate:rig.plan_gate, test:core/tests/test_gates.py, test:core/tests/test_approve.py, rule:never-bypass-a-gate, rule:a-requirement-added-after-approval-is-an-amendment
+**Held by:** test:tests/test_self_hosted.py, gate:intellirig.plan_gate, test:core/tests/test_gates.py, test:core/tests/test_approve.py, rule:never-bypass-a-gate, rule:a-requirement-added-after-approval-is-an-amendment
 
 ## Article 14: Neutral to every agent and vendor
 
@@ -182,4 +182,4 @@ audits, records and graph) is written into that project's tree, committed and
 shared with the team; the package keeps no state of its own. An update removes
 only code an earlier IntelliRig copied in, and only while it is unchanged.
 
-**Held by:** judgment: the tests that check it come with H-11 (no executable file written by init or update; a full cycle with the package read-only writes only into the project)
+**Held by:** test:tests/test_bootstrap.py, test:tests/test_update.py, test:tests/test_package.py, file:spec/distribution.md

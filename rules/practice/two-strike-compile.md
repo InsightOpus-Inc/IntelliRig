@@ -7,7 +7,7 @@ evidence: "Judgment Compiler paper, section 10.1: in the originating practice re
 rule_kind: behavioural
 enforcement:
   kind: gate
-  ref: "python -m rig.compiler --check"
+  ref: "python -m intellirig.compiler --check"
 trigger:
   - "writing a change-log entry or commit message with a pattern: tag"
   - "a failure that looks like one already recorded"
@@ -37,6 +37,6 @@ occurrence the failure has often reached users.
   to a gate, hook, oracle or test, or record the owner's decision that it
   stays prose and why.
 
-**How it is enforced.** `rig.compiler --check` fails a commit when a prose
+**How it is enforced.** `intellirig.compiler --check` fails a commit when a prose
 rule at the strike threshold takes a new strike with no promotion, plan or
 recorded decision.

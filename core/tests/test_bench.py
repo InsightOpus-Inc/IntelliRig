@@ -6,8 +6,8 @@ import subprocess
 
 import pytest
 
-from rig import bench, config as rig_config
-from rig.causal_grammar import Grammar
+from intellirig import bench, config as rig_config
+from intellirig.causal_grammar import Grammar
 
 HEAD = "# Change log\n\n"
 PLAN = """---

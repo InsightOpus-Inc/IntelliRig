@@ -1,7 +1,7 @@
 # The acceptance table
 
 Every plan carries one acceptance table, in exactly this shape. The plan gate
-reads it through `core/rig/acceptance_table.py`; a departure fails the commit.
+reads it through `core/intellirig/acceptance_table.py`; a departure fails the commit.
 
 ## The header (copy it as is)
 
@@ -68,9 +68,9 @@ row added late goes in its place, not at the end.
 ## Editing rows: use the tool
 
 ```
-python -m rig.acceptance_table <plan> --check
-python -m rig.acceptance_table <plan> --set M2 PASS --evidence "owner, 2026-03-15: member sees the message"
-python -m rig.acceptance_table <plan> --add M3 manual --workspace "..." --steps "..." --expected "..."
+python -m intellirig.acceptance_table <plan> --check
+python -m intellirig.acceptance_table <plan> --set M2 PASS --evidence "owner, 2026-03-15: member sees the message"
+python -m intellirig.acceptance_table <plan> --add M3 manual --workspace "..." --steps "..." --expected "..."
 ```
 
 `--set` writes the verdict and appends the evidence. `--add` inserts the row in

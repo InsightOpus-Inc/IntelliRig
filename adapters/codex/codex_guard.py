@@ -30,7 +30,7 @@ What Codex's contract does not allow, and what this does about it
   * Proof that the owner typed a plan's approval is read from an agent's
     session transcripts, and the layout of Codex's is not handled here. The
     `plan_approved` check is skipped, and a code edit under an enforced plan
-    carries a note saying so. The commit gate (`rig.plan_gate`) still holds
+    carries a note saying so. The commit gate (`intellirig.plan_gate`) still holds
     code without an approved plan.
 
 Contract read from the Codex hooks documentation on 2026-11-28. The guard

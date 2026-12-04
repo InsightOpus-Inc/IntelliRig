@@ -4,8 +4,8 @@ import json
 
 from sc_fixtures import pin_entry
 
-from rig import config as rig_config
-from rig_supply_chain import currency, intent, settings
+from intellirig import config as rig_config
+from intellirig.packs.supply_chain import currency, intent, settings
 
 
 def log(*records):

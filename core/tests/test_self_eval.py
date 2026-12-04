@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from rig import causal_graph as cg, config, librarian, oracles, receipts, scorecard
+from intellirig import causal_graph as cg, config, librarian, oracles, receipts, scorecard
 
 RULE = """---
 description: a guard that matches prose fires on a comment
@@ -125,13 +125,13 @@ def test_later_edits_do_not_change_an_earlier_row(history):
 def test_the_run_log_is_observed_here_and_stays_out_of_the_fingerprint(history):
     bare = row_for(history, "Guard fired")
     put(history, "rig/reports/checks.jsonl", "".join(json.dumps(r) + "\n" for r in [
-        {"ts": "2026-03-05T09:00:00+00:00", "check": "python -m rig.causal_lint", "status": "fail", "seconds": 0.4},
-        {"ts": "2026-03-10T11:59:00+00:00", "check": "python -m rig.causal_lint", "status": "pass", "seconds": 0.2},
+        {"ts": "2026-03-05T09:00:00+00:00", "check": "python -m intellirig.causal_lint", "status": "fail", "seconds": 0.4},
+        {"ts": "2026-03-10T11:59:00+00:00", "check": "python -m intellirig.causal_lint", "status": "pass", "seconds": 0.2},
         "not json"]))
     row = row_for(history, "Guard fired")
     assert bits(row, "gates") == {"gates_ran_at_commit": True, "release_checks_passed": None}
     here = row["B"]["observed_here"]
-    assert here["gate_runs_in_window"] == 2 and here["gate_fails_by_check"] == {"python -m rig.causal_lint": 1}
+    assert here["gate_runs_in_window"] == 2 and here["gate_fails_by_check"] == {"python -m intellirig.causal_lint": 1}
     assert here["gate_fail_rate"] == 0.5 and here["median_seconds_level2"] is None
     assert row["fingerprint"] == bare["fingerprint"] and row["adherence"]["n"] == bare["adherence"]["n"] + 1
     assert bits(row_for(history, "First change"), "gates") == {"gates_ran_at_commit": None}   # before the log began
@@ -362,7 +362,7 @@ def test_a_changed_row_is_appended_beside_the_old_one(history):
 
 def test_the_command_line_scores_writes_and_checks(history):
     env = {**os.environ, "PYTHONPATH": str(scorecard.Path(scorecard.__file__).resolve().parents[1])}
-    run = lambda *a: subprocess.run([sys.executable, "-m", "rig.scorecard", *a], cwd=history, env=env,   # noqa: E731
+    run = lambda *a: subprocess.run([sys.executable, "-m", "intellirig.scorecard", *a], cwd=history, env=env,   # noqa: E731
                                     capture_output=True, text=True)
     assert "scorecards current (0 unit(s))" in run("--check").stdout
     out = run("--unit", "latest").stdout

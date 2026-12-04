@@ -6,7 +6,7 @@ import subprocess
 import pytest
 from sc_fixtures import pin_entry
 
-from rig_supply_chain import release_scan as rs, settings
+from intellirig.packs.supply_chain import release_scan as rs, settings
 
 
 def finding(vid, sev, fixed="", pkg="libx"):

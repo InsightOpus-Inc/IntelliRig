@@ -1,7 +1,7 @@
 # Librarian
 
-Status: implemented in `core/rig/librarian.py`, with an MCP server in
-`core/rig/docs_server.py`. Off until a project sets `librarian.enforce`.
+Status: implemented in `core/intellirig/librarian.py`, with an MCP server in
+`core/intellirig/docs_server.py`. Off until a project sets `librarian.enforce`.
 
 ## The problem it answers
 
@@ -104,15 +104,15 @@ more independent alias hits wins.
 ## Commands
 
 ```
-python -m rig.librarian --check         the gate
-python -m rig.librarian --write         regenerate the catalogue
-python -m rig.librarian --ask "..."     one authoritative answer
-python -m rig.librarian --locate "..."  ranked documents
-python -m rig.librarian --authority T   who answers topic T
-python -m rig.librarian --conflicts     open and settled contradictions
-python -m rig.librarian --classify      propose classes for unclassified documents
-python -m rig.librarian --backfill      show what the reviewed proposal would write
-python -m rig.librarian --backfill --apply
+python -m intellirig.librarian --check         the gate
+python -m intellirig.librarian --write         regenerate the catalogue
+python -m intellirig.librarian --ask "..."     one authoritative answer
+python -m intellirig.librarian --locate "..."  ranked documents
+python -m intellirig.librarian --authority T   who answers topic T
+python -m intellirig.librarian --conflicts     open and settled contradictions
+python -m intellirig.librarian --classify      propose classes for unclassified documents
+python -m intellirig.librarian --backfill      show what the reviewed proposal would write
+python -m intellirig.librarian --backfill --apply
 ```
 
 `--ask` on a question about lessons or gotchas is answered from the rules,
@@ -149,7 +149,7 @@ fail every commit, so adoption is a reviewed step.
 
 ## MCP server
 
-`rig-docs`, started by path: `python <repo>/rig/tools/rig/docs_server.py`. It
+`rig-docs`, started from the package: `python -m intellirig.docs_server <repo>`. It
 follows the [MCP lifecycle contract](mcp-lifecycle.md).
 
 | Tool | Returns |

@@ -1,20 +1,57 @@
 {
   "_about": "The boundary between what this repository gives to a project that bootstraps from it, and what it keeps for running its own harness. Every top-level path is in exactly one list, and tests/test_self_hosted.py fails when one is not, or when the installer would copy a file from outside `shipped`.",
   "shipped": {
-    "_about": "The product. The installer copies from these and from nowhere else.",
-    "paths": ["core", "rules/practice", "rules/craft", "templates", "adapters", "packs", "skills",
-              "install.py", "update.py", "preflight.py", "prerequisites.json", "rig.config.example.json",
-              "LICENSE", "NOTICE"]
+    "_about": "The product: the intellirig package and the data it carries (setup.py builds the wheel from these and from nowhere else). rig init and rig update write data from them into a project; never code.",
+    "paths": [
+      "core",
+      "rules/practice",
+      "rules/craft",
+      "templates",
+      "adapters",
+      "packs",
+      "skills",
+      "preflight.py",
+      "prerequisites.json",
+      "rig.config.example.json",
+      "LICENSE",
+      "NOTICE",
+      "pyproject.toml",
+      "setup.py"
+    ]
   },
   "guides": {
     "_about": "Read by agents and people. Never copied into a project.",
-    "paths": ["README.md", "AGENTS.md", "BOOTSTRAP.md", "CONTRIBUTING.md", "principles", "spec", "layouts", "paper",
-              "rules/README.md", "product.json",
-              "CODE_OF_CONDUCT.md", "SECURITY.md"]
+    "paths": [
+      "README.md",
+      "AGENTS.md",
+      "BOOTSTRAP.md",
+      "CONTRIBUTING.md",
+      "principles",
+      "spec",
+      "layouts",
+      "paper",
+      "rules/README.md",
+      "product.json",
+      "CODE_OF_CONDUCT.md",
+      "SECURITY.md"
+    ]
   },
   "own": {
     "_about": "This repository's own harness: its settings, records, change log, rules compiled from its own failures, and its tests. An agent bootstrapping another project ignores all of these.",
-    "paths": ["rig.config.json", "rig", "docs", "rules/local", "tests", "CLAUDE.md", ".claude", ".github", ".gitattributes", ".mcp.json", "conftest.py",
-              ".gitignore", "requirements-harness.txt"]
+    "paths": [
+      "rig.config.json",
+      "rig",
+      "docs",
+      "rules/local",
+      "tests",
+      "CLAUDE.md",
+      ".claude",
+      ".github",
+      ".gitattributes",
+      ".mcp.json",
+      "conftest.py",
+      ".gitignore",
+      "requirements-harness.txt"
+    ]
   }
 }

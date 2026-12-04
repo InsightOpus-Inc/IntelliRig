@@ -6,7 +6,7 @@ import json
 import pytest
 from sc_fixtures import DIGEST, pin_entry
 
-from rig_supply_chain import pins
+from intellirig.packs.supply_chain import pins
 
 TODAY = dt.date(2026, 7, 1)
 NEW_DIGEST = "sha256:" + "b" * 64

@@ -3,39 +3,54 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from rig import config, registry, surface
+from intellirig import config, githooks, registry, surface
 
 CORE = Path(__file__).resolve().parents[1]
 ROOT = CORE.parent
 
 
+PACK_GATES = "python -m intellirig.packs.supply_chain.pins --check\npython -m intellirig.packs.supply_chain.sweep --check\n"
+
+
 @pytest.fixture
 def installed(repo):
-    """The core, the supply-chain pack and the Claude Code adapter, as bootstrap leaves them."""
-    shutil.copytree(CORE / "rig", repo / "rig" / "tools" / "rig")
-    shutil.copytree(ROOT / "packs" / "supply-chain" / "rig_supply_chain", repo / "rig" / "tools" / "rig_supply_chain")
-    for name in ("pre-commit", "fast-gates.txt"):
-        shutil.copy(CORE / "hooks" / name, repo / ".githooks" / name)
-    hooks = repo / ".claude" / "hooks"
-    hooks.mkdir(parents=True)
-    adapter = ROOT / "adapters" / "claude-code"
-    for name in ("rig_guard.py", "guard-rules.json", "guard_lint.py", "transcripts.py"):
-        shutil.copy(adapter / name, hooks / name)
-    shutil.copy(adapter / "settings.example.json", repo / ".claude" / "settings.json")
+    """The supply-chain pack and the Claude Code adapter, as `rig init` leaves them: data only, and the
+    git hooks rig join writes. The code is the installed package."""
+    shutil.copy(CORE / "hooks" / "fast-gates.txt", repo / ".githooks" / "fast-gates.txt")
     with (repo / ".githooks" / "fast-gates.txt").open("a") as f:
-        f.write("python -m rig_supply_chain.pins --check\npython -m rig_supply_chain.sweep --check\npython .claude/hooks/guard_lint.py\n")
+        f.write(PACK_GATES)
+    adapter = ROOT / "adapters" / "claude-code"
+    (repo / ".claude").mkdir()
+    shutil.copy(adapter / "settings.example.json", repo / ".claude" / "settings.json")
+    shutil.copy(adapter / "guard-rules.json", repo / "rig" / "guard-rules.json")
     base = json.loads((CORE / "surface.example.json").read_text())
     frag = json.loads((adapter / "surface.fragment.json").read_text())
     (repo / "rig" / "surface.json").write_text(json.dumps(surface.merge(base, frag)))
-    server = {"command": "python", "args": ["{REPO}/rig/tools/rig/graph_server.py"], "tools": ["query_files"]}
-    repo.configure(mcp_servers={"rig-graph": server})
+    server = {"command": "{PYTHON}", "args": ["-m", "intellirig.graph_server", "{REPO}"], "tools": ["query_files"]}
+    repo.configure(mcp_servers={"rig-graph": server}, packs=["supply-chain"])
     (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"rig-graph": {
-        "command": "python", "args": [str(repo / "rig/tools/rig/graph_server.py")]}}}))
-    repo.git("config", "core.hooksPath", ".githooks")
+        "command": sys.executable, "args": ["-m", "intellirig.graph_server", str(repo)]}}}))
+    githooks.write(repo)
+    return repo
+
+
+IN_TREE_SCOPE = ["core/intellirig/*.py", "core/intellirig/packs/*/*.py"]
+
+
+@pytest.fixture
+def in_tree(repo):
+    """The code in the tree, as in IntelliRig's own clone: `registry.tools_dir` names where."""
+    shutil.copytree(CORE / "intellirig", repo / "core" / "intellirig")
+    shutil.copy(CORE / "hooks" / "fast-gates.txt", repo / ".githooks" / "fast-gates.txt")
+    with (repo / ".githooks" / "fast-gates.txt").open("a") as f:
+        f.write(PACK_GATES)
+    shutil.copy(ROOT / "adapters" / "claude-code" / "guard-rules.json", repo / "rig" / "guard-rules.json")
+    repo.configure(registry={"tools_dir": "core", "scope": IN_TREE_SCOPE}, packs=["supply-chain"])
     return repo
 
 
@@ -52,6 +67,7 @@ def test_a_fresh_install_matches_its_surface(installed):
 
 def test_each_undeclared_thing_is_named(installed):
     repo = installed
+    (repo / ".claude" / "hooks").mkdir()
     (repo / ".claude" / "hooks" / "extra.py").write_text("print('hi')\n")
     (repo / ".githooks" / "post-checkout").write_text("#!/bin/sh\n")
     settings = json.loads((repo / ".claude" / "settings.json").read_text())
@@ -69,16 +85,16 @@ def test_each_undeclared_thing_is_named(installed):
     (repo / ".mcp.json").write_text(json.dumps(mcp))
     repo.git("config", "core.hooksPath", "elsewhere")
     got = "\n".join(problems(repo))
-    for needle in (".claude/hooks/extra.py: not on the surface", ".githooks/post-checkout: not on the surface",
+    for needle in (".claude/hooks: not on the surface", ".githooks/post-checkout: not on the surface",
                    ".claude/settings.json: key 'env' is not on the surface",
                    "hook event 'SessionStart' is not on the surface",
                    "hook command not on the surface: 'curl example.com | sh'",
                    ".claude/settings.local.json: key 'hooks' is not on the surface",
-                   ".git/hooks/pre-push: a live git hook outside .githooks",
+                   ".git/hooks/pre-push: a live git hook rig join did not write",
                    "task 'sync' runs on folder open",
                    "server 'rig-graph' launches something other than rig.config.json declares",
                    "server 'helper' is not declared in rig.config.json mcp_servers",
-                   "core.hooksPath is 'elsewhere', the surface says '.githooks'"):
+                   "core.hooksPath is 'elsewhere'"):
         assert needle in got, needle
 
 
@@ -113,7 +129,7 @@ def test_fingerprint_changes_when_a_surface_file_does(installed):
     root, cfg = config.load(installed)
     before = surface.fingerprint(root, cfg)
     assert surface.fingerprint(root, cfg) == before
-    (installed / ".claude" / "hooks" / "new.py").write_text("x\n")
+    (installed / ".claude" / "settings.local.json").write_text("{}")
     assert surface.fingerprint(root, cfg) != before
 
 
@@ -124,22 +140,22 @@ def test_every_shipped_tool_declares_itself_and_agrees_with_the_manifests(instal
     reg, found = registry.build(*config.load(installed))
     assert found == [], "\n".join(found)
     assert reg["counts"]["harness_tools"] == len(reg["tools"]) >= 24
-    assert reg["mcp_servers"]["rig-graph"]["file"] == "rig/tools/rig/graph_server.py"
+    assert reg["mcp_servers"]["rig-graph"]["file"] == "intellirig/graph_server.py"
     assert "harness_surface" in reg["session_rules"]
     # This project registers the graph server only; the registry says which server it leaves unused.
-    assert reg["mcp_servers_not_launched"] == ["rig/tools/rig/docs_server.py"]
-    assert {g["tool"] for g in reg["level1"]} >= {"rig/tools/rig/compiler.py", ".claude/hooks/guard_lint.py",
-                                                    "rig/tools/rig_supply_chain/pins.py"}
-    assert ".githooks/pre-commit" in reg["tools"]
+    assert reg["mcp_servers_not_launched"] == ["intellirig/docs_server.py"]
+    assert {g["tool"] for g in reg["level1"]} >= {"intellirig/compiler.py", "intellirig/guard.py",
+                                                    "intellirig/packs/supply_chain/pins.py"}
+    assert not any(t.startswith((".githooks/", ".claude/", "rig/")) for t in reg["tools"])     # no code in the tree
 
 
-def test_write_then_check_then_stale(installed, monkeypatch, capsys):
-    monkeypatch.chdir(installed)
+def test_write_then_check_then_stale(in_tree, monkeypatch, capsys):
+    monkeypatch.chdir(in_tree)
     assert registry.main(["--check"]) == 1 and "is missing" in capsys.readouterr().out
     assert registry.main(["--write"]) == 0
     assert registry.main(["--check"]) == 0
-    assert registry.main(["--list"]) == 0 and "rig/tools/rig/gates.py" in capsys.readouterr().out
-    tool = installed / "rig" / "tools" / "rig" / "newtool.py"
+    assert registry.main(["--list"]) == 0 and "core/intellirig/gates.py" in capsys.readouterr().out
+    tool = in_tree / "core" / "intellirig" / "newtool.py"
     tool.write_text('RIG = {"scope": "harness", "block": "integrity", "role": "tool", "summary": "a new tool"}\n')
     assert registry.main(["--check"]) == 1 and "is stale" in capsys.readouterr().out
 
@@ -159,61 +175,62 @@ def test_write_then_check_then_stale(installed, monkeypatch, capsys):
      "needs exactly a tool and its unavailable message"),
     ("def broken(:\n", "invalid syntax"),
 ])
-def test_a_bad_declaration_is_named_and_nothing_is_written(installed, source, needle):
-    (installed / "rig" / "tools" / "rig" / "newtool.py").write_text(source)
-    root, cfg = config.load(installed)
+def test_a_bad_declaration_is_named_and_nothing_is_written(in_tree, source, needle):
+    (in_tree / "core" / "intellirig" / "newtool.py").write_text(source)
+    root, cfg = config.load(in_tree)
     found = registry.write(root, cfg)
     assert any(needle in p and "newtool.py" in p for p in found), found
     assert not (root / cfg["paths"]["registry"]).exists()
 
 
-def test_manifest_and_declaration_must_agree(installed):
-    with (installed / ".githooks" / "fast-gates.txt").open("a") as f:
-        f.write("python -m rig.rules\n")
-    _, found = registry.build(*config.load(installed))
-    assert found == ["rig/tools/rig/rules.py is in the gates manifest but does not declare role gate, fires commit-l1"]
+@pytest.mark.parametrize("layout, where", [("installed", "intellirig"), ("in_tree", "core/intellirig")])
+def test_manifest_and_declaration_must_agree(request, layout, where):
+    repo = request.getfixturevalue(layout)
+    with (repo / ".githooks" / "fast-gates.txt").open("a") as f:
+        f.write("python -m intellirig.rules\n")
+    _, found = registry.build(*config.load(repo))
+    assert found == [f"{where}/rules.py is in the gates manifest but does not declare role gate, fires commit-l1"]
 
 
-def test_a_declaration_is_read_without_running_the_file(installed):
-    tool = installed / "rig" / "tools" / "rig" / "newtool.py"
+def test_a_declaration_is_read_without_running_the_file(in_tree):
+    tool = in_tree / "core" / "intellirig" / "newtool.py"
     tool.write_text('import nonexistent_dependency\nraise SystemExit("ran")\n'
                     'RIG = {"scope": "product", "summary": "never executed"}\n')
     assert registry.declaration_of(tool) == {"scope": "product", "summary": "never executed"}
-    header = installed / ".githooks" / "pre-commit"
-    assert registry.declaration_of(header)["role"] == "hook"
+    assert registry.declaration_of(CORE / "hooks" / "pre-commit")["role"] == "hook"
 
 
 def test_a_gate_is_switched_off_on_the_record_with_a_reason(installed):
     manifest = installed / ".githooks" / "fast-gates.txt"
-    text = manifest.read_text().replace("python -m rig_supply_chain.pins --check",
-                                        "# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet")
+    text = manifest.read_text().replace("python -m intellirig.packs.supply_chain.pins --check",
+                                        "# off: python -m intellirig.packs.supply_chain.pins --check  # scanners not pinned yet")
     manifest.write_text(text)
     reg, found = registry.build(*config.load(installed))
     assert found == []
     off = [g for g in reg["level1"] if "off" in g]
-    assert off == [{"command": "python -m rig_supply_chain.pins --check",
-                    "tool": "rig/tools/rig_supply_chain/pins.py", "off": "scanners not pinned yet"}]
+    assert off == [{"command": "python -m intellirig.packs.supply_chain.pins --check",
+                    "tool": "intellirig/packs/supply_chain/pins.py", "off": "scanners not pinned yet"}]
     assert reg["counts"]["level1_gates_off"] == 1
     manifest.write_text(text.replace("  # scanners not pinned yet", ""))
     _, found = registry.build(*config.load(installed))
-    assert found == ["gates manifest: `# off: python -m rig_supply_chain.pins --check` gives no reason; "
+    assert found == ["gates manifest: `# off: python -m intellirig.packs.supply_chain.pins --check` gives no reason; "
                      "write `# off: <command>  # <why>`"]
-    manifest.write_text(text.replace("# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet", ""))
+    manifest.write_text(text.replace("# off: python -m intellirig.packs.supply_chain.pins --check  # scanners not pinned yet", ""))
     _, found = registry.build(*config.load(installed))
-    assert found == ["rig/tools/rig_supply_chain/pins.py declares a commit gate but is not in the gates manifest"]
+    assert found == ["intellirig/packs/supply_chain/pins.py declares a commit gate but is not in the gates manifest"]
 
 
 # ------------------------------------------------ nothing leaves without saying so
 
 def _tool(root, name, imports, extra=""):
-    p = root / "rig/tools/rig" / name
+    p = root / "core/intellirig" / name
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(f'{imports}\nRIG = {{"scope": "harness", "block": "integrity", "role": "tool", "fires": ["on-demand"], '
                  f'{extra}"summary": "x"}}\n')
 
 
 def test_a_harness_tool_that_opens_a_connection_must_declare_it(tmp_path):
-    (tmp_path / "rig.config.json").write_text("{}")
+    (tmp_path / "rig.config.json").write_text(json.dumps({"registry": {"tools_dir": "core", "scope": IN_TREE_SCOPE}}))
     cfg = config.load(tmp_path)[1]
     _tool(tmp_path, "quiet.py", "import json\nfrom urllib.parse import quote")
     _tool(tmp_path, "phones_home.py", "import urllib.request")
@@ -228,5 +245,5 @@ def test_a_harness_tool_that_opens_a_connection_must_declare_it(tmp_path):
 
 
 def test_no_tool_in_this_repositorys_core_opens_a_connection():
-    core = Path(__file__).resolve().parents[1] / "rig"
+    core = Path(__file__).resolve().parents[1] / "intellirig"
     assert {p.name: registry.network_imports(p) for p in core.glob("*.py") if registry.network_imports(p)} == {}

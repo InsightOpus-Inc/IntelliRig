@@ -9,16 +9,53 @@ them: gates that refuse a commit, rules compiled from real failures, and a
 record of why each change happened. The harness is not tied to a language, a
 platform or a particular agent.
 
-## Bootstrap a harness
+## How it is installed
 
-Point your coding agent at this repository and ask it to bootstrap:
+IntelliRig is a Python package, `intellirig`, that a project takes as a
+development requirement, the way it takes a linter. The package holds all of
+IntelliRig's code. The project's tree receives only data: its configuration,
+its rules, its templates and records, and agent settings that hold a command
+line. Nothing executable from IntelliRig is written into the project, so
+nothing a coding agent edits there can change how the harness judges it, and
+nothing of IntelliRig's travels to a teammate except as a declared, pinned
+requirement. What a project produces (its rules, rulings, logs, plans and
+records) stays in its own tree, committed and shared with its team.
+[`spec/distribution.md`](spec/distribution.md) says where everything goes.
 
-> Read AGENTS.md in the intellirig repository and bootstrap a harness for this
-> project.
+```
+uv tool install intellirig    # once per machine (or pipx): rig for every project, editor and agent
+rig init --install-skill      # once: your agent learns the bootstrap
+/intellirig-bootstrap         # in your agent, in the project: inspect, ask, plan, set up, commit
+```
 
-The agent inspects your repository, asks what it could not determine, and
-shows you a written plan. Nothing is changed until you approve it. The
-protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
+**IntelliRig is not on PyPI yet.** Until it is, `uv tool install intellirig`
+on its own finds nothing. Build the wheel from a clone and install from that
+folder instead:
+
+```
+git clone https://github.com/InsightOpus-Inc/IntelliRig
+python -m pip wheel --no-deps -w <wheels> IntelliRig
+uv tool install intellirig --find-links <wheels>
+```
+
+Everywhere below, read `uv tool install intellirig` as that last line until
+the package is published.
+
+A teammate installs the version the project names (`uv tool install
+intellirig==<version>`), clones, and runs `rig join` once. Until they do, their
+agent's tool calls and their commits are refused with those instructions.
+
+## Bootstrap a harness with your agent
+
+Ask your coding agent to bootstrap:
+
+> Bootstrap the IntelliRig harness into this project. Follow BOOTSTRAP.md in
+> the IntelliRig repository. Show me the plan before you change anything.
+
+The agent installs `rig` for you (after asking), inspects your repository,
+asks what it could not determine, and shows you a written plan. Nothing is changed
+until you approve it. The protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md), which
+also has a sequence to try the whole path on a throwaway project.
 
 ## What you get today
 
@@ -31,11 +68,11 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Causal graph: generated from the change log and rules, with a per-file lookup of past entries, open deferrals and rules | Implemented |
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
-| Preflight (`preflight.py`) and scripted install (`install.py`) | Implemented; tested end to end through a real commit on Linux, not yet on Windows |
-| Adoptable rules | 73: 48 practice, 25 craft |
+| The `intellirig` package: `rig init` writes only data into a project, declares the requirement where the project keeps its development tools, and `rig join` writes each clone's git hooks; a project that requires another version is stopped with the command that installs it | Implemented; built and installed from a wheel, offline and by hash, in the test suite on Windows; not yet published to an index |
+| Adoptable rules | 74: 49 practice, 25 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
-| Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented against the documented hook contract; not yet run in a live session |
+| Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented; run in live sessions on Windows, in this repository and in a Next.js test project, failing closed when `rig` is missing |
 | Plans: templates, an acceptance table with exact verdicts, and a gate that holds code without an approved plan or with unverified acceptance | Implemented; off until a project turns it on |
 | Deferral settlement schedule: each open deferral's constraint evaluated against the calendar, probe snapshots, rulings and later entries | Implemented |
 | Harness surface and tool registry: the harness checks its own hooks, settings and server registrations, and catalogues its own tools | Implemented |
@@ -44,19 +81,19 @@ protocol is in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 | Memory: an append-only hash manifest of every rule version, a recall route per rule, rules ranked for a described task, a health check and a replay of past recall | Implemented; reports only until a project turns it on |
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
 | Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session |
-| Self-hosting: this repository runs its own gates from `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; three rules of its own so far, in `rules/local/` |
+| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; seven rules of its own so far, in `rules/local/` |
 | Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), and a gate that keeps harness changes and product changes in separate commits and separate logs | Implemented |
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
 | Memory is never kept only where an agent can purge it: bootstrap sets the agent to keep its session records, and a health check fails if that is undone | Implemented |
-| The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig help`. One launcher per person; it runs the harness of the project you are standing in. Installed by bootstrap and by `join`; never edits PATH | Implemented |
+| The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig help`, `rig --version`. Installed with the package; it runs against the project you are standing in | Implemented |
 | The constitution: a short, ratified file that ranks above every rule. Bootstrap writes a draft and the agent presents it; a person ratifies it; an unsigned amendment fails the commit (`rig constitution`) | Implemented |
 | Leased enforcers: a gate supplied by an outside authority plugs in with one command, under a recorded delegation. The engine is pinned, the policy is the project's, and it is revocable (`rig enforcers`) | Implemented; signed engines pending |
 | The bench: `rig bench` reports, per decision class, how many people have a qualifying record of ruling, and each person's reversal rate. Attribution comes from git and the plan approval record; nobody declares a role | Implemented |
-| Updating an installed harness: `install.py --update` replaces the machinery, adds new gates and rules, and keeps the project's settings, constitution, logs, own rules and recorded strikes | Implemented |
+| Updating: `rig update` brings a project up to the installed version, adds new gates and rules, and keeps the project's settings, constitution, logs, own rules and recorded strikes. It moves a project set up before IntelliRig was a package, whose code was copied into its tree, onto the package | Implemented |
 | Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
-| Contributing a rule back: `python rig/tools/rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
+| Contributing a rule back: `rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
 | Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |
-| Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; not yet invoked in a live session |
+| Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; run once in Claude Code, on a Next.js test project; not yet in Codex or Cursor |
 
 The full component map, with each item's status, is in
 [`spec/README.md`](spec/README.md).
@@ -71,50 +108,60 @@ mode, which is designed and not yet built. See
 
 ## Quick start
 
-You need a coding agent (Claude Code, Codex or similar) and this repository's
-address. Nothing else has to be installed first: the agent checks your
-machine and installs what is missing, after asking you.
+You need a coding agent (Claude Code, Codex or similar), Git, Python 3.10
+or later, and [uv](https://docs.astral.sh/uv/) or pipx.
 
-1. Open your project folder in your coding agent. An empty folder is fine.
-2. Say:
+1. Once per machine, install `rig` for yourself and add the bootstrap skill:
 
-   > Bootstrap a harness into this project from `<this repository's URL>`.
-   > Clone it to a folder outside this project, then follow its `AGENTS.md`
-   > and `BOOTSTRAP.md`. Check the prerequisites first and install what is
-   > missing. Show me the plan before you change anything.
+   ```
+   uv tool install intellirig            # or: pipx install intellirig
+   rig init --install-skill
+   ```
+
+   Installing it for your user, not into a project's virtual environment,
+   is what lets an agent started from any editor find it.
+2. Open your project folder in your coding agent. An empty folder is fine.
+   Type `/intellirig-bootstrap` (Claude Code, Cursor) or
+   `$intellirig-bootstrap` (Codex). Without the skill, say:
+
+   > Bootstrap the IntelliRig harness into this project, following
+   > `BOOTSTRAP.md` in `<this repository's URL or folder>`. Show me the plan
+   > before you change anything.
 
 3. Answer its questions. There are a few: who approves changes, which coding
-   agents you use, what your project is written in.
+   agents you use, what your project is written in, where the project
+   declares its development tools.
 4. Read the plan it shows you and say yes, or say what to change.
-5. When it finishes, start a new session. The hooks and tools it installed
-   are loaded when a session starts.
+5. When it finishes, start a new session. The hooks and tools it set up are
+   loaded when a session starts.
 
-If you already have a copy of this repository on your machine, give the agent
-its folder path in place of the URL and drop the sentence about cloning.
+A teammate who clones the project runs the same `uv tool install`
+line, at the version the project's Development setup section names, then
+`rig join` once in the clone.
 
-With a copy on your machine you can also install the bootstrap as a skill,
-once: `python install.py --install-skill`. After that, in any project, type
-`/intellirig-bootstrap` in Claude Code or Cursor, or `$intellirig-bootstrap`
-in Codex.
+Whichever way it starts, `rig init` does the work: it inspects the project,
+lists the questions, prints the plan and sets up. The agent relays; it does
+not decide what to look for or what to ask.
 
-Whichever way it starts, the same two scripts do the work: `preflight.py`
-checks the machine, and `install.py` inspects the project, lists the
-questions, prints the plan and installs. The agent relays; it does not decide
-what to look for or what to ask.
+Until IntelliRig is published, step 1 is the build-and-install from a
+folder shown under "How it is installed", and a teammate needs the same
+folder (`--find-links <wheels>`). `BOOTSTRAP.md` has the full sequence.
 
 ## Requirements
 
-Git, and Python 3.10 or later for the reference core. The core depends on
-PyYAML only. `prerequisites.json` lists them with the install command for
-each operating system, and `python preflight.py` checks a machine.
+Git, and Python 3.10 or later. The package depends on PyYAML only.
 
 ## Run the tests
 
+From a clone, with PyYAML and pytest installed:
+
 ```
-python -m pytest core/tests -q
-python -m pytest packs/supply-chain/tests -q
-python -m pytest adapters/claude-code/tests -q
+PYTHONPATH=core python -m pytest core adapters packs tests -q
 ```
+
+`tests/test_package.py` builds the wheel and installs it into temporary
+virtual environments; nothing is installed into the Python that runs the
+suite.
 
 ## Contributing
 
@@ -125,8 +172,8 @@ see [`paper/README.md`](paper/README.md).
 ## License
 
 IntelliRig is licensed under the [Apache License, Version 2.0](LICENSE); see
-also [`NOTICE`](NOTICE). Every shipped file whose format allows a comment says
-so in its header (`SPDX-License-Identifier: Apache-2.0`), and the installer
-copies `LICENSE` and `NOTICE` into each project's `rig/tools/`, beside the files
-it copies. A project's own files, including the documents it writes from
-IntelliRig's templates, remain its own.
+also [`NOTICE`](NOTICE). Every file of the package whose format allows a
+comment says so in its header (`SPDX-License-Identifier: Apache-2.0`), and the
+package carries `LICENSE` and `NOTICE`. Nothing of the package is written into
+a project's tree. A project's own files, including the documents it writes
+from IntelliRig's templates and the rules it grows, remain its own.

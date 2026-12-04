@@ -6,7 +6,7 @@ origin: adopted
 evidence: "Three strikes in the originating practice; plans stated validation requirements without one runnable, numbered case, on work whose only visible change was in the interface"
 enforcement:
   kind: prose
-  ref: "python -m rig.plan_gate requires the Acceptance section and a well-formed table, when plan.enforce is on"
+  ref: "python -m intellirig.plan_gate requires the Acceptance section and a well-formed table, when plan.enforce is on"
 trigger:
   - "writing a plan's validation section"
 relates:

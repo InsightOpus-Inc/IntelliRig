@@ -1,13 +1,13 @@
 {
-  "_about": "Template for the project's .mcp.json. Replace <REPO> with the absolute path of the repository. Every path is absolute, so the filled-in file is specific to one machine and is usually gitignored.",
+  "_about": "What rig join writes to the project's .mcp.json on each machine: <PYTHON> is the interpreter that has the intellirig package, <REPO> the clone's absolute path. The file is per machine and gitignored; run rig join rather than filling it in by hand.",
   "mcpServers": {
     "rig-graph": {
-      "command": "python",
-      "args": ["<REPO>/rig/tools/rig/graph_server.py"]
+      "command": "<PYTHON>",
+      "args": ["-m", "intellirig.graph_server", "<REPO>"]
     },
     "rig-docs": {
-      "command": "python",
-      "args": ["<REPO>/rig/tools/rig/docs_server.py"]
+      "command": "<PYTHON>",
+      "args": ["-m", "intellirig.docs_server", "<REPO>"]
     }
   }
 }

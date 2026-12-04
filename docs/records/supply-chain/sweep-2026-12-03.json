@@ -1,0 +1,31 @@
+{
+ "at": "2026-12-03T06:57:14Z",
+ "method": "osv-api",
+ "tool_version": "built in",
+ "lockfiles": {
+  "core/requirements.txt": "1e06f929e1914cb48df86fdd6925220ba6d459aae58bcb4a4a495badae4978ef",
+  "requirements-harness.txt": "c1bbbb14a602a4f5c08ec18c17a5734bb210a95fbe4de76cf9bda38118512493"
+ },
+ "packages": 2,
+ "not_covered": [
+  "core/requirements.txt: 1 dependency line(s) are not pinned with ==, so no version to look up"
+ ],
+ "findings": [
+  {
+   "id": "GHSA-6w46-j5rx-g56g",
+   "aliases": [
+    "CVE-2025-71176",
+    "PYSEC-2026-1845"
+   ],
+   "package": "pytest",
+   "ecosystem": "PyPI",
+   "version": "7.3.1",
+   "lockfile": "requirements-harness.txt",
+   "severity": "MEDIUM",
+   "fixed": [
+    "9.0.3"
+   ],
+   "summary": "pytest has vulnerable tmpdir handling"
+  }
+ ]
+}

@@ -39,7 +39,6 @@ approved:
 @pytest.fixture
 def project(project, tmp_path):
     repo = project
-    hooks = repo / ".claude" / "hooks"
     (repo / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True}}))
     (repo / "docs" / "records" / "plans").mkdir(parents=True)
     (repo / "src").mkdir()
@@ -50,13 +49,15 @@ def project(project, tmp_path):
     def turns(*records):
         session.write_text("\n".join(json.dumps(r) for r in records) + "\n")
 
-    def call(tool, ti, session_id="s1", with_transcript=True):
+    def call(tool, ti, session_id="s1", with_transcript=True, core=ROOT / "core"):
+        """The guard as the settings run it: `rig guard claude-code`, from the package at `core`."""
         payload = {"tool_name": tool, "tool_input": ti, "session_id": session_id + str(os.getpid()) + tmp_path.name}
         if with_transcript:
             payload["transcript_path"] = str(session)
-        r = subprocess.run([sys.executable, str(hooks / "rig_guard.py")], capture_output=True,
-                           input=json.dumps(payload).encode("utf-8"),
-                           env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
+        env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+        r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "claude-code"], capture_output=True,
+                           input=json.dumps(payload).encode("utf-8"), cwd=repo,
+                           env={**env, "CLAUDE_PROJECT_DIR": str(repo), "PYTHONPATH": str(core)})
         assert r.returncode == 0, r.stderr.decode()
         spec = json.loads(r.stdout)["hookSpecificOutput"]
         return spec["permissionDecision"], spec.get("permissionDecisionReason", "")
@@ -134,14 +135,16 @@ def test_the_check_is_inert_until_the_project_enforces_plans(project):
     assert call(*edit(repo)) == ("allow", "")
 
 
-def test_a_broken_core_halts_and_the_core_can_still_be_repaired(project):
+def test_a_broken_core_halts_and_the_registry_can_still_be_repaired(project, tmp_path):
+    """A broken package halts every check. The package is mended by reinstalling it, outside a session."""
     repo, call, plan, turns = project
-    core = repo / "rig" / "tools" / "rig" / "plan_gate.py"
-    core.write_text("def broken(:\n")
-    decision, why = call(*edit(repo))
+    broken = tmp_path / "site"
+    shutil.copytree(ROOT / "core" / "intellirig", broken / "intellirig")
+    shutil.copytree(ROOT / "adapters", broken / "intellirig" / "_shipped" / "adapters")    # as the wheel carries them
+    (broken / "intellirig" / "plan_gate.py").write_text("def broken(:\n")
+    decision, why = call(*edit(repo), core=broken)
     assert decision == "deny" and "rig guard halted" in why and "SyntaxError" in why
-    assert call("Write", {"file_path": str(core), "content": "x"})[0] == "allow"
-    assert call("Write", {"file_path": str(repo / ".claude/hooks/guard-rules.json"), "content": "{}"})[0] == "allow"
+    assert call("Write", {"file_path": str(repo / "rig/guard-rules.json"), "content": "{}"}, core=broken)[0] == "allow"
 
 
 def test_the_committed_config_decides_not_an_edit_to_it(project):

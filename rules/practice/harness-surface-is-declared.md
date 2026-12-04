@@ -6,7 +6,7 @@ origin: adopted
 evidence: "Adopted in the originating practice after public reports of malicious packages persisting by writing a hook into an agent's settings file, where it ran at the start of every session"
 enforcement:
   kind: prose
-  ref: "python -m rig.surface at commit; the Claude Code adapter adds the same check to the session guard"
+  ref: "python -m intellirig.surface at commit; the Claude Code adapter adds the same check to the session guard"
 trigger:
   - "adding a hook, a settings key or an MCP server"
   - "a dependency install changed a file under an agent's settings directory"

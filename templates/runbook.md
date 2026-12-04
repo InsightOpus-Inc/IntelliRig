@@ -31,7 +31,7 @@ Each row is checked, not assumed. A blank Result means it was not checked.
 | # | Check | How | Must see | Result |
 |---|---|---|---|---|
 | 1 | The full gates passed on this commit | `git log -1` and the run log | level 2, every line `ok` | |
-| 2 | Every blocking acceptance row is settled | `python rig/tools/rig acceptance_table <plan> --check` | no `OPEN` or `FAIL` in a blocking kind | |
+| 2 | Every blocking acceptance row is settled | `rig acceptance_table <plan> --check` | no `OPEN` or `FAIL` in a blocking kind | |
 | 3 | Someone with authority to roll back is reachable | ask | a name | |
 | 4 | \<a backup, a quiet period, a dependency's status> | | | |
 

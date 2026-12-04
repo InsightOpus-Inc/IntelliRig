@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from rig import bench, config as rig_config, constitution as c
+from intellirig import bench, config as rig_config, constitution as c
 
 TEXT = """# Constitution of demo
 
@@ -42,7 +42,7 @@ def repo(tmp_path):
         "---\ndescription: d\ntransfer: practice\norigin: adopted\nevidence: e\n"
         "enforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\nbody\n")
     (tmp_path / ".githooks").mkdir()
-    (tmp_path / ".githooks/fast-gates.txt").write_text("python -m rig.plan_gate\n")
+    (tmp_path / ".githooks/fast-gates.txt").write_text("python -m intellirig.plan_gate\n")
     (tmp_path / "rig.config.json").write_text("{}")
     git(tmp_path, "init", "-q")
     as_person(tmp_path, "Asha")

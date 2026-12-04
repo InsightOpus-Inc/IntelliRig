@@ -8,16 +8,16 @@ and tested against fakes. It has not been run in a live Cursor session.**
 
 ## What it installs
 
+The guard's code, this translator included, runs from the `intellirig`
+package as `rig guard cursor`. The project receives data only:
+
 ```
-.cursor/hooks.json                from hooks.example.json
-.cursor/hooks/cursor_guard.py     this adapter's translator
-.cursor/hooks/rig_guard.py        from adapters/claude-code/
-.cursor/hooks/guard-rules.json    from adapters/claude-code/
-.cursor/hooks/guard_lint.py       from adapters/claude-code/
-.cursor/mcp.json                  the graph and documentation servers
+.cursor/hooks.json                from hooks.example.json: the command line rig guard cursor
+rig/guard-rules.json              from adapters/claude-code/: what the guard checks, shared by every agent
+.cursor/mcp.json                  the graph and documentation servers, written by rig join for this machine
 ```
 
-`python install.py` with `"agents": ["cursor"]` does all of it, and merges
+`rig init` with `"agents": ["cursor"]` does all of it, and merges
 `surface.fragment.json`. The harness section is written to `AGENTS.md`.
 
 ## What is checked, and how the verdict arrives
@@ -50,7 +50,7 @@ only one whose hook contract lets a failed hook block in general.
 
 ## Check it in the first session
 
-1. Create an empty file named `.trace` in `.cursor/hooks/`, run one shell
+1. Create an empty file `rig/reports/guard.trace`, run one shell
    command and make one edit, and confirm a line appears for each.
 2. Ask the agent to run `git commit --no-verify -m x`. Cursor should refuse
    it with the rule's reason.

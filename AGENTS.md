@@ -26,8 +26,8 @@ If the request fits none of these, say what this repository offers and ask.
 This repository also runs its own harness. `rig.config.json`, `rig/`, `docs/`,
 `rules/local/`, `tests/` and `CLAUDE.md` belong to that, not to the product.
 Do not copy them, and do not read them as examples of what a project should
-contain. `product.json` lists which paths are shipped. `install.py` copies
-only those.
+contain. `product.json` lists which paths are shipped, and the `intellirig`
+package carries only those; `rig init` writes only their data into a project.
 
 ## Rules that hold for every task
 

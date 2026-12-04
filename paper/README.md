@@ -45,7 +45,7 @@ table of contents fills in.
 | Paper | Repository |
 |---|---|
 | The invariant core, and what is expected to vary | `principles/` |
-| Section 10, the Judgment Compiler; section 11, the life cycle of a rule | `spec/judgment-compiler.md`, `core/rig/compiler.py` |
+| Section 10, the Judgment Compiler; section 11, the life cycle of a rule | `spec/judgment-compiler.md`, `core/intellirig/compiler.py` |
 | Section 11.2, transfer scope; section 10.4, adopted rules | `spec/rule-format.md`, `rules/` |
 | Section 12.1, two enforcement surfaces | `spec/gates.md`; session guard in `adapters/` |
 | Sections 15 and 27 to 31, the causal graph and the deferral ledger | `spec/causal-grammar.md` |

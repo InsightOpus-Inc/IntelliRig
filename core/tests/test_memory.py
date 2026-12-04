@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from rig import causal_graph as cg, config, memory
+from intellirig import causal_graph as cg, config, memory
 
 RULE = """---
 description: {desc}

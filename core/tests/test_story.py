@@ -3,7 +3,7 @@
 """The story page: the record over time, read from what is committed."""
 import json
 
-from rig import config, story
+from intellirig import config, story
 from test_plan_gate import plan_text, project  # noqa: F401
 
 LOG = """# Change log

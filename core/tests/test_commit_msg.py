@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from conftest import CORE
-from rig import commit_msg
+from intellirig import commit_msg
 
 WHO = "t <t@example.com>"
 WORDS = 'Waived-by: t <t@example.com>: "skip M1 for this commit, it needs the next one"'

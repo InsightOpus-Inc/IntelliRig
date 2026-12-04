@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import pytest
 
-from rig import acceptance_table as at, config, plan_gate
+from intellirig import acceptance_table as at, config, plan_gate
 
 TABLE = """| id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
@@ -67,7 +67,7 @@ def decide(repo, files=("src/app.py",), env=None):
 
 @pytest.mark.parametrize("path,code", [
     ("src/app.py", True), ("Dockerfile", True), ("config/settings.yaml", True), ("tests/test_x.py", True),
-    ("rig/tools/rig/gates.py", True), (".githooks/pre-commit", True), ("unknown.bin", True),
+    ("rig/tools/intellirig/gates.py", True), (".githooks/pre-commit", True), ("unknown.bin", True),
     ("docs/guide/setup.md", False), ("README.md", False), ("src/NOTES.md", False),
     ("rig/rules/local/x.md", False), ("rig/records/causal-graph.json", False), ("docs/img/a.png", False),
     (".gitignore", False), ("./docs/a.txt", False), (".github/workflows/ci.yml", True), ("./.env.example", True),

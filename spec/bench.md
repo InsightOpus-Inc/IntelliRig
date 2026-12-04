@@ -1,6 +1,6 @@
 # The bench
 
-Status: implemented in `core/rig/bench.py`. Shadow rulings and scoring are
+Status: implemented in `core/intellirig/bench.py`. Shadow rulings and scoring are
 pending.
 
 ## The idea

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from rig import config, librarian as lb, mcp_health, mcp_stdio
+from intellirig import config, librarian as lb, mcp_health, mcp_stdio
 
 CORE = Path(__file__).resolve().parents[1]
 
@@ -295,10 +295,10 @@ def test_classify_proposes_and_backfill_writes_only_what_was_reviewed(corpus):
 
 @pytest.fixture
 def installed(corpus):
-    shutil.copytree(CORE / "rig", corpus / "rig" / "tools" / "rig")
+    shutil.copytree(CORE / "intellirig", corpus / "rig" / "tools" / "intellirig")
     tools = ["discover", "check_freshness", "rebuild", "ask", "locate", "authority", "read_doc", "conflicts"]
     corpus.configure(librarian={"enforce": True}, mcp_servers={"rig-docs": {
-        "command": sys.executable, "args": ["{REPO}/rig/tools/rig/docs_server.py"], "tools": tools}})
+        "command": sys.executable, "args": ["{REPO}/rig/tools/intellirig/docs_server.py"], "tools": tools}})
     return corpus, config.load(corpus)[1]["mcp_servers"]
 
 
@@ -354,7 +354,7 @@ def test_a_docs_server_running_outdated_code_refuses(installed):
     repo, _ = installed
     with session(installed) as s:
         s.call("discover")
-        module = repo / "rig" / "tools" / "rig" / "librarian.py"
+        module = repo / "rig" / "tools" / "intellirig" / "librarian.py"
         module.write_text(module.read_text() + "\n# edited while the server runs\n")
         with pytest.raises(mcp_stdio.CallFailed, match="refused: SERVER CODE OUTDATED"):
             s.call("ask", {"question": "deploys"})

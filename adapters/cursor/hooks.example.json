@@ -3,21 +3,21 @@
   "hooks": {
     "beforeShellExecution": [
       {
-        "command": "python3 .cursor/hooks/cursor_guard.py || python .cursor/hooks/cursor_guard.py || py .cursor/hooks/cursor_guard.py || { echo \"rig guard could not start: repair .cursor/hooks/cursor_guard.py in an editor; every agent action is blocked until then\" >&2; exit 2; }",
+        "command": "rig guard cursor || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every agent action is blocked until then\" >&2; exit 2; }",
         "timeout": 10,
         "failClosed": true
       }
     ],
     "beforeMCPExecution": [
       {
-        "command": "python3 .cursor/hooks/cursor_guard.py || python .cursor/hooks/cursor_guard.py || py .cursor/hooks/cursor_guard.py || { echo \"rig guard could not start: repair .cursor/hooks/cursor_guard.py in an editor; every agent action is blocked until then\" >&2; exit 2; }",
+        "command": "rig guard cursor || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every agent action is blocked until then\" >&2; exit 2; }",
         "timeout": 10,
         "failClosed": true
       }
     ],
     "preToolUse": [
       {
-        "command": "python3 .cursor/hooks/cursor_guard.py || python .cursor/hooks/cursor_guard.py || py .cursor/hooks/cursor_guard.py || { echo \"rig guard could not start: repair .cursor/hooks/cursor_guard.py in an editor; every agent action is blocked until then\" >&2; exit 2; }",
+        "command": "rig guard cursor || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every agent action is blocked until then\" >&2; exit 2; }",
         "timeout": 10,
         "failClosed": true,
         "matcher": "Write"

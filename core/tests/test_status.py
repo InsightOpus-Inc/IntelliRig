@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from rig import config as rig_config, status
+from intellirig import config as rig_config, status
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def repo(tmp_path):
         "occurrences: [2026-01-01, 2026-01-02]\n---\nbody\n")
     (tmp_path / ".githooks").mkdir()
     (tmp_path / ".githooks/fast-gates.txt").write_text(
-        "python -m rig.causal_lint\n# off: python -m rig.surface  # no surface declared yet\n")
+        "python -m intellirig.causal_lint\n# off: python -m intellirig.surface  # no surface declared yet\n")
     (tmp_path / "docs/history").mkdir(parents=True)
     (tmp_path / "docs/history/change-log.md").write_text(
         "# Change log\n\n- **2026-02-01** First change\n  **Trigger:** [cause:owner] asked. Deferred: [D-first-1] the second half\n")
@@ -30,23 +30,23 @@ def test_a_gate_with_no_run_on_this_machine_is_not_shown_as_passing(repo):
     root, cfg = repo
     st = status.collect(root, cfg)
     gates = {g["name"]: g for g in st["sections"]["gates"]["level1"]}
-    assert gates["python -m rig.causal_lint"]["state"] == status.UNKNOWN
-    assert gates["python -m rig.surface"]["state"] == status.OFF and gates["python -m rig.surface"]["detail"] == "no surface declared yet"
+    assert gates["python -m intellirig.causal_lint"]["state"] == status.UNKNOWN
+    assert gates["python -m intellirig.surface"]["state"] == status.OFF and gates["python -m intellirig.surface"]["detail"] == "no surface declared yet"
     assert any("not run on this machine yet" in a for a in st["optional"])
-    assert any("switched off: python -m rig.surface" in a for a in st["attention"])     # a gate someone disabled is not a choice to ignore
+    assert any("switched off: python -m intellirig.surface" in a for a in st["attention"])     # a gate someone disabled is not a choice to ignore
 
 
 def test_the_last_run_of_each_gate_is_what_is_shown(repo):
     root, cfg = repo
     log = root / cfg["paths"]["run_log"]
     log.parent.mkdir(parents=True)
-    rec = lambda status_, ts: json.dumps({"check": "python -m rig.causal_lint", "status": status_, "ts": ts,   # noqa: E731
+    rec = lambda status_, ts: json.dumps({"check": "python -m intellirig.causal_lint", "status": status_, "ts": ts,   # noqa: E731
                                           "seconds": 0.1, "detail": "an entry has no cause", "runtime": "py"})
     log.write_text(rec("pass", "2026-02-01T00:00:00+00:00") + "\nnot json\n" + rec("fail", "2026-02-02T00:00:00+00:00") + "\n")
     st = status.collect(root, cfg)
     g = st["sections"]["gates"]["level1"][0]
     assert g["state"] == status.FAIL and g["detail"] == "an entry has no cause" and g["when"] == "2026-02-02 00:00:00"
-    assert st["verdict"] == status.FAIL and "gate failed on its last run: python -m rig.causal_lint" in st["failing"]
+    assert st["verdict"] == status.FAIL and "gate failed on its last run: python -m intellirig.causal_lint" in st["failing"]
 
 
 def test_rules_ledger_and_switches_are_reported(repo):
@@ -102,7 +102,7 @@ def test_an_unregistered_server_says_what_would_register_it(repo):
     assert row()["state"] == status.OFF and "no agent that reads a project registration" in row()["detail"]
     (root / "CLAUDE.md").write_text("x")
     assert row()["state"] == status.ATTN and "run join, which writes .mcp.json" in row()["detail"]
-    from rig import join
+    from intellirig import join
     import os
     os.environ["RIG_COMMAND_DIR"] = "-"
     join.join(root, cfg, say=lambda _: None)
@@ -113,7 +113,7 @@ def test_an_unregistered_server_says_what_would_register_it(repo):
 def test_choices_and_next_steps_are_not_counted_as_things_wrong(repo):
     """A new project has switches off, no canaries and a bench of one. None of that is a fault."""
     root, cfg = repo
-    (root / ".githooks/fast-gates.txt").write_text("python -m rig.causal_lint\n")
+    (root / ".githooks/fast-gates.txt").write_text("python -m intellirig.causal_lint\n")
     (root / "rig/rules/a-rule.md").unlink()
     st = status.collect(root, cfg)
     assert any("switch you can turn on: plan.enforce" in o for o in st["optional"])
@@ -165,7 +165,7 @@ def test_a_plan_whose_work_is_done_and_uncited_is_shown_as_not_closed(repo):
 
 def test_a_memory_finding_is_headlined_by_the_line_that_raised_it(monkeypatch):
     """Found live: the headline quoted the check's first line, which said what was fine."""
-    from rig import memory, status
+    from intellirig import memory, status
     r = memory.Result(6, "outside the repository")
     r.note("session transcripts are kept 36500 days (settings.json)")
     r.warn("1 file(s) of agent memory are kept outside the repository")

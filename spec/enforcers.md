@@ -1,6 +1,6 @@
 # Leased enforcers
 
-Status: implemented in `core/rig/enforcers.py`. Signed engines and proof that
+Status: implemented in `core/intellirig/enforcers.py`. Signed engines and proof that
 a person made the delegation are pending.
 
 ## The idea
@@ -28,7 +28,7 @@ rig enforcers --delegate <descriptor.json> --class <decision class> --reason "<w
 This writes the delegation record `rig/enforcers/<name>.json`, copies the
 starting policy into the repository if the project has none, and pins the
 engine and the policy. Commit both files with an entry in the harness log.
-From the next commit the gate `python -m rig.enforcers --check` runs it.
+From the next commit the gate `python -m intellirig.enforcers --check` runs it.
 
 ```
 rig enforcers                              each leased enforcer and its state

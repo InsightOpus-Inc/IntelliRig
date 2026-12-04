@@ -1,9 +1,11 @@
 # Copyright The IntelliRig Authors
 # SPDX-License-Identifier: Apache-2.0
-"""The rig command: installed where the shell already looks, never over someone else's program."""
+"""`rig` is the package's command: the old personal launcher is removed, and the rig the shell finds is named."""
 import os
 
-from rig import command
+from intellirig import __version__, command
+
+WINDOWS = os.name == "nt"
 
 
 def said():
@@ -11,63 +13,78 @@ def said():
     return lines, lines.append
 
 
-def test_it_goes_in_a_folder_of_the_persons_that_is_already_on_path(tmp_path):
+def old_launcher(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "rig").write_text(f"#!/bin/sh\n# {command.MARK}\n")
+    (folder / "rig.cmd").write_text(f"@echo off\r\nrem {command.MARK}\r\n")
+    (folder / "rig-launcher.py").write_text(f'"""{command.MARK}: run the harness."""\n')
+
+
+def a_rig(folder, prints):
+    """A program named rig that prints `prints` for --version."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if WINDOWS:
+        (folder / "rig.cmd").write_text(f"@echo off\r\necho {prints}\r\n")
+    else:
+        (folder / "rig").write_text(f"#!/bin/sh\necho '{prints}'\n")
+        (folder / "rig").chmod(0o755)
+
+
+def test_the_old_launcher_is_removed_from_path_and_a_different_rig_is_left_alone(tmp_path):
+    home, mine, theirs = tmp_path / "home", tmp_path / "home/.local/bin", tmp_path / "tools"
+    old_launcher(mine)
+    theirs.mkdir()
+    (theirs / "rig").write_text("#!/bin/sh\necho someone else's rig\n")
+    lines, say = said()
+    gone = command.retire({"PATH": os.pathsep.join([str(theirs), str(mine)])}, home, windows=False, say=say)
+    assert sorted(p.name for p in gone) == ["rig", "rig-launcher.py", "rig.cmd"] and list(mine.iterdir()) == []
+    assert "someone else" in (theirs / "rig").read_text()
+    assert lines == ["removed the old rig launcher, which ran a copy of the tools inside a project's tree: "
+                     + ", ".join(str(p) for p in gone)]
+
+
+def test_the_persons_own_bin_folders_are_cleaned_even_off_path(tmp_path):
     home = tmp_path / "home"
-    (home / "bin").mkdir(parents=True)
-    env = {"PATH": os.pathsep.join(["/usr/bin", str(home / "bin")])}
-    lines, say = said()
-    assert command.install(env, home, windows=False, say=say) == 0
-    assert (home / "bin/rig").read_text().startswith("#!/bin/sh") and os.access(home / "bin/rig", os.X_OK)
-    assert command.MARK in (home / "bin/rig-launcher.py").read_text() and not (home / "bin/rig.cmd").exists()
-    assert lines[0] == f"installed the rig command in {home / 'bin'}" and "rig status" in lines[1]
+    old_launcher(home / "bin")
+    apps = tmp_path / "AppData/Local/Microsoft/WindowsApps"
+    old_launcher(apps)
+    env = {"PATH": "", "LOCALAPPDATA": str(tmp_path / "AppData/Local")}
+    assert len(command.retire(env, home, windows=True, say=lambda _: None)) == 6
+    assert list((home / "bin").iterdir()) == [] and list(apps.iterdir()) == []
 
 
-def test_with_no_such_folder_on_path_it_says_the_line_to_add_and_edits_nothing(tmp_path):
+def test_with_the_switch_set_to_none_no_folder_is_touched(tmp_path):
     home = tmp_path / "home"
-    home.mkdir()
+    old_launcher(home / ".local/bin")
+    env = {"PATH": str(home / ".local/bin"), command.ENV_DIR: "-"}
+    assert command.retire(env, home, windows=False, say=lambda _: None) == []
+    assert len(list((home / ".local/bin").iterdir())) == 3
+
+
+def test_no_launcher_is_installed_any_more():
+    assert not hasattr(command, "install") and not hasattr(command, "FINDER")
+
+
+def test_which_rig_the_shell_finds_is_named_with_what_the_agents_meet(tmp_path):
+    base = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATHEXT", "COMSPEC", "WINDIR")}
+    cases = {"this": f"intellirig {__version__}", "other-version": "intellirig 0.1.0", "other-program": "rig 2.0 (a deploy tool)"}
+    for expected, prints in cases.items():
+        folder = tmp_path / expected
+        a_rig(folder, prints)
+        lines, say = said()
+        assert command.found({**base, "PATH": str(folder)}, say=say) == expected, lines
+        assert str(folder) in lines[0]
     lines, say = said()
-    assert command.install({"PATH": "/usr/bin"}, home, windows=False, say=say) == 0
-    assert (home / ".local/bin/rig").is_file()
-    assert "your PATH does not include that folder" in lines[1] and f'export PATH="{home / ".local" / "bin"}:$PATH"' in lines[1]
-    assert [p.name for p in home.iterdir()] == [".local"]                # no shell profile was written
+    assert command.found({**base, "PATH": str(tmp_path / "empty")}, say=say) == "none"
+    assert "refuses every call" in lines[0] and f"uv tool install intellirig=={__version__}" in lines[0]
 
 
-def test_on_windows_it_writes_a_cmd_with_windows_line_endings_and_a_sh_for_git_bash(tmp_path):
-    home, apps = tmp_path / "home", tmp_path / "AppData/Local/Microsoft/WindowsApps"
-    home.mkdir()
-    apps.mkdir(parents=True)
-    env = {"PATH": str(apps), "LOCALAPPDATA": str(tmp_path / "AppData/Local")}
-    assert command.install(env, home, windows=True, say=lambda _: None) == 0
-    raw = (apps / "rig.cmd").read_bytes()
-    assert raw.startswith(b"@echo off\r\n") and b"1>nul 2>nul" in raw and b"/dev/null" not in raw
-    assert raw.rstrip().endswith(b"exit /b 127") and b"exit /b %ERRORLEVEL%" in raw      # the tool's exit code is passed on
-    assert b"%~dp0rig-launcher.py" in raw and b"\r\n" not in (apps / "rig").read_bytes()
-
-
-def test_a_different_program_named_rig_is_left_alone(tmp_path):
-    home = tmp_path / "home"
-    (home / "bin").mkdir(parents=True)
-    (home / "bin/rig").write_text("#!/bin/sh\necho someone else's rig\n")
+def test_the_old_launcher_left_on_path_is_named_as_such(tmp_path):
+    folder = tmp_path / "bin"
+    old_launcher(folder)
+    if not WINDOWS:
+        (folder / "rig").chmod(0o755)
     lines, say = said()
-    assert command.install({"PATH": str(home / "bin")}, home, windows=False, say=say) == 1
-    assert "is a different program, and it was left alone" in lines[0] and "python rig/tools/rig <tool>" in lines[0]
-    assert "someone else" in (home / "bin/rig").read_text() and not (home / "bin/rig-launcher.py").exists()
-
-
-def test_it_can_be_refreshed_found_and_removed(tmp_path):
-    home = tmp_path / "home"
-    (home / "bin").mkdir(parents=True)
-    env = {"PATH": str(home / "bin")}
-    assert command.where(env, home, False, say=lambda _: None) == 1
-    assert command.install(env, home, False, say=lambda _: None) == 0
-    assert command.install(env, home, False, say=lambda _: None) == 0     # over its own files
-    lines, say = said()
-    assert command.where(env, home, False, say=say) == 0 and "your shell looks there" in lines[0]
-    assert command.remove(env, home, False, say=lambda _: None) == 0
-    assert list((home / "bin").iterdir()) == []
-
-
-def test_it_can_be_switched_off(tmp_path):
-    lines, say = said()
-    assert command.install({"PATH": "", command.ENV_DIR: "-"}, tmp_path, False, say=say) == 0
-    assert "was not installed" in lines[0] and list(tmp_path.iterdir()) == []
+    env = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATHEXT", "COMSPEC", "WINDIR")}
+    assert command.found({**env, "PATH": str(folder)}, say=say) == "other-program"
+    assert "is the old launcher" in lines[0]

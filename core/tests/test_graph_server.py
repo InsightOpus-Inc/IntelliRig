@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from rig import config, mcp_health, mcp_server, mcp_stdio
+from intellirig import config, mcp_health, mcp_server, mcp_stdio
 
 CORE = Path(__file__).resolve().parents[1]
 ROOT = CORE.parent
@@ -30,7 +30,7 @@ LOG = """# Change log
 @pytest.fixture
 def installed(repo):
     """A repository as bootstrap leaves it: the core by path, the shipped rules, a change log."""
-    shutil.copytree(CORE / "rig", repo / "rig" / "tools" / "rig")
+    shutil.copytree(CORE / "intellirig", repo / "rig" / "tools" / "intellirig")
     shutil.rmtree(repo / "rig" / "rules")
     shutil.copytree(ROOT / "rules", repo / "rig" / "rules")
     (repo / "src").mkdir()
@@ -38,7 +38,7 @@ def installed(repo):
     log = repo / "docs" / "history" / "change-log.md"
     log.parent.mkdir(parents=True)
     log.write_text(LOG)
-    server = {"command": sys.executable, "args": ["{REPO}/rig/tools/rig/graph_server.py"],
+    server = {"command": sys.executable, "args": ["{REPO}/rig/tools/intellirig/graph_server.py"],
               "tools": ["check_freshness", "query_files", "query_rule", "find_rules", "rule_content",
                         "open_deferrals", "due", "graph_stats", "rebuild", "discover", "rules_for_task"]}
     repo.configure(mcp_servers={"rig-graph": server})
@@ -119,7 +119,7 @@ def test_a_server_running_outdated_code_refuses_and_does_not_write(installed):
     store = repo / "rig" / "records" / "causal-graph.json"
     with session(installed) as s:
         s.call("discover")                                # the server is up and has hashed its sources
-        module = repo / "rig" / "tools" / "rig" / "causal_graph.py"
+        module = repo / "rig" / "tools" / "intellirig" / "causal_graph.py"
         module.write_text(module.read_text() + "\n# edited while the server runs\n")
         report = json.loads(s.call("check_freshness"))
         assert report["status"] == "broken" and "causal_graph.py" in report["drift"][0]
@@ -163,7 +163,7 @@ def test_the_official_client_can_drive_the_server(installed):
     mcp = pytest.importorskip("mcp")
     repo, _ = installed
     params = mcp.StdioServerParameters(command=sys.executable,
-                                       args=[str(repo / "rig" / "tools" / "rig" / "graph_server.py")])
+                                       args=[str(repo / "rig" / "tools" / "intellirig" / "graph_server.py")])
 
     async def run():
         async with mcp.stdio_client(params) as streams:

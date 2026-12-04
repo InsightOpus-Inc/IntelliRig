@@ -1,5 +1,6 @@
-"""The bootstrap as an agent runs it: preflight, a dry run, the install, and
-the first commit through the real hook."""
+"""The bootstrap as an agent runs it: preflight, a dry run, `rig init`, and the first commit through the
+hooks `rig join` writes. The package runs from this clone's source (PYTHONPATH), the way it runs installed;
+tests/test_package.py runs the same path from a built wheel."""
 import json
 import os
 import subprocess
@@ -9,9 +10,13 @@ from pathlib import Path
 import pytest
 
 SOURCE = Path(__file__).resolve().parents[1]
+CORE = str(SOURCE / "core")
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
-       "RIG_COMMAND_DIR": "-"}        # no test writes a command into the home folder of whoever runs the suite
+       "RIG_COMMAND_DIR": "-",        # no test writes a command into the home folder of whoever runs the suite
+       # The package, importable by the interpreter the hooks name: the same as installing it.
+       "PYTHONPATH": os.pathsep.join(x for x in (CORE, os.environ.get("PYTHONPATH", "")) if x)}
+SUFFIXES = (".py", ".pyc", ".sh", ".ps1", ".cmd", ".bat", ".exe")
 
 
 def run(*args, cwd=None):
@@ -23,7 +28,7 @@ def git(repo, *args):
 
 
 def install(target, answers=None, *flags):
-    args = [SOURCE / "install.py", "--target", target, *flags]
+    args = ["-m", "intellirig", "init", "--target", target, *flags]
     if answers is not None:
         path = target.parent / "answers.json"
         path.write_text(json.dumps(answers))
@@ -40,9 +45,21 @@ def target(tmp_path):
 
 
 def tool(target, name, *args):
-    """By path, with nothing set: the form the installed instructions give."""
-    return subprocess.run([sys.executable, "rig/tools/rig", name.removeprefix("rig."), *args], cwd=target,
-                          capture_output=True, text=True, env={k: v for k, v in ENV.items() if k != "PYTHONPATH"})
+    """`rig <tool>`: the package's command."""
+    return run("-m", "intellirig", name.removeprefix("intellirig."), *args, cwd=target)
+
+
+def executables(target, before=()):
+    """Every file in the tree, apart from `before`, that is code: by suffix, shebang or the executable bit."""
+    out = []
+    for p in target.rglob("*"):
+        rel = p.relative_to(target).as_posix()
+        if not p.is_file() or rel.startswith(".git/") or rel in before:
+            continue
+        head = p.read_bytes()[:2]
+        if p.suffix in SUFFIXES or head == b"#!" or (os.name != "nt" and os.access(p, os.X_OK)):
+            out.append(rel)
+    return sorted(out)
 
 
 def test_preflight_reports_each_prerequisite_and_the_python_command(target):
@@ -72,7 +89,8 @@ def test_every_prerequisite_names_how_to_install_it():
 def test_a_dry_run_prints_the_plan_and_writes_nothing(target):
     r = install(target, {"agents": ["claude-code"], "stack": ["python"]}, "--dry-run")
     assert r.returncode == 0 and "Dry run: nothing was written." in r.stdout
-    assert "python .claude/hooks/guard_lint.py" in r.stdout and "CLAUDE.md" in r.stdout
+    assert "python -m intellirig.guard lint" in r.stdout and "CLAUDE.md" in r.stdout
+    assert "data only: no script, hook or module" in r.stdout and "rig join, which writes .git/hooks/pre-commit" in r.stdout
     assert sorted(p.name for p in target.iterdir()) == ["src"]
 
 
@@ -82,21 +100,27 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     assert "ran git init" in r.stdout and "0 missing" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["owner_role"] == "owner" and cfg["grammar"]["adopted"] == cfg["compiler"]["promotion_adopted"]
+    from intellirig import __version__
+    assert cfg["requires"] == [f"intellirig=={__version__}"]
     assert "Harness" in (target / "AGENTS.md").read_text() and not (target / ".claude").exists()
     assert (target / "rig/rules/local/.gitkeep").exists() and (target / "docs/records/plans/.gitkeep").exists()
     assert "rig/reports/" in (target / ".gitignore").read_text().splitlines()
-    assert ".githooks/pre-commit text eol=lf" in (target / ".gitattributes").read_text().splitlines()
-    assert "rig/tools/rig regen" in (target / "AGENTS.md").read_text()
+    assert ".githooks/fast-gates.txt text eol=lf" in (target / ".gitattributes").read_text().splitlines()
+    agents = (target / "AGENTS.md").read_text()
+    assert "run `rig regen`" in agents and "rig/tools" not in agents and "## Development setup" in agents
     assert "Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
     assert "Harness bootstrapped" not in (target / "docs/history/change-log.md").read_text()
     assert "rig: no tool named nope" in tool(target, "nope").stdout and tool(target, "verify").returncode == 0
     record = (target / "rig/BOOTSTRAP-RECORD.md").read_text()
-    assert "## Answers" in record and "0 missing" in record
+    assert "## Answers" in record and "0 missing" in record and f"- source: intellirig {__version__}" in record
+    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == ""
+    assert "intellirig-hook: written by rig join" in (target / ".git/hooks/pre-commit").read_text()
+    assert executables(target) == ["src/app.py"]                          # only the project's own code
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
-    assert c.stderr.count("  ok   ") == 12 and "FAIL" not in c.stderr
-    assert git(target, "ls-files", "--eol", ".githooks/pre-commit").stdout.split()[:2] == ["i/lf", "w/lf"]
+    assert c.stderr.count("  ok   ") >= 12 and "FAIL" not in c.stderr
+    assert git(target, "ls-files", "--eol", ".githooks/fast-gates.txt").stdout.split()[:2] == ["i/lf", "w/lf"]
 
     # The harness is live: a commit that breaks a rule of the record is refused.
     log = target / "docs/history/change-log.md"
@@ -110,50 +134,58 @@ def test_rules_are_selected_by_stack_and_can_be_named(target, tmp_path):
     plain = install(target, {"stack": []}, "--dry-run").stdout
     python = install(target, {"stack": ["Python"]}, "--dry-run").stdout
     count = lambda text: int(text.split("rules: ")[1].split(" ")[0])                     # noqa: E731
-    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 73
+    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 74
     assert "rules: 1 (1 practice, 0 craft)" in install(target, {"rules": ["never-bypass-a-gate"]}, "--dry-run").stdout
     assert "no such rule: nope" in install(target, {"rules": ["nope"]}, "--dry-run").stdout
 
 
-def test_both_adapters_and_the_pack_install_together_and_commit(target):
+def test_every_agent_and_the_pack_install_together_and_commit(target):
     answers = {"owner_role": "maintainer", "agents": ["claude-code", "codex", "cursor"], "packs": ["supply-chain"],
                "plan_enforce": True, "classify_documents": True,
                "stack": ["python"], "python": "py", "gates": ["git diff --cached --check"],
                "config": {"plan": {"blocking_kinds": ["manual", "owner"]}}}
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "recorded hook enforcement in 9 rule(s)" in r.stdout and "codex mcp add rig-graph -- py " in r.stdout
+    py = Path(sys.executable).as_posix()
+    assert "recorded hook enforcement in 9 rule(s)" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
-    assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "py"
+    assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "{PYTHON}"
+    assert cfg["packs"] == ["supply-chain"]
     mcp = json.loads((target / ".mcp.json").read_text())["mcpServers"]["rig-graph"]
-    assert mcp["command"] == "py" and mcp["args"] == [f"{target.resolve().as_posix()}/rig/tools/rig/graph_server.py"]
+    assert mcp["command"] == py and mcp["args"] == ["-m", "intellirig.graph_server", target.resolve().as_posix()]
     rule = (target / "rig/rules/practice/never-bypass-a-gate.md").read_text()
     assert 'enforcement:\n  kind: hook\n  ref: "guard:gate_bypass"\ntrigger:' in rule
     manifest = (target / ".githooks/fast-gates.txt").read_text()
-    assert "# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet" in manifest
-    assert manifest.rstrip().endswith("git diff --cached --check")
+    assert "# off: python -m intellirig.packs.supply_chain.pins --check  # scanners not pinned yet" in manifest
+    assert manifest.rstrip().endswith("git diff --cached --check") and "\npython -m intellirig.guard lint\n" in manifest
     assert "maintainer in words" in (target / "CLAUDE.md").read_text() and "## Harness" in (target / "AGENTS.md").read_text()
-    assert tool(target, "rig.surface").returncode == 0                  # every hook, setting and server is declared
-    assert tool(target, "rig.memory", "--check").returncode == 0
+    settings = json.loads((target / ".claude/settings.json").read_text())["hooks"]["PreToolUse"]
+    assert all(h["command"].startswith("rig guard claude-code || ") and h["onFailure"] == "block"
+               for g in settings for h in g["hooks"])
+    assert json.loads((target / ".codex/hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["command"] \
+        .startswith("rig guard codex || ")
+    assert tool(target, "intellirig.surface").returncode == 0                  # every hook, setting and server is declared
+    assert tool(target, "intellirig.memory", "--check").returncode == 0
+    assert executables(target) == ["src/app.py"]
     git(target, "add", "-A")
     c = git(target, "commit", "-m", "Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
-    assert git(target, "ls-files", "-s", ".githooks/pre-commit").stdout.startswith("100755")
     assert git(target, "status", "--short").stdout.strip() == ""        # .mcp.json is machine-specific and ignored
 
-    # The guard, as installed, refuses a gate bypass from either agent.
+    # The guard, run from the package as the settings run it, refuses a gate bypass from every agent.
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}, "session_id": "s"})
     env = {k: v for k, v in ENV.items() if k != "CLAUDE_PROJECT_DIR"}
-    for hook in (".claude/hooks/rig_guard.py", ".codex/hooks/codex_guard.py"):
-        out = subprocess.run([sys.executable, str(target / hook)], input=payload, capture_output=True, text=True,
-                             cwd=target, env=env)
+    for agent in ("claude-code", "codex"):
+        out = subprocess.run([sys.executable, "-m", "intellirig", "guard", agent], input=payload, capture_output=True,
+                             text=True, cwd=target, env=env)
         assert json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny", out.stdout + out.stderr
-    cursor = subprocess.run([sys.executable, str(target / ".cursor/hooks/cursor_guard.py")], capture_output=True, text=True,
+    cursor = subprocess.run([sys.executable, "-m", "intellirig", "guard", "cursor"], capture_output=True, text=True,
                             cwd=target, env=env,
                             input=json.dumps({"hook_event_name": "beforeShellExecution", "command": "git commit --no-verify"}))
     assert json.loads(cursor.stdout)["permission"] == "deny", cursor.stdout + cursor.stderr
-    assert json.loads((target / ".cursor/mcp.json").read_text())["mcpServers"]["rig-docs"]["command"] == "py"
+    assert json.loads((target / ".cursor/mcp.json").read_text())["mcpServers"]["rig-docs"]["command"] == py
     assert "it is already on (plan.enforce)" in r.stdout and "librarian --classify" in r.stdout
+    assert not (target / "rig" / "reports" / "guard.trace").exists()     # the trace is opt-in, and never in the package
 
 
 def test_existing_files_are_added_to_and_never_replaced(target):
@@ -164,6 +196,7 @@ def test_existing_files_are_added_to_and_never_replaced(target):
     (target / ".gitignore").write_text("node_modules/\n")
     (target / "docs/history").mkdir(parents=True)
     (target / "docs/history/change-log.md").write_text("# Change log\n\n- **2026-01-01** Earlier release\n  shipped\n")
+    (target / "pyproject.toml").write_text('[project]\nname = "p"\n\n[dependency-groups]\ndev = ["pytest"]\n')
     r = install(target, {"agents": ["claude-code"], "adopted": "2026-06-01"})
     assert r.returncode == 0, r.stdout + r.stderr
     settings = json.loads((target / ".claude/settings.json").read_text())
@@ -174,16 +207,18 @@ def test_existing_files_are_added_to_and_never_replaced(target):
     assert (target / ".gitignore").read_text().splitlines()[:2] == ["node_modules/", "rig/reports/"]
     assert (target / "docs/history/change-log.md").read_text().startswith("# Change log\n\n- **2026-01-01** Earlier release")
     assert "2026-06-01** H-1: Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
+    from intellirig import __version__
+    assert f'dev = ["intellirig=={__version__}", "pytest"]' in (target / "pyproject.toml").read_text()
     # The person's own hook is not on the declared surface, and the harness says so rather than hiding it.
-    assert "hook command not on the surface: 'echo mine'" in tool(target, "rig.surface").stdout
+    assert "hook command not on the surface: 'echo mine'" in tool(target, "intellirig.surface").stdout
 
 
 @pytest.mark.parametrize("prepare, needle", [
-    (lambda t: (t / "rig.config.json").write_text("{}"), "a harness is already installed"),
+    (lambda t: (t / "rig.config.json").write_text("{}"), "a harness is already set up here"),
     (lambda t: (t / ".husky").mkdir(), "a hook manager is present (.husky)"),
-    (lambda t: ((t / ".githooks").mkdir(), (t / ".githooks/pre-commit").write_text("#!/bin/sh\n")), ".githooks/pre-commit already exists"),
-    (lambda t: (git(t, "init", "-q"), (t / ".git/hooks/pre-push").write_text("#!/bin/sh\n")), "would stop running: .git/hooks/pre-push"),
-    (lambda t: (git(t, "init", "-q"), git(t, "config", "core.hooksPath", "hooks")), "core.hooksPath is already set to hooks"),
+    (lambda t: ((t / ".githooks").mkdir(), (t / ".githooks/fast-gates.txt").write_text("x\n")), ".githooks/fast-gates.txt already exists"),
+    (lambda t: (git(t, "init", "-q"), (t / ".git/hooks/pre-push").write_text("#!/bin/sh\n")), "would be replaced: .git/hooks/pre-push"),
+    (lambda t: (git(t, "init", "-q"), git(t, "config", "core.hooksPath", "hooks")), "core.hooksPath is set to hooks"),
 ])
 def test_anything_in_the_way_stops_the_install_before_it_writes(target, prepare, needle):
     prepare(target)
@@ -198,6 +233,7 @@ def test_anything_in_the_way_stops_the_install_before_it_writes(target, prepare,
     ({"agents": ["copilot"]}, "unknown agent 'copilot'"),
     ({"packs": ["sbom"]}, "unknown pack 'sbom'"),
     ({"adopted": "today"}, "adopted must be a YYYY-MM-DD date"),
+    ({"requirement": "npm"}, "unknown requirement 'npm'"),
     ({"config": {"paths": {"nope": "x"}}}, "the configuration is not valid"),
 ])
 def test_answers_that_do_not_fit_are_refused(target, answers, needle):
@@ -206,14 +242,80 @@ def test_answers_that_do_not_fit_are_refused(target, answers, needle):
 
 
 def test_the_source_itself_is_never_a_target():
-    r = run(SOURCE / "install.py", "--target", SOURCE / "core", "--dry-run")
+    r = run("-m", "intellirig", "init", "--target", SOURCE / "core", "--dry-run")
     assert r.returncode == 1 and "the target is the intellirig source itself" in r.stdout
+
+
+# ------------------------------------------------------------ the requirement
+
+@pytest.mark.parametrize("files, how, where, needle", [
+    ({"pyproject.toml": '[project]\nname = "p"\n'}, "auto", "pyproject.toml", 'dev = ["intellirig=='),
+    ({"requirements.txt": "flask\n"}, "auto", "requirements-dev.txt", "--find-links ../wheels\nintellirig=="),
+    ({"mise.toml": '[tools]\nnode = "22"\n'}, "auto", "mise.toml", '[tools]\n"pypi:intellirig" = "'),
+    ({"go.mod": "module x\n"}, "auto", "README.md", "uv tool install intellirig=="),
+    ({"pyproject.toml": '[project]\nname = "p"\n'}, "none", None, None),
+])
+def test_the_requirement_is_declared_where_the_project_keeps_its_dev_tools(tmp_path, files, how, where, needle):
+    t = tmp_path / "p"
+    t.mkdir()
+    for name, text in files.items():
+        (t / name).write_text(text)
+    before = {n: (t / n).read_text() for n in files}
+    r = install(t, {"requirement": how, "find_links": "../wheels"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    if where is None:
+        assert {n: (t / n).read_text() for n in files} == before
+        return
+    text = (t / where).read_text()
+    assert needle in text and f"declared intellirig==" in r.stdout
+    for name, original in before.items():                                 # nothing else of a manifest is changed
+        if name == where:
+            assert all(line in text for line in original.splitlines())
+    if where == "pyproject.toml":
+        assert 'find-links = ["../wheels"]' in text
+        git(t, "add", "-A")                                               # a harness change, though in a product file
+        c = git(t, "commit", "-m", "Bootstrap the harness")
+        assert c.returncode == 0 and "FAIL" not in c.stderr, c.stderr
+
+
+@pytest.mark.parametrize("files, how", [
+    ({"pyproject.toml": '[project]\nname = "p"\n'}, "auto"),
+    ({"requirements.txt": "flask\n"}, "auto"),
+    ({"mise.toml": '[tools]\nnode = "22"\n'}, "auto"),
+    ({"go.mod": "module x\n"}, "auto"),
+    ({"pyproject.toml": '[project]\nname = "p"\n'}, "none"),
+])
+def test_every_member_is_told_to_install_rig_for_their_user_whatever_pins_it(tmp_path, files, how):
+    """A19: a copy only in the project's environment is not seen by an agent started from an editor."""
+    t = tmp_path / "p"
+    t.mkdir()
+    for name, text in files.items():
+        (t / name).write_text(text)
+    r = install(t, {"requirement": how, "find_links": "../wheels", "agents": ["claude-code"]})
+    assert r.returncode == 0, r.stdout + r.stderr
+    from intellirig import __version__
+    line = f"uv tool install intellirig=={__version__} --find-links ../wheels"
+    harness = (t / "CLAUDE.md").read_text()
+    assert f"(`{line}`, as the Development setup section says)" in harness
+    setup = harness if "## Development setup" in harness else (t / "README.md").read_text()
+    assert f"1. Once per machine, install `rig` for yourself" in setup and f"`{line}`" in setup
+    settings = (t / ".claude/settings.json").read_text()
+    assert "uv tool install intellirig==<version>" in settings and "dev requirements" not in settings
+
+
+def test_the_skill_and_the_quick_start_lead_with_the_install_for_the_user():
+    skill = (SOURCE / "skills/intellirig-bootstrap/SKILL.md").read_text(encoding="utf-8")
+    step1 = skill[skill.index("1. **Check the machine.**"):skill.index("2. **Inspect.**")]
+    assert "uv tool install intellirig" in step1 and "uv add --dev" not in step1
+    readme = (SOURCE / "README.md").read_text(encoding="utf-8")
+    quick = readme[readme.index("## Quick start"):]
+    assert quick.index("uv tool install intellirig") < quick.index("rig init --install-skill") < quick.index("/intellirig-bootstrap")
 
 
 # ------------------------------------------------------------------- inspect
 
 def inspect(target):
-    r = run(SOURCE / "install.py", "--target", target, "--inspect")
+    r = run("-m", "intellirig", "init", "--target", target, "--inspect")
     assert r.returncode == 0, r.stdout + r.stderr
     return json.loads(r.stdout)
 
@@ -235,14 +337,39 @@ def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(targe
     f = res["facts"]
     assert f["kind"] == "new" and f["git_repository"] is False and f["source_files_by_language"] == {"python": 2}
     assert f["dockerfiles"] == ["Dockerfile"] and f["dependency_manifests"] == ["requirements.txt", "web/package.json"]
-    assert f["agent_files"] == [".cursor", "CLAUDE.md"] and f["python_command"]
+    assert f["agent_files"] == [".cursor", "CLAUDE.md"] and f["requirement_goes_in"] == "requirements-dev"
     s = res["suggested_answers"]
     assert s["agents"] == ["claude-code", "cursor"] and s["packs"] == ["supply-chain"]
     assert s["stack"] == ["api", "async", "pandas", "python", "react", "testing", "web"]
-    assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "packs",
-                                                    "plan_enforce", "classify_documents", "dependency_scan"]
+    assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "packs", "requirement",
+                                                    "find_links", "plan_enforce", "classify_documents", "dependency_scan"]
     assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
+    asked = {q["key"]: q for q in res["questions"]}                       # A17, from the source: nothing to offer
+    assert "note" not in asked["requirement"] and asked["find_links"]["ask_when"] == "requirement is not none"
+    assert asked["find_links"]["default"] is None and s["find_links"] is None
+    assert asked["find_links"]["found"] == "this IntelliRig runs from its source"
     assert inspect(target) == res                                         # the same project, the same answer
+
+
+@pytest.mark.parametrize("direct_url, expected", [
+    (None, ("index", None)),                                                    # pip writes none for an index
+    ('{"url": "file:///C:/temp/wheels/intellirig-0.11.0-py3-none-any.whl", "archive_info": {}}',
+     ("wheel", "C:/temp/wheels/intellirig-0.11.0-py3-none-any.whl")),
+    ('{"url": "file:///home/a/IntelliRig", "dir_info": {"editable": true}}', ("source", None)),
+    ('{"url": "https://example.org/intellirig-0.11.0-py3-none-any.whl"}', ("index", None)),
+])
+def test_init_knows_where_the_running_package_was_installed_from(monkeypatch, direct_url, expected):
+    from importlib import metadata
+    from intellirig import init as installer, shipped as shipped_mod
+
+    class Dist:
+        def read_text(self, name):
+            return direct_url if name == "direct_url.json" else None
+
+    monkeypatch.setattr(shipped_mod, "from_clone", lambda: False)
+    monkeypatch.setattr(metadata, "distribution", lambda name: Dist())
+    how, where = installer.installed_from()
+    assert (how, where and Path(where).as_posix().lstrip("/")) == (expected[0], expected[1] and expected[1].lstrip("/"))
 
 
 def test_the_suggested_answers_are_a_valid_answers_file(target):
@@ -260,7 +387,7 @@ def test_inspect_names_what_blocks_the_scripted_install(target):
     (target / ".pre-commit-config.yaml").write_text("repos: []\n")
     blockers = inspect(target)["blockers"]
     assert "a hook manager is present (.pre-commit-config.yaml)" in blockers
-    assert "an existing git hook would stop running: .git/hooks/pre-push" in blockers
+    assert "an existing git hook would be replaced: .git/hooks/pre-push" in blockers
 
 
 def test_an_established_project_is_recognised(target):
@@ -280,20 +407,19 @@ def test_the_skill_is_valid_for_every_agent_that_reads_the_format():
     front = text.split("---")[1]
     assert "name: intellirig-bootstrap\n" in front and "description: " in front        # name matches its folder
     body = text.split("---", 2)[2]
-    for needle in ("preflight.py --target .", "--inspect", "--dry-run", "wait for the person", "--no-verify",
-                   "start a new session", "Applying by hand"):
+    for needle in ("rig init --inspect", "--dry-run", "wait for the person", "--no-verify",
+                   "start a new session", "Applying by hand", "rig update --dry-run"):
         assert needle in body, needle
-    assert body.index("preflight.py") < body.index("--inspect") < body.index("--dry-run") < body.index("6. **Install**")
+    assert body.index("--inspect") < body.index("--dry-run") < body.index("6. **Install**")
 
 
-def test_the_skill_installs_where_each_agent_looks_with_the_source_written_in(tmp_path):
-    sys.path.insert(0, str(SOURCE))
-    import install as installer
+def test_the_skill_installs_where_each_agent_looks(tmp_path):
+    from intellirig import init as installer
     said = []
     assert installer.install_skill(tmp_path, said.append) == 0
     for rel in (".claude/skills", ".agents/skills"):
         text = (tmp_path / rel / "intellirig-bootstrap/SKILL.md").read_text()
-        assert "{SOURCE}" not in text and f"python {SOURCE.as_posix()}/preflight.py --target ." in text
+        assert "{SOURCE}" not in text and "rig init --inspect" in text
     other = tmp_path / ".claude/skills/intellirig-bootstrap/SKILL.md"
     other.write_text("---\nname: x\n---\nsomeone else's skill\n")
     installer.install_skill(tmp_path, said.append)
@@ -306,20 +432,24 @@ def test_a_harness_change_and_a_product_change_cannot_share_a_commit(target):
     assert install(target).returncode == 0
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
-    gate = target / "rig/tools/rig/compiler.py"
-    gate.write_text(gate.read_text() + "\n# weakened\n")
+    manifest = target / ".githooks/fast-gates.txt"
+    manifest.write_text(manifest.read_text() + "git diff --cached --check\n")
     (target / "src/app.py").write_text("x = 2\n")
     tool(target, "regen")
     git(target, "add", "-A")
     mixed = git(target, "commit", "-m", "feature and a quiet change to a gate")
-    assert mixed.returncode != 0 and "changes the harness (rig/tools/rig/compiler.py) and the product (src/app.py)" in mixed.stderr
+    assert mixed.returncode != 0 and "changes the harness (.githooks/fast-gates.txt) and the product (src/app.py)" in mixed.stderr
     assert "with no new entry in docs/history/harness-log.md" in mixed.stderr
 
     git(target, "reset", "-q")
+    weakened = manifest.read_text()
+    git(target, "checkout", "--", ".githooks/fast-gates.txt", "rig/records")
     git(target, "add", "src/app.py")
-    assert git(target, "commit", "-m", "the feature alone").returncode == 0
+    alone = git(target, "commit", "-m", "the feature alone")
+    assert alone.returncode == 0, alone.stderr
+    manifest.write_text(weakened)
     log = target / "docs/history/harness-log.md"
-    log.write_text(log.read_text().replace("\n- **", "\n- **2099-01-01** Gate comment\n  **Trigger:** [cause:owner files:rig/tools/rig/compiler.py] a note\n\n- **", 1))
+    log.write_text(log.read_text().replace("\n- **", "\n- **2099-01-01** Gate off\n  **Trigger:** [cause:owner files:.githooks/fast-gates.txt] a note\n\n- **", 1))
     tool(target, "regen")
     git(target, "add", "-A")
     alone = git(target, "commit", "-m", "the harness change, recorded")
@@ -332,13 +462,15 @@ def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
     clone = tmp_path / "teammate"
     assert git(tmp_path, "clone", "-q", str(target), str(clone)).returncode == 0
-    assert git(clone, "config", "--get", "core.hooksPath").stdout.strip() == ""       # a clone carries no hooks setting
+    assert not (clone / ".git/hooks/pre-commit").exists()                             # a clone carries no hooks
     assert not (clone / ".mcp.json").exists()                                         # nor machine-specific files
     r = tool(clone, "join")
-    assert r.returncode == 0 and "git now runs the hooks in .githooks" in r.stdout and "wrote .mcp.json" in r.stdout, r.stdout + r.stderr
-    assert git(clone, "config", "--get", "core.hooksPath").stdout.strip() == ".githooks"
+    assert r.returncode == 0 and "wrote .git/hooks/pre-commit and commit-msg" in r.stdout and "wrote .mcp.json" in r.stdout, r.stdout + r.stderr
+    assert git(clone, "config", "--get", "core.hooksPath").stdout.strip() == ""
+    hook = (clone / ".git/hooks/pre-commit").read_text()
+    assert f"INSTALL_PYTHON='{Path(sys.executable).as_posix()}'" in hook and "exec rig gates" in hook
     server = json.loads((clone / ".mcp.json").read_text())["mcpServers"]["rig-graph"]
-    assert server["args"] == [f"{clone.resolve().as_posix()}/rig/tools/rig/graph_server.py"]
+    assert server["args"] == ["-m", "intellirig.graph_server", clone.resolve().as_posix()]
     # A rule the teammate adds is shared the ordinary way: it is a file, and the gates check it on commit.
     rule = clone / "rig/rules/local/first-local-rule.md"
     rule.write_text("---\ndescription: a rule a teammate compiled\ntransfer: craft\norigin: induced\n"
@@ -351,8 +483,22 @@ def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     assert git(clone, "commit", "-m", "a rule").returncode == 0
 
 
+def test_join_will_not_replace_a_hook_it_did_not_write(target):
+    assert install(target).returncode == 0
+    (target / ".git/hooks/pre-commit").write_text("#!/bin/sh\necho mine\n")
+    r = tool(target, "join")
+    assert r.returncode == 1 and "hooks rig join did not write are in the way: .git/hooks/pre-commit" in r.stdout
+    assert (target / ".git/hooks/pre-commit").read_text() == "#!/bin/sh\necho mine\n"
+    (target / ".git/hooks/pre-commit").unlink()
+    git(target, "config", "core.hooksPath", "elsewhere")
+    r = tool(target, "join")
+    assert r.returncode == 1 and "which rig did not set" in r.stdout
+    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == "elsewhere"
+
+
 def test_a_project_with_history_bootstraps_in_one_commit(target):
     """The common case: the repository already has commits when the harness arrives."""
+    (target / "pyproject.toml").write_text('[project]\nname = "p"\nversion = "1"\n')
     git(target, "init", "-q")
     git(target, "add", "-A")
     assert git(target, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "the product so far").returncode == 0
@@ -382,31 +528,21 @@ def test_bootstrap_keeps_a_retention_the_owner_already_set(target):
 # ------------------------------------------------------------ the rig command
 
 def test_the_rig_command_runs_the_project_you_are_standing_in(target, tmp_path):
-    """Installed once per person; finds the nearest harness upward, from any folder inside it."""
+    """From any folder inside the project; the package finds the nearest harness upward."""
     assert install(target).returncode == 0
-    bin_dir = tmp_path / "bin"
-    env = {**ENV, "RIG_COMMAND_DIR": str(bin_dir), "PATH": f"{bin_dir}{os.pathsep}{ENV['PATH']}"}
-    joined = subprocess.run([sys.executable, "rig/tools/rig", "join"], cwd=target, capture_output=True, text=True, env=env)
-    assert f"installed the rig command in {bin_dir}" in joined.stdout and "rig status, rig join, rig regen" in joined.stdout
-    rig = "rig.cmd" if os.name == "nt" else "rig"
-    assert (bin_dir / rig).is_file() and (bin_dir / "rig-launcher.py").is_file()
-
-    def cmd(*args, cwd):
-        return subprocess.run([str(bin_dir / rig), *args], cwd=cwd, capture_output=True, text=True, env=env)
     deep = target / "src"
-    r = cmd("status", "--no-open", cwd=deep)                            # from a subfolder
+    r = tool(deep, "status", "--no-open")
     assert r.returncode == 0 and r.stdout.startswith("rig status: ") and "  gates       " in r.stdout, r.stdout + r.stderr
     assert (target / "rig/reports/status.html").is_file()
-    assert "rebuilt" in cmd("regen", cwd=deep).stdout
-    helped = cmd("help", cwd=target)
+    assert "rebuilt" in tool(deep, "regen").stdout
+    helped = tool(target, "help")
     assert helped.returncode == 0 and "Run by hand:" in helped.stdout and "  status  " in helped.stdout
-    assert cmd("verify", cwd=target).returncode == 0
-    nowhere = cmd("status", cwd=tmp_path)
-    assert nowhere.returncode == 2 and "no harness here" in nowhere.stderr
-    assert cmd("nonsense", cwd=target).returncode == 2
+    assert tool(target, "verify").returncode == 0
+    assert tool(tmp_path, "status").returncode != 0
+    assert tool(target, "nonsense").returncode == 2
 
 
-def test_leave_undoes_join_and_touches_nothing_committed(target, tmp_path):
+def test_leave_undoes_join_and_touches_nothing_committed(target):
     assert install(target, {"agents": ["claude-code"]}).returncode == 0
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
@@ -414,25 +550,16 @@ def test_leave_undoes_join_and_touches_nothing_committed(target, tmp_path):
     doc = json.loads(mcp.read_text())
     doc["mcpServers"]["mine"] = {"command": "x"}                        # a server of the person's own
     mcp.write_text(json.dumps(doc))
-    bin_dir = tmp_path / "bin"
-    env = {**ENV, "RIG_COMMAND_DIR": str(bin_dir)}
-    rig = lambda *a: subprocess.run([sys.executable, "rig/tools/rig", *a], cwd=target, capture_output=True, text=True, env=env)   # noqa: E731
-    assert rig("join").returncode == 0 and (bin_dir / "rig").is_file()
 
-    left = rig("leave")
+    left = tool(target, "leave")
     assert left.returncode == 0, left.stdout + left.stderr
-    assert "git no longer runs the hooks in .githooks" in left.stdout
+    assert "removed .git/hooks/pre-commit and commit-msg" in left.stdout
     assert "removed rig-docs, rig-graph from .mcp.json; what else it holds was kept" in left.stdout.replace("rig-graph, rig-docs", "rig-docs, rig-graph")
-    assert "the rig command was kept" in left.stdout and (bin_dir / "rig").is_file()
-    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == ""
+    assert not (target / ".git/hooks/pre-commit").exists()
     assert list(json.loads(mcp.read_text())["mcpServers"]) == ["mine"]
     assert git(target, "status", "--porcelain").stdout.strip() == ""    # nothing committed was touched
-    assert "git was not running this project's hooks" in rig("leave").stdout          # safe to repeat
-
-    assert rig("join").returncode == 0
-    assert git(target, "config", "--get", "core.hooksPath").stdout.strip() == ".githooks"
-    gone = rig("leave", "--command")
-    assert "removed" in gone.stdout and not (bin_dir / "rig").exists() and "python rig/tools/rig join" in gone.stdout
+    assert "git was not running this project's hooks" in tool(target, "leave").stdout          # safe to repeat
+    assert tool(target, "join").returncode == 0 and (target / ".git/hooks/pre-commit").is_file()
 
 
 def test_leave_does_not_unset_a_hooks_setting_join_did_not_make(target):
@@ -445,14 +572,15 @@ def test_leave_does_not_unset_a_hooks_setting_join_did_not_make(target):
 
 def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means(target):
     """Not left to be discovered on a status page after the install."""
-    out = json.loads(subprocess.run([sys.executable, str(SOURCE / "install.py"), "--target", str(target), "--inspect"],
-                                    capture_output=True, text=True, env=ENV).stdout)
+    out = inspect(target)
     choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
-    assert set(choices) == {"plan_enforce", "classify_documents"}          # no dependencies here: no scan question
-    for q in choices.values():
+    assert set(choices) == {"requirement", "plan_enforce", "classify_documents"}   # no dependencies here: no scan question
+    for key in ("plan_enforce", "classify_documents"):
+        q = choices[key]
         assert [o["value"] for o in q["options"]] == [True, False]
         assert all(o["label"] and len(o["means"]) > 60 for o in q["options"])
         assert "later" in q["options"][1]["means"]                       # the off option says how to change your mind
+    assert [o["value"] for o in choices["requirement"]["options"]] == ["requirements-dev", "readme", "none"]
     assert any("ON ITS OWN" in line and "does not answer a choice" in line for line in out["for_the_agent"])
     done = install(target)
     assert "Left off by the person's choice: plans are not required" in done.stdout
@@ -460,15 +588,15 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     assert "name the few rules that must never be lost" in done.stdout
 
 
-def test_a_guard_file_that_git_ignores_is_reported_because_a_clone_would_not_get_it(target):
+def test_a_shared_file_that_git_ignores_is_reported_because_a_clone_would_not_get_it(target):
     """Works on this machine, silently absent everywhere else: the worst kind of partial install."""
     assert install(target, {"agents": ["claude-code"]}).returncode == 0
     assert "ok        the harness's shared files are not gitignored" in tool(target, "verify").stdout
     with (target / ".gitignore").open("a") as f:
-        f.write(".claude/settings.json\n.claude/hooks/\n")
+        f.write(".claude/settings.json\nrig/guard-rules.json\n")
     out = tool(target, "verify")
     assert out.returncode == 1 and "MISSING   the harness's shared files are not gitignored" in out.stdout
-    assert ".claude/hooks/guard_lint.py is ignored by `.claude/hooks/` (.gitignore line" in out.stdout
+    assert "rig/guard-rules.json is ignored by `rig/guard-rules.json` (.gitignore line" in out.stdout
     assert "a clone would not get it" in out.stdout
     assert any("shared files are not gitignored" in f for f in
                json.loads(tool(target, "status", "--json").stdout)["failing"])
@@ -528,9 +656,10 @@ def test_an_unknown_scan_method_is_refused(target):
 def test_the_pack_without_a_chosen_method_lists_the_sweep_gate_as_off(target):
     assert install(target, {"packs": ["supply-chain"]}).returncode == 0
     manifest = (target / ".githooks" / "fast-gates.txt").read_text()
-    assert "# off: python -m rig_supply_chain.sweep --check  # no sweep method chosen (sweep.method)" in manifest
+    assert "# off: python -m intellirig.packs.supply_chain.sweep --check  # no sweep method chosen (sweep.method)" in manifest
     assert json.loads((target / "rig" / "supply-chain.json").read_text())["sweep"]["method"] == "off"
-    assert "requires" not in json.loads((target / "rig.config.json").read_text())
+    from intellirig import __version__
+    assert json.loads((target / "rig.config.json").read_text())["requires"] == [f"intellirig=={__version__}"]
 
 
 @pytest.mark.skipif(bool(__import__("shutil").which("osv-scanner")), reason="this machine has the scanner")
@@ -542,9 +671,9 @@ def test_the_chosen_method_binds_every_member_and_a_machine_without_it_is_told_a
     settings = json.loads((target / "rig" / "supply-chain.json").read_text())
     assert settings["sweep"]["method"] == "osv-scanner" and settings["images"] == {}
     cfg = json.loads((target / "rig.config.json").read_text())
-    assert cfg["requires"][0]["check"] == "python -m rig_supply_chain.sweep --ready"
+    assert cfg["requires"][1]["check"] == "python -m intellirig.packs.supply_chain.sweep --ready"
     assert "rig/supply-chain.json" in cfg["separation"]["harness"]         # the method changes as the harness does
-    assert "\npython -m rig_supply_chain.sweep --check\n" in (target / ".githooks" / "fast-gates.txt").read_text()
+    assert "\npython -m intellirig.packs.supply_chain.sweep --check\n" in (target / ".githooks" / "fast-gates.txt").read_text()
     assert "Never sweep another way" in (target / "CLAUDE.md").read_text()
 
     joined = tool(target, "join")
@@ -571,22 +700,27 @@ def test_pack_tools_answer_to_the_rig_command(target):
     assert "From installed packs:" in tool(target, "help").stdout
 
 
-def test_the_license_travels_with_the_files_the_installer_copies(target):
-    out = install(target, {"agents": ["claude-code"], "stack": ["python"]})
+def test_nothing_the_install_writes_is_code_and_a_template_carries_no_license(target):
+    """Decision 3 of H-11: the tree gets data only. The license is the package's, not the project's documents'."""
+    out = install(target, {"agents": ["claude-code", "codex", "cursor"], "packs": ["supply-chain"], "stack": ["python"]})
     assert out.returncode == 0, out.stdout + out.stderr
-    for name in ("LICENSE", "NOTICE"):
-        assert (target / "rig/tools" / name).read_text(encoding="utf-8") == (SOURCE / name).read_text(encoding="utf-8")
-    assert "SPDX-License-Identifier: Apache-2.0" in (target / "rig/tools/rig/gates.py").read_text(encoding="utf-8")
-    # A template becomes the project's own document: it never carries IntelliRig's license.
+    assert executables(target) == ["src/app.py"]
+    written = sorted(p.relative_to(target).as_posix() for p in target.rglob("*")
+                     if p.is_file() and not p.relative_to(target).as_posix().startswith(".git/"))
+    allowed = ("rig.config.json", "rig/", "docs/", ".githooks/fast-gates.txt", ".gitignore", ".gitattributes",
+               ".claude/settings.json", ".codex/hooks.json", ".cursor/hooks.json", ".mcp.json", ".cursor/mcp.json",
+               "CLAUDE.md", "AGENTS.md", "requirements-dev.txt", "src/app.py")
+    assert [p for p in written if not p.startswith(allowed)] == []
+    assert not (target / "rig/tools").exists() and not (target / ".claude/hooks").exists()
     for doc in [target / "rig/constitution.md", *(target / "docs/templates").glob("*.md")]:
         text = doc.read_text(encoding="utf-8")
         assert "SPDX" not in text and "IntelliRig Authors" not in text, doc
 
 
-def test_the_commit_msg_hook_is_installed_and_off_until_the_project_chooses(target):
+def test_the_commit_msg_hook_is_written_by_join_and_off_until_the_project_chooses(target):
     out = install(target, {"agents": ["claude-code"], "stack": ["python"]})
     assert out.returncode == 0, out.stdout + out.stderr
-    assert git(target, "ls-files", "-s", ".githooks/commit-msg").stdout.startswith("100755")
+    assert "intellirig.commit_msg" in (target / ".git/hooks/commit-msg").read_text()
     assert git(target, "add", "-A").returncode == 0
     r = git(target, "commit", "-q", "-m", "Bootstrap the harness")                  # no sign-off: the project has not chosen one
     assert r.returncode == 0, r.stdout + r.stderr

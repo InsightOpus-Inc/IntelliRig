@@ -1,8 +1,8 @@
 # MCP lifecycle
 
 How a local MCP server that serves a derived store must behave, and how the
-harness checks that its servers work. Reference: `core/rig/mcp_lifecycle.py`,
-`core/rig/mcp_stdio.py`, `core/rig/mcp_health.py`.
+harness checks that its servers work. Reference: `core/intellirig/mcp_lifecycle.py`,
+`core/intellirig/mcp_stdio.py`, `core/intellirig/mcp_health.py`.
 
 ## Contract for a server
 
@@ -46,19 +46,19 @@ is a level-2 run.
 
 ## The servers
 
-Servers are built on `core/rig/mcp_server.py`, a stdio server with no
+Servers are built on `core/intellirig/mcp_server.py`, a stdio server with no
 dependency beyond the standard library. It implements `initialize`, `ping`,
 `tools/list` and `tools/call`, which is all a tool server needs. A server is
 started by path, so any agent can register it without setting an environment:
 
 ```
-python <repo>/rig/tools/rig/graph_server.py
+python -m intellirig.graph_server <repo>
 ```
 
 | Server | Module | Tools |
 |---|---|---|
-| `rig-graph` | `rig/graph_server.py` | `discover`, `check_freshness`, `rebuild`, `query_files`, `rules_for_task`, `query_rule`, `find_rules`, `rule_content`, `open_deferrals`, `due`, `graph_stats` |
-| `rig-docs` | `rig/docs_server.py` | `discover`, `check_freshness`, `rebuild`, `ask`, `locate`, `authority`, `read_doc`, `conflicts` |
+| `rig-graph` | `intellirig/graph_server.py` | `discover`, `check_freshness`, `rebuild`, `query_files`, `rules_for_task`, `query_rule`, `find_rules`, `rule_content`, `open_deferrals`, `due`, `graph_stats` |
+| `rig-docs` | `intellirig/docs_server.py` | `discover`, `check_freshness`, `rebuild`, `ask`, `locate`, `authority`, `read_doc`, `conflicts` |
 
 Every query reply starts with a header carrying the store's generation. A
 server whose code has changed on disk refuses every query and every write

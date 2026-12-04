@@ -37,7 +37,7 @@ Run it at plan time and again at code complete. The second run is the one that
 counts, because work grows after planning.
 
 ```
-python -m rig.causal_graph --query-files <every changed path>
+python -m intellirig.causal_graph --query-files <every changed path>
 ```
 
 \<paste the output, including the paths that returned "none">

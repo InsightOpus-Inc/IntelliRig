@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import urllib.error
 
-from rig_supply_chain import liveness, settings
+from intellirig.packs.supply_chain import liveness, settings
 
 NOW = dt.datetime(2026, 7, 1, tzinfo=dt.timezone.utc)
 

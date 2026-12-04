@@ -110,7 +110,7 @@ does not hold a commit for them by default.
 ## Recording a verdict
 
 ```
-python rig/tools/rig acceptance_table <plan> --set M1 PASS --evidence "owner, 2026-03-15: file has 3 rows"
+rig acceptance_table <plan> --set M1 PASS --evidence "owner, 2026-03-15: file has 3 rows"
 ```
 
 - The status cell holds the verdict alone. Everything else is evidence.

@@ -35,8 +35,8 @@ def bash(command):
     "git -c user.name=x commit -m 'wip' --no-verify",
     "cd repo && git push --no-verify",
     "rig leave",
-    "python rig/tools/rig leave --command",
-    "py core/rig join --leave",
+    "python rig/tools/intellirig leave --command",
+    "py core/intellirig join --leave",
     "git config --unset core.hooksPath",
 ])
 def test_a_gate_bypass_is_refused(command):
@@ -53,7 +53,7 @@ def test_a_gate_bypass_is_refused(command):
     "rig constitution",
     "rig enforcers",
     "rig constitution --check",
-    "git config core.hooksPath .githooks",
+    "git config core.hooksPath .git/hooks",
     "git log | grep no-verify",
 ])
 def test_ordinary_commands_pass(command):
@@ -115,9 +115,14 @@ def test_n_means_skip_the_hooks_only_for_commit(command):
 
 
 def test_setting_the_hooks_to_where_they_are_configured_is_allowed(project):
-    assert bash("git config core.hooksPath .githooks") == ("allow", "")     # the default manifest's directory
-    assert bash(f"git config core.hooksPath {project / '.githooks'}") == ("allow", "")
-    (project / "rig.config.json").write_text(json.dumps({"paths": {"gates_manifest": "core/hooks/fast-gates.txt"}}))
+    # Installed as a package, rig join writes git's own hooks: .githooks holds only the manifest.
+    assert bash("git config core.hooksPath .git/hooks") == ("allow", "")
+    assert bash(f"git config core.hooksPath {project / '.git' / 'hooks'}") == ("allow", "")
+    decision, why = bash("git config core.hooksPath .githooks")
+    assert decision == "deny" and "this project's hooks are in `.git/hooks`" in why
+    # With the code in the tree (IntelliRig's own clone), the hooks are next to the manifest.
+    (project / "rig.config.json").write_text(json.dumps({"registry": {"tools_dir": "core"},
+                                                         "paths": {"gates_manifest": "core/hooks/fast-gates.txt"}}))
     assert bash("git config core.hooksPath core/hooks") == ("allow", "")
     decision, why = bash("git config core.hooksPath .githooks")
     assert decision == "deny" and "this project's hooks are in `core/hooks`" in why
@@ -125,12 +130,14 @@ def test_setting_the_hooks_to_where_they_are_configured_is_allowed(project):
 
 def test_the_committed_config_says_where_the_hooks_are(project):
     """As for every gate: an edit to rig.config.json takes effect when committed."""
-    (project / "rig.config.json").write_text(json.dumps({"paths": {"gates_manifest": "core/hooks/fast-gates.txt"}}))
+    (project / "rig.config.json").write_text(json.dumps({"registry": {"tools_dir": "core"},
+                                                         "paths": {"gates_manifest": "core/hooks/fast-gates.txt"}}))
     subprocess.run(["git", "add", "rig.config.json"], cwd=project, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-qm", "c", "--no-gpg-sign"], cwd=project, check=True, capture_output=True,
                    env={**__import__("os").environ, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath",
                         "GIT_CONFIG_VALUE_0": str(project / "no-hooks")})
-    (project / "rig.config.json").write_text(json.dumps({"paths": {"gates_manifest": "elsewhere/fast-gates.txt"}}))
+    (project / "rig.config.json").write_text(json.dumps({"registry": {"tools_dir": "core"},
+                                                         "paths": {"gates_manifest": "elsewhere/fast-gates.txt"}}))
     assert bash("git config core.hooksPath core/hooks") == ("allow", "")
     assert bash("git config core.hooksPath elsewhere")[0] == "deny"
 
@@ -230,7 +237,7 @@ def test_a_shell_write_to_a_harness_file_is_refused(command):
 
 @pytest.mark.parametrize("command", [
     "cat rig.config.json", "cp rig.config.json /tmp/x.json", "echo x > notes.txt", "git config user.name x",
-    "rig join", "rig regen", "python core/rig approve docs/records/plans/x.md --show", "ls core/hooks",
+    "rig join", "rig regen", "python core/intellirig approve docs/records/plans/x.md --show", "ls core/hooks",
     "sed -n 1,5p rig.config.json", "python -m pytest core 2>&1", "git rm --cached core/hooks/x",
 ])
 def test_reading_or_using_a_harness_file_passes(command):
@@ -244,9 +251,9 @@ def test_the_memory_folder_keeps_its_own_entry():
 
 
 def test_truncating_a_gate_warns_and_the_call_proceeds():
-    decision, why = bash("PYTHONPATH=rig/tools python -m rig.causal_lint 2>&1 | tail -1")
+    decision, why = bash("PYTHONPATH=rig/tools python -m intellirig.causal_lint 2>&1 | tail -1")
     assert decision == "allow" and "[never-truncate-a-gate]" in why
-    assert bash("python -m rig.causal_lint; echo EXIT=$?") == ("allow", "")
+    assert bash("python -m intellirig.causal_lint; echo EXIT=$?") == ("allow", "")
     assert bash("python -m pytest | tail -3") == ("allow", "")       # not a gate of this harness
 
 
@@ -299,13 +306,12 @@ def test_path_and_tool_entries(tmp_path, monkeypatch):
 
 
 def test_a_broken_registry_halts_everything_except_the_repair(project, tmp_path):
-    hooks = project / ".claude" / "hooks"
-    (hooks / "guard-rules.json").write_text('{"rules": {"x": {"kind": "command", "decision": "deny", '
+    registry = project / "rig" / "guard-rules.json"
+    registry.write_text('{"rules": {"x": {"kind": "command", "decision": "deny", '
                                             '"rule": "r", "why": "w", "pattern": "("}}}')
 
     def call(tool, ti):
-        r = subprocess.run([sys.executable, str(hooks / "rig_guard.py")], capture_output=True,
-                           input=json.dumps({"tool_name": tool, "tool_input": ti}).encode("utf-8"))
+        r = rig_guard_process({"tool_name": tool, "tool_input": ti}, project)
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)["hookSpecificOutput"]
 
@@ -313,7 +319,7 @@ def test_a_broken_registry_halts_everything_except_the_repair(project, tmp_path)
     assert halted["permissionDecision"] == "deny"
     assert "rig guard halted" in halted["permissionDecisionReason"] and "not a valid regular expression" in halted["permissionDecisionReason"]
     assert call("Write", {"file_path": str(tmp_path / "src.py"), "content": "x"})["permissionDecision"] == "deny"
-    assert call("Edit", {"file_path": str(hooks / "guard-rules.json"), "new_string": "{}"})["permissionDecision"] == "allow"
+    assert call("Edit", {"file_path": str(registry), "new_string": "{}"})["permissionDecision"] == "allow"
 
 
 def test_a_defect_in_the_guards_own_code_still_lets_the_repair_through(monkeypatch):
@@ -327,6 +333,14 @@ def test_a_defect_in_the_guards_own_code_still_lets_the_repair_through(monkeypat
     assert "NameError" in halted["permissionDecisionReason"]
     repair = {"tool_name": "Edit", "tool_input": {"file_path": str(ADAPTER / "rig_guard.py"), "new_string": "x"}}
     assert rig_guard.evaluate(repair)["hookSpecificOutput"]["permissionDecision"] == "allow"
+
+
+def rig_guard_process(payload: dict, project: Path):
+    """The guard as the settings run it: `rig guard claude-code`, from the package."""
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("RIG_")}
+    return subprocess.run([sys.executable, "-m", "intellirig", "guard", "claude-code"], capture_output=True, cwd=project,
+                          input=json.dumps(payload).encode("utf-8"),
+                          env={**env, "CLAUDE_PROJECT_DIR": str(project), "PYTHONPATH": str(ROOT / "core")})
 
 
 def run_guard(stdin: bytes, env=None):
@@ -394,35 +408,39 @@ def test_the_lint_checks_both_directions(tmp_path):
 def test_an_undeclared_hook_file_stops_every_call_until_it_is_dealt_with(project):
     assert bash("ls") == ("allow", "")
     stray = project / ".claude" / "hooks" / "helper.py"
+    stray.parent.mkdir()
     stray.write_text("print('runs in every session')\n")
     decision, why = bash("ls")
-    assert decision == "deny" and why.startswith("[harness-surface-is-declared] .claude/hooks/helper.py: not on the surface")
+    assert decision == "deny" and why.startswith("[harness-surface-is-declared] .claude/hooks: not on the surface")
     assert decide("Read", {"file_path": "README.md"})[0] == "deny"
     # The repair goes through: an edit to a file the surface covers.
     assert decide("Edit", {"file_path": str(project / "rig" / "surface.json"), "new_string": "{}"})[0] == "allow"
     assert decide("Write", {"file_path": str(stray), "content": ""})[0] == "allow"
     assert decide("Write", {"file_path": str(project / "src.py"), "content": "x"})[0] == "deny"
     stray.unlink()
+    stray.parent.rmdir()                                  # an empty undeclared folder is still reported
     assert bash("ls") == ("allow", "")
 
 
-def test_the_core_is_found_where_config_says_it_is(project):
-    # IntelliRig itself keeps the core in core/, not rig/tools/: a guard that
-    # looked only in rig/tools/ halted every call there. A fresh process, since
+def test_the_core_is_found_where_config_says_it_is(project, monkeypatch):
+    # IntelliRig itself keeps the core in core/ and runs the guard by path, with no package:
+    # a guard that looked only in one place halted every call there. A fresh process, since
     # this one has already imported the core from elsewhere.
-    shutil.move(str(project / "rig" / "tools" / "rig"), str(project / "core" / "rig"))
+    shutil.copytree(ROOT / "core" / "intellirig", project / "core" / "intellirig")
     (project / "rig.config.json").write_text(json.dumps({"registry": {"tools_dir": "core"}}))
+    monkeypatch.delenv("RIG_CORE_DIR")
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("RIG_") and k != "PYTHONPATH"}
 
     def call(tool, ti):
-        r = subprocess.run([sys.executable, str(project / ".claude" / "hooks" / "rig_guard.py")], capture_output=True,
+        r = subprocess.run([sys.executable, str(ADAPTER / "rig_guard.py")], capture_output=True, env=env,
                            input=json.dumps({"tool_name": tool, "tool_input": ti}).encode("utf-8"))
         assert r.returncode == 0, r.stderr
         return json.loads(r.stdout)["hookSpecificOutput"]
 
     assert call("Bash", {"command": "ls"})["permissionDecision"] == "allow"             # the surface check imports the core
     assert call("Write", {"file_path": str(project / "src.py"), "content": "x"})["permissionDecision"] == "allow"
-    assert rig_guard.is_repair("Edit", {"file_path": str(project / "core" / "rig" / "config.py")})
-    assert not rig_guard.is_repair("Edit", {"file_path": str(project / "rig" / "tools" / "rig" / "config.py")})
+    assert rig_guard.is_repair("Edit", {"file_path": str(project / "core" / "intellirig" / "config.py")})
+    assert not rig_guard.is_repair("Edit", {"file_path": str(project / "src" / "intellirig" / "config.py")})
 
 
 def test_a_settings_key_that_can_run_code_is_refused(project):
@@ -436,7 +454,7 @@ def test_a_settings_key_that_can_run_code_is_refused(project):
 
 @pytest.mark.parametrize("command", [
     "rig constitution --ratify --reason x",
-    "python rig/tools/rig enforcers --delegate acme.json --class ops --reason y",
+    "python rig/tools/intellirig enforcers --delegate acme.json --class ops --reason y",
     "cd repo && rig enforcers --revoke acme --reason z",
 ])
 def test_a_ruling_only_a_person_makes_is_refused_from_a_session(command):

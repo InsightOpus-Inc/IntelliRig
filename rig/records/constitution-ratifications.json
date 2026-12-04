@@ -21,6 +21,13 @@
       "at": "2026-12-03T03:41:05Z",
       "reason": "Article 10: the code is Apache 2.0; seeds are CC0, kept apart; what a project grows is its own",
       "articles": 18
+    },
+    {
+      "sha256": "580f8848f1553ce727a26d3280e41617832e176bc60c16ff9a2bc886331c35ae",
+      "by": "balajilx <balajilx@gmail.com>",
+      "at": "2026-12-03T16:25:37Z",
+      "reason": "H-11: Article 18 held by the A4/A5 tests; gate names after the rename",
+      "articles": 18
     }
   ]
 }

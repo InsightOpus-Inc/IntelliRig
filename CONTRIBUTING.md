@@ -21,41 +21,58 @@ kept apart, and `product.json` is the record of which is which.
 
 | Kind | What it is | Where |
 |---|---|---|
-| Shipped | The product. The installer copies from these and from nowhere else. | `core/`, `rules/practice/`, `rules/craft/`, `templates/`, `adapters/`, `packs/`, `skills/`, `install.py`, `preflight.py` |
+| Shipped | The product: what the `intellirig` package carries. `setup.py` puts the data among these into the wheel; `rig init` writes from it and from nowhere else. | `core/`, `rules/practice/`, `rules/craft/`, `templates/`, `adapters/`, `packs/`, `skills/`, `pyproject.toml`, `setup.py`, `preflight.py` |
 | Guides | Read by agents and people; never copied. | `README.md`, `AGENTS.md`, `BOOTSTRAP.md`, this file, `principles/`, `spec/`, `layouts/`, `paper/` |
 | Own | This repository's own harness: settings, records, change log, the rules it compiled from its own failures, its tests. | `rig.config.json`, `rig/`, `docs/`, `rules/local/`, `tests/`, `CLAUDE.md` |
 
 Every top-level path is in exactly one of those lists. A test fails when a
-path is in none, and when the installer would copy a file that is not
-shipped. A new top-level file or folder therefore needs a line in
+path is in none, and when `rig init` would write a file that is not shipped,
+or one that is code. A new top-level file or folder therefore needs a line in
 `product.json`, which is the moment to decide which kind it is.
 
-Nothing is copied to make the harness run here. The live commit hook is
-`core/hooks/pre-commit` and the live gates manifest is
-`core/hooks/fast-gates.txt`: the files a project receives are the files that
-run on this repository, so a change to a gate is checked by that same change.
+Nothing is installed to make the harness run here. This repository runs the
+package from its source, in development mode (`registry.tools_dir` is `core`):
+the live commit hook is `core/hooks/pre-commit`, which runs `core/intellirig`
+directly, and the live gates manifest is `core/hooks/fast-gates.txt`, the
+manifest a project receives. A change to a gate is checked by that same
+change. A project runs the same code from the installed package, with the
+hooks `rig join` writes into `.git/hooks/`.
 
 ## Working under the harness
 
 Once per clone:
 
 ```
-git config core.hooksPath core/hooks
 python -m pip install -r core/requirements.txt pytest
+python core/intellirig join
 ```
+
+`join` points git at `core/hooks`. Here a tool runs as `python
+core/intellirig <tool>`. `rig` is the installed package's command, and a
+`rig` on your PATH runs that version, not this source. `join` also removes the
+personal `rig` launcher that joining a clone installed before H-11, which
+shadowed the package's `rig` in every other project. Do not install the package into the Python that runs this
+repository's gates: the gates here run the source, and an installed copy
+would be a second version of the same code.
 
 To commit:
 
-1. Make the change. Harness tools run as `python core/rig <tool>`.
+1. Make the change. Harness tools run as `python core/intellirig <tool>`.
 2. If the change ships, add an entry at the top of
    `docs/history/change-log.md`, with a `[cause:...]` annotation
    (`spec/causal-grammar.md`).
 3. Regenerate what the change made stale, and stage it:
-   - always: `python core/rig causal_graph --write`
-   - after changing any rule: `python core/rig memory --write`
-   - after adding or changing a file in `core/rig/`: `python core/rig registry --write`
+   - always: `python core/intellirig causal_graph --write`
+   - after changing any rule: `python core/intellirig memory --write`
+   - after adding or changing a file in `core/intellirig/`: `python core/intellirig registry --write`
 4. Commit. The gates run. A commit that stages the change log is a release
-   and also runs the whole test suite, which takes a minute or two.
+   and also runs the whole test suite, which takes several minutes: it builds
+   the wheel and installs it into temporary virtual environments.
+
+To build the package: `python -m pip wheel --no-deps -w dist .` The wheel holds
+`core/intellirig` and, under `intellirig/_shipped/`, every shipped path of
+`product.json` that is data. Publishing it to an index is the owner's
+decision.
 
 A gate that fails is fixed. It is never skipped with `--no-verify`.
 
@@ -70,8 +87,8 @@ A rule your project compiled from its own failure can be offered here, so
 that other projects start with it. From the project that holds the rule:
 
 ```
-python rig/tools/rig contribute --list        # which of your rules qualify
-python rig/tools/rig contribute <rule>        # write the draft, and the steps
+rig contribute --list        # which of your rules qualify
+rig contribute <rule>        # write the draft, and the steps
 ```
 
 The tool checks the rule qualifies, rewrites it into the adopted form
@@ -110,7 +127,7 @@ in other projects, the team can ship it:
    stay with the project that took them. Add
    `relates: [{to: <the shipped rule>, kind: specializes}]` to it.
 4. **Record it**: a change-log entry with `[cause:owner]` naming both rules,
-   then `python core/rig memory --write` and `causal_graph --write`.
+   then `python core/intellirig memory --write` and `causal_graph --write`.
 
 The local rule and the shipped rule never share a name; a test checks that.
 

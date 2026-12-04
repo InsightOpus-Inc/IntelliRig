@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from rig import config, gates, verify
+from intellirig import config, gates, verify
 
 CORE = Path(__file__).resolve().parents[1]
 
@@ -104,13 +104,14 @@ def test_a_broken_config_blocks_the_commit(repo, monkeypatch, capsys):
 # ---------------------------------------------------- end to end, through git
 
 
+PACKAGE_ENV = dict(os.environ, PYTHONPATH=str(CORE))      # the package importable, as installing it makes it
+
+
 def install(repo):
-    """What bootstrap does: copy the core, the hook and the manifest."""
-    shutil.copytree(CORE / "rig", repo / "rig" / "tools" / "rig")
-    for name in ("pre-commit", "fast-gates.txt"):
-        shutil.copy(CORE / "hooks" / name, repo / ".githooks" / name)
-    os.chmod(repo / ".githooks" / "pre-commit", 0o755)
-    repo.git("config", "core.hooksPath", ".githooks")
+    """What `rig init` and `rig join` leave: the manifest in the tree, git's own hooks naming the package."""
+    from intellirig import githooks
+    shutil.copy(CORE / "hooks" / "fast-gates.txt", repo / ".githooks" / "fast-gates.txt")
+    githooks.write(repo)
     (repo / ".gitignore").write_text("rig/reports/\n__pycache__/\n")
     shutil.copy(CORE / "surface.example.json", repo / "rig" / "surface.json")
     log = repo / "docs" / "history" / "change-log.md"
@@ -121,14 +122,13 @@ def install(repo):
 
 def regenerate(repo):
     """The commit workflow: stage, rebuild the generated stores, stage them."""
-    env = dict(os.environ, PYTHONPATH=str(repo / "rig" / "tools"))
-    for module in ("rig.causal_graph", "rig.registry"):
-        subprocess.run([sys.executable, "-m", module, "--write"], cwd=repo, env=env, check=True, capture_output=True)
+    for module in ("intellirig.causal_graph", "intellirig.registry"):
+        subprocess.run([sys.executable, "-m", module, "--write"], cwd=repo, env=PACKAGE_ENV, check=True, capture_output=True)
     repo.git("add", "-A")
 
 
 def commit(repo, msg):
-    return subprocess.run(["git", "commit", "-q", "-m", msg], cwd=repo, capture_output=True, text=True)
+    return subprocess.run(["git", "commit", "-q", "-m", msg], cwd=repo, capture_output=True, text=True, env=PACKAGE_ENV)
 
 
 RULE = """---
@@ -180,8 +180,7 @@ def test_verify_reports_a_fresh_install(repo):
 def test_verify_names_what_is_missing(repo):
     root, cfg = config.load(repo)
     missing = {r[1] for r in verify.checks(root, cfg) if r[0] == "MISSING"}
-    assert {"core.hooksPath points at the hooks directory", "pre-commit hook present",
-            "gates manifest present"} <= missing
+    assert {"the git hooks rig join writes are present", "gates manifest present"} <= missing
 
 
 def test_a_level2_run_does_not_inherit_the_commit_in_progress(repo, monkeypatch):
@@ -243,7 +242,7 @@ def test_level_2_runs_go_at_once_and_one_failure_does_not_cancel_the_others(repo
 
 # ------------------------------------- a commit is judged by the committed config
 
-PROBE = "python -c \"from rig import config; print('seen', config.load()[1]['separation']['enforce'])\""
+PROBE = "python -c \"from intellirig import config; print('seen', config.load()[1]['separation']['enforce'])\""
 
 
 def judge(repo, monkeypatch, *lines):
@@ -281,7 +280,7 @@ def test_a_commit_that_turns_separation_off_is_judged_by_separation(repo, monkey
     (repo / "src").mkdir()
     (repo / "src" / "a.py").write_text("x = 1\n")
     repo.git("add", "-A")
-    assert judge(repo, monkeypatch, "python -m rig.separation") == 1
+    assert judge(repo, monkeypatch, "python -m intellirig.separation") == 1
     assert "and the product (src/a.py)" in capsys.readouterr().out
 
 
@@ -291,8 +290,8 @@ def test_a_commit_may_turn_separation_on_by_itself(repo, monkeypatch):
     (repo / "src").mkdir()
     (repo / "src" / "a.py").write_text("x = 1\n")
     repo.git("add", "-A")
-    assert judge(repo, monkeypatch, "python -m rig.separation") == 0
-    assert "not enforced" in detail(repo, "python -m rig.separation")["detail"]
+    assert judge(repo, monkeypatch, "python -m intellirig.separation") == 0
+    assert "not enforced" in detail(repo, "python -m intellirig.separation")["detail"]
 
 
 def test_librarian_and_memory_are_judged_by_the_committed_switch(repo, monkeypatch):
@@ -300,11 +299,11 @@ def test_librarian_and_memory_are_judged_by_the_committed_switch(repo, monkeypat
     (repo / "rig" / "rules" / "r.md").write_text(RULE % "")              # a rule the manifest does not hold
     repo.configure(librarian={"enforce": False}, memory={"enforce": False})
     repo.git("add", "-A")
-    assert judge(repo, monkeypatch, "python -m rig.librarian --check", "python -m rig.memory --check") == 1
-    assert detail(repo, "python -m rig.librarian --check")["status"] == "fail"
-    assert detail(repo, "python -m rig.memory --check")["status"] == "fail"
+    assert judge(repo, monkeypatch, "python -m intellirig.librarian --check", "python -m intellirig.memory --check") == 1
+    assert detail(repo, "python -m intellirig.librarian --check")["status"] == "fail"
+    assert detail(repo, "python -m intellirig.memory --check")["status"] == "fail"
     monkeypatch.delenv("RIG_JUDGE_COMMITTED", raising=False)                     # by hand: the working copy, switched off
-    from rig import librarian, memory
+    from intellirig import librarian, memory
     root, cfg = config.load(repo)
     assert librarian.check(root, cfg)[0] == 0 and memory.check(root, cfg)[0] == 0
 
@@ -315,8 +314,8 @@ def test_widening_not_code_does_not_take_a_commit_out_of_the_plan_gate(repo, mon
     (repo / "src" / "a.py").write_text("x = 1\n")
     repo.git("add", "src/a.py")
     repo.configure(plan={"enforce": True}, code={"not_code": ["src/**"]})   # unstaged: the commit stages code only
-    assert judge(repo, monkeypatch, "python -m rig.plan_gate") == 1
-    assert "no open plan" in detail(repo, "python -m rig.plan_gate")["detail"]
+    assert judge(repo, monkeypatch, "python -m intellirig.plan_gate") == 1
+    assert "no open plan" in detail(repo, "python -m intellirig.plan_gate")["detail"]
 
 
 def test_a_broken_committed_config_is_judged_with_every_switch_on(repo, monkeypatch, capsys):

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from rig import config
+from intellirig import config
 
 
 def test_defaults_are_valid():
@@ -67,3 +67,23 @@ def test_example_config_loads(repo):
     (repo / "rig.config.json").write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
     _, cfg = config.load(repo)
     assert json.dumps(cfg)          # serialisable, fully merged
+
+
+def test_a_commit_that_moves_files_moves_the_keys_that_locate_them(repo, monkeypatch):
+    """D-H-9-3: judged by the committed config, except where it says files are."""
+    repo.configure(plan={"enforce": True}, registry={"scope": ["old/*.py"]})
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", "base")
+    repo.configure(plan={"enforce": False}, registry={"scope": ["new/*.py"]})
+    monkeypatch.setenv(config.JUDGE_ENV, "1")
+    _, cfg = config.load(repo)
+    assert cfg["registry"]["scope"] == ["new/*.py"]                      # a location key moves with the commit
+    assert cfg["plan"]["enforce"] is True                                # a policy key is the committed one
+    _, _, changed = config.judged(repo)
+    assert changed == ['registry.scope: ["old/*.py"] -> ["new/*.py"]']
+
+
+def test_the_location_keys_are_only_where_files_are():
+    # Adding a key here lets a commit change it for its own judging. No key that decides what is checked
+    # belongs: not paths.* (the gates manifest, the rules folder), and no enforce switch.
+    assert config.LOCATION_KEYS == (("registry", "scope"), ("registry", "tools_dir"), ("mcp_servers",))

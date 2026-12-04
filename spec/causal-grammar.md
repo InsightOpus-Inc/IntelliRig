@@ -1,7 +1,7 @@
 # Causal grammar
 
 How cause and effect are written into the change record as data. Reference:
-`core/rig/causal_grammar.py`, whose docstring is the full grammar.
+`core/intellirig/causal_grammar.py`, whose docstring is the full grammar.
 
 ## Contract
 
@@ -42,12 +42,12 @@ and the adoption dates. All are in config `grammar`.
 
 ## The change log
 
-`core/rig/changelog.py` is its one reader. An entry starts on a line that opens
+`core/intellirig/changelog.py` is its one reader. An entry starts on a line that opens
 with `- **<ISO date>` or with a level 2 to 4 heading followed by an ISO date,
 and runs to the next such line. Refer to a deferral in prose without brackets;
 a bracketed ID is a declaration.
 
-## The lint (`python -m rig.causal_lint`, a commit gate)
+## The lint (`python -m intellirig.causal_lint`, a commit gate)
 
 10. **Every entry is checked** against the grammar, and a problem names its
     entry's date and line.
@@ -56,7 +56,7 @@ a bracketed ID is a declaration.
     in the named rule's `occurrences`, or the commit fails. This is what feeds
     the judgment compiler.
 
-## The graph (`python -m rig.causal_graph`)
+## The graph (`python -m intellirig.causal_graph`)
 
 13. **The graph is generated** from the change log and the rules, and never
     edited. `--check` is a commit gate that fails when the stored graph differs
@@ -68,9 +68,9 @@ a bracketed ID is a declaration.
     version control at query time; they are not part of the stored graph.
 
 The commit workflow is: stage the change, run
-`python -m rig.causal_graph --write`, stage the graph, commit.
+`python -m intellirig.causal_graph --write`, stage the graph, commit.
 
-## The settlement schedule (`python -m rig.settlement`)
+## The settlement schedule (`python -m intellirig.settlement`)
 
 16. **Every open deferral's constraint is evaluated** against evidence in the
     repository, and reported as CALLED (the constraint moved; settle it),
@@ -94,5 +94,5 @@ taken. Taking the snapshots is the project's job; the schedule only reads them.
 
 A
 roadmap block for forward-looking items, and ranking rules for a described
-task. The graph is offered as query tools by `rig/graph_server.py`
+task. The graph is offered as query tools by `intellirig/graph_server.py`
 (see [mcp-lifecycle.md](mcp-lifecycle.md)).

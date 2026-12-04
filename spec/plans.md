@@ -2,7 +2,7 @@
 
 No code changes without a plan the owner approved, and no code is committed
 before the person accountable has verified it. Reference:
-`core/rig/plan_gate.py`, `core/rig/acceptance_table.py`, and the templates in
+`core/intellirig/plan_gate.py`, `core/intellirig/acceptance_table.py`, and the templates in
 `templates/`.
 
 ## Contract
@@ -33,7 +33,7 @@ before the person accountable has verified it. Reference:
 
 | Tier | Sees | Checks |
 |---|---|---|
-| Commit gate (`python -m rig.plan_gate`) | the staged files | An open plan exists; its record is complete and names the git identity; sections and table are well formed; blocking acceptance rows are settled |
+| Commit gate (`python -m intellirig.plan_gate`) | the staged files | An open plan exists; its record is complete and names the git identity; sections and table are well formed; blocking acceptance rows are settled |
 | Session guard (an agent adapter) | the tool call and the session transcript | Before an edit to code: an open plan exists, and its approving message is in a user turn at the recorded time |
 
 Only the session tier can show that the approving words were typed by a

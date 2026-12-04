@@ -5,11 +5,11 @@ different question, plus the pin file that governs the scanners themselves.
 
 | Question | Tool | Gate or report |
 |---|---|---|
-| Are the scanners themselves trustworthy? | `python -m rig_supply_chain.pins --check` | Commit gate |
-| Is what ships vulnerable? Is what we declare vulnerable? | `python -m rig_supply_chain.release_scan --tag <tag>` | Release gate |
-| What is known to be wrong with what we lock, before we plan? | `python -m rig_supply_chain.sweep` | Run at the start of a unit; its record is a commit gate |
-| Is each dependency still alive? | `python -m rig_supply_chain.liveness` | Report; never fails |
-| Is there a newer version? | `python -m rig_supply_chain.currency` | Report; never fails |
+| Are the scanners themselves trustworthy? | `python -m intellirig.packs.supply_chain.pins --check` | Commit gate |
+| Is what ships vulnerable? Is what we declare vulnerable? | `python -m intellirig.packs.supply_chain.release_scan --tag <tag>` | Release gate |
+| What is known to be wrong with what we lock, before we plan? | `python -m intellirig.packs.supply_chain.sweep` | Run at the start of a unit; its record is a commit gate |
+| Is each dependency still alive? | `python -m intellirig.packs.supply_chain.liveness` | Report; never fails |
+| Is there a newer version? | `python -m intellirig.packs.supply_chain.currency` | Report; never fails |
 
 The questions do not overlap. An update tool reads transitive dependencies,
 lockfiles and floating base-image tags, so currency is asked of Renovate, run
@@ -27,32 +27,32 @@ liveness report needs only network access to the package registries.
 ## What it installs
 
 ```
-rig/tools/rig_supply_chain/     this pack's package, beside the core
+intellirig/packs/supply_chain/ (in the package)  this pack's code; switched on by `packs` in rig.config.json
 rig/supply-chain.json           the pack's settings (start from supply-chain.example.json)
 rig/scanner-pins.json           created by the first `pins --add`
 ```
 
 Merge `surface.fragment.json` into the project's surface
-(`python -m rig.surface --merge`), so a change to the pin file or to the
+(`python -m intellirig.surface --merge`), so a change to the pin file or to the
 declared native components needs a change-log entry naming it.
 
 Hook points:
 
 1. **Commit gate.** One line in the gates manifest:
-   `python -m rig_supply_chain.pins --check`
+   `python -m intellirig.packs.supply_chain.pins --check`
    The gate fails until the scanners are pinned. Until then, list it as off,
    with the reason, so the registry records that it is not running:
-   `# off: python -m rig_supply_chain.pins --check  # scanners not pinned yet`
+   `# off: python -m intellirig.packs.supply_chain.pins --check  # scanners not pinned yet`
 2. **Release.** Run the scan between build and push, in the project's own
    release script, and stop on a non-zero exit:
-   `python -m rig_supply_chain.release_scan --tag <tag> --baseline <live tag>`
+   `python -m intellirig.packs.supply_chain.release_scan --tag <tag> --baseline <live tag>`
    Exit 0 is PASS or OVERRIDDEN, 2 is STOPPED, 3 is NOT SCANNED.
 3. **Start of each unit of work.** Run the dependency sweep (`rig sweep`,
    below), so the plan starts from current findings. Where they apply, also
    run the liveness report, the currency report and a scan of the last
    release's images with `--report-only`.
 4. **Commit gate for the sweep.** One line in the gates manifest:
-   `python -m rig_supply_chain.sweep --check`
+   `python -m intellirig.packs.supply_chain.sweep --check`
    Bootstrap writes it, switched on when a method was chosen.
 
 The scan is not listed as a level-2 run in `rig.config.json` because it needs
@@ -65,9 +65,9 @@ Pin each scanner. This needs the container engine and network access, and the
 owner's approval, because it decides which scanner builds are trusted:
 
 ```
-python -m rig_supply_chain.pins --add trivy aquasec/trivy aquasecurity/trivy <version> \
+python -m intellirig.packs.supply_chain.pins --add trivy aquasec/trivy aquasecurity/trivy <version> \
     --unsigned "<where the vendor says the image is unsigned>"
-python -m rig_supply_chain.pins --add osv-scanner ghcr.io/google/osv-scanner google/osv-scanner <version> \
+python -m intellirig.packs.supply_chain.pins --add osv-scanner ghcr.io/google/osv-scanner google/osv-scanner <version> \
     --image-tag v<version> --unsigned "<source>"
 ```
 

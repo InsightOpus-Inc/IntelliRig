@@ -1,6 +1,7 @@
 # Copyright The IntelliRig Authors
 # SPDX-License-Identifier: Apache-2.0
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import pytest
 # gives the name `conftest` to whichever loaded first.
 ROOT = Path(__file__).resolve().parents[3]
 
-from rig import config, registry, surface
+from intellirig import config, registry, surface
 
 PATCH = """*** Begin Patch
 *** Update File: src/app.py
@@ -70,7 +71,7 @@ def test_a_warning_is_delivered_as_context_because_ask_would_fail_open(guard, pr
 
 
 def test_a_path_rule_sees_the_files_inside_a_patch(guard, project):
-    rules = project / ".codex/hooks/guard-rules.json"
+    rules = project / "rig/guard-rules.json"
     reg = json.loads(rules.read_text())
     reg["rules"]["no_edit_generated"] = {"rule": "never-bypass-a-gate", "kind": "path", "decision": "deny",
                                          "paths": ["docs/*.md"], "content": "text", "why": "generated file"}
@@ -83,9 +84,9 @@ def test_a_path_rule_sees_the_files_inside_a_patch(guard, project):
 def test_it_fails_closed_and_still_allows_its_own_repair(guard, project):
     out = call(guard, "apply_patch", "garbage with no file headers", project)["hookSpecificOutput"]
     assert out["permissionDecision"] == "deny" and "names no file" in out["permissionDecisionReason"]
-    (project / ".codex/hooks/guard-rules.json").write_text("{broken")
+    (project / "rig/guard-rules.json").write_text("{broken")
     assert call(guard, "Bash", "ls", project)["hookSpecificOutput"]["permissionDecision"] == "deny"
-    repair = "*** Begin Patch\n*** Update File: .codex/hooks/guard-rules.json\n+{}\n*** End Patch"
+    repair = "*** Begin Patch\n*** Update File: rig/guard-rules.json\n+{}\n*** End Patch"
     assert call(guard, "apply_patch", repair, project) is None
     elsewhere = "*** Begin Patch\n*** Update File: src/app.py\n+x\n*** End Patch"
     assert call(guard, "apply_patch", elsewhere, project)["hookSpecificOutput"]["permissionDecision"] == "deny"
@@ -93,8 +94,7 @@ def test_it_fails_closed_and_still_allows_its_own_repair(guard, project):
 
 def test_the_plan_check_is_skipped_and_says_so_when_a_plan_is_enforced(guard, project):
     assert call(guard, "apply_patch", PATCH, project) is None                  # not enforced: nothing to say
-    (project / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True},
-                                                         "registry": {"guard_rules": ".codex/hooks/guard-rules.json"}}))
+    (project / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True}}))
     out = call(guard, "apply_patch", PATCH, project)["hookSpecificOutput"]
     assert "permissionDecision" not in out
     assert "cannot prove a plan's approval from the session" in out["additionalContext"]
@@ -116,8 +116,10 @@ def test_an_undeclared_hook_or_a_project_config_toml_halts_the_session(guard, pr
 
 
 def test_over_the_real_hook_process(project):
-    hook = [sys.executable, str(project / ".codex/hooks/codex_guard.py")]
-    run = lambda payload, **kw: subprocess.run(hook, input=payload.encode(), capture_output=True, cwd=project, **kw)   # noqa: E731
+    hook = [sys.executable, "-m", "intellirig", "guard", "codex"]          # as hooks.json runs it
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    env["PYTHONPATH"] = str(ROOT / "core")
+    run = lambda payload, **kw: subprocess.run(hook, input=payload.encode(), capture_output=True, cwd=project, env=env, **kw)   # noqa: E731
     ok = run(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": "s"}))
     assert ok.returncode == 0 and ok.stdout == b""
     denied = run(json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --no-verify"}, "session_id": "s"}))
@@ -127,9 +129,12 @@ def test_over_the_real_hook_process(project):
 
 
 def test_the_installed_files_declare_themselves_and_the_lint_passes(project):
+    """The tree holds no guard code: the registry finds none there, and the lint runs from the package."""
     reg, problems = registry.build(*config.load(project))
-    assert [p for p in problems if ".codex" in p] == []
-    assert reg["tools"][".codex/hooks/codex_guard.py"]["role"] == "hook" and "gate_bypass" in reg["session_rules"]
+    assert [p for p in problems if ".codex" in p] == [] and not any(t.startswith(".codex/") for t in reg["tools"])
+    assert "gate_bypass" in reg["session_rules"]
     shutil.copytree(ROOT / "rules", project / "rig" / "rules")
-    r = subprocess.run([sys.executable, str(project / ".codex/hooks/guard_lint.py")], capture_output=True, text=True, cwd=project)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "lint"], capture_output=True, text=True, cwd=project,
+                       env={**env, "PYTHONPATH": str(ROOT / "core")})
     assert r.returncode == 0, r.stdout + r.stderr

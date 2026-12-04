@@ -1,6 +1,6 @@
 # The constitution
 
-Status: implemented in `core/rig/constitution.py`. Rules that cite the
+Status: implemented in `core/intellirig/constitution.py`. Rules that cite the
 article they derive from, and enforcement at tool-call time, are pending.
 
 ## The idea

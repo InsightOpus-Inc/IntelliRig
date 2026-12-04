@@ -6,7 +6,7 @@ origin: adopted
 evidence: "Adopted in the originating practice after sessions troubleshooting production found conflicting documents: release state and feature status had been copied by hand into dozens of files, and nothing noticed when they drifted apart"
 enforcement:
   kind: prose
-  ref: "python -m rig.librarian --check at commit, once a project sets librarian.enforce"
+  ref: "python -m intellirig.librarian --check at commit, once a project sets librarian.enforce"
 trigger:
   - "writing or editing a document"
   - "two documents disagree"

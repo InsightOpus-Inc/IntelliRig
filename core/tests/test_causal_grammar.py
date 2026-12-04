@@ -4,8 +4,8 @@ import copy
 
 import pytest
 
-from rig import config
-from rig.causal_grammar import Grammar
+from intellirig import config
+from intellirig.causal_grammar import Grammar
 
 
 def grammar(**over):
@@ -115,8 +115,8 @@ def test_required_token_from_its_own_date(tmp_path):
 # ---------------------------------------------------------- the roadmap ledger
 
 def test_an_idea_is_not_a_debt_and_the_two_ledgers_do_not_mix():
-    from rig import config
-    from rig.causal_grammar import Grammar
+    from intellirig import config
+    from intellirig.causal_grammar import Grammar
     g = Grammar({**config.DEFAULTS["grammar"], "adopted": "2026-01-01"})
     entry = ("- **2026-03-01** X\n  **Trigger:** [cause:planned] x\n  **Roadmap:** [R-ui-1] a dark theme; [R-ui-2] keyboard shortcuts\n"
              "  **Deferred:** [D-1-1 blocked_by:owner cat:ops] rotate the key\n")

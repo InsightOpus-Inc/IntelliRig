@@ -1,6 +1,7 @@
 # Copyright The IntelliRig Authors
 # SPDX-License-Identifier: Apache-2.0
 import json
+import os
 import subprocess
 import sys
 import uuid
@@ -11,7 +12,7 @@ import pytest
 # gives the name `conftest` to whichever loaded first.
 ROOT = Path(__file__).resolve().parents[3]
 
-from rig import config, registry, surface
+from intellirig import config, registry, surface
 
 
 @pytest.fixture
@@ -57,7 +58,7 @@ def test_a_warning_pauses_a_shell_command_and_an_mcp_call(guard, project):
 
 
 def test_a_path_rule_sees_a_write_under_any_documented_key(guard, project):
-    rules = project / ".cursor/hooks/guard-rules.json"
+    rules = project / "rig/guard-rules.json"
     reg = json.loads(rules.read_text())
     reg["rules"]["no_edit_generated"] = {"rule": "never-bypass-a-gate", "kind": "path", "decision": "deny",
                                          "paths": ["docs/*.md"], "content": "secret", "why": "generated file"}
@@ -80,15 +81,14 @@ def test_a_write_with_no_recognisable_path_is_refused_and_names_what_it_saw(guar
 
 
 def test_it_fails_closed_and_still_allows_its_own_repair(guard, project):
-    (project / ".cursor/hooks/guard-rules.json").write_text("{broken")
+    (project / "rig/guard-rules.json").write_text("{broken")
     assert shell(guard, "ls", project)["permission"] == "deny"
-    assert write(guard, project, file_path=".cursor/hooks/guard-rules.json", content="{}") == {"permission": "allow"}
+    assert write(guard, project, file_path="rig/guard-rules.json", content="{}") == {"permission": "allow"}
     assert write(guard, project, file_path="src/app.py", content="x")["permission"] == "deny"
 
 
 def test_the_plan_check_is_skipped_and_says_so_when_a_plan_is_enforced(guard, project):
-    (project / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True},
-                                                         "registry": {"guard_rules": ".cursor/hooks/guard-rules.json"}}))
+    (project / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True}}))
     out = write(guard, project, file_path="src/app.py", content="x")
     assert out["permission"] == "allow" and "cannot prove a plan's approval" in out["agent_message"]
     assert shell(guard, "ls", project) == {"permission": "allow"}
@@ -110,8 +110,10 @@ def test_the_hooks_file_is_on_the_surface_and_an_extra_hook_is_not(guard, projec
 
 
 def test_over_the_real_hook_process(project):
-    hook = [sys.executable, str(project / ".cursor/hooks/cursor_guard.py")]
-    run = lambda payload: subprocess.run(hook, input=payload.encode(), capture_output=True, cwd=project)   # noqa: E731
+    hook = [sys.executable, "-m", "intellirig", "guard", "cursor"]          # as hooks.json runs it
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    env["PYTHONPATH"] = str(ROOT / "core")
+    run = lambda payload: subprocess.run(hook, input=payload.encode(), capture_output=True, cwd=project, env=env)   # noqa: E731
     ok = run(json.dumps({"hook_event_name": "beforeShellExecution", "command": "ls"}))
     assert ok.returncode == 0 and json.loads(ok.stdout) == {"permission": "allow"}
     denied = run(json.dumps({"hook_event_name": "beforeShellExecution", "command": "git push --no-verify"}))
@@ -122,9 +124,12 @@ def test_over_the_real_hook_process(project):
 
 def test_the_installed_files_declare_themselves_and_the_lint_passes(project):
     import shutil
+    """The tree holds no guard code: the registry finds none there, and the lint runs from the package."""
     reg, problems = registry.build(*config.load(project))
-    assert [p for p in problems if ".cursor" in p] == []
-    assert reg["tools"][".cursor/hooks/cursor_guard.py"]["role"] == "hook"
+    assert [p for p in problems if ".cursor" in p] == [] and not any(t.startswith(".cursor/") for t in reg["tools"])
+    assert "gate_bypass" in reg["session_rules"]
     shutil.copytree(ROOT / "rules", project / "rig" / "rules")
-    r = subprocess.run([sys.executable, str(project / ".cursor/hooks/guard_lint.py")], capture_output=True, text=True, cwd=project)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "lint"], capture_output=True, text=True, cwd=project,
+                       env={**env, "PYTHONPATH": str(ROOT / "core")})
     assert r.returncode == 0, r.stdout + r.stderr

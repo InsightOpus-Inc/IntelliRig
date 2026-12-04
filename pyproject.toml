@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "intellirig"
+dynamic = ["version"]
+description = "A harness for coding agents: commit gates, a session guard, and rules compiled from a project's own failures"
+readme = {file = "README.md", content-type = "text/markdown"}
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0"]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "The IntelliRig Authors"}]
+keywords = ["coding agents", "ai agents", "harness", "guardrails", "git hooks", "claude code", "codex", "cursor", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://github.com/InsightOpus-Inc/IntelliRig"
+Documentation = "https://github.com/InsightOpus-Inc/IntelliRig/blob/main/BOOTSTRAP.md"
+Source = "https://github.com/InsightOpus-Inc/IntelliRig"
+Issues = "https://github.com/InsightOpus-Inc/IntelliRig/issues"
+Changelog = "https://github.com/InsightOpus-Inc/IntelliRig/blob/main/docs/history/change-log.md"
+
+[project.scripts]
+rig = "intellirig.__main__:main"
+intellirig = "intellirig.__main__:main"
+
+[tool.setuptools]
+package-dir = {"" = "core"}
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["core"]
+include = ["intellirig", "intellirig.*"]
+
+[tool.setuptools.package-data]
+intellirig = ["*.html"]
+
+[tool.setuptools.dynamic]
+version = {attr = "intellirig.__version__"}

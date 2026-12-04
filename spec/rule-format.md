@@ -1,7 +1,7 @@
 # Rule format
 
 A rule is one markdown file: YAML frontmatter that tools read, and a prose
-body that the agent reasons over. Reference: `core/rig/rules.py`.
+body that the agent reasons over. Reference: `core/intellirig/rules.py`.
 
 ```yaml
 ---
@@ -13,7 +13,7 @@ evidence: "Where the rule was earned"   # required when origin is adopted
 rule_kind: behavioural              # free text; behavioural or structural are common
 enforcement:
   kind: gate                        # prose | gate | hook | oracle | test
-  ref: "python -m rig.compiler --check"   # the check, or why the rule is prose
+  ref: "python -m intellirig.compiler --check"   # the check, or why the rule is prose
   # decided: "owner, 2026-07-02"    # prose by recorded decision
   # planned: D-12-3                 # prose until this deferral builds the check
 trigger:                            # situations in which the rule is relevant

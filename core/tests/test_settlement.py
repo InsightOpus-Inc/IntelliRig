@@ -3,7 +3,7 @@
 import json
 from datetime import date
 
-from rig import config, settlement
+from intellirig import config, settlement
 
 LOG = """# Change log
 

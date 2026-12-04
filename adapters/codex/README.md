@@ -9,32 +9,30 @@ the points under "Verify before relying on it" in the first session.
 
 ## What it installs
 
+The guard's code, this translator included, runs from the `intellirig`
+package as `rig guard codex`. The project receives data only:
+
 ```
-.codex/hooks.json                 from hooks.example.json
-.codex/hooks/codex_guard.py       this adapter's translator
-.codex/hooks/rig_guard.py         from adapters/claude-code/
-.codex/hooks/guard-rules.json     from adapters/claude-code/
-.codex/hooks/guard_lint.py        from adapters/claude-code/
+.codex/hooks.json                 from hooks.example.json: the command line rig guard codex
+rig/guard-rules.json              from adapters/claude-code/: what the guard checks, shared by every agent
 ```
 
-Then:
+`rig init` with `"agents": ["codex"]` writes both, merges
+`surface.fragment.json`, and adds `python -m intellirig.guard lint` to the
+gates manifest. Then:
 
-1. Merge `surface.fragment.json` into the project's surface:
-   `python rig/tools/rig surface --merge <this folder>/surface.fragment.json`
-2. Add the lint to the gates manifest: `python .codex/hooks/guard_lint.py`
-3. In `rig.config.json`, point the registry at the guard's rules:
-   `"registry": {"guard_rules": ".codex/hooks/guard-rules.json"}`
-4. **Have the person review and trust the hook** with `/hooks` in the Codex
+1. **Have the person review and trust the hook** with `/hooks` in the Codex
    CLI. Codex does not run a project hook until it is trusted, and a changed
    hook is skipped until it is trusted again.
-5. Register the MCP servers at user level, so the project needs no
+2. Register the MCP servers at user level, so the project needs no
    `.codex/config.toml`:
-   `codex mcp add rig-graph -- python <REPO>/rig/tools/rig/graph_server.py`
-   and the same for `rig-docs` with `docs_server.py` if the librarian is used.
+   `codex mcp add rig-graph -- <python> -m intellirig.graph_server <REPO>`,
+   where `<python>` is the interpreter that has the package, and the same for
+   `rig-docs` with `intellirig.docs_server` if the librarian is used. The
+   install prints the exact line.
 
-A project that uses both agents installs both adapters. Each has its own copy
-of the guard files in its own directory; keep the two `guard-rules.json`
-files identical.
+A project that uses several agents has one registry, `rig/guard-rules.json`,
+for all of them.
 
 ## What the translator does
 
@@ -79,7 +77,7 @@ These are limits of the hook contract as documented, not of the guard.
 
 ## Verify before relying on it
 
-1. With a file named `.trace` in `.codex/hooks/`, run one shell command and
+1. With an empty file `rig/reports/guard.trace`, run one shell command and
    one file edit, and confirm a line appears for each. A matcher of `*` is
    documented to match every tool.
 2. Run `git commit --no-verify` and confirm Codex refuses it with the rule's

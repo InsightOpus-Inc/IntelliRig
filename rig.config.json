@@ -7,7 +7,7 @@
     "gates_manifest": "core/hooks/fast-gates.txt"
   },
   "registry": {
-    "scope": ["core/rig/*.py", "core/hooks/pre-commit"],
+    "scope": ["core/intellirig/*.py", "core/hooks/pre-commit"],
     "tools_dir": "core",
     "guard_rules": "adapters/claude-code/guard-rules.json"
   },
@@ -34,12 +34,12 @@
   "mcp_servers": {
     "rig-graph": {
       "command": "python",
-      "args": ["{REPO}/core/rig/graph_server.py"],
+      "args": ["{REPO}/core/intellirig/graph_server.py"],
       "tools": ["check_freshness", "query_files", "rules_for_task", "query_rule", "find_rules", "rule_content", "open_deferrals"]
     },
     "rig-docs": {
       "command": "python",
-      "args": ["{REPO}/core/rig/docs_server.py"],
+      "args": ["{REPO}/core/intellirig/docs_server.py"],
       "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]
     }
   }

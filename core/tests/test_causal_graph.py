@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from rig import causal_graph, causal_lint, changelog, config
+from intellirig import causal_graph, causal_lint, changelog, config
 
 RULE = """---
 name: {name}

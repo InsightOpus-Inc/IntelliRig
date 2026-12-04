@@ -1,5 +1,5 @@
 {
-  "_about": "Copy to rig/supply-chain.json. Every key is optional; defaults are in rig_supply_chain/settings.py. Unknown keys are refused.",
+  "_about": "Copy to rig/supply-chain.json. Every key is optional; defaults are in intellirig/packs/supply_chain/settings.py. Unknown keys are refused.",
 
   "pins": "rig/scanner-pins.json",
   "records": "docs/records/supply-chain",

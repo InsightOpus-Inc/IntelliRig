@@ -4,30 +4,32 @@
 # reason on the last line. The word `python` means the interpreter running the hook.
 # To stop running a gate without dropping it from the record, write:
 #   # off: <the command>  # <why it is off>
-python -m rig.compiler --check
-python -m rig.causal_lint
-python -m rig.causal_graph --check
+python -m intellirig.compiler --check
+python -m intellirig.causal_lint
+python -m intellirig.causal_graph --check
 # The harness's own files match the declared surface, and every harness tool
 # declares itself in a registry that is a fresh build of those declarations.
-python -m rig.surface
-python -m rig.registry --check
+python -m intellirig.surface
+python -m intellirig.registry --check
 # Every document is classified, a topic has one authority, and the catalogue
 # is a fresh build. Reports only until rig.config.json sets librarian.enforce.
-python -m rig.librarian --check
+python -m intellirig.librarian --check
 # Every rule's text is its latest row in the append-only manifest, and every
 # declared recall route resolves. Reports only until memory.enforce is set.
-python -m rig.memory --check
+python -m intellirig.memory --check
 # A commit changes the harness's machinery or the product, never both, and a
 # change to the machinery has an entry in the harness log.
-python -m rig.separation
+python -m intellirig.separation
 # The constitution is well formed, and once ratified its text is the text
 # that was signed. A draft passes; an unsigned amendment does not.
-python -m rig.constitution --check
+python -m intellirig.constitution --check
 # Each enforcer leased from an outside authority runs under its recorded
 # delegation: engine pinned, policy owned by this project. Passes with none leased.
-python -m rig.enforcers --check
+python -m intellirig.enforcers --check
 # Every committed scorecard record matches its row in the series. Passes with
 # nothing scored; scoring is run by hand at the end of a unit of work.
-python -m rig.scorecard --check
+python -m intellirig.scorecard --check
+# The session guard's entries and the rule files agree, in both directions.
+python -m intellirig.guard lint
 # Inert until rig.config.json sets plan.enforce to true.
-python -m rig.plan_gate
+python -m intellirig.plan_gate

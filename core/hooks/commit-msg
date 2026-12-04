@@ -23,8 +23,8 @@ case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) sep=";" ;;
   *) sep=":" ;;
 esac
-# An adopting project holds the tools in rig/tools. The intellirig repository
-# itself runs them from core/, where they are written.
-tools="$root/rig/tools"
-[ -d "$tools/rig" ] || tools="$root/core"
-PYTHONPATH="$tools${PYTHONPATH:+$sep$PYTHONPATH}" exec "$py" -m rig.commit_msg "$1"
+# The IntelliRig repository runs its own harness from core/, where it is
+# written. A project that requires IntelliRig commits no hook: rig join writes
+# git's own (see core/intellirig/githooks.py).
+tools="$root/core"
+PYTHONPATH="$tools${PYTHONPATH:+$sep$PYTHONPATH}" exec "$py" -m intellirig.commit_msg "$1"

@@ -10,11 +10,11 @@ import pytest
 SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE / "core"))
 
-from rig import config, gates, rules, surface                # noqa: E402
+from intellirig import config, gates, rules, surface                # noqa: E402
 
 
 def tool(*args):
-    return subprocess.run([sys.executable, "core/rig", *args], cwd=SOURCE, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "core/intellirig", *args], cwd=SOURCE, capture_output=True, text=True)
 
 
 def test_the_live_hook_and_manifest_are_the_ones_adopters_receive():
@@ -22,7 +22,7 @@ def test_the_live_hook_and_manifest_are_the_ones_adopters_receive():
     assert cfg["paths"]["gates_manifest"] == "core/hooks/fast-gates.txt" and cfg["registry"]["tools_dir"] == "core"
     assert json.loads((SOURCE / "rig/surface.json").read_text())["git_hooks_path"] == "core/hooks"
     assert not (SOURCE / "rig" / "tools").exists()                       # no second copy of the core to fall behind
-    assert "rig.memory --check" in " ".join(label for label, _ in gates.read_manifest(root / cfg["paths"]["gates_manifest"]))
+    assert "intellirig.memory --check" in " ".join(label for label, _ in gates.read_manifest(root / cfg["paths"]["gates_manifest"]))
     # Everything on the surface holds, apart from the hook path, which each clone sets for itself.
     assert [p for p in surface.surface_problems(root, cfg) if "hooksPath" not in p] == []
 
@@ -37,12 +37,43 @@ def test_every_commit_gate_passes_on_this_repository(gate):
 def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
     local = rules.load_all(SOURCE / "rules" / "local")
     assert len(local) >= 3 and all(m["origin"] != "adopted" and m["occurrences"] for m in local.values())
-    sys.path.insert(0, str(SOURCE))
-    import install
-    shipped = {p.stem for p in install.select_rules({"rules": "all", "stack": []})}
-    assert not shipped & set(local) and len(shipped) == 73
+    from intellirig import init as installer
+    shipped = {p.stem for p in installer.select_rules({"rules": "all", "stack": []})}
+    assert not shipped & set(local) and len(shipped) == 74
     log = (SOURCE / "docs/history/change-log.md").read_text()
     assert all(slug in log for slug in local)                           # each was compiled from a recorded entry
+
+
+def test_every_command_an_agent_template_registers_is_on_its_declared_surface():
+    """A hook command changed in the template and not in the fragment makes the guard deny every call."""
+    for agent, template in (("claude-code", "settings.example.json"), ("codex", "hooks.example.json"),
+                            ("cursor", "hooks.example.json")):
+        commands = []
+
+        def walk(o):
+            if isinstance(o, dict):
+                if isinstance(o.get("command"), str):
+                    commands.append(o["command"])
+                for v in o.values():
+                    walk(v)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+
+        walk(json.loads((SOURCE / "adapters" / agent / template).read_text(encoding="utf-8")))
+        fragment = (SOURCE / "adapters" / agent / "surface.fragment.json").read_text(encoding="utf-8")
+        declared = json.dumps(json.loads(fragment))
+        assert commands and all(json.dumps(c) in declared for c in commands), agent
+
+
+def test_a_rule_this_repository_ships_is_in_the_adopted_form():
+    """A21: a shipped rule carries no strikes of this repository's own; a project's strikes are its own."""
+    practice = rules.load_all(SOURCE / "rules" / "practice")
+    assert len(practice) == 49
+    m = practice["state-the-precondition-with-the-instruction"]
+    assert m["origin"] == "adopted" and m["occurrences"] == [] and m.get("evidence")
+    shipped = set(practice) | set(rules.load_all(SOURCE / "rules" / "craft"))
+    assert all(r["to"] in shipped for r in m.get("relates") or [])     # it points only at rules a project receives
 
 
 def test_a_release_here_runs_the_test_suite():
@@ -67,7 +98,7 @@ def test_the_session_guard_runs_from_the_adapter_and_its_lint_is_not_shipped_to_
 # --------------------------------------------- product and own files stay apart
 
 PRODUCT = json.loads((SOURCE / "product.json").read_text())
-SCRATCH = {".git", "__pycache__", ".pytest_cache", ".venv", "venv"}
+SCRATCH = {".git", "__pycache__", ".pytest_cache", ".benchmarks", ".venv", "venv", "build", "dist"}     # ignored: scratch and build output
 
 
 def owner_of(rel: str) -> list[str]:
@@ -86,15 +117,15 @@ def test_every_path_is_shipped_a_guide_or_this_repositorys_own():
 
 
 def test_the_installer_copies_only_what_is_shipped(tmp_path):
-    sys.path.insert(0, str(SOURCE))
-    import install
-    answers = install.load_answers(None)
-    answers.update(agents=list(install.AGENTS), packs=list(install.PACKS), rules="all")
+    from intellirig import init as installer
+    answers = installer.load_answers(None)
+    answers.update(agents=list(installer.AGENTS), packs=list(installer.PACKS), rules="all")
     target = tmp_path / "project"
     target.mkdir()
-    plan = install.Plan(target, answers)
+    plan = installer.Plan(target, answers)
     copied = [src.relative_to(SOURCE).as_posix() for _, src in plan.files if isinstance(src, Path)]
-    assert len(copied) > 100
+    assert len(copied) > 80
+    assert not any(c.endswith((".py", ".sh")) or c.startswith("core/") for c in copied)     # data only
     assert [c for c in copied if owner_of(c) != ["shipped"]] == []
     # And nothing of this repository's own harness has a place in a project.
     written = {rel for rel, _ in plan.files}

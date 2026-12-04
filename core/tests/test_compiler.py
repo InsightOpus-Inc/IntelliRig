@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rig import compiler, config, rules
+from intellirig import compiler, config, rules
 
 ROOT = Path(__file__).resolve().parents[2]
 

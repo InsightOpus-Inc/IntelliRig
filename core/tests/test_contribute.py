@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from rig import config as rig_config, contribute, rules as rig_rules
+from intellirig import config as rig_config, contribute, rules as rig_rules
 
 RULE = """---
 name: retry-needs-a-ceiling

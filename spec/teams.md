@@ -1,6 +1,6 @@
 # Teams: sharing the harness, and keeping it apart from the product
 
-Status: implemented in `core/rig/separation.py` and `core/rig/join.py`.
+Status: implemented in `core/intellirig/separation.py` and `core/intellirig/join.py`.
 
 ## What is shared, and how
 
@@ -9,36 +9,38 @@ logs, the plans, the settings, the declared surface. A teammate gets all of
 it by pulling, and contributes to it by committing. A rule one person
 compiles is in force for everyone on their next pull.
 
-Two things are **not** carried by a clone, and `join` sets them up:
+IntelliRig's code is not in the repository either. It is the `intellirig`
+package, which the project declares as a development requirement at the
+version it requires (`requires` in `rig.config.json`, and the project's own
+manifest). Each member installs the project's development requirements, and
+with them the `rig` command, then sets up the clone once:
 
 ```
-python rig/tools/rig join
+rig join
 ```
 
 | Not in a clone | Why | What `join` does |
 |---|---|---|
-| The setting that points git at the project's hooks | Git never copies it | Sets `core.hooksPath`. Until then the gates do not run in that clone. |
+| The git hooks | Git never copies hooks | Writes `.git/hooks/pre-commit` and `commit-msg`, a few lines each that run the installed package, with the path of the interpreter that has it. Until then the gates do not run in that clone. |
 | The files that tell an agent how to start the harness's servers | They hold absolute paths | Writes them for this machine. They are gitignored. |
 
-It also installs the `rig` command for that person, so every tool runs as
-`rig <tool>` from any folder of the project (`rig status`, `rig regen`,
-`rig help`). The command is one launcher per person: it looks upward for
-`rig.config.json` and runs that project's own tools. It is written to a
-folder of the person's that is already on PATH; PATH and shell profiles are
-never edited, and a different program named `rig` is never replaced. The
-long form, `python rig/tools/rig <tool>`, always works without it.
+Then it runs the verifier and reports anything missing. A member running a
+version the project does not require is stopped by the gates, the session
+guard and the servers alike, with the command that installs the right one.
 
-Then it runs the verifier and reports anything missing.
+The `rig` command comes with the package and runs against the project you
+are standing in, from any of its folders. `python -m intellirig <tool>` is the
+same through the interpreter that has the package.
 
 ### Leaving
 
-`rig leave` undoes `join` in one clone: git stops running the project's
-hooks, and the harness's servers are removed from this machine's
-registration files (anything else in those files is kept). The `rig` command
-stays, because it serves every project on the machine; `rig leave --command`
-removes it too. Nothing committed is touched, and `rig join` comes back.
+`rig leave` undoes `join` in one clone: the hooks `join` wrote are removed
+from `.git/hooks/`, and the harness's servers are removed from this machine's
+registration files (anything else in those files is kept). Nothing committed
+is touched, and `rig join` comes back.
 
-It unsets the hooks setting only when the setting is the one `join` made. A
+It removes only the hooks that carry `join`'s mark, and unsets a hooks setting
+only when it is the one an older `join` made. A
 session guard refuses `rig leave` from an agent: switching the gates off for
 a clone is a person's decision, made in a terminal.
 
@@ -50,7 +52,7 @@ both have regenerated them, and a merge can conflict there.
 **A generated file is never merged by hand.** Take either side, then:
 
 ```
-python rig/tools/rig regen
+rig regen
 ```
 
 `regen` rebuilds the rule manifest, the registry and the causal graph, in
@@ -62,7 +64,7 @@ side and regenerating re-appends your own versions after theirs.
 
 | | Product change | Harness change |
 |---|---|---|
-| What it is | What the product does | How the work is checked: a tool under `rig/tools/`, a hook, the gates manifest, `rig.config.json`, `rig/surface.json` |
+| What it is | What the product does | How the work is checked: the gates manifest, `rig.config.json`, `rig/surface.json`, the guard's registry, an agent's settings, a pack's settings, and the IntelliRig requirement |
 | Recorded in | `docs/history/change-log.md` | `docs/history/harness-log.md` |
 | Commit | Its own | Its own |
 
@@ -102,7 +104,7 @@ example. A project that depends on one says so in `rig.config.json`:
 
 ```json
 "requires": [ { "name": "the dependency sweep's method (Trivy)",
-                "check": "python -m rig_supply_chain.sweep --ready" } ]
+                "check": "python -m intellirig.packs.supply_chain.sweep --ready" } ]
 ```
 
 `rig join` and `rig verify` run each check and report a failing one as

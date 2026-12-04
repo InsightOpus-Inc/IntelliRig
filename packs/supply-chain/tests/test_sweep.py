@@ -8,7 +8,7 @@ import urllib.error
 
 import pytest
 
-from rig_supply_chain import runners, settings, sweep
+from intellirig.packs.supply_chain import runners, settings, sweep
 
 NOW = dt.datetime(2026, 11, 29, 12, tzinfo=dt.timezone.utc)
 LOCK = {"lockfileVersion": 3, "packages": {

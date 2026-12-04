@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.benchmarks/
 .venv/
 venv/
 rig/reports/
@@ -8,3 +9,6 @@ rig/reports/
 adapters/*/.trace
 # Each person's own Claude Code settings; never shared.
 .claude/settings.local.json
+build/
+*.egg-info/
+dist/

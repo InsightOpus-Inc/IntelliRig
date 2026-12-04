@@ -1,7 +1,7 @@
 # Gates
 
 The commit hook is the harness's only enforcement trigger. Reference:
-`core/rig/gates.py`.
+`core/intellirig/gates.py`.
 
 ## Contract
 

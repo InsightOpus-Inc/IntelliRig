@@ -56,7 +56,7 @@ refused.
    config committed before the commit being judged), and then checked against
    the floor. A looser value is an error, not a silent override.
 2. **The guard finds the core from the seal**, never from `rig.config.json`.
-3. **The owner's authority is one interface**, `rig.authority.verify(kind,
+3. **The owner's authority is one interface**, `intellirig.authority.verify(kind,
    record)`, with two backends. `transcript` is today's check. `signature`
    runs `ssh-keygen -Y verify` against `allowed_signers`, and sealed mode
    requires it. The owner runs `rig approve` in their own terminal and

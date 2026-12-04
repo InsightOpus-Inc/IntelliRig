@@ -23,7 +23,7 @@ and the reporter credited unless they ask not to be.
 ## Supported versions
 
 IntelliRig has no release branches. Fixes are made on `main`; a project picks
-them up with `python install.py --target <repository> --update`.
+them up by installing the fixed version of the `intellirig` package and running `rig update`.
 
 ## Dependencies
 

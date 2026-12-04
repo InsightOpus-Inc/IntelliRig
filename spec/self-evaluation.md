@@ -1,7 +1,7 @@
 # Self-evaluation: scorecard, oracles, receipts
 
-Status: implemented in `core/rig/scorecard.py`, `core/rig/oracles.py` and
-`core/rig/receipts.py`.
+Status: implemented in `core/intellirig/scorecard.py`, `core/intellirig/oracles.py` and
+`core/intellirig/receipts.py`.
 
 A harness that is never measured drifts into ceremony. These three tools
 measure it from its own record. Each answers a different question.
@@ -52,11 +52,11 @@ A unit is one change-log entry. Its commit is the one that first added the
 entry's title line to the change log.
 
 ```
-python -m rig.scorecard --unit latest            print
-python -m rig.scorecard --unit latest --write    append the row, render its record
-python -m rig.scorecard --all --write            every entry since the baseline
-python -m rig.scorecard --trend                  one line per unit
-python -m rig.scorecard --check                  the gate
+python -m intellirig.scorecard --unit latest            print
+python -m intellirig.scorecard --unit latest --write    append the row, render its record
+python -m intellirig.scorecard --all --write            every entry since the baseline
+python -m intellirig.scorecard --trend                  one line per unit
+python -m intellirig.scorecard --check                  the gate
 ```
 
 `--unit` takes `latest`, an entry id, a date, or text from the title. The
@@ -113,12 +113,12 @@ already had recorded history.
 ## Oracles
 
 ```
-python -m rig.oracles                    sweep and print
-python -m rig.oracles --open             unacknowledged findings and days left
-python -m rig.oracles --record           stamp first-seen dates
-python -m rig.oracles --due              exit 1 when a finding is past the deadline
-python -m rig.oracles --acknowledge KEY --reason "..."
-python -m rig.oracles --acks
+python -m intellirig.oracles                    sweep and print
+python -m intellirig.oracles --open             unacknowledged findings and days left
+python -m intellirig.oracles --record           stamp first-seen dates
+python -m intellirig.oracles --due              exit 1 when a finding is past the deadline
+python -m intellirig.oracles --acknowledge KEY --reason "..."
+python -m intellirig.oracles --acks
 ```
 
 | Oracle | Compares | Triage |
@@ -145,7 +145,7 @@ product's oracles go, such as a registry in code against its documentation:
 To hold a release on stale findings, add the deadline to the level-2 runs:
 
 ```json
-"release": {"level2": [{"label": "oracle deadline", "cmd": "python -m rig.oracles --due"}]}
+"release": {"level2": [{"label": "oracle deadline", "cmd": "python -m intellirig.oracles --due"}]}
 ```
 
 The ledger of first-seen dates is local, like the run log. Acknowledgements
@@ -154,9 +154,9 @@ are a committed record.
 ## Receipts
 
 ```
-python -m rig.receipts
-python -m rig.receipts --as-of 2026-10-08
-python -m rig.receipts --json
+python -m intellirig.receipts
+python -m intellirig.receipts --as-of 2026-10-08
+python -m intellirig.receipts --json
 ```
 
 | Figure | Definition |
@@ -192,7 +192,7 @@ the project-specific constants moved to configuration.
 
 ## The status page
 
-`python rig/tools/rig status` writes one self-contained HTML page to the
+`rig status` writes one self-contained HTML page to the
 reports folder and opens it. It shows each component at the stage of the work
 it fires at (plan, edit, commit, release, learn), the last result of every
 gate on this machine, the enforcement switches, the rules and their strikes,

@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from rig import bench, config as rig_config, enforcers
+from intellirig import bench, config as rig_config, enforcers
 
 # The vendor's engine: a black box to the harness. It denies any staged path the policy forbids,
 # escalates on a path the policy marks unsure, and reports the version in a file beside it.

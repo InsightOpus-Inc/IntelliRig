@@ -14,11 +14,17 @@ IntelliRig runs under its own harness. Read these before changing anything:
 
 The short version:
 
-- Once per clone: `python core/rig join`. It also installs the `rig` command,
-  so after it `rig status`, `rig regen` and `rig help` work here.
-- Harness tools run as `python core/rig <tool>`. `python core/rig status`
+- This repository runs IntelliRig from its source (`core/`), not from the
+  installed package that projects use; `spec/distribution.md` says how the two
+  differ. Do not install `intellirig` into the Python that runs the gates
+  here; the package tests build it into temporary virtual environments.
+- Once per clone: `python core/intellirig join`. `rig` is the installed
+  package's command, so here a tool runs as `python core/intellirig <tool>`,
+  never as `rig <tool>`: a `rig` on PATH runs an installed version, not this
+  source.
+- Harness tools run as `python core/intellirig <tool>`. `python core/intellirig status`
   shows the state of the rig in a browser.
-- Before a commit: `python core/rig regen`. Stage what it wrote under
+- Before a commit: `python core/intellirig regen`. Stage what it wrote under
   `rig/records/`.
 - A change that ships gets an entry at the top of
   `docs/history/change-log.md` with a `[cause:...]` annotation. Staging the

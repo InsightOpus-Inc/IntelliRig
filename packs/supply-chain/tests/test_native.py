@@ -4,7 +4,7 @@ import io
 import json
 import tarfile
 
-from rig_supply_chain import native, settings
+from intellirig.packs.supply_chain import native, settings
 
 ELF = b"\x7fELF" + b"\0" * 12
 

@@ -70,7 +70,7 @@ here is not re-argued later in the document.
 ## Do-not-repeat lookup
 
 ```
-python -m rig.causal_graph --query-files <every path this unit touches>
+python -m intellirig.causal_graph --query-files <every path this unit touches>
 ```
 
 Paste the output. It lists every path queried, including the ones with no
@@ -107,7 +107,7 @@ The change, with file and line anchors. Repeat as `## B`, `## C` as needed.
 
 Enumerate the cases. A principle is not a test, and a green suite proves
 nothing about a screen. The table is defined in `acceptance-table.md`; edit it
-with `python -m rig.acceptance_table`.
+with `python -m intellirig.acceptance_table`.
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|

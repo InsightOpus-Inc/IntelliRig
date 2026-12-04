@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from rig import config as rig_config, rules as rig_rules
-from rig.causal_grammar import ANNOT_BLOCK, Grammar
+from intellirig import config as rig_config, rules as rig_rules
+from intellirig.causal_grammar import ANNOT_BLOCK, Grammar
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 G = rig_config.DEFAULTS["grammar"]
@@ -40,7 +40,7 @@ def test_the_rule_template_becomes_a_well_formed_rule_once_filled():
 
 @pytest.mark.parametrize("kind", ["auto", "local", "probe", "manual", "manual-post-release", "prod"])
 def test_the_test_case_guide_covers_every_kind_the_table_accepts(kind):
-    from rig import acceptance_table
+    from intellirig import acceptance_table
     assert kind in acceptance_table.KINDS
     assert f"`{kind}`" in (TEMPLATES / "test-cases.md").read_text(encoding="utf-8")
 

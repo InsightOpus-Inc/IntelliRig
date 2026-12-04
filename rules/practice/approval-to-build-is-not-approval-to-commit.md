@@ -6,7 +6,7 @@ origin: adopted
 evidence: "Three strikes in the originating practice; the owner verifies behaviour in their own environment before a commit, especially for changes touching money, integrations or data"
 enforcement:
   kind: prose
-  ref: "python -m rig.plan_gate holds a code commit while a blocking acceptance row is open, when plan.enforce is on"
+  ref: "python -m intellirig.plan_gate holds a code commit while a blocking acceptance row is open, when plan.enforce is on"
 trigger:
   - "implementation is finished"
   - "about to run git commit"

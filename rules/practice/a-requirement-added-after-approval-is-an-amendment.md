@@ -6,7 +6,7 @@ origin: adopted
 evidence: "In the originating practice, plans under build grew sections headed Amendment 1, 1a, 2, 3, each carrying the owner's time and words, or a deferral where the owner pushed the addition to a later unit; without them the approval given at the start would have covered requirements that did not exist when it was given"
 enforcement:
   kind: gate
-  ref: "python -m rig.plan_gate"
+  ref: "python -m intellirig.plan_gate"
 trigger:
   - "the person asks for something more while a plan is being implemented"
   - "the build shows the approved plan was wrong or incomplete"
