@@ -229,6 +229,14 @@ and H-4 was committed (873e16a) through all 15 gates. The owner saved the status
 rule shows 1 strike, the seed's text from intellirig@0.12.0 and the project's strikes in its overlay; 69 rules, none
 waiting. The owner ruled M2 at 2026-12-04T23:20:51Z.
 
+The wheel of the release, built by the owner after the H-12 commit (4cde984) with the same script, into
+`C:\temp\wheels\`: `intellirig-0.12.0-py3-none-any.whl`, sha256
+`610ce9bf49a357e25299a3c0a7d010446ff5ced1eede9888f64837bec05e0e35`. Each of its 177 package files equals the
+committed file it came from (line endings normalised), Amendment 6 included: `surface.py` honours `server_keys`, and
+the Claude Code fragment lists `enabledMcpjsonServers` and `disabledMcpjsonServers`. Version 0.12.0,
+`License-Expression: Apache-2.0 AND CC0-1.0`, 87 files under `_shipped/seeds/`, the guard's seed entries at
+`_shipped/seeds/guard/rules.json`. M2 is not run again with it (Amendment 6). Not published.
+
 ## What surprised us
 
 - **A gate the unit itself added refused the agent first.** The seed-write

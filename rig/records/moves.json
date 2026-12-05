@@ -189,77 +189,77 @@
   {
    "from": "adapters/claude-code/guard-rules.json",
    "to": "seeds/guard/rules.json",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/a-person-makes-the-ruling.md",
    "to": "seeds/rules/practice/a-person-makes-the-ruling.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/a-requirement-added-after-approval-is-an-amendment.md",
    "to": "seeds/rules/practice/a-requirement-added-after-approval-is-an-amendment.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/harness-surface-is-declared.md",
    "to": "seeds/rules/practice/harness-surface-is-declared.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/never-test-a-tool-against-a-real-record.md",
    "to": "seeds/rules/practice/never-test-a-tool-against-a-real-record.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/record-the-first-occurrence-where-the-second-will-find-it.md",
    "to": "seeds/rules/practice/record-the-first-occurrence-where-the-second-will-find-it.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/state-the-precondition-with-the-instruction.md",
    "to": "seeds/rules/practice/state-the-precondition-with-the-instruction.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "rules/practice/what-is-worth-remembering-goes-in-the-repository.md",
    "to": "seeds/rules/practice/what-is-worth-remembering-goes-in-the-repository.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/README.md",
    "to": "seeds/templates/README.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/constitution.md",
    "to": "seeds/templates/constitution.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/log-entry.md",
    "to": "seeds/templates/log-entry.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/plan.md",
    "to": "seeds/templates/plan.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/rule.md",
    "to": "seeds/templates/rule.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/runbook.md",
    "to": "seeds/templates/runbook.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   },
   {
    "from": "templates/test-cases.md",
    "to": "seeds/templates/test-cases.md",
-   "commit": "staged"
+   "commit": "4cde9840e9"
   }
  ]
 }
