@@ -378,10 +378,13 @@ def test_registry_validation_names_every_problem(tmp_path):
 
 
 def test_every_shipped_entry_names_a_shipped_rule():
-    assert guard_lint.lint(ADAPTER / "guard-rules.json", ROOT / "rules") == []
+    assert guard_lint.lint(ROOT / "seeds" / "guard" / "rules.json", [ROOT / "rules", ROOT / "seeds" / "rules"]) == []
 
 
-def test_the_lint_checks_both_directions(tmp_path):
+def test_the_lint_checks_both_directions(tmp_path, monkeypatch):
+    # The registry alone: no project's own entries or choices on top (this repository has its own).
+    monkeypatch.setenv("RIG_GUARD_OWN", str(tmp_path / "no-own.json"))
+    monkeypatch.setenv("RIG_GUARD_CHOICES", str(tmp_path / "no-choices.json"))
     rules = tmp_path / "rules"
     rules.mkdir()
     rule = "---\nname: {n}\nenforcement:\n  kind: {k}\n  ref: \"{r}\"\ntrigger: []\n---\nbody\n"

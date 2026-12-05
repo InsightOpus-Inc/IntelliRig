@@ -9,8 +9,9 @@
   "registry": {
     "scope": ["core/intellirig/*.py", "core/hooks/pre-commit"],
     "tools_dir": "core",
-    "guard_rules": "adapters/claude-code/guard-rules.json"
+    "guard_rules": "rig/guard-rules.json"
   },
+  "seeds": [{"source": "intellirig", "dev": "seeds"}],
   "code": {
     "not_code": ["docs/**", "**/*.md", "*.md", "rules/**", "rig/records/**", "rig/reports/**", "paper/**",
                  ".gitignore", ".gitattributes", "LICENSE*"]

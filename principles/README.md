@@ -9,7 +9,7 @@ artifact that outlives the session, and enforces the ones that cost something.
 Every project an agent works on needs one: a short, ratified list of what the
 project holds whatever a task says, ranking above every rule. This
 repository's own is `rig/constitution.md`; the seed every bootstrapped
-project starts from is `templates/constitution.md`; the mechanism is in
+project starts from is `seeds/templates/constitution.md`; the mechanism is in
 `spec/constitution.md`.
 
 ## The invariant core

@@ -133,7 +133,7 @@ def test_the_installed_files_declare_themselves_and_the_lint_passes(project):
     reg, problems = registry.build(*config.load(project))
     assert [p for p in problems if ".codex" in p] == [] and not any(t.startswith(".codex/") for t in reg["tools"])
     assert "gate_bypass" in reg["session_rules"]
-    shutil.copytree(ROOT / "rules", project / "rig" / "rules")
+    shutil.copytree(ROOT / "seeds" / "rules", project / "rig" / "rules")          # the shipped rules are seeds
     env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
     r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "lint"], capture_output=True, text=True, cwd=project,
                        env={**env, "PYTHONPATH": str(ROOT / "core")})

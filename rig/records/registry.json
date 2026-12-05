@@ -8,12 +8,12 @@
    "gates": 4,
    "integrity": 19,
    "librarian": 2,
-   "memory": 2,
+   "memory": 3,
    "self-eval": 6,
    "session": 1
   },
   "by_role": {
-   "gate": 15,
+   "gate": 16,
    "hook": 2,
    "library": 11,
    "mcp-server": 2,
@@ -21,13 +21,13 @@
    "report": 4,
    "tool": 11
   },
-  "harness_tools": 46,
-  "level1_gates": 13,
+  "harness_tools": 47,
+  "level1_gates": 14,
   "level1_gates_off": 0,
   "level2_runs": 2,
   "mcp_servers": 2,
   "product_tools": 0,
-  "session_rules": 15
+  "session_rules": 16
  },
  "level1": [
   {
@@ -73,6 +73,10 @@
   {
    "command": "python -m intellirig.scorecard --check",
    "tool": "core/intellirig/scorecard.py"
+  },
+  {
+   "command": "python -m intellirig.seeds --check",
+   "tool": "core/intellirig/seeds.py"
   },
   {
    "command": "python -m intellirig.guard lint",
@@ -127,6 +131,10 @@
   "agent_memory_written_by_shell": {
    "decision": "warn",
    "rule": "what-is-worth-remembering-goes-in-the-repository"
+  },
+  "approval_before_gate_form": {
+   "decision": "warn",
+   "rule": "the-plan-is-in-its-gate-form-before-the-owner-rules"
   },
   "environment_dumped": {
    "decision": "deny",
@@ -185,7 +193,7 @@
   "level1": "core/hooks/fast-gates.txt",
   "level2": "rig.config.json release.level2",
   "mcp_servers": "rig.config.json mcp_servers",
-  "session_rules": "adapters/claude-code/guard-rules.json",
+  "session_rules": "rig/guard-rules.json",
   "tools": "RIG declarations in core/intellirig/*.py, core/hooks/pre-commit"
  },
  "tools": {
@@ -484,10 +492,10 @@
    "writes": [
     "config",
     "rules",
+    "seeds",
     "surface",
     "change-log",
-    "harness-log",
-    "shipped"
+    "harness-log"
    ]
   },
   "core/intellirig/join.py": {
@@ -708,6 +716,26 @@
     "scorecards"
    ]
   },
+  "core/intellirig/seeds.py": {
+   "block": "memory",
+   "fires": [
+    "commit-l1",
+    "on-demand"
+   ],
+   "reads": [
+    "config",
+    "rules",
+    "seeds"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "imports seeds into rig/seeds/ and keeps them as published; the project's choices about them; --check is a commit gate",
+   "writes": [
+    "config",
+    "rules",
+    "seeds"
+   ]
+  },
   "core/intellirig/separation.py": {
    "block": "integrity",
    "fires": [
@@ -818,17 +846,16 @@
    ],
    "reads": [
     "config",
-    "shipped"
+    "seeds"
    ],
    "role": "tool",
    "scope": "harness",
-   "summary": "brings a project's harness up to the running package; moves an old copied-code project to the package",
+   "summary": "brings a project's harness up to the running package: requirement, gates, seeds, hook settings",
    "writes": [
     "config",
-    "rules",
+    "seeds",
     "surface",
-    "harness-log",
-    "shipped"
+    "harness-log"
    ]
   },
   "core/intellirig/verify.py": {

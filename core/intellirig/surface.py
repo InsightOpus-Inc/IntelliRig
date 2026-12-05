@@ -80,13 +80,23 @@ def _entries(d: Path) -> list[str]:
     return sorted(p.name for p in d.iterdir() if p.name not in IGNORED) if d.is_dir() else []
 
 
-def _settings_problems(rel: str, doc: dict | None, rules: dict) -> list[str]:
+def _settings_problems(rel: str, doc: dict | None, rules: dict, servers: set[str] | None = None) -> list[str]:
+    """`servers` is every server the project's MCP files declare: a key in the
+    entry's `server_keys` may name those and nothing else."""
     if doc is None:
         return []
     if "__unreadable__" in doc:
         return [f"{rel}: unreadable ({doc['__unreadable__']})"]
+    server_keys = rules.get("server_keys", [])
     out = [f"{rel}: key '{k}' is not on the surface (it can run code or change what runs)"
-           for k in sorted(doc) if k not in rules.get("allowed_keys", [])]
+           for k in sorted(doc) if k not in rules.get("allowed_keys", []) and k not in server_keys]
+    for k in sorted(k for k in doc if k in server_keys):
+        names = doc[k]
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            out.append(f"{rel}: key '{k}' must be a list of server names")
+            continue
+        out += [f"{rel}: key '{k}' names server '{n}', which the project's MCP files do not declare"
+                for n in names if n not in (servers or set())]
     events, commands = rules.get("allowed_events", []), rules.get("allowed_commands", [])
     hooks = doc.get("hooks") if isinstance(doc.get("hooks"), dict) else {}
     for event, groups in hooks.items():
@@ -120,8 +130,13 @@ def surface_problems(root: Path, cfg: dict, surface: dict | None = None,
     for rel_dir, allowed in sorted((surface.get("directories") or {}).items()):
         out += [f"{rel_dir}/{n}: not on the surface" for n in _entries(root / rel_dir) if n not in set(allowed)]
 
+    servers: set[str] = set()
+    for rel, key in (surface.get("mcp_files") or {}).items():
+        doc = _json(root / rel)
+        if doc and "__unreadable__" not in doc and isinstance(doc.get(key), dict):
+            servers |= set(doc[key])
     for rel, rules in sorted((surface.get("settings_files") or {}).items()):
-        out += _settings_problems(rel, _json(root / rel), rules)
+        out += _settings_problems(rel, _json(root / rel), rules, servers)
 
     want = surface.get("git_hooks_path")
     got = hooks_path if hooks_path is not None else git_hooks_path(root)

@@ -81,3 +81,15 @@ def problem(requires, version: str) -> str | None:
             return (f"this project requires {req.replace(' ', '')} and IntelliRig {version} is running. Install "
                     f"the project's dev requirements (or: pip install \"{req.replace(' ', '')}\"), then run rig join")
     return None
+
+
+def behind(requires, version: str) -> bool:
+    """Does the project require a version older than the one running: its unmet requirement names only versions
+    below it? Then `rig update` is what brings the project up (H-12, Amendment 5)."""
+    for req in package_requirements(requires):
+        spec = _REQ.match(req).group("spec").strip()
+        if spec and not satisfies(version, spec):
+            named = [m.group("ver") for m in _CLAUSE.finditer(spec)]
+            return bool(named) and all(_pad(_release(n.rstrip(".*")), _release(version))[0]
+                                       < _pad(_release(n.rstrip(".*")), _release(version))[1] for n in named)
+    return False

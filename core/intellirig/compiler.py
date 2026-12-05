@@ -151,7 +151,11 @@ def load_triage(path: Path) -> dict:
 def check(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     """(failures, notes) for the commit gate."""
     comp = Compiler(cfg)
-    files = rig_rules.load_all(root / cfg["paths"]["rules"])
+    folders = rig_config.rule_folders(root, cfg)
+    lint = rig_rules.lint(folders)                  # overlays name an imported seed; seeds hold no project's strikes
+    if lint:
+        return lint, []
+    files = rig_rules.load_all(folders)
     triage = load_triage(root / cfg["paths"]["promotion_triage"])
     failures = [p for slug, meta in sorted(files.items()) for p in rig_rules.check(slug, meta)]
     failures += comp.triage_problems(triage, files)

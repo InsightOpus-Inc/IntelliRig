@@ -141,9 +141,11 @@ A plan written by hand contains:
 4. **Gates**: the lines of the level-1 manifest and each level-2 run. Use the
    target's own test and lint commands. A level-2 run that executes in a
    container names a `runtime_cmd` and its `requires`.
-5. **Rules**: which rules you will write into `rig/rules/`. Take every
-   `practice` rule. Take a `craft` rule only when its `applies_to` matches
-   what you found, or it has no `applies_to`.
+5. **Seeds**: the person's answer to the seeds question: all (the default),
+   the groups they chose (practice rules; craft rules, of which only those
+   whose `applies_to` matches the stack, or that have none, are imported;
+   templates; guard entries), picked rule by rule or not, or none. Seeds are
+   imported into `rig/seeds/intellirig/`, never written into `rig/rules/`.
 6. **Agents and packs**: which apply, and what each writes. Each agent's
    settings hold one command line, `rig guard <agent>`; each pack is switched
    on by name in `packs`.
@@ -169,14 +171,17 @@ words. If they change the plan, show the changed plan and wait again.
 rig init --answers <answers.json>
 ```
 
-It writes `rig.config.json`, the selected rules, the templates, the gates
-manifest, each chosen agent's settings and the guard's registry
-(`rig/guard-rules.json`), and each pack's settings; declares the harness's
-own surface; declares the requirement where the person chose; writes the
-first harness-log entry; builds the generated stores; runs `rig join`, which
-writes this clone's git hooks into `.git/hooks/`; runs the verifier; and
-writes `rig/BOOTSTRAP-RECORD.md` and `rig/records/shipped.json`. It never
-overwrites a file, writes no code into the tree, and does not commit.
+It writes `rig.config.json`, the constitution draft, the gates manifest, each
+chosen agent's settings, the project's own (empty) guard entries
+(`rig/guard-rules.json`), and each pack's settings; imports the seeds the
+person chose into `rig/seeds/intellirig/` (`rig seeds import`: the rules,
+templates and guard entries of this version, CC0 1.0, kept exactly as
+published and locked in `rig.config.json`); declares the harness's own
+surface; declares the requirement where the person chose; writes the first
+harness-log entry; builds the generated stores; runs `rig join`, which writes
+this clone's git hooks into `.git/hooks/`; runs the verifier; and writes
+`rig/BOOTSTRAP-RECORD.md`. It never overwrites a file, writes no code into the
+tree, and does not commit.
 
 If it stops with `IN THE WAY`, or the approved plan includes something the
 answers file cannot express (folder moves, an existing hook manager, level-2
@@ -188,18 +193,21 @@ Apply exactly the approved plan, in this order. Every file you write is data.
 
 1. Create a branch in the target if the person works with branches.
 2. Write `rig.config.json`, with `requires: ["intellirig==<version>"]`.
-3. Write the selected rules to `rig/rules/`, keeping the `practice/` and
-   `craft/` folders, from the package's shipped data (this prints its folder:
-   `python -c "from intellirig import shipped; print(shipped.root())"`). Create an empty
-   `rig/rules/local/` for the rules this project will compile itself.
+3. Import the seeds the person chose: `rig seeds import --include <groups>
+   --stack <tags>` (groups: `rules/practice`, `rules/craft`, `templates`,
+   `guard`; omit `--include` for all of them). It copies them into
+   `rig/seeds/intellirig/` and writes the lock into `rig.config.json`. Never
+   copy seed files by hand: `rig seeds --check` compares them with the lock at
+   every commit. Create an empty `rig/rules/local/` for the rules this project
+   will compile itself.
 4. Write the gates manifest, `.githooks/fast-gates.txt`, from the plan.
    - No existing hooks: run `rig join`. It writes `.git/hooks/pre-commit` and
      `commit-msg`, each a few lines that run the installed package.
    - A hook manager is present: add one hook entry to it that runs
      `rig gates`, and one for commit messages that runs `rig commit_msg "$1"`.
      Do not change `core.hooksPath` and do not remove existing hooks.
-5. Copy the templates to `docs/templates/`, and create the plans folder
-   (config `paths.plans`). Add `rig/reports/`, `.mcp.json` and
+5. Create the plans folder (config `paths.plans`); the templates are among
+   the seeds. Add `rig/reports/`, `.mcp.json` and
    `.cursor/mcp.json` to `.gitignore`.
 6. Write `rig/surface.json` from `core/surface.example.json` in the package's
    shipped data, merging each agent's and pack's surface fragment:
@@ -209,7 +217,8 @@ Apply exactly the approved plan, in this order. Every file you write is data.
 7. Each agent's settings: merge the hook groups from the agent's
    `settings.example.json` (Claude Code) or `hooks.example.json` (Codex,
    Cursor) into the target's own settings file. Never overwrite an existing
-   settings file. Copy the guard's registry to `rig/guard-rules.json`.
+   settings file. Write `rig/guard-rules.json` as `{"rules": {}}`: the
+   project's own entries, applied on top of the seed entries.
 8. Declare the requirement where the person chose (Step 2), and add a short
    section to the target's agent instruction file (create `AGENTS.md` if none
    exists) saying that a harness is set up, where its rules are, that gates
@@ -381,28 +390,39 @@ What an update does, and never does:
 
 | | |
 |---|---|
-| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the guard's entries in `rig/guard-rules.json` (entries the project added are kept); the harness section of the instruction file. |
-| Added | Gates, rules and templates this version has and the project lacks. The project's own gate lines, and any gate it switched off, stay as they are. |
-| Reconciled | A shipped rule or template both sides have. Unchanged by the project: it takes the new text. Changed by the project (a strike recorded, its own wording): kept, and listed. |
-| Never touched | The constitution, both logs, the plans, `rig/rules/local/`, every recorded strike, and every `rig.config.json` key but `requires`, `packs` and the keys that located copied code. |
+| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file. |
+| Added | Gates this version has and the project lacks. The project's own gate lines, and any gate it switched off, stay as they are. |
+| Seeds | `rig seeds update` to this version: `rig/seeds/intellirig/` and its lock are replaced with the chosen groups of this version. A new seed rule or guard entry arrives proposed, not in force, until the person accepts it (`rig seeds review`; `seeds.new: "accept"` in the lock puts new seeds in force at once). A changed rule in force is applied, and review shows its difference. A changed guard entry is held at the earlier version until accepted. Each new seed rule is compared with the project's own rules in `rig/reports/seed-update.md`. |
+| Never touched | The constitution, both logs, the plans, the project's rules and overlays in `rig/rules/`, `rig/guard-rules.json`, every recorded strike, and every `rig.config.json` key but `requires`, `packs` and the seed lock. |
 
-Telling "unchanged by the project" from "changed" uses
-`rig/records/shipped.json`, the hash of each shipped file as IntelliRig wrote
-it. Where a file has no hash there, a clone of the IntelliRig repository that
-holds the commit the project was set up from can answer (`--source
-<clone>`); otherwise every differing rule and template is kept and listed,
-and none is overwritten on a guess.
+The update stops, writing nothing, when a new seed rule would take the name
+of one of the project's rules (adopt the seed, or rename yours with
+`rig seeds rename-local`), or when a seed rule the project has an overlay on
+leaves (detach it with `rig seeds detach`, keeping it as the project's own,
+or decline it first).
 
-**A project set up before IntelliRig was a package** has IntelliRig's code
-copied into its tree: `rig/tools/`, the scripts in `.githooks/`, and the guard
-scripts in each agent's folder. `rig update` moves it onto the package. It
-checks every copied file against what was shipped at the commit the project
-was set up from, removes them, folds any guard entries the project added into
-`rig/guard-rules.json`, points the agent settings at `rig guard`, and runs
-`rig join`. It needs a clone of the IntelliRig repository holding that commit
-(`--source <clone>`) when it is not run from one. If a copied file was changed
-in the project, or is not one IntelliRig shipped, it stops before changing
-anything and lists the file: move the change out first.
+**A version that moved the harness's files** ships a migration, and `rig
+update` runs it first. It runs every migration between the project's version
+(its pinned requirement) and the installed one, oldest first. All of them
+are planned before anything is written, and the dry run lists each one's
+changes. The update refuses while the harness's own files have uncommitted
+changes, so `git` can undo it. A project set up before IntelliRig 0.12.0
+(its rules planted in `rig/rules/practice/` and `rig/rules/craft/`) is moved
+this way:
+
+- the planted rules and templates it never changed are removed, and the
+  seeds take their place;
+- a strike or other overlay change goes into the rule's overlay;
+- a rule changed beyond that, or one the seeds no longer have, becomes its
+  own in `rig/rules/local/`;
+- guard entries it changed or added stay its own.
+
+It needs `rig/records/shipped.json`, which 0.11.0 wrote. Without that file
+the update stops and says how to set the project up again with `rig init`.
+
+While the installed IntelliRig is newer than the project requires, the
+session guard allows only `rig update --dry-run` and `rig update`. Run the
+dry run, show the person what it prints, then run the update.
 
 The update writes its own entry in the harness log and a line in the bootstrap
 record. Where plans are required, it also drafts a plan for the update:

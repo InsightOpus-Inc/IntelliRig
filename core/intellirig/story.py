@@ -108,24 +108,21 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
                   "files": n.get("files", []), "what": said.get(k, "")}
                  for k, n in sorted(nodes.items()) if n["type"] == "deferral"]
 
-    rules_dir = root / cfg["paths"]["rules"]
     adopted_day = str(cfg["grammar"]["adopted"] or (min((e["date"] for e in entries), default=None) or ""))
     rules = []
-    for path in sorted(rules_dir.rglob("*.md")) if rules_dir.is_dir() else []:
-        if path.name.lower() == "readme.md":
-            continue
-        try:
-            meta = rig_rules.parse(path.read_text(encoding="utf-8"), str(path))[0]
-        except (rig_rules.RuleError, OSError):
-            continue
-        rel = path.relative_to(root).as_posix()
+    got = rig_rules.resolve(rig_rules.read(rig_config.rule_folders(root, cfg)), tolerant=True)
+    for slug, rule in got.rules.items():
+        meta = rule["meta"]
+        # The project's own file says when it learned and promoted: the overlay of a seed rule, else the rule.
+        rel = rule["files"][-1]
         origin = str(meta.get("origin") or "")
         strikes = sorted(str(d)[:10] for d in meta.get("occurrences") or [])
         kind = str((meta.get("enforcement") or {}).get("kind") or "prose")
         learned = origin != "adopted"
         written, promoted = rule_history(root, rel) if (learned or strikes) else (None, None)
         owed = next((d["id"] for d in deferrals if d["settled"] is None and rel in d["files"]), None)
-        rules.append({"name": path.stem, "desc": str(meta.get("description") or ""), "origin": origin,
+        rules.append({"name": slug, "desc": str(meta.get("description") or ""), "origin": origin,
+                      "source": rule["source"], "seed": rule["seed"] or "",
                       "transfer": str(meta.get("transfer") or ""), "kind": kind, "learned": learned,
                       "written": written or (strikes[-1] if learned and strikes else adopted_day), "strikes": strikes,
                       "promoted": promoted, "owed": owed})
@@ -141,11 +138,23 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
     rulings = [{"date": r["date"], "kind": r["kind"], "cls": r.get("cls") or "", "ref": r["ref"],
                 "who": r.get("who") or "not recorded"}
                for r in found if r.get("date")]
+    # When the owner put each seed in force or took it out (H-12, decision 18).
+    try:
+        choices = rig_config.seed_choices(root)
+    except rig_config.ConfigError:
+        choices = {"accepted": {}, "declined": {}}
+    seed_rulings = sorted(
+        [{"key": k, "ruling": "accepted", "date": str(v.get("at") or "")[:10], "by": str(v.get("by") or ""), "reason": ""}
+         for k, v in choices["accepted"].items()]
+        + [{"key": k, "ruling": "declined", "date": str(v.get("at") or "")[:10], "by": str(v.get("by") or ""),
+            "reason": str(v.get("reason") or "")} for k, v in choices["declined"].items()],
+        key=lambda r: (r["date"], r["key"]))
     days = [e["date"] for e in entries] + [d["declared"] for d in deferrals] + [s for r in rules for s in r["strikes"]]
     today = now or datetime.now(timezone.utc).date().isoformat()
     return {"project": root.name, "generated": today, "example": False,
             "first": min(days, default=today), "last": max(days + [today]) if days else today,
             "entries": sorted(entries, key=lambda e: e["date"]), "units": units, "rules": rules,
+            "seed_rulings": [r for r in seed_rulings if r["date"]],
             "deferrals": deferrals, "rulings": sorted(rulings, key=lambda r: r["date"]),
             "files": {f: ids for f, ids in sorted(graph.get("file_index", {}).items())}}
 

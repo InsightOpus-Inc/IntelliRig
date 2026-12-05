@@ -181,14 +181,14 @@ class Scorer:
 
     def rule_at(self, sha: str | None, slug: str) -> dict | None:
         """One rule's metadata as committed, or None."""
-        rules_dir = self.cfg["paths"]["rules"]
-        for path in _git(self.root, "ls-tree", "-r", "--name-only", sha, "--", rules_dir).splitlines() if sha else []:
-            if path.rsplit("/", 1)[-1] == f"{slug}.md":
-                try:
-                    return rig_rules.parse(at_commit(self.root, sha, path) or "", path)[0]
-                except rig_rules.RuleError:
-                    return None
-        return None
+        if not sha:
+            return None
+        cache = self.__dict__.setdefault("_rules_at", {})
+        if sha not in cache:
+            cache[sha] = rig_rules.resolve(rig_rules.read_at(self.root, rig_config.rule_folders(None, self.cfg), sha),
+                                           tolerant=True).rules
+        rule = cache[sha].get(slug)                      # a seed rule with its overlay's data on top
+        return rule["meta"] if rule else None
 
     # ----------------------------------------------------------- A. adherence
 

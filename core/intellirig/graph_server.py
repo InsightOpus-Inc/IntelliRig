@@ -109,7 +109,7 @@ class GraphServer:
         self.root, self.cfg = rig_config.load(start or project_start())
         self.guard = SourceGuard([Path(__file__).resolve().parent])
         self.store = self.root / self.cfg["paths"]["causal_graph"]
-        self.rules_dir = self.root / self.cfg["paths"]["rules"]
+        self.rules_dirs = rig_config.rule_folders(self.root, self.cfg)
 
     # ------------------------------------------------------------- lifecycle
 
@@ -182,6 +182,9 @@ class GraphServer:
         out = [f"{key.removeprefix('rule:')}: {n['description']}",
                f"  transfer {n['transfer']} | origin {n['origin']} | enforcement {n['enforcement']} | "
                f"{len(n['strikes'])} strikes" + (f" ({', '.join(n['strikes'])})" if n["strikes"] else "")]
+        if n.get("seed"):
+            out.append(f"  seed {n['seed']}" + (", with the project's overlay (its strikes and rulings)"
+                                                 if n.get("source") == "overlay" else ", as published"))
         for e in graph["edges"]:
             if e["f"] == key and e["kind"].startswith("relates:"):
                 out.append(f"  {e['kind'].removeprefix('relates:')} -> {e['t'].removeprefix('rule:')}")
@@ -193,10 +196,10 @@ class GraphServer:
         return "\n".join(out)
 
     def find_rules(self, args: dict) -> str:
-        files = rig_rules.load_all(self.rules_dir) if self.rules_dir.is_dir() else {}
+        files = rig_rules.load_all(self.rules_dirs)
         text = str(args.get("text") or "").lower()
         hits = []
-        for path in sorted(self.rules_dir.rglob("*.md")) if text else []:
+        for path in rig_rules.files(self.rules_dirs) if text else []:
             if path.stem in files and text in path.read_text(encoding="utf-8").lower():
                 hits.append(path.stem)
         out = []
@@ -216,10 +219,18 @@ class GraphServer:
         return "\n".join(out + [f"{len(out)} of {len(files)} rules match"])
 
     def rule_content(self, name: str) -> str:
-        found = [p for p in self.rules_dir.rglob(f"{name}.md")] if self.rules_dir.is_dir() and name else []
-        if not found or "/" in name or "\\" in name or name.startswith("."):
+        rule = rig_rules.load(self.rules_dirs, everything=True).get(name) if name else None
+        if not rule or "/" in name or "\\" in name or name.startswith("."):
             raise ToolError(f"no rule named {name}; use find_rules")
-        return found[0].read_text(encoding="utf-8")
+        if rule["source"] == "own":
+            return rule["text"]
+        (seed_file, *overlay), (seed_path, *overlay_path) = rule["files"], rule["paths"]
+        out = (f"<!-- the seed's text: {rule['seed']}, {seed_file}; never edited in this project -->\n"
+               + seed_path.read_text(encoding="utf-8"))
+        if overlay:
+            out += (f"\n<!-- the project's overlay: {overlay[0]}; its strikes, rulings and additions -->\n"
+                    + overlay_path[0].read_text(encoding="utf-8"))
+        return out
 
     @staticmethod
     def stats(graph: dict) -> str:

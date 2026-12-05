@@ -281,6 +281,10 @@ DEFAULTS: dict = {
     "requires": [],
     # The packs this project switched on. Each is inside the package; switching one on is config.
     "packs": [],
+    # The seeds the project reads, each locked: {"source": "intellirig", "version": ...} is imported into
+    # `rig/seeds/<source>/`; {"source": "intellirig", "dev": "seeds"} reads a seed folder in place (this
+    # repository's own `seeds/`). Their rules are read beside `paths.rules`.
+    "seeds": [],
 }
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
@@ -339,6 +343,21 @@ def validate(cfg: dict) -> list[str]:
     packs = cfg["packs"]
     if not isinstance(packs, list) or not all(isinstance(x, str) and x for x in packs):
         out.append("packs: a list of pack names")
+    seeds = cfg["seeds"]
+    if not isinstance(seeds, list):
+        out.append("seeds: a list of seed entries")
+    else:
+        for i, s in enumerate(seeds):
+            if not isinstance(s, dict) or not str(s.get("source") or "").strip() \
+                    or not (isinstance(s.get("dev"), str) and s["dev"] or isinstance(s.get("version"), str) and s["version"]):
+                out.append(f"seeds[{i}]: needs a source, and a version it was imported at or a dev folder it is "
+                           "read from in place")
+            elif s.get("new", "review") not in ("review", "accept"):
+                out.append(f"seeds[{i}].new: \"review\" (new seeds arrive proposed) or \"accept\" (in force at once)")
+            elif not all(isinstance(s.get(k, []), list) for k in ("include", "stack")):
+                out.append(f"seeds[{i}]: include and stack are lists")
+        names = [s.get("source") for s in seeds if isinstance(s, dict)]
+        out += [f"seeds: the source {n!r} is listed twice" for n in sorted({n for n in names if names.count(n) > 1})]
     for i, run in enumerate(cfg["release"]["level2"]):
         where = f"release.level2[{i}]"
         if not isinstance(run, dict) or not run.get("label") or not run.get("cmd"):
@@ -418,7 +437,10 @@ def committed(root: Path) -> tuple[dict, str] | None:
 # The keys that say where files are. A commit that moves files moves these with them, so the gates read them
 # from the working config (D-H-9-3). Nothing that decides WHAT is checked belongs here: not `paths.*`, whose
 # gates manifest and rules folder choose the gates and the rules, and no `enforce` switch.
-LOCATION_KEYS = (("registry", "scope"), ("registry", "tools_dir"), ("mcp_servers",))
+# `registry.guard_rules` and `seeds` say where the session guard's entries and the seed folders are (H-12,
+# Amendment 2): the commit that moves them changes these keys with them.
+LOCATION_KEYS = (("registry", "scope"), ("registry", "tools_dir"), ("registry", "guard_rules"), ("mcp_servers",),
+                 ("seeds",))
 
 
 def located(judged: dict, work: dict) -> tuple[dict, list[str]]:
@@ -453,6 +475,68 @@ def working(root: Path) -> dict:
     return _from_text((root / CONFIG_NAME).read_text(encoding="utf-8"))
 
 
+SEEDS_DIR = "rig/seeds"
+
+
+def seed_dir(entry: dict) -> str:
+    """Where one seed entry's files are, relative to the root: its own folder read in place (`dev`), or the
+    imported copy under `rig/seeds/<source>/`."""
+    return entry["dev"].rstrip("/") if entry.get("dev") else f"{SEEDS_DIR}/{entry['source']}"
+
+
+def rule_paths(cfg: dict) -> list[str]:
+    """The folders rules are read from, relative to the root: `paths.rules`, then the `rules/` folder of each
+    seed. Every tool that reads or lists rules goes through this, so no tool misses a folder."""
+    return [cfg["paths"]["rules"]] + [f"{seed_dir(s)}/rules" for s in cfg["seeds"]]
+
+
+def rule_folders(root: Path | None, cfg: dict) -> list:
+    """`rule_paths` as `rules.Folder`s under the root (relative when root is None): the project's own folder,
+    then each seed's, naming its source and version."""
+    from . import rules as rig_rules
+    hidden = frozenset(s for s in out_of_force(root)) if root is not None else frozenset()
+    # The own folder knows them too: an overlay of a declined seed that a later version removed is history, not
+    # an error.
+    out = [rig_rules.Folder(Path(cfg["paths"]["rules"]), base=root, hidden=hidden)]
+    for s in cfg["seeds"]:
+        version = s.get("version")
+        if not version and root is not None:
+            try:
+                version = json.loads((root / seed_dir(s) / "seed.json").read_text(encoding="utf-8")).get("version")
+            except (OSError, ValueError):
+                version = None
+        out.append(rig_rules.Folder(Path(seed_dir(s)) / "rules", "seed", s["source"], version or "dev", base=root,
+                                    hidden=hidden))
+    return out
+
+
+SEED_CHOICES = "rig/seed-choices.json"
+
+
+def seed_choices(root: Path) -> dict:
+    """The project's choices about its seeds (H-12, decision 15): {"proposed", "declined", "changed", "held",
+    "accepted"}, each a map ("accepted" dates when a waiting seed was put in force, for the story page). Absent is
+    no choices. A file that is not a JSON object is an error: unreadable choices must never read as none, which
+    would put every declined rule back in force."""
+    parts = ("proposed", "declined", "changed", "held", "accepted")
+    path = root / SEED_CHOICES
+    if not path.is_file():
+        return {k: {} for k in parts}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise ConfigError(f"{SEED_CHOICES} is not valid JSON: {e}") from e
+    if not isinstance(doc, dict) or not all(isinstance(doc.get(k, {}), dict) for k in parts):
+        raise ConfigError(f"{SEED_CHOICES} must hold an object of proposed, declined, changed, held and accepted maps")
+    return {k: dict(doc.get(k) or {}) for k in parts}
+
+
+def out_of_force(root: Path) -> set[str]:
+    """The seed rules (by name) the project declined or has not accepted: read, shown, never applied."""
+    c = seed_choices(root)
+    return {k for part in ("proposed", "declined") for k in c[part] if not str(k).startswith("guard:")}
+
+
 def machine_checks(cfg: dict) -> list[dict]:
     """The `requires` entries that are checks a member's machine runs (not the IntelliRig requirement)."""
     reqs = [cfg["requires"]] if isinstance(cfg["requires"], str) else cfg["requires"]
@@ -478,7 +562,19 @@ def load(start: Path | None = None, check_requires: bool = True) -> tuple[Path, 
         got = judged(root)
         if got is not None:
             cfg = got[0]
+    judging = cfg is not None
     cfg = working(root) if cfg is None else cfg
     if check_requires:
-        check_version(cfg)
+        try:
+            check_version(cfg)
+        except ConfigError:
+            # H-12, Amendment 4: a commit that moves the project to another version is made with that version.
+            # Judged, the running version passes when it meets the requirement before the commit (above) or the
+            # one the commit itself sets.
+            if not judging:
+                raise
+            try:
+                check_version(working(root))
+            except (OSError, ConfigError):
+                check_version(cfg)                                  # the message names HEAD's requirement
     return root, cfg

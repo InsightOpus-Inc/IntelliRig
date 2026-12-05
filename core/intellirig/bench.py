@@ -163,8 +163,7 @@ def rulings(root: Path, cfg: dict, graph: dict | None = None) -> tuple[list[dict
             out.append({"kind": "ratified", "cls": PLAN_CLASS, "ref": f"constitution:{str(row.get('sha256'))[:12]}",
                         "date": str(row["at"])[:10], "who": people.parse(str(row["by"]))})
 
-    rules_dir = root / cfg["paths"]["rules"]
-    for path in sorted(rules_dir.rglob("*.md")) if rules_dir.is_dir() else []:
+    for path in rig_rules.files(rig_config.rule_folders(root, cfg)):
         try:
             meta, _ = rig_rules.parse(path.read_text(encoding="utf-8"), str(path))
         except Exception:

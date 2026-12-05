@@ -28,6 +28,13 @@
       "at": "2026-12-03T16:25:37Z",
       "reason": "H-11: Article 18 held by the A4/A5 tests; gate names after the rename",
       "articles": 18
+    },
+    {
+      "sha256": "39e4f4cd3360951334893eaa2860699e2cc9b3aa5ad755c7a13242cda655aff7",
+      "by": "balajilx <balajilx@gmail.com>",
+      "at": "2026-12-04T19:49:20Z",
+      "reason": "H-12: Article 10 held by",
+      "articles": 18
     }
   ]
 }

@@ -77,45 +77,25 @@ def verify_copy(text: str, sha: str) -> bool:
     return sha_of(text) == sha
 
 
-def _parsed(slug: str, text: str) -> dict:
-    meta, body = rig_rules.parse(canonical(text), slug)
-    return {"meta": meta, "body": body, "text": canonical(text)}
+def _entry(rule: dict) -> dict:
+    """A corpus entry: the rule as one text (a seed rule with its overlay is the seed's text, then the overlay's),
+    and which seed and overlay it is, for the manifest (H-12, decision 5)."""
+    return {"meta": rule["meta"], "body": rule["body"], "text": canonical(rule["text"]), "seed": rule["seed"],
+            "overlay": rule["files"][-1] if rule["source"] == "overlay" else None}
 
 
 def corpus_now(root: Path, cfg: dict) -> dict[str, dict]:
-    """{slug: {meta, body, text}} from the working tree."""
-    d = root / cfg["paths"]["rules"]
-    out = {}
-    for p in sorted(d.rglob("*.md")) if d.is_dir() else []:
-        if p.name.lower() != "readme.md":
-            out[p.stem] = _parsed(p.stem, p.read_bytes().decode("utf-8"))
-    return out
+    """{slug: {meta, body, text, seed, overlay}} from the working tree."""
+    # Every rule, in force or not: a declined seed is still a file the manifest must not lose.
+    return {slug: _entry(r) for slug, r in rig_rules.load(rig_config.rule_folders(root, cfg), everything=True).items()}
 
 
 def corpus_at(root: Path, cfg: dict, sha: str) -> dict[str, dict]:
-    """The corpus as committed at `sha`, read in one git process."""
-    listing = _git(root, "ls-tree", "-r", sha, "--", cfg["paths"]["rules"]).splitlines()
-    blobs = {}
-    for line in listing:
-        head, _, path = line.partition("\t")
-        name = path.rsplit("/", 1)[-1]
-        if name.endswith(".md") and name.lower() != "readme.md":
-            blobs[head.split()[2]] = name[:-3]
-    if not blobs:
-        return {}
-    r = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=("\n".join(blobs) + "\n").encode(),
-                       capture_output=True)
-    out, data, i = {}, r.stdout, 0
-    while i < len(data):
-        nl = data.index(b"\n", i)
-        blob, _, size = data[i:nl].decode().split()
-        body = data[nl + 1: nl + 1 + int(size)]
-        i = nl + 2 + int(size)
-        try:
-            out[blobs[blob]] = _parsed(blobs[blob], body.decode("utf-8"))
-        except rig_rules.RuleError:
-            continue                                  # unreadable then: it could not have been recalled
-    return out
+    """The corpus as committed at `sha`, read in one git process. A file unreadable then is left out: it could
+    not have been recalled."""
+    got = rig_rules.resolve(rig_rules.read_at(root, rig_config.rule_folders(None, cfg), sha), tolerant=True,
+                            everything=True)
+    return {slug: _entry(r) for slug, r in got.rules.items()}
 
 
 # -------------------------------------------------------------------- manifest
@@ -149,8 +129,11 @@ def update(rows: list[dict], corpus: dict[str, dict], now: str | None = None) ->
         sha, prev = sha_of(corpus[slug]["text"]), head.get(slug)
         if prev and prev["sha256"] == sha:
             continue
-        added.append({"slug": slug, "version": prev["version"] + 1 if prev else 1, "sha256": sha,
-                      "written_at": now, "supersedes": prev["sha256"] if prev else None})
+        row = {"slug": slug, "version": prev["version"] + 1 if prev else 1, "sha256": sha,
+               "written_at": now, "supersedes": prev["sha256"] if prev else None}
+        if corpus[slug].get("seed"):                  # which seed, and the project's overlay of it (decision 5)
+            row.update(seed=corpus[slug]["seed"], overlay=corpus[slug].get("overlay"))
+        added.append(row)
     return rows + added, added
 
 
@@ -179,7 +162,10 @@ def manifest_problems(rows: list[dict], corpus: dict[str, dict], committed: list
             how = (f"matches older version {older[-1]} (reverted?)" if older
                    else "matches no recorded version: corrupted, or edited without --write")
             out.append(f"INTEGRITY: {slug} {how}; the latest is v{row['version']} {row['sha256'][:12]}")
-    for slug in sorted(set(head) - set(corpus) - (retired or set())):
+    # A seed rule that left the import (the owner chose fewer groups, or a later version dropped it) left by the
+    # lock in rig.config.json, which `seeds --check` holds the folder to: it is not forgotten (H-12).
+    gone_seeds = {s for s, r in head.items() if r.get("seed")}
+    for slug in sorted(set(head) - set(corpus) - (retired or set()) - gone_seeds):
         out.append(f"FORGOTTEN: {slug} is in the manifest (v{head[slug]['version']}) but its file is gone. A rule "
                    f"is retired by a recorded ruling with the id forgotten:{slug}, never by deleting it")
     now = {(r["slug"], r["version"]): r for r in rows}
@@ -192,9 +178,12 @@ def manifest_problems(rows: list[dict], corpus: dict[str, dict], committed: list
 
 
 def retired(root: Path, cfg: dict) -> set[str]:
-    """Rules a recorded ruling retired."""
-    return {str(r.get("id"))[len("forgotten:"):] for r in settlement.load_rulings(root / cfg["paths"]["rulings"])
-            if isinstance(r, dict) and str(r.get("id", "")).startswith("forgotten:")}
+    """Rules a recorded ruling retired, and the former names of a renamed rule (its `formerly`): neither is
+    forgotten, and the manifest keeps each one's rows."""
+    ruled = {str(r.get("id"))[len("forgotten:"):] for r in settlement.load_rulings(root / cfg["paths"]["rulings"])
+             if isinstance(r, dict) and str(r.get("id", "")).startswith("forgotten:")}
+    renamed = rig_rules.former_names(rig_rules.load_all(rig_config.rule_folders(root, cfg), everything=True))
+    return ruled | set(renamed)
 
 
 # ---------------------------------------------------------------------- routes
@@ -319,7 +308,8 @@ def render_ranked(rows: list[dict], work: str) -> str:
 def for_task(root: Path, cfg: dict, work: str, files: list[str] | None = None, limit: int = 8,
              graph: dict | None = None) -> list[dict]:
     graph = graph or cg.build(root, cfg)
-    return rank(corpus_now(root, cfg), work, files, rule_files(graph), limit)
+    in_force = {s: c for s, c in corpus_now(root, cfg).items() if c["meta"].get("in_force", True)}
+    return rank(in_force, work, files, rule_files(graph), limit)      # a declined rule is never recalled
 
 
 # ------------------------------------------------------------------------ gate
@@ -424,7 +414,7 @@ def health(root: Path, cfg: dict) -> list[Result]:
     base = cfg["memory"]["baseline"]
     if base:
         gone = [ln for ln in _git(root, "log", f"{base}..HEAD", "--diff-filter=D", "--name-only", "--format=", "--",
-                                  cfg["paths"]["rules"]).splitlines() if ln.strip().endswith(".md")]
+                                  *rig_config.rule_paths(cfg)).splitlines() if ln.strip().endswith(".md")]
         for path in gone:
             if path.rsplit("/", 1)[-1][:-3] not in retired(root, cfg) | set(corpus):
                 r.fail(f"{path} was deleted after the baseline {base} with no ruling")

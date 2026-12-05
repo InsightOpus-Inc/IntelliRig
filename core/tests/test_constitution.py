@@ -167,7 +167,7 @@ def test_a_ratification_is_a_ruling_on_the_bench(repo):
 
 def test_the_shipped_template_is_a_well_formed_draft():
     from pathlib import Path
-    text = (Path(__file__).resolve().parents[2] / "templates/constitution.md").read_text(encoding="utf-8")
+    text = (Path(__file__).resolve().parents[2] / "seeds/templates/constitution.md").read_text(encoding="utf-8")
     arts = c.parse(text)
     assert [a["n"] for a in arts] == list(range(1, 9)) and all(a["held"] and a["body"] for a in arts)
     assert all(kind in c.KINDS and ref for a in arts for kind, ref in a["held"])
@@ -192,7 +192,7 @@ def test_ratifying_removes_the_draft_note_and_signs_what_is_left(repo):
 
 def test_the_shipped_draft_ratifies_cleanly(repo, tmp_path):
     from pathlib import Path
-    template = Path(__file__).resolve().parents[2] / "templates/constitution.md"
+    template = Path(__file__).resolve().parents[2] / "seeds/templates/constitution.md"
     text = template.read_text(encoding="utf-8")
     assert c.DRAFT_NOTE.search(text) and not c.DRAFT_NOTE.search(c.without_draft_note(text))
     assert c.without_draft_note(text).startswith("# Constitution of")

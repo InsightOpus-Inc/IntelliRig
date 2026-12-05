@@ -70,7 +70,7 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
 
     rules_dir = root / cfg["paths"]["rules"]
     try:
-        files = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else None
+        files = rig_rules.load_all(rig_config.rule_folders(root, cfg)) if rules_dir.is_dir() else None
     except rig_rules.RuleError as e:
         files = None
         row(False, "rules parse", str(e))

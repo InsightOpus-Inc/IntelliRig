@@ -40,8 +40,7 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     """(failures, legacy). Each line names its entry."""
     grammar = Grammar(cfg["grammar"])
     grammar.moves = moves.current(root, cfg)
-    rules_dir = root / cfg["paths"]["rules"]
-    rule_files = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
+    rule_files = rig_rules.load_all(rig_config.rule_folders(root, cfg), everything=True)   # what the record may name
     entries = changelog.read_all(root, cfg)
 
     declared: dict[str, str] = {}
@@ -66,19 +65,30 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     # A rule retired by a recorded ruling (forgotten:<name>) is still a rule the record may name. The entries
     # that struck it were true when written; deleting its file must not make them fail from then on.
     from . import memory
-    known_patterns = set(rule_files) | memory.retired(root, cfg)
+    # A rule renamed by `rig seeds rename-local` lists its former names: an entry that struck it under the old
+    # name still reaches it (H-12, decision 6).
+    formerly = rig_rules.former_names(rule_files)
+    known_patterns = set(rule_files) | memory.retired(root, cfg) | set(formerly)
     for e in entries:
         enforced = bool(adopted) and e["date"] >= adopted
         problems = grammar.check_entry(e["date"], e["text"], known_ids, known_patterns, root)
         ann = grammar.parse_annotation(e["text"])
         for pat in (ann or {}).get("pattern", []):
-            meta = rule_files.get(pat)
+            meta = rule_files.get(pat) or rule_files.get(formerly.get(pat, ""))
             if meta is None:
                 continue                                  # check_entry already named it
             strikes = {str(d)[:10] for d in (meta.get("occurrences") or [])}
             if e["date"] not in strikes:
+                if meta.get("source") == "seed":         # the seed is never edited: the strike goes to an overlay
+                    src, ver = str(meta.get("seed")).split("@", 1)
+                    place = (f"in an overlay of the seed rule, {cfg['paths']['rules']}/{pat}.md with "
+                             f"`extends: {src}/{pat}@{ver}` and `occurrences: [\"{e['date']}\"]`")
+                elif meta.get("source") == "overlay":
+                    place = f"to the occurrences in its overlay, {meta.get('overlay')}"
+                else:
+                    place = "to its occurrences"
                 problems.append(f"pattern:{pat} is a strike on {e['date']} that the rule does not record: "
-                                f"add \"{e['date']}\" to its occurrences")
+                                f"add \"{e['date']}\" {place}")
         # A plan is closed by the `plan:` token, not by naming its file in the prose. An entry that names
         # one and does not cite it leaves the plan open, and an open approved plan goes on allowing code.
         cited = (ann or {}).get("plan")

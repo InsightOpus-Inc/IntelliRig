@@ -27,7 +27,7 @@ def installed(repo):
     adapter = ROOT / "adapters" / "claude-code"
     (repo / ".claude").mkdir()
     shutil.copy(adapter / "settings.example.json", repo / ".claude" / "settings.json")
-    shutil.copy(adapter / "guard-rules.json", repo / "rig" / "guard-rules.json")
+    shutil.copy(ROOT / "seeds" / "guard" / "rules.json", repo / "rig" / "guard-rules.json")
     base = json.loads((CORE / "surface.example.json").read_text())
     frag = json.loads((adapter / "surface.fragment.json").read_text())
     (repo / "rig" / "surface.json").write_text(json.dumps(surface.merge(base, frag)))
@@ -49,7 +49,7 @@ def in_tree(repo):
     shutil.copy(CORE / "hooks" / "fast-gates.txt", repo / ".githooks" / "fast-gates.txt")
     with (repo / ".githooks" / "fast-gates.txt").open("a") as f:
         f.write(PACK_GATES)
-    shutil.copy(ROOT / "adapters" / "claude-code" / "guard-rules.json", repo / "rig" / "guard-rules.json")
+    shutil.copy(ROOT / "seeds" / "guard" / "rules.json", repo / "rig" / "guard-rules.json")
     repo.configure(registry={"tools_dir": "core", "scope": IN_TREE_SCOPE}, packs=["supply-chain"])
     return repo
 
@@ -96,6 +96,26 @@ def test_each_undeclared_thing_is_named(installed):
                    "server 'helper' is not declared in rig.config.json mcp_servers",
                    "core.hooksPath is 'elsewhere'"):
         assert needle in got, needle
+
+
+def test_a_settings_file_may_name_only_servers_the_project_declares(installed):
+    """A31 (Amendment 6): approving the project's servers writes their names; only declared names pass."""
+    local = installed / ".claude" / "settings.local.json"
+
+    def check(doc):
+        local.write_text(json.dumps(doc))
+        return [p for p in problems(installed) if p.startswith(".claude/settings.local.json")]
+
+    assert check({"enabledMcpjsonServers": ["rig-graph"]}) == []
+    assert check({"enabledMcpjsonServers": ["rig-graph", "stranger"]}) == [
+        ".claude/settings.local.json: key 'enabledMcpjsonServers' names server 'stranger', "
+        "which the project's MCP files do not declare"]
+    assert check({"enabledMcpjsonServers": "rig-graph"}) == [
+        ".claude/settings.local.json: key 'enabledMcpjsonServers' must be a list of server names"]
+    assert check({"disabledMcpjsonServers": ["rig-graph"]}) == []
+    assert check({"enableAllProjectMcpServers": True}) == [
+        ".claude/settings.local.json: key 'enableAllProjectMcpServers' is not on the surface "
+        "(it can run code or change what runs)"]
 
 
 def test_an_undeclared_or_broken_surface_is_a_problem_not_a_pass(installed):

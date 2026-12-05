@@ -4,42 +4,42 @@
   {
    "from": "core/rig/__main__.py",
    "to": "core/intellirig/__main__.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/acceptance_table.py",
    "to": "core/intellirig/acceptance_table.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/approve.py",
    "to": "core/intellirig/approve.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/bench.py",
    "to": "core/intellirig/bench.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/causal_grammar.py",
    "to": "core/intellirig/causal_grammar.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/causal_graph.py",
    "to": "core/intellirig/causal_graph.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/causal_lint.py",
    "to": "core/intellirig/causal_lint.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/changelog.py",
    "to": "core/intellirig/changelog.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/command.py",
@@ -49,141 +49,216 @@
   {
    "from": "core/rig/commit_msg.py",
    "to": "core/intellirig/commit_msg.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/compiler.py",
    "to": "core/intellirig/compiler.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/config.py",
    "to": "core/intellirig/config.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/constitution.py",
    "to": "core/intellirig/constitution.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/contribute.py",
    "to": "core/intellirig/contribute.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/enforcers.py",
    "to": "core/intellirig/enforcers.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/gates.py",
    "to": "core/intellirig/gates.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/graph_server.py",
    "to": "core/intellirig/graph_server.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/join.py",
    "to": "core/intellirig/join.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/librarian.py",
    "to": "core/intellirig/librarian.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/memory.py",
    "to": "core/intellirig/memory.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/plan_gate.py",
    "to": "core/intellirig/plan_gate.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/receipts.py",
    "to": "core/intellirig/receipts.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/registry.py",
    "to": "core/intellirig/registry.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/rules.py",
    "to": "core/intellirig/rules.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/scorecard.py",
    "to": "core/intellirig/scorecard.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/separation.py",
    "to": "core/intellirig/separation.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/status.py",
    "to": "core/intellirig/status.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/story.py",
    "to": "core/intellirig/story.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/story_page.html",
    "to": "core/intellirig/story_page.html",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/surface.py",
    "to": "core/intellirig/surface.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/units.py",
    "to": "core/intellirig/units.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "core/rig/verify.py",
    "to": "core/intellirig/verify.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "packs/supply-chain/rig_supply_chain/currency.py",
    "to": "core/intellirig/packs/supply_chain/currency.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "packs/supply-chain/rig_supply_chain/runners.py",
    "to": "core/intellirig/packs/supply_chain/runners.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "packs/supply-chain/rig_supply_chain/sweep.py",
    "to": "core/intellirig/packs/supply_chain/sweep.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "install.py",
    "to": "core/intellirig/init.py",
-   "commit": "staged"
+   "commit": "f0e5f7c6bb"
   },
   {
    "from": "update.py",
    "to": "core/intellirig/update.py",
+   "commit": "staged"
+  },
+  {
+   "from": "adapters/claude-code/guard-rules.json",
+   "to": "seeds/guard/rules.json",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/a-person-makes-the-ruling.md",
+   "to": "seeds/rules/practice/a-person-makes-the-ruling.md",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/a-requirement-added-after-approval-is-an-amendment.md",
+   "to": "seeds/rules/practice/a-requirement-added-after-approval-is-an-amendment.md",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/harness-surface-is-declared.md",
+   "to": "seeds/rules/practice/harness-surface-is-declared.md",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/never-test-a-tool-against-a-real-record.md",
+   "to": "seeds/rules/practice/never-test-a-tool-against-a-real-record.md",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/record-the-first-occurrence-where-the-second-will-find-it.md",
+   "to": "seeds/rules/practice/record-the-first-occurrence-where-the-second-will-find-it.md",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/state-the-precondition-with-the-instruction.md",
+   "to": "seeds/rules/practice/state-the-precondition-with-the-instruction.md",
+   "commit": "staged"
+  },
+  {
+   "from": "rules/practice/what-is-worth-remembering-goes-in-the-repository.md",
+   "to": "seeds/rules/practice/what-is-worth-remembering-goes-in-the-repository.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/README.md",
+   "to": "seeds/templates/README.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/constitution.md",
+   "to": "seeds/templates/constitution.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/log-entry.md",
+   "to": "seeds/templates/log-entry.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/plan.md",
+   "to": "seeds/templates/plan.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/rule.md",
+   "to": "seeds/templates/rule.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/runbook.md",
+   "to": "seeds/templates/runbook.md",
+   "commit": "staged"
+  },
+  {
+   "from": "templates/test-cases.md",
+   "to": "seeds/templates/test-cases.md",
    "commit": "staged"
   }
  ]

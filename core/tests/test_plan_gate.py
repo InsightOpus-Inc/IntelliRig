@@ -251,7 +251,7 @@ def test_the_table_cli(tmp_path, capsys):
 
 def test_the_shipped_template_satisfies_the_default_gate():
     from pathlib import Path
-    text = (Path(__file__).resolve().parents[2] / "templates" / "plan.md").read_text(encoding="utf-8")
+    text = (Path(__file__).resolve().parents[2] / "seeds" / "templates" / "plan.md").read_text(encoding="utf-8")
     assert plan_gate.section_problems(text, config.DEFAULTS["plan"]["required_sections"]) == []
     assert at.problems(text) == []
     assert "`approved.by` is empty" in plan_gate.record_problems(plan_gate.approval_record(text))

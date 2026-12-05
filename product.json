@@ -4,9 +4,7 @@
     "_about": "The product: the intellirig package and the data it carries (setup.py builds the wheel from these and from nowhere else). rig init and rig update write data from them into a project; never code.",
     "paths": [
       "core",
-      "rules/practice",
-      "rules/craft",
-      "templates",
+      "seeds",
       "adapters",
       "packs",
       "skills",

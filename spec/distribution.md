@@ -48,14 +48,14 @@ file `rig init` writes for a code suffix, a shebang and the executable bit.
 
 | What | Path |
 |---|---|
-| Configuration | `rig.config.json`, `rig/surface.json`, `rig/supply-chain.json` (with the pack), `rig/guard-rules.json` (with an agent) |
+| Configuration | `rig.config.json` (with the seed lock), `rig/surface.json`, `rig/supply-chain.json` (with the pack), `rig/guard-rules.json` (the project's own guard entries, with an agent) |
 | The gates manifest: a list of commands | `.githooks/fast-gates.txt` |
-| Rules: adopted ones, and the project's own | `rig/rules/practice/`, `rig/rules/craft/`, `rig/rules/local/` |
-| The constitution | `rig/constitution.md` |
-| Templates | `docs/templates/` |
+| Seeds, as published (CC0 1.0): rules, templates, guard entries | `rig/seeds/intellirig/`, never edited; the project's choices about them in `rig/seed-choices.json` |
+| The project's rules: overlays of seed rules, and its own | `rig/rules/<name>.md` (an overlay, `extends: intellirig/<name>@<version>`), `rig/rules/local/` |
+| The constitution | `rig/constitution.md`, from the seed template, or the bare form with no templates |
 | The two logs | `docs/history/change-log.md`, `docs/history/harness-log.md` |
 | Plans | `docs/records/plans/` |
-| Generated records | `rig/records/` (the causal graph, the registry, the rule manifest, `shipped.json`) |
+| Generated records | `rig/records/` (the causal graph, the registry, the rule manifest) |
 | The bootstrap record | `rig/BOOTSTRAP-RECORD.md` |
 | Agent settings: command lines only | `.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json` |
 | The requirement | one line in `pyproject.toml`, `requirements-dev.txt` or `mise.toml`, or a "Development setup" section in the README |
@@ -72,9 +72,10 @@ Local to one clone, and never committed: `rig/reports/` (run logs, the
 guard's trace, the status page), `.mcp.json` and `.cursor/mcp.json` (absolute
 paths of this machine), and the git hooks.
 
-`rig/records/shipped.json` holds the hash of each shipped rule and template as
-IntelliRig wrote it. `rig update` uses it to tell a file the project never
-changed, which takes the newer text, from one it changed, which is kept.
+Seeds are copied whole, never reconciled file by file (H-12): `rig seeds
+update` replaces `rig/seeds/intellirig/` with the chosen groups of the new
+version, and what the project recorded about a seed lives in its own files,
+which no update changes.
 
 ## What runs, and from where
 
@@ -174,18 +175,17 @@ Not supported, and why:
 | Committed hook scripts (the husky pattern) | the same |
 | Joining automatically at install | installing must run nothing; the person runs `rig join` |
 
-## Moving an older project onto the package
+## An older project
 
-A project set up before H-11 has IntelliRig's code in its tree: `rig/tools/`,
-the scripts in `.githooks/`, and the guard scripts in each agent's folder.
-`rig update` moves it. It checks every copied file against what was shipped
-at the commit the project was set up from (a clone of the IntelliRig
-repository that holds that commit: `--source <clone>`, or the clone it runs
-from), and stops, changing nothing, if any file was changed in the project or
-is not one IntelliRig shipped. Otherwise it removes them, folds any guard
-entries the project added into `rig/guard-rules.json`, points the agents'
-settings at `rig guard`, moves `requires` and the servers to the package, and
-runs `rig join`. Every artifact of the project is left as it was.
+A project set up before 0.12.0 has its rules planted in `rig/rules/practice/`
+and `rig/rules/craft/` (and, before H-11, IntelliRig's code copied into its
+tree). `rig update` moves it, with the 0.12.0 migration (H-12, Amendment 5,
+which reversed decision 11). A version that changes the layout ships a
+migration (`core/intellirig/migrations/`). The update runs every migration
+between the project's pinned version and the installed one, oldest first,
+all planned before anything is written. A project without
+`rig/records/shipped.json` can't tell its changes from IntelliRig's, so the
+update stops and says how to set the project up again with `rig init`.
 
 ## This repository
 

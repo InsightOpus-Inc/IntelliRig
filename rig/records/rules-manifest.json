@@ -679,6 +679,41 @@
    "supersedes": "b1cd35a0cf9a42d70b1a60928a580cb6d42d43efdf29fd0fb1c67c537cd795af",
    "version": 3,
    "written_at": "2026-12-03T23:17:37Z"
+  },
+  {
+   "sha256": "2bc8f2f3ebdf31f7e139dedf6a99c4ee564146f7c03d64094f3d0e4339d5eabe",
+   "slug": "the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-04T04:58:03Z"
+  },
+  {
+   "sha256": "d1224f2a73cdfd769da07004ccdcfe6b49d6549a1002c754ea9c4843a564fc5e",
+   "slug": "a-layout-change-ships-its-migration",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-04T21:35:13Z"
+  },
+  {
+   "sha256": "97b2b17d35e71560e194e91596326a7116a6f327ee5f6d88a61fff5a1c1a2be7",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "15d06a5668482fff04fd019b81b2fc87e23a580fd20dc99535fe12ab446adb13",
+   "version": 4,
+   "written_at": "2026-12-04T21:36:54Z"
+  },
+  {
+   "sha256": "b66eedaa5ca734dcf0c179a5190680d3fcc10d974d152cd93b361cd7ab1c67c2",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "97b2b17d35e71560e194e91596326a7116a6f327ee5f6d88a61fff5a1c1a2be7",
+   "version": 5,
+   "written_at": "2026-12-04T21:37:06Z"
+  },
+  {
+   "sha256": "13990e28d23e7b81fbd52984f0fc3b0db9e7a98c897a93a2529d9ceec47a7211",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "b66eedaa5ca734dcf0c179a5190680d3fcc10d974d152cd93b361cd7ab1c67c2",
+   "version": 6,
+   "written_at": "2026-12-04T22:05:01Z"
   }
  ]
 }

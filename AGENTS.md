@@ -51,8 +51,8 @@ package carries only those; `rig init` writes only their data into a project.
 | `principles/` | The invariant core and what is expected to vary |
 | `spec/` | One normative file per harness component, with its status |
 | `core/` | The reference implementation every bootstrapped project gets (Python) |
-| `rules/` | Adoptable rules: `practice/` and `craft/` |
-| `templates/` | Plan, audit-record and acceptance-table templates |
+| `seeds/` | What a project starts from, under CC0: rules (`rules/practice/`, `rules/craft/`), templates, guard entries |
+| `rules/local/` | This repository's own rules; not shipped |
 | `layouts/` | Directory structure for a new project; reorganization guidance for an existing one |
 | `adapters/` | Wiring for a specific coding agent's session hooks |
 | `packs/` | Optional additions for a language, platform or toolchain |

@@ -65,6 +65,10 @@ footer{margin-top:36px;color:var(--mute);font-size:12px}
 <h2>Who decided</h2>
 <p class="lead">Approvals, deferrals and settlements, by the person who made them.</p>
 <div class="card" id="bench"></div>
+
+<h2>Seeds taken and declined</h2>
+<p class="lead">When the owner put each seed from IntelliRig in force, or declined it, and why. A declined seed stays in the imported copy, never applied.</p>
+<div class="card" id="seeds"></div>
 <footer id="foot"></footer></main><div class="tip" id="tip"></div>
 <script>
 const D=__DATA__;
@@ -145,7 +149,7 @@ function draw(){
     return `<div class="life"><h3>${E(r.name.replace(/-/g," "))}</h3><div class="d">${E(r.desc)}</div><div class="steps">${ev.map(e=>e.h).join('<span class="arrow">&rarr;</span>')}<span class="arrow">&rarr;</span>${tail}</div></div>`}).join("")
     :`<div class="empty">No rule has been written here yet. When the same kind of mistake happens a second time, the rule written from it will appear here with its dates.</div>`;
   const hit=D.rules.filter(r=>!r.learned&&r.strikes.some(on));
-  if(hit.length)$("lives").innerHTML+=`<div class="life"><h3>Adopted rules that were broken here</h3><div class="d">These came with the rig. A mistake against one is recorded on it.</div>${hit.map(r=>`<div>${E(r.name.replace(/-/g," "))}: ${r.strikes.filter(on).map(nice).join(", ")}</div>`).join("")}</div>`;
+  if(hit.length)$("lives").innerHTML+=`<div class="life"><h3>Adopted rules that were broken here</h3><div class="d">These came with the rig. A mistake against one is recorded on it.</div>${hit.map(r=>`<div>${E(r.name.replace(/-/g," "))}${r.seed?` <span class="chip off">seed ${E(r.seed)}</span>`:""}: ${r.strikes.filter(on).map(nice).join(", ")}${r.source==="overlay"?" (recorded in this project's overlay; the seed's text is unchanged)":""}</div>`).join("")}</div>`;
 
   // Debt by category.
   const cats={};defs.forEach(x=>{const c=cats[x.cat]||(cats[x.cat]={open:0,settled:0,oldest:null});if(on(x.settled))c.settled++;else{c.open++;if(!c.oldest||x.declared<c.oldest)c.oldest=x.declared}});
@@ -165,6 +169,9 @@ function draw(){
   const who={};rul.forEach(r=>{const w=who[r.who]||(who[r.who]={approved:0,deferred:0,settled:0,other:0});w[r.kind in w?r.kind:"other"]++});
   const wr2=Object.entries(who).sort((a,b)=>Object.values(b[1]).reduce((x,y)=>x+y)-Object.values(a[1]).reduce((x,y)=>x+y));
   $("bench").innerHTML=wr2.length?`<table><tr><th>Person</th><th class="num">Approved</th><th class="num">Deferred</th><th class="num">Settled</th><th class="num">Other rulings</th></tr>${wr2.map(([n,v])=>`<tr><td>${E(n)}</td><td class="num">${v.approved}</td><td class="num">${v.deferred}</td><td class="num">${v.settled}</td><td class="num">${v.other}</td></tr>`).join("")}</table>`:`<div class="empty">No ruling is on the record yet.</div>`;
+
+  const sr=(D.seed_rulings||[]).filter(r=>on(r.date));
+  $("seeds").innerHTML=sr.length?`<table><tr><th>Date</th><th>Seed</th><th>Ruling</th><th>By</th><th>Reason</th></tr>${sr.map(r=>`<tr><td style="white-space:nowrap">${nice(r.date)}</td><td><code>${E(r.key)}</code></td><td><span class="chip ${r.ruling==="accepted"?"ok":"off"}">${E(r.ruling)}</span></td><td>${E(r.by)}</td><td>${E(r.reason)}</td></tr>`).join("")}</table>`:`<div class="empty">No seed has been accepted or declined by name at this date.</div>`;
 }
 $("title").textContent="Rig story: "+D.project;
 $("sub").textContent=`${nice(D.first)} to ${nice(D.last)} · generated ${D.generated} UTC · read from the committed record`;

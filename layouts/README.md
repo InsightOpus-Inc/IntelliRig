@@ -8,14 +8,15 @@ established one.
 
 ```
 AGENTS.md                    bounded entry context for the agent: what to read first
-rig.config.json              the harness's settings
+rig.config.json              the harness's settings, and the lock of the imported seeds
 .githooks/
-  pre-commit                 shim that runs the gate runner
-  fast-gates.txt             level-1 gates, one command per line
+  fast-gates.txt             level-1 gates, one command per line (rig join writes the hooks)
 rig/
-  tools/rig/                 the harness core
-  rules/practice/            adopted rules
-  rules/craft/
+  constitution.md            what the project holds whatever a task says
+  seeds/intellirig/          seeds as published (CC0 1.0): rules, templates, guard entries; never edited
+  seed-choices.json          which seeds are proposed, declined or held
+  guard-rules.json           the session guard's entries of the project's own
+  rules/<name>.md            overlays: what this project recorded on a seed rule
   rules/local/               rules this project compiles
   records/                   rulings and triage files the gates read
   reports/                   run log (gitignored)
@@ -24,7 +25,7 @@ docs/
   history/change-log.md      one annotated entry per release
   records/plans/             one plan per unit of work, open until the change log cites it
   records/                   other point-in-time records: audits, runbooks
-  templates/                 the plan, audit and acceptance templates
+  templates/                 the project's own templates, replacing the seeds' of the same name
 src/ (or the language's own convention)
 tests/
   harness/                   tests of the harness itself; run on the host

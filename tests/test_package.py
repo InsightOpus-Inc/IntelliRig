@@ -113,12 +113,14 @@ def test_the_wheel_holds_the_package_and_its_shipped_data_and_nothing_else(wheel
     assert all(n.startswith(("intellirig/", f"intellirig-{__version__}.dist-info/")) for n in names), \
         [n for n in names if not n.startswith("intellirig")]
     for needle in ("intellirig/__main__.py", "intellirig/guard.py", "intellirig/packs/supply_chain/sweep.py",
-                   "intellirig/_shipped/adapters/claude-code/rig_guard.py", "intellirig/_shipped/adapters/claude-code/guard-rules.json",
-                   "intellirig/_shipped/rules/practice/never-bypass-a-gate.md", "intellirig/_shipped/rules/practice/state-the-precondition-with-the-instruction.md",
-                   "intellirig/_shipped/templates/plan.md",
+                   "intellirig/_shipped/adapters/claude-code/rig_guard.py", "intellirig/_shipped/seeds/guard/rules.json",
+                   "intellirig/_shipped/seeds/rules/practice/never-bypass-a-gate.md",
+                   "intellirig/_shipped/seeds/rules/practice/state-the-precondition-with-the-instruction.md",
+                   "intellirig/_shipped/seeds/templates/plan.md", "intellirig/_shipped/seeds/LICENSE",
+                   f"intellirig-{__version__}.dist-info/licenses/seeds/LICENSE",
                    "intellirig/_shipped/core/surface.example.json", "intellirig/_shipped/LICENSE", "intellirig/_shipped/NOTICE"):
         assert needle in names, needle
-    assert not any("/tests/" in n or n.endswith(".pyc") or "rules/local/" in n for n in names)
+    assert not any("/tests/" in n or n.endswith(".pyc") or "rules/local/" in n or "guard-rules.json" in n for n in names)
     meta = zipfile.ZipFile(wheel).read(f"intellirig-{__version__}.dist-info/entry_points.txt").decode()
     assert "rig = intellirig.__main__:main" in meta and "intellirig = intellirig.__main__:main" in meta
     assert "Root-Is-Purelib: true" in zipfile.ZipFile(wheel).read(f"intellirig-{__version__}.dist-info/WHEEL").decode()
@@ -133,7 +135,8 @@ def test_the_wheel_carries_what_its_index_page_shows(wheel):
     urls = meta.get_all("Project-URL")
     for label in ("Homepage", "Documentation", "Source", "Issues", "Changelog"):
         assert any(u.startswith(f"{label}, {repo}") for u in urls), label
-    assert meta["License-Expression"] == "Apache-2.0" and meta["Keywords"] and meta.get_all("Classifier")
+    # Article 10: the code is Apache 2.0; the seeds are CC0 1.0, kept apart in seeds/ with their own LICENSE.
+    assert meta["License-Expression"] == "Apache-2.0 AND CC0-1.0" and meta["Keywords"] and meta.get_all("Classifier")
 
 
 # --------------------------------------------------------------- P1: installed from a folder, offline, by hash

@@ -101,7 +101,7 @@ def article_problems(articles: list[dict], root: Path, cfg: dict) -> list[str]:
         return ["it has no articles (`## Article 1: <title>`)"]
     if [a["n"] for a in articles] != list(range(1, len(articles) + 1)):
         out.append("articles are not numbered 1, 2, 3 in order: a number is how an amendment and a rule refer to one")
-    rule_names = set(rig_rules.load_all(root / cfg["paths"]["rules"])) if (root / cfg["paths"]["rules"]).is_dir() else set()
+    rule_names = set(rig_rules.load_all(rig_config.rule_folders(root, cfg)))
     manifest = " \n".join(label for label, _ in gates.read_manifest(root / cfg["paths"]["gates_manifest"]))
     for a in articles:
         where = f"Article {a['n']}"
@@ -133,8 +133,7 @@ def strength(held: list[tuple[str, str]], root: Path, cfg: dict, rules: dict | N
     written rule    only rules an agent reads and is expected to follow: nothing stops a breach
     kept by people  no rule or check at all: a promise"""
     if rules is None:
-        rules_dir = root / cfg["paths"]["rules"]
-        rules = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
+        rules = rig_rules.load_all(rig_config.rule_folders(root, cfg))
     best = PEOPLE
     for kind, ref in held:
         if kind in ("gate", "test"):
@@ -175,8 +174,7 @@ def state(root: Path, cfg: dict) -> dict:
         return {"state": NONE, "path": rel, "articles": [], "problems": [], "quorum": quorum, "signers": [], "judgment_only": []}
     text = path.read_text(encoding="utf-8")
     articles, rows, now = parse(text), ratifications(root, cfg), digest(text)
-    rules_dir = root / cfg["paths"]["rules"]
-    rules = rig_rules.load_all(rules_dir) if rules_dir.is_dir() else {}
+    rules = rig_rules.load_all(rig_config.rule_folders(root, cfg))
     problems = article_problems(articles, root, cfg)
     if any(r.get("unreadable") for r in rows):
         problems.append(f"{cfg['paths']['constitution_ratifications']} is not readable: the record of who ratified is damaged")
@@ -279,20 +277,57 @@ def ratify(root: Path, cfg: dict, reason: str, say=print) -> int:
     return 0
 
 
+# The draft written when the project has no constitution template, its own or a seed's (H-12, decision 9): the
+# form, and nothing a project would have to unlearn. Program output, not seed text.
+SKELETON = """# Constitution of <project>
+
+**This is a draft.** It binds nothing until the person who owns the project
+ratifies it (`rig constitution --ratify --reason "<why>"`). An agent may propose
+an article or an amendment; it never ratifies one.
+
+Each article says what the project holds whatever a task says, in a sentence or
+two, and a `**Held by:**` line says what makes it true: a `rule:`, a `gate:`, a
+`test:` or `file:` path, or `judgment: <why nothing checks it yet>`.
+
+## Article 1: <what this project holds whatever a task says>
+
+<A sentence or two: what the project commits to.>
+
+**Held by:** judgment: nothing checks this yet
+
+## What this project will never do
+
+> Write this section yourself: the few things this project will not do, however
+> a task is worded. Only the owner can write it.
+"""
+
+
+def template_for(root: Path, cfg: dict) -> Path | None:
+    """The constitution template: the project's own (docs/templates/), else its seeds' (imported or read in place)."""
+    own = [root / "docs/templates/constitution.md"]
+    seeded = [root / rig_config.seed_dir(s) / "templates" / "constitution.md" for s in cfg.get("seeds") or []]
+    return next((p for p in own + seeded if p.is_file()), None)
+
+
+def draft(name: str, template: Path | None) -> str:
+    text = template.read_text(encoding="utf-8") if template else SKELETON
+    return text.replace("\\<project>", name).replace("<project>", name)
+
+
 def init(root: Path, cfg: dict, template: Path | None, say=print) -> int:
     path = path_of(root, cfg)
     if path.exists():
         say(f"{cfg['paths']['constitution']} already exists and was not touched")
         return 0
-    source = template or next((p for p in (root / "docs/templates/constitution.md", root / "templates/constitution.md")
-                               if p.is_file()), None)
-    if source is None or not source.is_file():
-        say("no template found (docs/templates/constitution.md). Write the file by hand: `## Article 1: <title>`, a "
-            "statement, and a `**Held by:**` line for each article")
+    source = template or template_for(root, cfg)
+    if template and not template.is_file():
+        say(f"no template at {template}")
         return 1
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(source.read_text(encoding="utf-8").replace("\\<project>", root.name).replace("<project>", root.name), encoding="utf-8", newline="\n")
-    say(f"wrote a draft to {cfg['paths']['constitution']}. It is a starting point, not this project's constitution yet:\n"
+    path.write_text(draft(root.name, source), encoding="utf-8", newline="\n")
+    say(f"wrote a draft to {cfg['paths']['constitution']}"
+        + ("" if source else ", the bare form: no template, the project's own or a seed's, was found")
+        + ". It is a starting point, not this project's constitution yet:\n"
         "read it with the person who owns the project, change it until it is true of this project, and they ratify it")
     return 0
 
@@ -321,7 +356,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="rig constitution", description=__doc__.split("\n\n")[0])
     ap.add_argument("--check", action="store_true", help="the commit gate")
     ap.add_argument("--init", action="store_true", help="write a draft from the template")
-    ap.add_argument("--template", help="the template to start from (default: docs/templates/constitution.md)")
+    ap.add_argument("--template", help="the template to start from (default: docs/templates/constitution.md, then the seeds' "
+                                         "templates/constitution.md, else the bare form)")
     ap.add_argument("--ratify", action="store_true", help="sign the text as it stands, as the person at this terminal")
     ap.add_argument("--reason", default="")
     ap.add_argument("--json", action="store_true")

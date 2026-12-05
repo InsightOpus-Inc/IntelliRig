@@ -4,11 +4,11 @@ Each folder is one kind of contribution. Find the row for what you have.
 
 | You have | It goes in | The bar |
 |---|---|---|
-| A rule that would hold in other projects | `rules/practice/` or `rules/craft/` | See "Rules" below |
+| A rule that would hold in other projects | `seeds/rules/practice/` or `seeds/rules/craft/` | See "Rules" below |
 | A check, tool or fix to the reference core | `core/` | Tests in `core/tests/`; no dependency beyond the standard library and PyYAML without discussion; every setting a project could vary read from config |
 | Wiring for a coding agent's session hooks | `adapters/<agent>/` | A README stating which agent versions it was tested with, and what the agent's hook contract can and cannot enforce |
 | Rules or checks for one language, platform or toolchain | `packs/<name>/` | Self-contained; a README stating when bootstrap should offer it |
-| A plan, audit or acceptance template | `templates/` | Used in at least one real project |
+| A plan, audit or acceptance template | `seeds/templates/` | Used in at least one real project |
 | A directory layout or reorganization pattern | `layouts/` | States which kind of project it suits |
 | A change to a component's contract | `spec/` | An issue first; the spec and the core change together |
 | A comment on or change to the paper | `paper/` | See `paper/README.md` |
@@ -21,7 +21,7 @@ kept apart, and `product.json` is the record of which is which.
 
 | Kind | What it is | Where |
 |---|---|---|
-| Shipped | The product: what the `intellirig` package carries. `setup.py` puts the data among these into the wheel; `rig init` writes from it and from nowhere else. | `core/`, `rules/practice/`, `rules/craft/`, `templates/`, `adapters/`, `packs/`, `skills/`, `pyproject.toml`, `setup.py`, `preflight.py` |
+| Shipped | The product: what the `intellirig` package carries. `setup.py` puts the data among these into the wheel; `rig init` writes from it and from nowhere else. | `core/`, `seeds/`, `adapters/`, `packs/`, `skills/`, `pyproject.toml`, `setup.py`, `preflight.py` |
 | Guides | Read by agents and people; never copied. | `README.md`, `AGENTS.md`, `BOOTSTRAP.md`, this file, `principles/`, `spec/`, `layouts/`, `paper/` |
 | Own | This repository's own harness: settings, records, change log, the rules it compiled from its own failures, its tests. | `rig.config.json`, `rig/`, `docs/`, `rules/local/`, `tests/`, `CLAUDE.md` |
 
@@ -81,6 +81,56 @@ that same change. IntelliRig currently defends at L0 and partly L1; see
 [spec/threat-model.md](spec/threat-model.md) for what that covers and what it
 doesn't.
 
+## Writing a migration
+
+`rig update` brings a project to the installed version. When a release
+changes where a project's harness files live, or what they hold, the update
+also has to move the project's files. That move is a migration. Rule
+`a-layout-change-ships-its-migration` says when one is needed: whenever a
+project set up by the previous release would no longer read correctly. A
+release with no such change needs none.
+
+A migration is a module in `core/intellirig/migrations/`, named for the
+version it brings a project to (`m0_12_0_seeds.py`), and listed in
+`REGISTRY` in `migrations/__init__.py`, in version order. It holds:
+
+```python
+ID = "0.12.0-seeds"                      # unique
+TARGET = "0.12.0"                        # the version it brings a project to
+SUMMARY = "IntelliRig's rules and templates are now seeds"   # one line, for the harness log
+
+def plan(tree, ctx) -> list[str]:
+    ...                                  # read and change the project through tree
+    return notes                         # what the owner should be told
+```
+
+- `tree` is the project as the migrations before this one left it. Read
+  with `tree.read_text`, `tree.exists` and `tree.files`. Change it with
+  `tree.write` and `tree.remove`. Nothing touches the disk until every
+  pending migration has planned, which is what gives each one a dry run and
+  makes the update all or nothing. Never write to disk from `plan`.
+- `ctx` holds `running` (the installed version), `answers` (the project's
+  recorded setup answers), `who` and `at` (for anything the migration
+  records).
+- When the project can't be moved safely, for example because the
+  migration can't tell the project's own change from IntelliRig's, raise
+  `MigrationError` with the reason and what the person can do instead.
+  Nothing is written then.
+- Keep what the project changed. Don't drop anything it holds.
+
+`rig update` reads the project's version from its pinned requirement, runs
+every migration above it and up to the installed version, oldest first, and
+then does the ordinary update. A project several versions behind runs each
+migration in turn. There are no down-migrations: the update refuses while
+the harness's own files have uncommitted changes, so `git` undoes it.
+
+Every migration needs a test that runs it on a project as the previous
+version left one, committed, and then commits the result through the gates.
+Mark that test's file with `MIGRATION_TESTED = '<ID>'`.
+`tests/test_migrations.py` refuses a migration with no such test, one
+missing from `REGISTRY`, one out of order, and one that targets a version
+above the package's. The change-log entry names the migration.
+
 ## Contributing a rule from your project
 
 A rule your project compiled from its own failure can be offered here, so
@@ -95,8 +145,8 @@ The tool checks the rule qualifies, rewrites it into the adopted form
 (`origin: adopted`, no strikes, no routes into your project), and lists every
 line that may identify your project. It writes to your gitignored reports
 folder and sends nothing. You write the evidence line, clear the list, and
-open a pull request that adds one file under `rules/practice/` or
-`rules/craft/`. Your own rule is unchanged and keeps its strikes.
+open a pull request that adds one file under `seeds/rules/practice/` or
+`seeds/rules/craft/`. Your own rule is unchanged and keeps its strikes.
 
 What maintainers look for, in order:
 
@@ -119,8 +169,8 @@ in other projects, the team can ship it:
 
 1. **Check that it qualifies.** Its transfer scope is `practice` or `craft`,
    and it has either a second strike or the owner's ruling that it ships.
-2. **Write the shipped rule as a new file** in `rules/practice/` or
-   `rules/craft/`, under a different name, to the bar in "Rules" below:
+2. **Write the shipped rule as a new file** in `seeds/rules/practice/` or
+   `seeds/rules/craft/`, under a different name, to the bar in "Rules" below:
    generic, `origin: adopted`, `occurrences: []`, and an `evidence` line
    saying what kept happening and in what kind of system.
 3. **Keep the local rule.** It holds this repository's strikes, and strikes
@@ -153,11 +203,20 @@ The format is in [`spec/rule-format.md`](spec/rule-format.md), and
 
 ## Signing off: the Developer Certificate of Origin
 
-IntelliRig is licensed under the Apache License 2.0, and a contribution comes
-in under the same license. Every commit is signed off by the person who makes
+IntelliRig has two licenses, kept apart by path:
+
+- **The code** (everything outside `seeds/`) is licensed under the Apache
+  License 2.0 ([`LICENSE`](LICENSE), [`NOTICE`](NOTICE)).
+- **The seeds** (`seeds/`: rules, templates, the constitution draft and the
+  session guard's entries) are dedicated to the public domain under CC0 1.0
+  ([`seeds/LICENSE`](seeds/LICENSE)). A seed file carries no license header.
+
+A contribution comes in under the license of the path it changes. A
+contribution to `seeds/` is dedicated to the public domain under CC0 1.0;
+anything else comes in under Apache 2.0. Every commit is signed off by the person who makes
 it, under the [Developer Certificate of Origin 1.1](https://developercertificate.org):
 by adding the line, you certify that you have the right to submit the work
-under the project's license. Commit with `git commit -s`, which adds
+under the license of the path it changes. Commit with `git commit -s`, which adds
 
 ```
 Signed-off-by: Your Name <you@example.com>

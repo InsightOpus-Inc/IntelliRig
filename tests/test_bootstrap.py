@@ -130,13 +130,20 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     assert refused.returncode != 0 and "FAIL" in refused.stderr
 
 
-def test_rules_are_selected_by_stack_and_can_be_named(target, tmp_path):
+def test_seed_rules_are_selected_by_group_and_stack(target, tmp_path):
+    """H-12: the seeds question. Craft rules come by the stack; a group left out stays out."""
+    count = lambda text: int(text.split("seeds: intellirig ")[1].split(": ")[1].split(" ")[0])   # noqa: E731
     plain = install(target, {"stack": []}, "--dry-run").stdout
     python = install(target, {"stack": ["Python"]}, "--dry-run").stdout
-    count = lambda text: int(text.split("rules: ")[1].split(" ")[0])                     # noqa: E731
-    assert count(plain) < count(python) < count(install(target, {"rules": "all"}, "--dry-run").stdout) == 74
-    assert "rules: 1 (1 practice, 0 craft)" in install(target, {"rules": ["never-bypass-a-gate"]}, "--dry-run").stdout
-    assert "no such rule: nope" in install(target, {"rules": ["nope"]}, "--dry-run").stdout
+    assert 0 < count(plain) < count(python)
+    practice = install(target, {"seeds": {"include": ["rules/practice", "templates"]}}, "--dry-run").stdout
+    assert "rules/practice, templates:" in practice and " practice, 0 craft)" in practice and "in force" in practice
+    assert "seeds: none (the gates, plans, memory and the guard work with no seeds)" in \
+        install(target, {}, "--dry-run", "--seeds", "none").stdout
+    picked = install(target, {"seeds": {"include": ["rules/practice"], "pick": ["never-bypass-a-gate"]}}, "--dry-run")
+    assert "1 picked, the rest declined" in picked.stdout
+    assert "no seed rule named nope" in install(target, {"seeds": {"pick": ["nope"]}}, "--dry-run").stdout
+    assert "no seed group 'rules'" in install(target, {"seeds": {"include": ["rules"]}}, "--dry-run").stdout
 
 
 def test_every_agent_and_the_pack_install_together_and_commit(target):
@@ -147,14 +154,16 @@ def test_every_agent_and_the_pack_install_together_and_commit(target):
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
     py = Path(sys.executable).as_posix()
-    assert "recorded hook enforcement in 9 rule(s)" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
+    assert "recorded hook enforcement for 9 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "{PYTHON}"
     assert cfg["packs"] == ["supply-chain"]
     mcp = json.loads((target / ".mcp.json").read_text())["mcpServers"]["rig-graph"]
     assert mcp["command"] == py and mcp["args"] == ["-m", "intellirig.graph_server", target.resolve().as_posix()]
-    rule = (target / "rig/rules/practice/never-bypass-a-gate.md").read_text()
-    assert 'enforcement:\n  kind: hook\n  ref: "guard:gate_bypass"\ntrigger:' in rule
+    # The seed is kept as published; how this project enforces it is in the project's overlay (H-12).
+    overlay = (target / "rig/rules/never-bypass-a-gate.md").read_text()
+    assert overlay.startswith("---\nextends: intellirig/never-bypass-a-gate@")
+    assert 'enforcement:\n  kind: hook\n  ref: "guard:gate_bypass"\n' in overlay
     manifest = (target / ".githooks/fast-gates.txt").read_text()
     assert "# off: python -m intellirig.packs.supply_chain.pins --check  # scanners not pinned yet" in manifest
     assert manifest.rstrip().endswith("git diff --cached --check") and "\npython -m intellirig.guard lint\n" in manifest
@@ -235,6 +244,8 @@ def test_anything_in_the_way_stops_the_install_before_it_writes(target, prepare,
     ({"adopted": "today"}, "adopted must be a YYYY-MM-DD date"),
     ({"requirement": "npm"}, "unknown requirement 'npm'"),
     ({"config": {"paths": {"nope": "x"}}}, "the configuration is not valid"),
+    ({"rules": "all"}, "unknown answer 'rules'"),                       # the answer of the layout before seeds
+    ({"seeds": "some"}, 'seeds is "all", "none", or'),
 ])
 def test_answers_that_do_not_fit_are_refused(target, answers, needle):
     r = install(target, answers)
@@ -341,7 +352,7 @@ def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(targe
     s = res["suggested_answers"]
     assert s["agents"] == ["claude-code", "cursor"] and s["packs"] == ["supply-chain"]
     assert s["stack"] == ["api", "async", "pandas", "python", "react", "testing", "web"]
-    assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "packs", "requirement",
+    assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "seeds", "packs", "requirement",
                                                     "find_links", "plan_enforce", "classify_documents", "dependency_scan"]
     assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
     asked = {q["key"]: q for q in res["questions"]}                       # A17, from the source: nothing to offer
@@ -574,7 +585,7 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     """Not left to be discovered on a status page after the install."""
     out = inspect(target)
     choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
-    assert set(choices) == {"requirement", "plan_enforce", "classify_documents"}   # no dependencies here: no scan question
+    assert set(choices) == {"requirement", "plan_enforce", "classify_documents", "seeds"}   # no dependencies: no scan question
     for key in ("plan_enforce", "classify_documents"):
         q = choices[key]
         assert [o["value"] for o in q["options"]] == [True, False]
@@ -712,7 +723,9 @@ def test_nothing_the_install_writes_is_code_and_a_template_carries_no_license(ta
                "CLAUDE.md", "AGENTS.md", "requirements-dev.txt", "src/app.py")
     assert [p for p in written if not p.startswith(allowed)] == []
     assert not (target / "rig/tools").exists() and not (target / ".claude/hooks").exists()
-    for doc in [target / "rig/constitution.md", *(target / "docs/templates").glob("*.md")]:
+    templates = sorted((target / "rig/seeds/intellirig/templates").glob("*.md"))
+    assert templates                                                    # the seeds' templates: CC0, no Apache header
+    for doc in [target / "rig/constitution.md", *templates]:
         text = doc.read_text(encoding="utf-8")
         assert "SPDX" not in text and "IntelliRig Authors" not in text, doc
 

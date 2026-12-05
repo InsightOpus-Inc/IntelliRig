@@ -70,8 +70,11 @@ RIG = {
 HERE = Path(__file__).resolve().parent
 # Run as `rig guard <agent>`, the package sets these: the project's own registry (data in its tree, or the
 # packaged one), and a trace file under the project's local reports, never inside the installed package.
-REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE / "guard-rules.json")
+# The shipped entries are a seed: `seeds/guard/rules.json` beside `adapters/`, in this repository and in the
+# package's shipped data alike.
+REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "seeds" / "guard" / "rules.json")
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
+OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
@@ -85,14 +88,66 @@ class RegistryError(Exception):
 
 # ------------------------------------------------------------------ registry
 
-def load_registry(path: Path = REGISTRY) -> dict:
-    """{id: entry}, validated. Raises RegistryError naming every problem."""
+def own_path() -> Path:
+    """The project's own entries (D-H-4-24): added to the seed's, replacing one by id, or switching one off."""
+    return Path(os.environ.get(OWN_ENV) or repo_root() / "rig" / "guard-rules.json")
+
+
+def choices_path() -> Path:
+    """The project's choices about its seeds: rules declined or not yet accepted, and guard entries held."""
+    return Path(os.environ.get(CHOICES_ENV) or repo_root() / "rig" / "seed-choices.json")
+
+
+def _read_rules(path: Path) -> dict:
     try:
         rules = json.loads(path.read_text(encoding="utf-8")).get("rules")
     except (OSError, json.JSONDecodeError, AttributeError) as e:
         raise RegistryError(f"{path.name} is unreadable ({type(e).__name__}: {e})") from e
     if not isinstance(rules, dict):
         raise RegistryError(f"{path.name} has no `rules` object")
+    return rules
+
+
+def assemble(path: Path = REGISTRY, own: Path | None = None, choices: Path | None = None) -> dict:
+    """The entries in force: the seed's, less those of a rule or entry the project declined or has not accepted,
+    a held entry at the version the owner kept, then the project's own on top. An own entry with an id the seed
+    uses replaces it; `{"off": true, "reason": "..."}` switches it off (H-12: D-H-4-24, decisions 4, 15, 17).
+    A registry that is itself the project's file (the layout before seeds) is read as it is."""
+    rules = dict(_read_rules(path))
+    own = own_path() if own is None else own
+    if own.resolve() == path.resolve():
+        return rules
+    choices = choices_path() if choices is None else choices
+    chosen = {}
+    if choices.is_file():
+        try:
+            chosen = json.loads(choices.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            raise RegistryError(f"{choices.name} is unreadable ({type(e).__name__}: {e})") from e
+    out = {str(k) for part in ("declined", "proposed") for k in (chosen.get(part) or {})}
+    for key, held in (chosen.get("held") or {}).items():
+        rid = str(key).removeprefix("guard:")
+        copy = path.parent / "held" / f"{rid}@{(held or {}).get('keep')}.json"
+        try:
+            rules[rid] = json.loads(copy.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            raise RegistryError(f"the held entry {rid} is unreadable ({copy.name}: {type(e).__name__})") from e
+    rules = {rid: e for rid, e in rules.items()
+             if f"guard:{rid}" not in out and not (isinstance(e, dict) and e.get("rule") in out)}
+    if own.is_file():
+        for rid, e in _read_rules(own).items():
+            if isinstance(e, dict) and e.get("off"):
+                if not str(e.get("reason") or "").strip():
+                    raise RegistryError(f"{own.name}: {rid} is switched off with no reason")
+                rules.pop(rid, None)
+            else:
+                rules[rid] = e
+    return rules
+
+
+def load_registry(path: Path = REGISTRY) -> dict:
+    """{id: entry} in force (see `assemble`), validated. Raises RegistryError naming every problem."""
+    rules = assemble(path)
     problems = []
     for rid, e in rules.items():
         if not isinstance(e, dict):
@@ -256,7 +311,7 @@ def is_repair(tool: str, ti: dict) -> bool:
     except OSError:
         return False
     return (target.parent == HERE or target.parent == (tools_dir() / "intellirig").resolve()
-            or target == REGISTRY.resolve())
+            or target in (REGISTRY.resolve(), own_path().resolve(), choices_path().resolve()))
 
 
 # A shell command that writes a manifest, a lockfile or an image, in COMMAND
@@ -277,6 +332,39 @@ def shell_writer(command: str) -> str | None:
         if not quoted:
             return " ".join(m.group("cmd").split()[:2])
     return None
+
+
+# Seeds are fixed (H-12, decision 3): a project's imported seeds are an exact copy of what was published, and
+# only `rig seeds import`, `update` and `remove` write there. Built into the guard, not an entry, so a project
+# that imported no guard entries still has its seeds kept.
+SEEDS_DIR = "rig/seeds/"
+_SEED_PATH = r"[\"']?[^\s\"'|;&<>]*?\brig[/\\]seeds(?:[/\\]|(?=[\s\"'|;&)]|$))"
+_SEED_SHELL = re.compile(
+    r"(?:(?<![<>=-])[0-9&]?>{1,2}\|?\s*|\btee\b(?:\s+-{1,2}[\w-]+)*\s+)" + _SEED_PATH
+    + r"|(?:^|[;&|(]\s*)(?:sed|perl)\s+(?:[^|;&]*\s)?-[a-zA-Z]*i[^|;&]*\s" + _SEED_PATH
+    + r"|(?i:\b(?:rm|rmdir|unlink|del|erase|rd|mv|move|ren|rename|touch|truncate|chmod|Remove-Item|ri|Move-Item|"
+      r"mi|Rename-Item|rni|Set-Content|sc|Add-Content|ac|Out-File|Clear-Content|New-Item|ni|git\s+rm|git\s+mv)\b)"
+      r"[^|;&]*?\s" + _SEED_PATH
+    + r"|(?i:\b(?:cp|copy|Copy-Item|cpi)\b)[^|;&]*\s" + _SEED_PATH + r"[^\s|;&]*[\"']?\s*(?:$|[|;&)])")
+
+
+def seed_write(tool: str, ti: dict) -> str | None:
+    """Why a call that would change an imported seed is refused, or None."""
+    if tool in EDIT_TOOLS:
+        rel = relative(target_path(ti))
+        hit = rel if rel and rel.startswith(SEEDS_DIR) else None
+    elif tool in SHELL_TOOLS:
+        m = _SEED_SHELL.search(str(ti.get("command") or ""))
+        hit = f"the command `{m.group(0)[:80]}`" if m else None
+    else:
+        return None
+    if not hit:
+        return None
+    return (f"[seeds are fixed] {hit} would change a seed under {SEEDS_DIR}, which is kept exactly as it was "
+            "published and is checked against its lock at every commit. What the project records about a seed rule "
+            "(a strike, a ruling, how it is enforced) goes in its overlay, rig/rules/<name>.md; a seed it does not want "
+            "is declined (rig seeds decline <name> --reason \"...\"). Only rig seeds import, update and remove write "
+            f"under {SEEDS_DIR}")
 
 
 def check_plan(tool: str, ti: dict, payload: dict) -> str | None:
@@ -497,6 +585,9 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
     except Exception as e:                                # a defect in the guard's own code: still repairable
         return allow() if is_repair(tool, ti) else halt(f"loading {registry_path.name} raised "
                                                         f"{type(e).__name__}: {e}")
+    fixed = seed_write(tool, ti)
+    if fixed:
+        return _out("deny", fixed)
     warnings = []
     for rid, entry in registry.items():
         if entry["kind"] in skip_kinds:

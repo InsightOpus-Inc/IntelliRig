@@ -86,4 +86,5 @@ def test_a_commit_that_moves_files_moves_the_keys_that_locate_them(repo, monkeyp
 def test_the_location_keys_are_only_where_files_are():
     # Adding a key here lets a commit change it for its own judging. No key that decides what is checked
     # belongs: not paths.* (the gates manifest, the rules folder), and no enforce switch.
-    assert config.LOCATION_KEYS == (("registry", "scope"), ("registry", "tools_dir"), ("mcp_servers",))
+    assert config.LOCATION_KEYS == (("registry", "scope"), ("registry", "tools_dir"), ("registry", "guard_rules"),
+                                    ("mcp_servers",), ("seeds",))

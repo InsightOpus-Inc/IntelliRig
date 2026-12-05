@@ -1,14 +1,18 @@
 IntelliRig
 Copyright The IntelliRig Authors
 
-This product is licensed under the Apache License, Version 2.0 (the
+IntelliRig's code is licensed under the Apache License, Version 2.0 (the
 "License"); see the LICENSE file beside this one, or
 http://www.apache.org/licenses/LICENSE-2.0.
 
-The intellirig package carries a copy of this NOTICE and of the License. A
-project that requires the package receives no IntelliRig code in its tree.
-The data files `rig init` and `rig update` write into that project from
-IntelliRig (the shipped rules under rig/rules/, the templates, the gates
-manifest, the guard registry and the agent settings) remain under the
-License. The project's own files, including the documents it writes from
-IntelliRig's templates, are its own.
+The seeds under seeds/ (rules, templates, the constitution draft and the
+session guard's entries) are not under the License. The IntelliRig Authors
+dedicate them to the public domain under CC0 1.0 Universal; see
+seeds/LICENSE, or https://creativecommons.org/publicdomain/zero/1.0/. The
+package carries them, with that license, under intellirig/_shipped/seeds/.
+
+The intellirig package carries a copy of this NOTICE, of the License and of
+seeds/LICENSE. A project that requires the package receives no IntelliRig
+code in its tree. Seeds it imports stay under CC0. What the project writes
+for itself, including documents written from a seed template and its own
+rules, is its own.

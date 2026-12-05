@@ -9,8 +9,8 @@ description = "A harness for coding agents: commit gates, a session guard, and r
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0"]
-license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license = "Apache-2.0 AND CC0-1.0"
+license-files = ["LICENSE", "NOTICE", "seeds/LICENSE"]
 authors = [{name = "The IntelliRig Authors"}]
 keywords = ["coding agents", "ai agents", "harness", "guardrails", "git hooks", "claude code", "codex", "cursor", "mcp"]
 classifiers = [

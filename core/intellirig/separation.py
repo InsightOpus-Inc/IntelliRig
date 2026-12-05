@@ -57,7 +57,9 @@ def machinery_globs(cfg: dict) -> list[str]:
     hooks_dir = manifest.rsplit("/", 1)[0] if "/" in manifest else ""
     out = [*cfg["registry"]["scope"], manifest, "rig.config.json", cfg["paths"]["surface"],
            *([f"{cfg['registry']['tools_dir']}/**"] if cfg["registry"]["tools_dir"] else []), cfg["registry"]["guard_rules"],
-           *(f"{d}/**" for d in AGENT_DIRS), f"{cfg['paths']['enforcers']}/**", cfg["paths"]["constitution"], *cfg["separation"]["harness"]]
+           *(f"{d}/**" for d in AGENT_DIRS), f"{cfg['paths']['enforcers']}/**", cfg["paths"]["constitution"], *cfg["separation"]["harness"],
+           # The imported seeds and the project's choices about them (H-12, decision 6): changed by the owner's commit.
+           "rig/seeds/**", "rig/seed-choices.json"]
     return out + ([f"{hooks_dir}/**"] if hooks_dir else []) + list(LEGACY_MACHINERY) + list(PACK_SETTINGS)
 
 

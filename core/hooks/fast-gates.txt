@@ -29,6 +29,9 @@ python -m intellirig.enforcers --check
 # Every committed scorecard record matches its row in the series. Passes with
 # nothing scored; scoring is run by hand at the end of a unit of work.
 python -m intellirig.scorecard --check
+# Every imported seed under rig/seeds/ is what its lock in rig.config.json says:
+# a seed is never edited in place. Passes with no seeds imported.
+python -m intellirig.seeds --check
 # The session guard's entries and the rule files agree, in both directions.
 python -m intellirig.guard lint
 # Inert until rig.config.json sets plan.enforce to true.

@@ -50,11 +50,17 @@ occurrences: []                     # one date per strike
 ## In a bootstrapped project
 
 ```
-rig/rules/practice/    adopted from intellirig
-rig/rules/craft/       adopted from intellirig
-rig/rules/local/       compiled by this project; never overwritten by an update
+rig/seeds/intellirig/rules/   seeds: imported as published (CC0 1.0), never edited
+rig/rules/<name>.md           an overlay: what this project recorded on a seed rule
+rig/rules/local/              compiled by this project; never overwritten by an update
 ```
 
-A project records its own strikes in `occurrences`, including on adopted
-rules. An adopted rule that the project's record shows does not hold there is
-restated or removed like any other.
+An overlay holds `extends: intellirig/<name>@<version>` and only the
+project's fields: `occurrences`, `enforcement` (with `decided`), added
+`trigger` and `relates`, and `retired`, with an optional body of its own
+additions. The rules tools read one rule: the seed's fields with the
+overlay's on top, lists joined, and the overlay's body under "In this
+project". A strike on a seed rule is written to its overlay; the seed file is
+never touched. A seed rule the project's record shows does not hold there is
+declined (`rig seeds decline <name> --reason "..."`), or detached and
+restated as its own (`rig seeds detach <name>`).

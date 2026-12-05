@@ -55,7 +55,7 @@ has written one.
 
 ## The template
 
-`templates/constitution.md` is a seed of eight articles that hold for any
+`seeds/templates/constitution.md` is a seed of eight articles that hold for any
 project worked on by agents: the judgment is owned here; allow, deny or ask;
 being able to is not being allowed to; no check is switched off by whoever it
 checks; the record is not rewritten; people own what is theirs; standing is

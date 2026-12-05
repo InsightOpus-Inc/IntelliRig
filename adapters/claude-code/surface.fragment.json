@@ -24,6 +24,10 @@
       "allowed_keys": [
         "cleanupPeriodDays",
         "permissions"
+      ],
+      "server_keys": [
+        "disabledMcpjsonServers",
+        "enabledMcpjsonServers"
       ]
     }
   },

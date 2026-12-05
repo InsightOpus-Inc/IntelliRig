@@ -83,17 +83,16 @@ def generated_store_freshness(root: Path, cfg: dict) -> list[dict]:
 
 def prose_vs_data(root: Path, cfg: dict) -> list[dict]:
     """A rule whose body says 'strike N' carries at least N occurrences."""
-    out, rules_dir = [], root / cfg["paths"]["rules"]
-    for path in sorted(rules_dir.rglob("*.md")) if rules_dir.is_dir() else []:
-        if path.name.lower() == "readme.md":
-            continue
-        meta, body = rig_rules.parse(path.read_text(encoding="utf-8"), str(path))
+    out = []
+    for slug, rule in rig_rules.load(rig_config.rule_folders(root, cfg)).items():
+        meta, body = rule["meta"], rule["body"]          # a seed rule with its overlay: one rule
         stated = [int(x) for x in _STRIKE.findall(_CITED_STRIKE.sub("", body))]
         n = len(meta.get("occurrences") or [])
         if stated and max(stated) > n:
             out.append(finding("prose_vs_data", "PROPOSE",
-                               f"{path.stem}: the prose states strike {max(stated)}, occurrences lists {n}",
-                               "add the missing dates to `occurrences`; they are the recurrence counter"))
+                               f"{slug}: the prose states strike {max(stated)}, occurrences lists {n}",
+                               f"add the missing dates to `occurrences` in {rule['files'][-1]}; they are the "
+                               "recurrence counter"))
     return out
 
 
@@ -137,14 +136,14 @@ def called_deferral_unsettled(root: Path, cfg: dict) -> list[dict]:
 
 def rule_due_for_promotion(root: Path, cfg: dict) -> list[dict]:
     """A rule's strike count against what its enforcement records."""
-    rules_dir = root / cfg["paths"]["rules"]
-    if not rules_dir.is_dir():
+    rules_dirs = rig_config.rule_folders(root, cfg)
+    if not any(d.dir.is_dir() for d in rules_dirs):
         return []
     c = Compiler(cfg)
     return [finding("rule_due_for_promotion", "ASK",
                     f"{slug}: {len(c.strikes(m))} strikes and still prose, with no decision and no plan",
                     f"promote it to a check, or record the {cfg['owner_role']}'s decision to keep it prose")
-            for slug, m in c.due_rules(rig_rules.load_all(rules_dir))]
+            for slug, m in c.due_rules(rig_rules.load_all(rules_dirs))]
 
 
 def duty_vs_artifact(root: Path, cfg: dict) -> list[dict]:

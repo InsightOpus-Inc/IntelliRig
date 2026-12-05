@@ -22,7 +22,7 @@ def install(repo: Path) -> Path:
     (repo / ".codex").mkdir(parents=True)
     shutil.copy(ADAPTER / "hooks.example.json", repo / ".codex" / "hooks.json")
     (repo / "rig").mkdir()
-    shutil.copy(SHARED / "guard-rules.json", repo / "rig" / "guard-rules.json")
+    shutil.copy(ROOT / "seeds" / "guard" / "rules.json", repo / "rig" / "guard-rules.json")
     (repo / ".githooks").mkdir()
     shutil.copy(ROOT / "core" / "hooks" / "fast-gates.txt", repo / ".githooks" / "fast-gates.txt")
     (repo / "rig.config.json").write_text("{}")

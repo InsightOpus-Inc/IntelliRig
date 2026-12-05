@@ -28,20 +28,65 @@ def test_the_live_hook_and_manifest_are_the_ones_adopters_receive():
 
 
 @pytest.mark.parametrize("gate", ["compiler --check", "causal_lint", "causal_graph --check", "registry --check",
-                                  "librarian --check", "memory --check", "scorecard --check", "plan_gate"])
+                                  "librarian --check", "memory --check", "scorecard --check", "seeds --check",
+                                  "constitution --check", "plan_gate"])
 def test_every_commit_gate_passes_on_this_repository(gate):
     r = tool(*gate.split())
     assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
-    local = rules.load_all(SOURCE / "rules" / "local")
+    local = rules.load_all(rules.Folder(Path("rules/local"), base=SOURCE))
+    local = {k: v for k, v in local.items() if v.get("source") == "own"}
     assert len(local) >= 3 and all(m["origin"] != "adopted" and m["occurrences"] for m in local.values())
-    from intellirig import init as installer
-    shipped = {p.stem for p in installer.select_rules({"rules": "all", "stack": []})}
+    shipped = {p.stem for p in rules.files(SOURCE / "seeds" / "rules")}
     assert not shipped & set(local) and len(shipped) == 74
     log = (SOURCE / "docs/history/change-log.md").read_text()
     assert all(slug in log for slug in local)                           # each was compiled from a recorded entry
+
+
+def test_no_seed_holds_this_repositorys_judgment():
+    """A8 (decision 12): this repository's strikes and rulings on a shipped rule are in its overlays."""
+    for p in rules.files(SOURCE / "seeds" / "rules"):
+        meta = rules.parse(p.read_text(encoding="utf-8"), p.name)[0]
+        assert not meta.get("occurrences") and not meta.get("retired") and "decided" not in (meta.get("enforcement") or {}), p
+    for p in (SOURCE / "rules/local/overlays").glob("*.md"):
+        if p.name != "README.md":
+            assert rules.parse(p.read_text(encoding="utf-8"), p.name)[0].get("extends", "").startswith("intellirig/")
+
+
+def test_a_moved_seed_keeps_the_history_of_its_old_path():
+    """A7 (decision 10)."""
+    r = tool("causal_graph", "--query-files", "seeds/rules/practice/harness-surface-is-declared.md")
+    assert r.returncode == 0 and "H-10" in r.stdout
+    assert "(as rules/practice/harness-surface-is-declared.md)" in r.stdout
+
+
+def test_the_seeds_read_in_place_are_in_force_and_the_moved_guard_entries_still_refuse():
+    """A20 (Amendment 3)."""
+    root, cfg = config.load(SOURCE)
+    folders = config.rule_folders(root, cfg)
+    assert [f.path.as_posix() for f in folders] == ["rules", "seeds/rules"]
+    in_force = rules.load(folders)
+    assert {"never-bypass-a-gate", "two-strike-compile"} <= set(in_force)                 # the compiler's and recall's set
+    from intellirig import memory
+    found = {r["slug"] for r in memory.for_task(root, cfg, "commit while a gate is failing and skip the hook", limit=20)}
+    assert "never-bypass-a-gate" in found
+    sys.path.insert(0, str(SOURCE / "adapters" / "claude-code"))
+    import rig_guard
+    payload = {"session_id": "s", "tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}}
+    out = rig_guard.evaluate(payload, SOURCE / "seeds" / "guard" / "rules.json")
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_this_repositorys_own_guard_entry_is_not_shipped():
+    """A9 (D-H-4-24): its own entries are in rig/guard-rules.json, on top of the seed's, and in no shipped file."""
+    own = json.loads((SOURCE / "rig/guard-rules.json").read_text(encoding="utf-8"))["rules"]
+    seed = json.loads((SOURCE / "seeds/guard/rules.json").read_text(encoding="utf-8"))["rules"]
+    assert own and not set(own) & set(seed)
+    assert owner_of("rig/guard-rules.json") == ["own"]
+    shipped_text = "\n".join((SOURCE / f).read_text(encoding="utf-8", errors="replace") for f in shipped_files())
+    assert all(rid not in shipped_text for rid in own)
 
 
 def test_every_command_an_agent_template_registers_is_on_its_declared_surface():
@@ -68,11 +113,11 @@ def test_every_command_an_agent_template_registers_is_on_its_declared_surface():
 
 def test_a_rule_this_repository_ships_is_in_the_adopted_form():
     """A21: a shipped rule carries no strikes of this repository's own; a project's strikes are its own."""
-    practice = rules.load_all(SOURCE / "rules" / "practice")
+    practice = rules.load_all(SOURCE / "seeds" / "rules" / "practice")
     assert len(practice) == 49
     m = practice["state-the-precondition-with-the-instruction"]
     assert m["origin"] == "adopted" and m["occurrences"] == [] and m.get("evidence")
-    shipped = set(practice) | set(rules.load_all(SOURCE / "rules" / "craft"))
+    shipped = set(practice) | set(rules.load_all(SOURCE / "seeds" / "rules" / "craft"))
     assert all(r["to"] in shipped for r in m.get("relates") or [])     # it points only at rules a project receives
 
 
@@ -89,7 +134,8 @@ def test_the_session_guard_runs_from_the_adapter_and_its_lint_is_not_shipped_to_
     settings = json.loads((SOURCE / ".claude" / "settings.json").read_text())
     assert all(guard in h["command"] for g in settings["hooks"]["PreToolUse"] for h in g["hooks"])
     assert not (SOURCE / ".claude" / "hooks").exists()                  # nothing copied to fall behind
-    assert cfg["registry"]["guard_rules"] == "adapters/claude-code/guard-rules.json"
+    assert cfg["registry"]["guard_rules"] == "rig/guard-rules.json"              # its own; the shipped entries are a seed
+    assert cfg["seeds"] == [{"source": "intellirig", "dev": "seeds"}]          # read in place (H-12, decision 12)
     # The lint runs here at release; the shipped manifest gets it only from the installer, for a project with the guard.
     assert any(r["cmd"] == "python adapters/claude-code/guard_lint.py" for r in cfg["release"]["level2"])
     assert "guard_lint" not in (root / cfg["paths"]["gates_manifest"]).read_text()
@@ -119,11 +165,12 @@ def test_every_path_is_shipped_a_guide_or_this_repositorys_own():
 def test_the_installer_copies_only_what_is_shipped(tmp_path):
     from intellirig import init as installer
     answers = installer.load_answers(None)
-    answers.update(agents=list(installer.AGENTS), packs=list(installer.PACKS), rules="all")
+    answers.update(agents=list(installer.AGENTS), packs=list(installer.PACKS), stack=["python", "web"])
     target = tmp_path / "project"
     target.mkdir()
     plan = installer.Plan(target, answers)
     copied = [src.relative_to(SOURCE).as_posix() for _, src in plan.files if isinstance(src, Path)]
+    copied += [f"seeds/{rel}" for rel in plan.seeds]                  # imported by rig seeds import
     assert len(copied) > 80
     assert not any(c.endswith((".py", ".sh")) or c.startswith("core/") for c in copied)     # data only
     assert [c for c in copied if owner_of(c) != ["shipped"]] == []
@@ -134,9 +181,9 @@ def test_the_installer_copies_only_what_is_shipped(tmp_path):
 
 
 def test_a_local_rule_and_a_shipped_rule_never_share_a_name():
-    shipped = {p.stem for d in ("practice", "craft") for p in (SOURCE / "rules" / d).glob("*.md")}
+    shipped = {p.stem for d in ("practice", "craft") for p in (SOURCE / "seeds" / "rules" / d).glob("*.md")}
     local = {p.stem for p in (SOURCE / "rules" / "local").glob("*.md") if p.name != "README.md"}
-    assert not shipped & local
+    assert shipped and not shipped & local
 
 
 def test_the_shards_of_this_suite_are_a_partition():

@@ -480,12 +480,12 @@ def lessons(root: Path, cfg: dict, query: str) -> str | None:
     words = set(re.findall(r"[a-z0-9][a-z0-9-]+", query.lower()))
     if not words & _LESSON:
         return None
-    rules_dir = root / cfg["paths"]["rules"]
+    rules_dirs = rig_config.rule_folders(root, cfg)
     terms = [w for w in words - _LESSON - _STOP if len(w) > 2]
-    if not rules_dir.is_dir() or not terms:
+    if not any(d.dir.is_dir() for d in rules_dirs) or not terms:
         return None
     scored = []
-    for name, meta in rig_rules.load_all(rules_dir).items():
+    for name, meta in rig_rules.load_all(rules_dirs).items():
         blob = f"{name} {meta.get('description', '')} {' '.join(_as_list(meta.get('triggers')))}".lower()
         n = sum(1 for t in terms if t in blob)
         if n:
@@ -493,7 +493,7 @@ def lessons(root: Path, cfg: dict, query: str) -> str | None:
     if not scored:
         return None
     scored.sort(key=lambda x: (-x[0], x[1]))
-    out = [f"lessons are compiled into the rules ({cfg['paths']['rules']}); the closest:"]
+    out = [f"lessons are compiled into the rules ({', '.join(rig_config.rule_paths(cfg))}); the closest:"]
     out += [f"  {name}: {desc}" for _, name, desc in scored[:5]]
     return "\n".join(out + ["read the rule file for the full reasoning"])
 

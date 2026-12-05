@@ -7,8 +7,10 @@ description: Install the IntelliRig harness (commit gates, rules and a session g
 
 IntelliRig is a Python package, `intellirig`, that the project takes as a
 development requirement. It writes only data into the project: configuration,
-rules, templates and records. Its code stays in the package. Every command
-below is run from this project's root.
+records, and the seeds the person chooses (rules, templates and guard entries,
+public domain under CC0 1.0, copied into `rig/seeds/intellirig/` exactly as
+published). Its code stays in the package. Every command below is run from
+this project's root.
 
 Do the steps in order. Do not skip one, and do not change anything in the
 project before step 6.
@@ -51,6 +53,17 @@ project before step 6.
    machine lacks the scanner they pick, tell them what to install; never
    substitute another method.
 
+   One is which **seeds** to take: all (the default), choose, or none. If
+   they choose, ask the two questions under that option's `then`, one after
+   the other: which groups (practice rules, craft rules for the stack,
+   templates, guard entries), and whether to pick the rules one by one. The
+   answer is `{"include": [<groups>], "pick": false}`, or `"pick": true`
+   to pick. When they pick, after step 6 run `rig seeds review --list`, put
+   each rule to them in plain words, one at a time, and record only what they
+   answer: `rig seeds review --accept <name>...`, and
+   `--decline <name>... --reason "<their words>"`. A rule they leave for
+   later stays proposed, not in force.
+
 4. **Write the answers** to a JSON file outside the project (the system's
    temporary folder), using the keys under `suggested_answers`.
 
@@ -89,8 +102,23 @@ project before step 6.
 **If the project already has a harness** (step 2 says `rig.config.json`
 exists), do not install. Offer an update instead: `rig update --dry-run`,
 show the person what it prints, and on their yes run `rig update`. It keeps
-everything the project decided, and it moves a project whose harness code was
-copied into its tree by an older IntelliRig onto the package.
+everything the project decided. An update from an older version first runs
+the migrations that version needs (for 0.12.0, moving the rules a project
+set up before it planted into seeds and overlays). The dry run lists every
+change they make. Commit the harness's own files first: the update refuses
+while they have uncommitted changes. If the guard refuses every call because
+the installed IntelliRig is newer than the project requires, the update
+calls are still allowed. Run the dry run, show the person, then update.
+
+When an update adds seed rules it writes `rig/reports/seed-update.md`: each
+new seed with the project's three nearest rules. Read it, judge each new seed
+against the project's rules for meaning, not words, and put every likely
+repeat to the person with its three choices: keep both, linked (the usual
+answer; the project's rule gains `relates: [{to: <seed>, kind: see-also}]`);
+adopt the seed (`rig seeds adopt <project rule> <seed>`); or decline it
+(`rig seeds decline <seed> --reason "<their words>"`). Nothing changes until
+they choose. Then go through `rig seeds review --list` with them in the same
+way.
 
 If step 2 lists `blockers`, or the dry run ends with `IN THE WAY`, the project
 has hooks or files of its own that the installer will not touch. Stop and

@@ -16,6 +16,10 @@ occurrences:
   - "2026-12-03"
   - "2026-12-03"
   - "2026-12-03"
+  - "2026-12-04"
+  - "2026-12-04"
+  - "2026-12-04"
+  - "2026-12-04"
 ---
 
 **The rule.** When the text being written holds escape sequences, write it with the file-writing tool, or write the editing script to a file with that tool and run the file. Do not inline it in a shell heredoc.

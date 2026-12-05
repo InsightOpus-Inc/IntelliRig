@@ -32,7 +32,7 @@ from pathlib import Path
 
 from . import causal_graph as cg
 from . import acceptance_table, bench, changelog, compiler, constitution, enforcers, plan_gate, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
-from . import gates as rig_gates, rules as rig_rules
+from . import gates as rig_gates, rules as rig_rules, seeds
 
 RIG = {
     "scope": "harness", "block": "self-eval", "role": "report", "fires": ["on-demand"],
@@ -149,7 +149,7 @@ def s_switches(root, cfg, _):
 
 
 def s_rules(root, cfg, ctx):
-    files = rig_rules.load_all(root / cfg["paths"]["rules"])
+    files = rig_rules.load_all(rig_config.rule_folders(root, cfg))
     comp = compiler.Compiler(cfg)
     open_ids = {k for k, _ in cg.open_deferrals(ctx["graph"])}
 
@@ -163,11 +163,19 @@ def s_rules(root, cfg, ctx):
     struck = sorted(((len(comp.strikes(m)), slug, comp.promotion_state(m, open_ids)) for slug, m in files.items()
                      if comp.strikes(m)), reverse=True)
     return {"total": len(files), "threshold": comp.threshold,
+            "by_source": tally(lambda m: {"seed": "seed", "overlay": "seed, with the project's overlay"}.get(
+                str(m.get("source")), "the project's own")),
             "by_origin": tally(lambda m: str(m.get("origin") or "unstated")),
             "by_enforcement": tally(lambda m: str((m.get("enforcement") or {}).get("kind") or "unstated")),
             "by_transfer": tally(lambda m: str(m.get("transfer") or "unstated")),
             "due": [slug for slug, _ in comp.due_rules(files, open_ids)],
-            "struck": [{"rule": s, "strikes": n, "state": st} for n, s, st in struck[:12]]}
+            "struck": [{"rule": s, "strikes": n, "state": st, "source": files[s].get("source"),
+                        "seed": files[s].get("seed"), "overlay": files[s].get("overlay")} for n, s, st in struck[:12]],
+            # Seeds the owner has not ruled on, and those they declined, shown apart from the rules in force (H-12).
+            "seeds_waiting": seeds.waiting(root),
+            "seeds_declined": [{"key": k, "reason": str(d.get("reason") or ""), "at": str(d.get("at") or "")[:10],
+                                "by": str(d.get("by") or "")}
+                               for k, d in sorted(rig_config.seed_choices(root)["declined"].items())]}
 
 
 def s_ledgers(root, cfg, ctx):
@@ -370,6 +378,9 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     opt += [f"switch you can turn on: {r['name']} ({r['what']})" for r in s["switches"].get("rows", [])
             if r["state"] == OFF and not (wanted and r["name"] == "librarian.enforce")]
     attn += [f"rule due for promotion: {slug}" for slug in s["rules"].get("due", [])]
+    if s["rules"].get("seeds_waiting"):
+        attn.append(f"{plural(s['rules']['seeds_waiting'], 'seed waits', 'seeds wait')} for the owner's review: "
+                    "rig seeds review")
     called = [d for d in s["ledgers"].get("deferrals", []) if d["status"] == settlement.CALLED]
     attn += [f"deferral called and not settled: {d['id']}" for d in called]
     attn += [f"oracle: {f['detail']}" for f in s["oracles"].get("findings", [])]
@@ -525,13 +536,27 @@ def render(st: dict) -> str:
                 + table(["Level 2 run", "Last run", "When (UTC)", "Took", "Detail"], rows(sec["level2"]), "no release runs configured"))
 
     def rules(sec):
-        struck = table(["Rule", "Strikes", "State"], [[f"<code>{E(r['rule'])}</code>", str(r["strikes"]), E(r["state"])]
-                                                      for r in sec["struck"]], "no rule has a recorded strike yet")
-        facts = table(["", ""], [["By origin", tally(sec["by_origin"])], ["By transfer scope", tally(sec["by_transfer"])],
+        def whose(r):
+            if r.get("source") == "overlay":
+                return (f"the seed's text ({E(r['seed'])}), and the project's strikes and rulings in its overlay "
+                        f"<code>{E(r['overlay'])}</code>")
+            return f"the seed's ({E(r['seed'])})" if r.get("source") == "seed" else "the project's own"
+
+        struck = table(["Rule", "Strikes", "State", "Whose text"],
+                       [[f"<code>{E(r['rule'])}</code>", str(r["strikes"]), E(r["state"]), whose(r)] for r in sec["struck"]],
+                       "no rule has a recorded strike yet")
+        facts = table(["", ""], [["By source", tally(sec.get("by_source") or {})],
+                                 ["By origin", tally(sec["by_origin"])], ["By transfer scope", tally(sec["by_transfer"])],
                                  ["By enforcement", tally(sec["by_enforcement"])],
                                  [f"Due for promotion (threshold {sec['threshold']} strikes)",
-                                  ", ".join(f"<code>{E(x)}</code>" for x in sec["due"]) or "none"]], "")
-        return f'<div class="cols"><div>{facts}</div><div>{struck}</div></div>'
+                                  ", ".join(f"<code>{E(x)}</code>" for x in sec["due"]) or "none"],
+                                 ["Seeds waiting for review", (f"{sec.get('seeds_waiting')}: <code>rig seeds review</code>"
+                                                               if sec.get("seeds_waiting") else "none")]], "")
+        declined = table(["Declined seed", "Reason", "Date", "By"],
+                         [[f"<code>{E(d['key'])}</code>", E(d["reason"]), E(d["at"]), E(d["by"])]
+                          for d in sec.get("seeds_declined") or []], "")
+        return (f'<div class="cols"><div>{facts}</div><div>{struck}</div></div>'
+                + (f"<h2>Declined seeds (not in force; kept as imported)</h2>{declined}" if sec.get("seeds_declined") else ""))
 
     def ledgers(sec):
         d = table(["Id", "Status", "Declared", "Age", "Category", "Blocked by", "Evidence"],

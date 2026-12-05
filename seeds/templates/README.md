@@ -1,7 +1,9 @@
 # Templates and formats
 
 The artifacts a unit of work leaves behind, in the order they are written.
-Bootstrap copies these to the project's `docs/templates/`.
+A project imports these into `rig/seeds/intellirig/templates/`, kept as
+published. A template of the project's own in `docs/templates/`, with the
+same name, replaces the seed's.
 
 | When | Artifact | Template | Checked by |
 |---|---|---|---|

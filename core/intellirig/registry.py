@@ -259,14 +259,15 @@ def build(root: Path, cfg: dict) -> tuple[dict, list[str]]:
             files = [_command_file(" ".join(args), tools_dir)]
         servers[name] = {"file": files[0] if files else None, "tools": srv.get("tools")}
 
-    guard = root / cfg["registry"]["guard_rules"]
+    # The session guard's entries in force: the seed's with the project's own on top (H-12, D-H-4-24).
+    from . import guard as rig_guard_cmd
     session_rules = {}
-    if guard.is_file():
-        try:
-            raw = json.loads(guard.read_text(encoding="utf-8")).get("rules", {})
-            session_rules = {k: {"rule": v.get("rule"), "decision": v.get("decision")} for k, v in sorted(raw.items())}
-        except (json.JSONDecodeError, AttributeError) as e:
-            problems.append(f"{cfg['registry']['guard_rules']}: unreadable ({e})")
+    try:
+        raw = rig_guard_cmd.entries(root)
+        session_rules = {k: {"rule": v.get("rule"), "decision": v.get("decision")} for k, v in sorted(raw.items())
+                         if isinstance(v, dict)}
+    except Exception as e:                               # the guard's RegistryError, or a file that is not JSON
+        problems.append(f"the guard's entries ({cfg['registry']['guard_rules']} and the seed's): unreadable ({e})")
 
     # Declarations and manifests must agree.
     problems += [f"gates manifest: `# off: {g['command']}` gives no reason; write `# off: <command>  # <why>`"

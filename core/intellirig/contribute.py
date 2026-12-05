@@ -64,8 +64,7 @@ def _git(root: Path, *args: str) -> str:
 
 
 def find(root: Path, cfg: dict, slug: str) -> Path | None:
-    hits = [p for p in (root / cfg["paths"]["rules"]).rglob(f"{slug}.md")]
-    return hits[0] if hits else None
+    return rig_rules.find(rig_config.rule_folders(root, cfg), slug)
 
 
 def qualifies(meta: dict, cfg: dict) -> list[str]:
@@ -155,7 +154,7 @@ def submission(name: str, meta: dict, notes: list[str], found: list[dict], cfg: 
          "## Steps", "",
          f"1. Read `{name}.md` beside this file. Write its `evidence` line: what kept happening, in what kind of system.",
          "2. Clear every item under \"Check before it leaves\", by rewording the rule or by deciding the item is harmless.",
-         f"3. In a fork of the upstream repository, add the file as `rules/{meta.get('transfer')}/{name}.md`.",
+         f"3. In a fork of the upstream repository, add the file as `seeds/rules/{meta.get('transfer')}/{name}.md`.",
          "4. Run its tests (`python -m pytest core -q`) and open a pull request with the text under \"Pull request\".", "",
          "## What was changed from your rule", ""] + [f"- {n}" for n in notes] + ["",
          "## Check before it leaves", "",
@@ -177,7 +176,7 @@ def out_dir(root: Path, cfg: dict, name: str) -> Path:
 
 
 def candidates(root: Path, cfg: dict) -> list[tuple[str, int, list[str]]]:
-    files = rig_rules.load_all(root / cfg["paths"]["rules"])
+    files = rig_rules.load_all(rig_config.rule_folders(root, cfg))
     comp = compiler.Compiler(cfg)
     return [(slug, len(comp.strikes(m)), qualifies(m, cfg)) for slug, m in sorted(files.items()) if m.get("origin") != "adopted"]
 
@@ -202,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     path = find(root, cfg, a.rule)
     if not path:
-        print(f"no rule named {a.rule} under {cfg['paths']['rules']}. List them: rig contribute --list")
+        print(f"no rule named {a.rule} under {', '.join(rig_config.rule_paths(cfg))}. List them: rig contribute --list")
         return 1
     meta, body = rig_rules.parse(path.read_text(encoding="utf-8"), str(path))
     why = qualifies(meta, cfg)

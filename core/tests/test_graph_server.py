@@ -14,7 +14,7 @@ from intellirig import config, mcp_health, mcp_server, mcp_stdio
 
 CORE = Path(__file__).resolve().parents[1]
 ROOT = CORE.parent
-N_RULES = sum(1 for p in (ROOT / "rules").rglob("*.md") if p.name != "README.md")
+N_RULES = sum(1 for d in ("rules", "seeds/rules") for p in (ROOT / d).rglob("*.md") if p.name != "README.md")
 
 LOG = """# Change log
 
@@ -32,7 +32,8 @@ def installed(repo):
     """A repository as bootstrap leaves it: the core by path, the shipped rules, a change log."""
     shutil.copytree(CORE / "intellirig", repo / "rig" / "tools" / "intellirig")
     shutil.rmtree(repo / "rig" / "rules")
-    shutil.copytree(ROOT / "rules", repo / "rig" / "rules")
+    shutil.copytree(ROOT / "seeds" / "rules", repo / "rig" / "rules")             # the shipped rules are seeds
+    shutil.copytree(ROOT / "rules" / "local", repo / "rig" / "rules" / "local")
     (repo / "src").mkdir()
     (repo / "src" / "a.py").write_text("x = 1\n")
     log = repo / "docs" / "history" / "change-log.md"

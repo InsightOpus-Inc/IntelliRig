@@ -274,7 +274,9 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
     text = path.read_text(encoding="utf-8")
     front, body = split(text)
     if not _FRONT.match(text):
-        raise ValueError("the plan has no frontmatter; start from docs/templates/plan.md")
+        raise ValueError("the plan has no frontmatter; start from the plan template (docs/templates/plan.md, or the "
+                         "seeds' rig/seeds/intellirig/templates/plan.md), or open it with `approved: {by: null, at: null, "
+                         "message: null}` between two --- lines")
     if not message.strip():
         raise ValueError("--message is the owner's own words and cannot be empty")
     at = at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

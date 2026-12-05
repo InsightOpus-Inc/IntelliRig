@@ -11,7 +11,7 @@ paper names them.
 | Band | Component | Spec | Core module | Status |
 |---|---|---|---|---|
 | Guides | Rule format | [rule-format.md](rule-format.md) | `intellirig/rules.py` | Implemented |
-| Guides | Plan, audit-record and acceptance-table templates | [plans.md](plans.md) | `templates/`, `intellirig/acceptance_table.py` | Implemented |
+| Guides | Plan, audit-record and acceptance-table templates | [plans.md](plans.md) | `seeds/templates/`, `intellirig/acceptance_table.py` | Implemented |
 | Guides | Librarian: every document classified, one authority per topic | [librarian.md](librarian.md) | `intellirig/librarian.py` | Implemented, with an MCP query server (`intellirig/docs_server.py`); off until a project turns it on |
 | Graphs | Causal graph built from annotated records | [causal-grammar.md](causal-grammar.md) | `intellirig/causal_graph.py` | Implemented, with an MCP query server (`intellirig/graph_server.py`) |
 | Graphs | Code graph (symbols, callers, impact) | pending | external tool | Pending |

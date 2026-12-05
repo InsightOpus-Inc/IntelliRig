@@ -1,0 +1,12 @@
+{
+  "_about": "This repository's own session guard entries, merged on top of the seed's (seeds/guard/rules.json) by rig_guard.py: an entry here is added, replaces a seed entry with the same id, or switches one off with {\"off\": true, \"reason\": \"...\"}. Not shipped: a project receives the seed's entries and keeps its own in its own rig/guard-rules.json (H-12, D-H-4-24).",
+  "rules": {
+    "approval_before_gate_form": {
+      "rule": "the-plan-is-in-its-gate-form-before-the-owner-rules",
+      "kind": "command",
+      "decision": "warn",
+      "pattern": "\\b(?:intelli)?rig(?:\\.|\\s+)approve\\b",
+      "why": "an approval seals the plan as it stands: before recording it, the rows the ruling covers are in the table (acceptance_table --check) and plan_gate --status names nothing but the missing ruling"
+    }
+  }
+}

@@ -95,8 +95,8 @@ def commit_nodes(root: Path, grammar: Grammar, limit: int = 2000) -> list[dict]:
 def build(root: Path, cfg: dict) -> dict:
     """The stored graph: everything derivable from the change log and the rules."""
     grammar = Grammar(cfg["grammar"])
-    rule_files = rig_rules.load_all(root / cfg["paths"]["rules"]) \
-        if (root / cfg["paths"]["rules"]).is_dir() else {}
+    rule_files = rig_rules.load_all(rig_config.rule_folders(root, cfg))
+    formerly = rig_rules.former_names(rule_files)          # a renamed rule's old names (rig seeds rename-local)
     nodes: dict[str, dict] = {}
     edges: set[tuple[str, str, str]] = set()
     file_index: dict[str, set[str]] = {}
@@ -118,6 +118,8 @@ def build(root: Path, cfg: dict) -> dict:
             "transfer": meta.get("transfer"), "origin": meta.get("origin"),
             "enforcement": (meta.get("enforcement") or {}).get("kind"),
             "strikes": sorted(str(d)[:10] for d in (meta.get("occurrences") or [])),
+            # Whose text it is: the project's own, a seed's, or a seed's with the project's overlay (H-12).
+            "source": meta.get("source") or "own", "seed": meta.get("seed"),
         }
         for rel in meta.get("relates") or []:
             if isinstance(rel, dict) and rel.get("to") in rule_files:
@@ -162,6 +164,7 @@ def build(root: Path, cfg: dict) -> dict:
             for ref in ann.get(key, []):
                 edges.add((e["id"], kind, ref))
         for pat in ann.get("pattern", []):
+            pat = formerly.get(pat, pat)                  # struck under a name the rule has since left
             edges.add((e["id"], "occurrence_of", f"rule:{pat}"))
             for f in files:
                 touch(f, f"rule:{pat}")

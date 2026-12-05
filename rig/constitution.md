@@ -106,7 +106,7 @@ mechanism works the same without any seed. Nothing shipped depends on code
 whose license cannot be combined with Apache 2.0. A contribution comes in
 under the license of the path it changes.
 
-**Held by:** file:LICENSE, file:NOTICE, test:tests/test_self_hosted.py, judgment: until the seeds unit and the package unit ship, the installer still copies code and rules into a project's tree with the Apache license beside them; no check yet reads the licenses of the dependencies; the runtime needs only PyYAML, under the MIT license
+**Held by:** file:LICENSE, file:NOTICE, file:seeds/LICENSE, test:tests/test_package.py, test:tests/test_seeds.py, test:tests/test_self_hosted.py, judgment: no check yet reads the licenses of the dependencies; the runtime needs only PyYAML, under the MIT license
 
 ## Article 11: A person answers for every contribution
 

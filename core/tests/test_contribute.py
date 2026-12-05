@@ -92,7 +92,7 @@ def test_the_command_writes_the_draft_and_the_steps_and_changes_nothing_else(rep
     dest = root / "rig/reports/contributions/retry-needs-a-ceiling"
     steps = (dest / "SUBMISSION.md").read_text()
     assert (dest / "retry-needs-a-ceiling.md").is_file()
-    assert "rules/craft/retry-needs-a-ceiling.md" in steps and "the remote's owner" not in steps
+    assert "`seeds/rules/craft/retry-needs-a-ceiling.md`" in steps and "the remote's owner" not in steps
     assert "this repository's folder name (acme-billing)" not in steps        # the name is not in the rule
     assert "Nothing has been sent. Your own rule is unchanged." in out
     assert (root / "rig/rules/local/retry-needs-a-ceiling.md").read_text() == before

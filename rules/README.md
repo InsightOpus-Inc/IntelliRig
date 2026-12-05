@@ -1,11 +1,13 @@
 # Rules
 
 Rules a project can adopt at bootstrap, before it has compiled any of its own.
+They are seeds, under CC0 1.0, and live in [`../seeds/rules/`](../seeds/rules/); this
+folder keeps only [`local/`](local/), this repository's own rules.
 
 | Folder | Transfer scope | Bootstrap takes |
 |---|---|---|
-| `practice/` | How work is done: planning, verifying, reporting, recording | All of them |
-| `craft/` | How software is built: failure shapes that recur across codebases | Those whose `applies_to` matches the project, and those with none |
+| `seeds/rules/practice/` | How work is done: planning, verifying, reporting, recording | All of them |
+| `seeds/rules/craft/` | How software is built: failure shapes that recur across codebases | Those whose `applies_to` matches the project, and those with none |
 
 Each rule here is distilled from a strike in real practice, with everything
 specific to the originating project removed. The format is in

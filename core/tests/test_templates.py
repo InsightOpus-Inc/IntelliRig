@@ -8,7 +8,7 @@ import pytest
 from intellirig import config as rig_config, rules as rig_rules
 from intellirig.causal_grammar import ANNOT_BLOCK, Grammar
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
+TEMPLATES = Path(__file__).resolve().parents[2] / "seeds" / "templates"
 G = rig_config.DEFAULTS["grammar"]
 
 

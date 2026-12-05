@@ -33,37 +33,60 @@ RIG = {
 _FRONT = re.compile(r"^---\n(.*?)\n---", re.S)
 _KIND = re.compile(r"^\s*kind:\s*\"?(\w+)\"?\s*$", re.M)
 _REF = re.compile(r"^\s*ref:\s*\"?guard:([\w-]+)\"?\s*$", re.M)
+_EXTENDS = re.compile(r"^extends:\s*\S", re.M)
 
 
-def rule_claims(rules_dir: Path) -> dict[str, tuple[str | None, str | None]]:
-    """{rule name: (enforcement kind, guard id it names)}. Read with patterns,
-    so this file needs nothing beyond the standard library."""
-    out = {}
-    for path in sorted(rules_dir.rglob("*.md")):
+def _folders(rules_dirs) -> list[Path]:
+    return [Path(rules_dirs)] if isinstance(rules_dirs, (str, Path)) else [Path(d) for d in rules_dirs]
+
+
+def rule_claims(rules_dirs) -> dict[str, tuple[str | None, str | None]]:
+    """{rule name: (enforcement kind, guard id it names)} over one rule folder or a list of them. Read with
+    patterns, so this file needs nothing beyond the standard library."""
+    out, overlays = {}, {}
+    for path in [p for d in _folders(rules_dirs) if d.is_dir() for p in sorted(d.rglob("*.md"))]:
         if path.name.lower() == "readme.md":
             continue
-        m = _FRONT.match(path.read_text(encoding="utf-8"))
+        m = _FRONT.match(path.read_text(encoding="utf-8").replace("\r\n", "\n"))
         front = m.group(1) if m else ""
         enf = front.split("enforcement:", 1)[1] if "enforcement:" in front else ""
         enf = re.split(r"^\S", enf, maxsplit=1, flags=re.M)[0]          # the indented block only
         kind, ref = _KIND.search(enf), _REF.search(enf)
-        out[path.stem] = (kind.group(1) if kind else None, ref.group(1) if ref else None)
+        claim = (kind.group(1) if kind else None, ref.group(1) if ref else None)
+        # An overlay (`extends:`) adds a project's data to a seed rule; what enforcement it sets wins (H-12).
+        (overlays if _EXTENDS.search(front) else out)[path.stem] = claim
+    for stem, (kind, ref) in overlays.items():
+        base = out.get(stem, (None, None))
+        out[stem] = (kind or base[0], ref or base[1])
     return out
 
 
-def lint(registry_path: Path, rules_dir: Path) -> list[str]:
+def lint(registry_path: Path, rules_dirs) -> list[str]:
     try:
         registry = rig_guard.load_registry(registry_path)
     except rig_guard.RegistryError as e:
         return [str(e)]
-    claims = rule_claims(rules_dir) if rules_dir.is_dir() else {}
-    out = [f"guard entry {rid} names rule `{e['rule']}`, which is not in {rules_dir.name}/"
+    claims = rule_claims(rules_dirs)
+    switched_off = {}
+    own = rig_guard.own_path()
+    if own.is_file() and own.resolve() != Path(registry_path).resolve():
+        try:
+            switched_off = {rid: str(e.get("reason")) for rid, e in rig_guard._read_rules(own).items()
+                            if isinstance(e, dict) and e.get("off")}
+        except rig_guard.RegistryError:
+            pass                                          # load_registry above has already read it
+    where = ", ".join(f"{d.name}/" for d in _folders(rules_dirs))
+    out = [f"guard entry {rid} names rule `{e['rule']}`, which is not in {where}"
            for rid, e in registry.items() if e["rule"] not in claims]
     for rule, (kind, ref) in sorted(claims.items()):
         if kind != "hook":
             continue
         if ref is None:
             out.append(f"rule {rule} claims a hook; its enforcement.ref must be `guard:<id>`")
+        elif ref not in registry and ref in switched_off:
+            out.append(f"rule {rule} names guard entry `{ref}`, which the project switched off in "
+                       f"{rig_guard.own_path().name} ({switched_off[ref]}): nothing enforces the rule now, so set "
+                       f"its enforcement in its overlay, rig/rules/{rule}.md, to what holds it")
         elif ref not in registry:
             out.append(f"rule {rule} names guard entry `{ref}`, which does not exist")
         elif registry[ref]["rule"] != rule:
@@ -73,14 +96,18 @@ def lint(registry_path: Path, rules_dir: Path) -> list[str]:
 
 def main() -> int:
     root = rig_guard.repo_root()
-    rules_dir = root / "rig" / "rules"
+    rules_dirs = [root / "rig" / "rules"]
     cfg = root / "rig.config.json"
     if cfg.is_file():
         try:
-            rules_dir = root / (json.loads(cfg.read_text(encoding="utf-8")).get("paths") or {}).get("rules", "rig/rules")
+            raw = json.loads(cfg.read_text(encoding="utf-8"))
+            # The rule folders as config.rule_paths names them: paths.rules, then each seed read in place.
+            rules_dirs = [root / (raw.get("paths") or {}).get("rules", "rig/rules")]
+            rules_dirs += [root / (str(s["dev"]).rstrip("/") if s.get("dev") else f"rig/seeds/{s['source']}") / "rules"
+                           for s in raw.get("seeds") or [] if isinstance(s, dict) and s.get("source")]
         except (json.JSONDecodeError, AttributeError):
             pass
-    problems = lint(rig_guard.REGISTRY, rules_dir)
+    problems = lint(rig_guard.REGISTRY, rules_dirs)
     for p in problems:
         print(f"guard lint: {p}")
     if not problems:

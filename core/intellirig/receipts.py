@@ -86,16 +86,14 @@ def as_of_ref(root: Path, through: str | None) -> tuple[str | None, str]:
 def rules_at(root: Path, cfg: dict, ref: str, through: str) -> dict:
     origins = cfg["receipts"]["correction_origins"]
     by_origin: dict[str, int] = {}
-    strikes, unreadable = [], 0
+    strikes = []
     struck: dict[str, int] = {}                           # every dated strike, by the origin of the rule it is on
-    for path in _tree(root, ref, cfg["paths"]["rules"]):
-        if not path.endswith(".md") or path.rsplit("/", 1)[-1].lower() == "readme.md":
-            continue
-        try:
-            meta = rig_rules.parse(at_commit(root, ref, path) or "", path)[0]
-        except rig_rules.RuleError:
-            unreadable += 1
-            continue
+    # One rule per seed and its overlay: the overlay holds the project's strikes, the seed its origin.
+    got = rig_rules.resolve(rig_rules.read_at(root, rig_config.rule_folders(None, cfg), ref), tolerant=True,
+                            everything=True)
+    unreadable = got.unreadable
+    for rule in got.rules.values():
+        meta = rule["meta"]
         origin = str(meta.get("origin"))
         by_origin[origin] = by_origin.get(origin, 0) + 1
         dated = [str(d)[:10] for d in meta.get("occurrences") or [] if str(d)[:10] <= through]

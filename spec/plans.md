@@ -3,7 +3,7 @@
 No code changes without a plan the owner approved, and no code is committed
 before the person accountable has verified it. Reference:
 `core/intellirig/plan_gate.py`, `core/intellirig/acceptance_table.py`, and the templates in
-`templates/`.
+`seeds/templates/`.
 
 ## Contract
 
