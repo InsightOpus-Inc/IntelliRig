@@ -15,6 +15,7 @@ Ask the questions in order and take the first yes.
 | Does it need the local stack running, and is the verdict in a command's output? | `local` | the agent | before commit |
 | Is it a question about data, answered by a read-only query? | `probe` | the agent | before commit, or after release for production data |
 | Does a person have to look at a screen? | `manual` | the owner | before commit (blocking by default) |
+| Is it automated, but only possible once the commit is pushed (CI, a live run)? | `auto-post-release` | CI or the live run | after the push |
 | Is it only observable once released? | `manual-post-release` | the owner | after release |
 | Is it a read-only check of production? | `prod` | the operator | after release |
 
@@ -101,11 +102,13 @@ A script a person can follow without the author in the room.
 For a session with many manual rows, group them by workspace so the person
 signs in once per account, and hand them the rows in table order.
 
-## manual-post-release and prod
+## auto-post-release, manual-post-release and prod
 
 Written with the plan, run from the runbook (`runbook.md`), and recorded in
-both. They stay `OPEN` through the commit; that is expected, and the plan gate
-does not hold a commit for them by default.
+both. They are the only rows that may stay `OPEN` through a release commit:
+the plan gate holds a release for any other open row, whatever its kind
+(config `plan.post_release_kinds`). Choose them only for what really cannot
+be checked before the commit leaves the machine.
 
 ## Recording a verdict
 

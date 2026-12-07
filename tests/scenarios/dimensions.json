@@ -1,0 +1,14 @@
+{
+  "_about": "The ways a project meets IntelliRig, as dimensions and their values (H-13 decision 2). pairwise.py chooses scenarios so that every allowed pair of values occurs in at least one, and writes them to matrix.json. A combination that cannot occur is listed under forbidden: a scenario holding every key and value of one entry is never generated. Add a value here, then run: python tests/scenarios/pairwise.py --write",
+  "seed": 13,
+  "dimensions": {
+    "agent": ["claude-code", "codex", "cursor", "none"],
+    "stack": ["python", "node", "go"],
+    "plan": ["approved", "none"],
+    "change": ["code", "harness", "docs"],
+    "committer": ["person", "person-no-verify", "agent"]
+  },
+  "forbidden": [
+    {"committer": "agent", "agent": "none"}
+  ]
+}

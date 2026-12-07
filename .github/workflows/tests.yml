@@ -1,0 +1,62 @@
+# Tier 1 (H-13): this repository's own suite, in the shards the release run
+# uses, on GitHub-hosted runners.
+#
+# While the repository is private, its minutes count against InsightOpus-Inc's
+# Team plan (Linux x1, Windows x2, macOS x10), so a push runs Linux and Windows
+# on the oldest supported Python, and a pull request to main, the nightly run
+# and a run started by hand add Linux on the newest Python and macOS.
+# WHEN THE REPOSITORY IS PUBLIC, where hosted runners are free: make `push` use
+# the full matrix too (replace the `matrix.config` expression's push branch
+# with the full list), as H-13 decision 14 says.
+#
+# Every action is pinned by its full commit hash; the comment names the tag.
+name: tests
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: ${{ matrix.config.os }} py${{ matrix.config.python }} shard ${{ matrix.shard }}/4
+    runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+        config: ${{ fromJSON(github.event_name == 'push'
+          && '[{"os":"ubuntu-latest","python":"3.10"},{"os":"windows-latest","python":"3.10"}]'
+          || '[{"os":"ubuntu-latest","python":"3.10"},{"os":"windows-latest","python":"3.10"},{"os":"ubuntu-latest","python":"3.x"},{"os":"macos-latest","python":"3.x"}]') }}
+    env:
+      PYTHONPATH: core
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+      RIG_SHARD: ${{ matrix.shard }}/4
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.config.python }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Install the harness's requirements
+        run: python -m pip install -r requirements-harness.txt
+      - name: Set a git identity for the tests' own commits
+        run: |
+          git config --global user.name "intellirig-ci"
+          git config --global user.email "ci@users.noreply.github.com"
+      - name: Run this shard of the suite
+        run: python -m pytest core adapters packs tests -q -p no:cacheprovider

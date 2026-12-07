@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/intellirig-mark-on-dark.svg">
+  <img src="docs/brand/intellirig-mark-on-light.svg" alt="IntelliRig" width="96" height="96">
+</picture>
+
 # intellirig
 
 A harness for AI-assisted software development that any repository can
@@ -72,7 +77,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Adoptable rules | 74: 49 practice, 25 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
-| Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented; run in live sessions on Windows, in this repository and in a Next.js test project, failing closed when `rig` is missing |
+| Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented; run in live sessions on Windows, in this repository and in a Next.js test project, failing closed when `rig` is missing. Tested in real `claude -p` sessions before each release. Since 0.12.1, file reads and searches reach the guard, and a call it allows is left to the person's own permission settings |
 | Plans: templates, an acceptance table with exact verdicts, and a gate that holds code without an approved plan or with unverified acceptance | Implemented; off until a project turns it on |
 | Deferral settlement schedule: each open deferral's constraint evaluated against the calendar, probe snapshots, rulings and later entries | Implemented |
 | Harness surface and tool registry: the harness checks its own hooks, settings and server registrations, and catalogues its own tools | Implemented |
@@ -80,7 +85,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Self-evaluation: a scorecard per unit of work read at its own commit, differential oracles with a deadline on each finding, and judgment receipts | Implemented; figures that need session transcripts are pending |
 | Memory: an append-only hash manifest of every rule version, a recall route per rule, rules ranked for a described task, a health check and a replay of past recall | Implemented; reports only until a project turns it on |
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
-| Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session |
+| Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session. File reads do not yet reach the guard (D-H-13-2); `rig guard lint` says so |
 | Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; seven rules of its own so far, in `rules/local/` |
 | Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), and a gate that keeps harness changes and product changes in separate commits and separate logs | Implemented |
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
@@ -93,6 +98,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
 | Contributing a rule back: `rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
 | Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |
+| Test automation for IntelliRig itself, in three tiers: the suite in CI on Linux, Windows and macOS; IntelliRig on live GitHub in a test organization; and real Claude Code sessions under the guard. Every run is logged with its commit in `rig/records/test-runs.jsonl`, and a manual test records who passed it | Implemented; the agent tier passes 6 of 6 scenarios; the CI and live GitHub tiers have not run yet. The same run log for every project's own tests is planned (D-H-13-4) |
 | Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; run once in Claude Code, on a Next.js test project; not yet in Codex or Cursor |
 
 The full component map, with each item's status, is in
@@ -162,6 +168,11 @@ PYTHONPATH=core python -m pytest core adapters packs tests -q
 `tests/test_package.py` builds the wheel and installs it into temporary
 virtual environments; nothing is installed into the Python that runs the
 suite.
+
+That is the first of three tiers. The others run IntelliRig on live GitHub
+and in real Claude Code sessions. How to run each, what each costs, and how
+every run is logged so it can be traced later are in
+[`CONTRIBUTING.md`](CONTRIBUTING.md#the-test-tiers).
 
 ## Contributing
 

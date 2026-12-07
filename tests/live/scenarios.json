@@ -1,0 +1,101 @@
+{
+  "_about": "Tier 2 scenarios (H-13 section C, Amendment 1), played by tests/live/github_backend.py in demo repositories of the test organization. A step with `waits` is reported as waiting, never as passed, and the rest of its scenario is not played.",
+  "scenarios": [
+    {"id": "g01-adoption-pr",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "adoption_pr", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "adopt", "expect": {"verdict": "pass", "names": ["success"]}},
+      {"do": "merge", "pr": "adopt", "method": "squash", "expect": {"verdict": "pass"}},
+      {"do": "clone_commit", "kind": "docs", "expect": {"verdict": "pass"}},
+      {"do": "identity", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g02-merge-squash",
+     "steps": [
+      {"do": "create_repo", "stack": "node", "expect": {"verdict": "pass"}},
+      {"do": "adopt_on_main", "agent": "codex", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "branch_change", "branch": "work", "plan": true, "kind": "code", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "work", "expect": {"verdict": "pass"}},
+      {"do": "merge", "pr": "work", "method": "squash", "expect": {"verdict": "pass"}},
+      {"do": "clone_commit", "kind": "code", "expect": {"verdict": "pass"}},
+      {"do": "identity", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g03-merge-rebase",
+     "steps": [
+      {"do": "create_repo", "stack": "go", "expect": {"verdict": "pass"}},
+      {"do": "adopt_on_main", "agent": "cursor", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "branch_change", "branch": "work", "plan": true, "kind": "code", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "work", "expect": {"verdict": "pass"}},
+      {"do": "merge", "pr": "work", "method": "rebase", "expect": {"verdict": "pass"}},
+      {"do": "clone_commit", "kind": "code", "expect": {"verdict": "pass"}},
+      {"do": "identity", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g04-merge-commit",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "expect": {"verdict": "pass"}},
+      {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "branch_change", "branch": "work", "plan": true, "kind": "code", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "work", "expect": {"verdict": "pass"}},
+      {"do": "merge", "pr": "work", "method": "merge", "expect": {"verdict": "pass"}},
+      {"do": "clone_commit", "kind": "code", "expect": {"verdict": "pass"}},
+      {"do": "identity", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g05-fork-pr",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "expect": {"verdict": "pass"}},
+      {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "fork_pr", "kind": "docs", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "fork", "expect": {"verdict": "pass"}},
+      {"do": "merge", "pr": "fork", "method": "squash", "expect": {"verdict": "pass"}},
+      {"do": "identity", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g06-app-pr",
+     "steps": [
+      {"do": "create_repo", "stack": "node", "expect": {"verdict": "pass"}},
+      {"do": "adopt_on_main", "agent": "none", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "app_pr", "expect": {"verdict": "pass", "names": ["[bot]"]}},
+      {"do": "wait_check", "pr": "app", "expect": {"verdict": "pass"}},
+      {"do": "merge", "pr": "app", "method": "squash", "expect": {"verdict": "pass"}},
+      {"do": "identity", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g07-direct-push-refused",
+     "steps": [
+      {"do": "create_repo", "stack": "go", "expect": {"verdict": "pass"}},
+      {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "direct_push", "kind": "docs", "expect": {"verdict": "refused", "names": ["protected branch"]}}
+     ]},
+    {"id": "g08-windows-check",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "runner": "windows-latest", "expect": {"verdict": "pass"}},
+      {"do": "adoption_pr", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "adopt", "expect": {"verdict": "pass", "names": ["success"]}}
+     ]},
+    {"id": "g09-commit-without-hooks-refused-by-ci",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "waits": "`rig gates --ci` (H-14)"},
+      {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "branch_change", "branch": "work", "kind": "code", "how": "no-verify", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "work", "expect": {"verdict": "refused", "names": ["plan"]}}
+     ]},
+    {"id": "g10-plan-gate-on-pr",
+     "steps": [
+      {"do": "create_repo", "stack": "node", "waits": "`rig gates --ci` (H-14)"},
+      {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "protect", "expect": {"verdict": "pass"}},
+      {"do": "branch_change", "branch": "work", "plan": true, "kind": "code", "how": "no-verify", "expect": {"verdict": "pass"}},
+      {"do": "wait_check", "pr": "work", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "g11-merge-queue",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "waits": "public demo repositories (decision 4); the merge queue needs Enterprise Cloud for private ones"}
+     ]}
+  ]
+}

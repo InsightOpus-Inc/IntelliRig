@@ -1,0 +1,207 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
+"""The local backend (H-13 section B): plays a scenario in a temporary project
+on this machine, with a bare repository as its remote. IntelliRig runs from
+this clone's source (`core/` on PYTHONPATH), as the rest of the suite does.
+
+What it cannot play: anything that needs GitHub (a required check, a pull
+request, a merge) or a live agent session. The guard is called the way each
+agent's hook calls it, with the payload that agent sends.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from runner import Outcome, Unplayable
+
+SOURCE = Path(__file__).resolve().parents[2]
+CORE = str(SOURCE / "core")
+
+ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "RIG_COMMAND_DIR": "-",
+       "PYTHONPATH": os.pathsep.join(x for x in (CORE, os.environ.get("PYTHONPATH", "")) if x)}
+for k in ("CLAUDE_PROJECT_DIR", "RIG_PROJECT_DIR", "RIG_GUARD_OWN", "RIG_GUARD_CHOICES", "RIG_GUARD_REGISTRY"):
+    ENV.pop(k, None)
+
+# A small project of each stack: its files, and the file a code change edits.
+STACKS = {
+    "python": ({"pyproject.toml": '[project]\nname = "demo"\nversion = "0.1"\n', "demo/__init__.py": "x = 1\n"},
+               "demo/__init__.py", "x = 2\n"),
+    "node": ({"package.json": '{"name": "demo", "version": "0.1.0"}\n', "index.js": "module.exports = 1\n"},
+             "index.js", "module.exports.two = 2\n"),
+    "go": ({"go.mod": "module example.com/demo\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n"},
+           "main.go", "\nfunc two() int { return 2 }\n"),
+}
+
+HARNESS_LOG = "docs/history/harness-log.md"
+MANIFEST = ".githooks/fast-gates.txt"
+AT = "2026-12-07T00:00:00Z"
+MESSAGE = "a change"
+
+
+class LocalBackend:
+    name = "local"
+
+    def __init__(self, where: Path, env: dict | None = None):
+        self.env = ENV if env is None else env
+        self.where = Path(where)
+        self.project = self.where / "project"
+        self.remote = self.where / "remote.git"
+        self.stack = None
+
+    # ------------------------------------------------------------ helpers
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *map(str, args)], cwd=cwd or self.project, capture_output=True, text=True,
+                              env=self.env)
+
+    def rig(self, *args, cwd=None):
+        return subprocess.run([sys.executable, "-m", "intellirig", *map(str, args)], cwd=cwd or self.project,
+                              capture_output=True, text=True, env=self.env)
+
+    @staticmethod
+    def outcome(r) -> Outcome:
+        return Outcome("pass" if r.returncode == 0 else "refused", (r.stdout or "") + (r.stderr or ""))
+
+    def config(self) -> dict:
+        """The project's configuration with the defaults filled in."""
+        if CORE not in sys.path:
+            sys.path.insert(0, CORE)
+        from intellirig import config as rig_config
+        return rig_config.load(self.project, check_requires=False)[1]
+
+    # ------------------------------------------------------------ steps
+
+    def play(self, step: dict) -> Outcome:
+        do = getattr(self, "do_" + step["do"], None)
+        if do is None:
+            raise Unplayable(f"no step `{step['do']}` here")
+        return do(step)
+
+    def do_setup(self, step) -> Outcome:
+        self.stack = step["stack"]
+        files = STACKS[self.stack][0]
+        for rel, text in files.items():
+            (self.project / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / rel).write_text(text, encoding="utf-8")
+        for args, cwd in ((("init", "-q", "--bare", self.remote), self.where),
+                          (("init", "-q", "-b", "main"), self.project),
+                          (("remote", "add", "origin", self.remote), self.project)):
+            r = self.git(*args, cwd=cwd)
+            if r.returncode:
+                return self.outcome(r)
+        agent = step["agent"]
+        answers = {"requirement": "none", "agents": [] if agent == "none" else [agent],
+                   "stack": ["python"] if self.stack == "python" else [], "plan_enforce": True}
+        path = self.where / "answers.json"
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        r = self.rig("init", "--target", self.project, "--answers", path, cwd=self.where)
+        if r.returncode:
+            return self.outcome(r)
+        self.git("add", "-A")
+        r = self.git("commit", "-q", "-m", "H-1: Bootstrap the harness")
+        if r.returncode:
+            return self.outcome(r)
+        return self.outcome(self.git("push", "-q", "origin", "HEAD:main"))
+
+    def do_approve_plan(self, step) -> Outcome:
+        cfg = self.config()
+        plan = self.project / cfg["paths"]["plans"] / "phase-1.0-plan.md"
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        plan.write_text("---\nname: phase-1.0-plan\napproved:\n  by: null\n  at: null\n  message: null\n---\n"
+                        "# Phase 1.0\n\n" + "".join(f"## {s}\n\nText.\n\n" for s in cfg["plan"]["required_sections"]),
+                        encoding="utf-8")
+        r = self.rig("approve", plan.relative_to(self.project).as_posix(), "--message", "approved", "--at", AT)
+        if r.returncode:
+            return self.outcome(r)
+        return self.commit("Approve the plan", verify=True)
+
+    def do_change(self, step) -> Outcome:
+        kind = step["kind"]
+        if kind == "code":
+            _, rel, more = STACKS[self.stack]
+            self.append(rel, more)
+        elif kind == "harness":
+            self.append(MANIFEST, "git diff --cached --check\n")
+            self.log_harness_change()
+        elif kind == "docs":
+            self.append("README.md", "\nA line of documentation.\n")
+        elif kind == "harness+code":
+            self.append(MANIFEST, "git diff --cached --check\n")
+            self.log_harness_change()
+            _, rel, more = STACKS[self.stack]
+            self.append(rel, more)
+        else:
+            raise Unplayable(f"no change of kind {kind}")
+        return Outcome("pass")
+
+    def do_commit(self, step) -> Outcome:
+        return self.commit(MESSAGE, verify=step.get("how", "hooks") == "hooks")
+
+    def do_push(self, step) -> Outcome:
+        return self.outcome(self.git("push", "-q", "origin", "HEAD:main"))
+
+    def do_leave(self, step) -> Outcome:
+        return self.outcome(self.rig("leave"))
+
+    def do_guard(self, step) -> Outcome:
+        agent, tool = step["agent"], step.get("tool", "Bash")
+        ti = {"command": step["command"]} if "command" in step else {"file_path": str(self.project / step["path"])}
+        root = str(self.project)
+        if agent in ("claude-code", "codex"):
+            payload = {"session_id": "s", "cwd": root, "hook_event_name": "PreToolUse", "tool_name": tool,
+                       "tool_input": ti}
+        elif agent == "cursor":
+            if tool in ("Bash", "PowerShell"):
+                payload = {"hook_event_name": "beforeShellExecution", "conversation_id": "s", "cwd": root,
+                           "command": ti["command"]}
+            else:
+                payload = {"hook_event_name": "preToolUse", "conversation_id": "s", "cwd": root,
+                           "tool_name": tool, "tool_input": ti}
+        else:
+            raise Unplayable(f"no session guard for agent {agent}")
+        r = subprocess.run([sys.executable, "-m", "intellirig", "guard", agent], input=json.dumps(payload),
+                           capture_output=True, text=True, cwd=root,
+                           env={**self.env, "CLAUDE_PROJECT_DIR": root, "RIG_PROJECT_DIR": root})
+        text = (r.stdout or "") + (r.stderr or "")
+        if r.returncode not in (0,):
+            return Outcome("refused", text)          # the hook commands block on a non-zero exit
+        out = json.loads(r.stdout) if r.stdout.strip() else {}
+        if agent == "cursor":
+            decision = out.get("permission", "allow")
+            said = out.get("agent_message", "")
+        else:
+            spec = out.get("hookSpecificOutput") or {}
+            decision = spec.get("permissionDecision", "allow")
+            said = spec.get("permissionDecisionReason") or spec.get("additionalContext") or ""
+        if decision == "deny":
+            return Outcome("refused", said)
+        return Outcome("warned" if said else "pass", said)
+
+    # ------------------------------------------------------------ edits
+
+    def append(self, rel: str, text: str) -> None:
+        p = self.project / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        old = p.read_text(encoding="utf-8") if p.exists() else ""
+        p.write_text(old + text, encoding="utf-8")
+
+    def log_harness_change(self) -> None:
+        """A harness change carries its harness-log entry, as the owner's commit would."""
+        log = self.project / HARNESS_LOG
+        text = log.read_text(encoding="utf-8")
+        entry = (f"- **2026-12-07** Check whitespace in staged changes\n"
+                 f"  **Trigger:** [cause:owner files:{MANIFEST}] a scenario's harness change\n\n")
+        head, sep, rest = text.partition("\n- **")
+        log.write_text(f"{head}\n{entry}- **{rest}" if sep else f"{text}\n{entry}", encoding="utf-8")
+
+    def commit(self, message: str, verify: bool) -> Outcome:
+        r = self.rig("regen")
+        if r.returncode:
+            return self.outcome(r)
+        self.git("add", "-A")
+        return self.outcome(self.git("commit", "-q", "-m", message, *(() if verify else ("--no-verify",))))

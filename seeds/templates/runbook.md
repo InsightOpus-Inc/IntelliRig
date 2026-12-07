@@ -52,8 +52,8 @@ seen; the error rate doubles; a probe below returns the wrong row.
 
 ## Checks after release
 
-These are the plan's `manual-post-release` and `prod` acceptance rows, in the
-order to run them. Record each verdict in the plan's table with
+These are the plan's `auto-post-release`, `manual-post-release` and `prod`
+acceptance rows, in the order to run them. Record each verdict in the plan's table with
 `acceptance_table --set`, and here.
 
 | id | Check | Must see | Result |

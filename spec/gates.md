@@ -10,7 +10,9 @@ The commit hook is the harness's only enforcement trigger. Reference:
    config `release.level2`.
 2. **A release is detected, not declared.** A commit that stages one of
    `release.trigger_paths` is a release. Setting the `release.force_env`
-   variable to `1` forces level 2.
+   variable to `1` forces level 2. The plan gate uses the same test: at a
+   release it holds the commit while any acceptance row is open, except the
+   post-release kinds (`spec/plans.md`).
 3. **A gate is any command** that exits non-zero on a violation and prints its
    reason on the last line. Adding one is one line in the manifest; the hook
    is never edited.

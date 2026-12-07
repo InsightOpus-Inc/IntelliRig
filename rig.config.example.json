@@ -1,7 +1,7 @@
 {
   "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/intellirig/config.py. Unknown keys are refused.",
 
-  "requires": ["intellirig==0.12.0"],
+  "requires": ["intellirig==0.12.1"],
   "owner_role": "owner",
   "work_unit": "phase",
 
@@ -53,7 +53,8 @@
 
   "plan": {
     "enforce": false,
-    "blocking_kinds": ["manual"]
+    "blocking_kinds": ["manual"],
+    "post_release_kinds": ["auto-post-release", "manual-post-release", "prod"]
   },
 
   "librarian": {

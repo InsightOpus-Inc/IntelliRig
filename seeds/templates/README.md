@@ -31,8 +31,10 @@ code ──────────── commit (gates) ─────── l
 - The **plan** says what will be built and how it will be known to work. No
   code is written before the owner approves it.
 - The **acceptance table** is the plan's test cases. Its `kind` column says
-  who runs each case: the suite (`auto`), the agent (`local`, `probe`), or a
-  person (`manual`, `manual-post-release`, `prod`).
+  who runs each case: the suite (`auto`), CI or a live run after the push
+  (`auto-post-release`), the agent (`local`, `probe`), or a person (`manual`,
+  `manual-post-release`, `prod`). A release is not committed while any case is
+  open, except the ones that can only run after it.
 - The **runbook** is how the unit is released and rolled back. It carries the
   cases that can only run after release.
 - The **log entry** records what changed and why, and declares anything

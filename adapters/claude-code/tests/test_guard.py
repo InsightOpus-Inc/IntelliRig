@@ -16,6 +16,14 @@ import guard_lint                                         # noqa: E402
 import rig_guard                                          # noqa: E402
 
 
+def said(stdout: str) -> dict:
+    """What the Claude Code guard told the hook, as a decision: it prints nothing to allow, and context with no
+    decision to allow with a warning (H-13 Amendment 5)."""
+    import json as _json
+    spec = (_json.loads(stdout) if stdout.strip() else {}).get("hookSpecificOutput") or {}
+    return {"hookEventName": "PreToolUse", "permissionDecision": "allow", **spec}
+
+
 def decide(tool, ti, session="s1", registry=rig_guard.REGISTRY):
     out = rig_guard.evaluate({"tool_name": tool, "tool_input": ti, "session_id": session}, registry)
     spec = out["hookSpecificOutput"]
@@ -313,7 +321,7 @@ def test_a_broken_registry_halts_everything_except_the_repair(project, tmp_path)
     def call(tool, ti):
         r = rig_guard_process({"tool_name": tool, "tool_input": ti}, project)
         assert r.returncode == 0, r.stderr
-        return json.loads(r.stdout)["hookSpecificOutput"]
+        return said(r.stdout)
 
     halted = call("Bash", {"command": "ls"})
     assert halted["permissionDecision"] == "deny"
@@ -346,7 +354,7 @@ def rig_guard_process(payload: dict, project: Path):
 def run_guard(stdin: bytes, env=None):
     r = subprocess.run([sys.executable, str(ADAPTER / "rig_guard.py")], input=stdin, capture_output=True, env=env)
     assert r.returncode == 0
-    return json.loads(r.stdout)["hookSpecificOutput"]
+    return said(r.stdout)
 
 
 def test_an_unreadable_payload_halts():
@@ -438,7 +446,7 @@ def test_the_core_is_found_where_config_says_it_is(project, monkeypatch):
         r = subprocess.run([sys.executable, str(ADAPTER / "rig_guard.py")], capture_output=True, env=env,
                            input=json.dumps({"tool_name": tool, "tool_input": ti}).encode("utf-8"))
         assert r.returncode == 0, r.stderr
-        return json.loads(r.stdout)["hookSpecificOutput"]
+        return said(r.stdout)
 
     assert call("Bash", {"command": "ls"})["permissionDecision"] == "allow"             # the surface check imports the core
     assert call("Write", {"file_path": str(project / "src.py"), "content": "x"})["permissionDecision"] == "allow"

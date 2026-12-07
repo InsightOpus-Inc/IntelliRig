@@ -23,9 +23,23 @@ whole team.
 Written against the hook contract in Claude Code's documentation as read on
 2026-11-28 (the PreToolUse input fields, the `hookSpecificOutput` reply, exit
 code 2, matchers, `additionalContext`, `onFailure`). The tests feed the guard
-the documented payloads through a real process boundary. **It has not been run
-inside a Claude Code session.** Do that before relying on it: see "Check that
-it fires".
+the documented payloads through a real process boundary.
+
+It has been run in live sessions since H-11, and IntelliRig's tier-3 tests
+run it in real `claude -p` sessions before each release (`CONTRIBUTING.md`,
+"The test tiers"). Those sessions found two faults, both fixed in 0.12.1:
+
+- **Reads did not reach the guard.** The hook's matcher sent only shell and
+  edit tools, so the entry that refuses reading a secret file with Read or
+  Grep never fired. The matcher is now
+  `Bash|PowerShell|Read|Grep|Write|Edit|MultiEdit|NotebookEdit`.
+  `rig guard lint` refuses an entry for a tool that an agent's hooks never
+  send to the guard. Run `rig update` to bring a project's hooks up to date.
+- **Its "allow" granted permission.** Claude Code takes a hook's
+  `permissionDecision: "allow"` as permission given, and skips the person's
+  own permission rules and prompts. The guard now prints nothing for a call
+  it allows, and only `additionalContext` for a warning, so the person's
+  settings still decide. It answers with a decision only to deny.
 
 ## What the shipped entries do
 
@@ -140,7 +154,10 @@ trace when done.
 - **It sees a call's input, not its result.** It cannot judge what a command
   printed.
 - **It sees only the tools its matchers name.** A new tool is unguarded until
-  the matcher lists it.
+  the matcher lists it. `rig guard lint` refuses a guard entry naming a tool
+  the matcher does not send.
+- **It never grants permission.** A call it allows still goes through the
+  person's own permission settings.
 - **It is a pattern matcher.** A command that reaches the same end by another
   spelling passes. The guard catches the ordinary case; the commit gates and
   the owner's review remain.

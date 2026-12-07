@@ -183,3 +183,17 @@ shared with the team; the package keeps no state of its own. An update removes
 only code an earlier IntelliRig copied in, and only while it is unchanged.
 
 **Held by:** test:tests/test_bootstrap.py, test:tests/test_update.py, test:tests/test_package.py, file:spec/distribution.md
+
+## Article 19: Every commit that reaches the shared branch is a tested commit
+
+A commit is tested when the tests the project requires for the shared branch
+ran on it as it will land, combined with the shared branch it joins, and
+passed, and every acceptance case of its plan is settled, except a case that
+can only be checked after the commit leaves the machine. A commit on a
+person's own branch may be a checkpoint, untested; it is squashed or marked
+before it reaches the shared branch, and an untested commit never lands there.
+Whether a commit was tested is recorded by the harness against the commit,
+never by hand. A test that passes only on a retry is recorded as flaky, never
+as a plain pass.
+
+**Held by:** gate:intellirig.plan_gate, test:core/tests/test_plan_gate.py, judgment: the record against each commit and the check on the combined result are pending (D-H-13-5), as are the tests a commit requires (D-H-13-6) and the flaky-test record (D-H-13-7)

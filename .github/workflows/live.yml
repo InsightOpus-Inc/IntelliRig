@@ -1,0 +1,69 @@
+# Tier 2 (H-13 section C, Amendment 1): IntelliRig on live GitHub, in demo
+# repositories of the test organization `intellirig-e2e`, nightly, on demand,
+# and before a release (`gh workflow run live.yml --ref <commit>`).
+#
+# The wheel under test is built here from the commit being tested and placed
+# in each demo repository with its hash. The secrets are the owner's, read by
+# name: E2E_ADMIN_TOKEN, E2E_FORK_TOKEN, E2E_APP_ID, E2E_APP_PRIVATE_KEY.
+# Cleanup runs as the last step whatever happened before it, so a cancelled
+# run leaves nothing behind (decision 5). One run at a time.
+name: live
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  github:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: core
+      PYTHONUTF8: "1"
+      E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Install the harness's requirements
+        run: python -m pip install -r requirements-harness.txt "setuptools>=77"
+      - name: Build the wheel under test
+        run: python -m pip wheel --no-deps --no-build-isolation -q -w dist .
+      - name: Make the App's installation token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.E2E_APP_ID }}
+          private-key: ${{ secrets.E2E_APP_PRIVATE_KEY }}
+          owner: intellirig-e2e
+      - name: Play the scenarios
+        env:
+          E2E_ADMIN_TOKEN: ${{ secrets.E2E_ADMIN_TOKEN }}
+          E2E_FORK_TOKEN: ${{ secrets.E2E_FORK_TOKEN }}
+          E2E_APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: python tests/live/live.py run --wheel dist/intellirig-*.whl --report live-report.json
+      - name: Clean up, whatever happened
+        if: always()
+        env:
+          E2E_ADMIN_TOKEN: ${{ secrets.E2E_ADMIN_TOKEN }}
+          E2E_FORK_TOKEN: ${{ secrets.E2E_FORK_TOKEN }}
+        run: python tests/live/live.py cleanup
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: live-report-${{ github.sha }}
+          path: live-report.json
+          if-no-files-found: warn
+          retention-days: 90

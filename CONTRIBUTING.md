@@ -81,6 +81,123 @@ that same change. IntelliRig currently defends at L0 and partly L1; see
 [spec/threat-model.md](spec/threat-model.md) for what that covers and what it
 doesn't.
 
+## The test tiers
+
+The tests run in three tiers (H-13). Each tier reports every scenario as
+passed, failed, skipped, or waiting, and only "passed" counts as passing.
+
+| tier | what it tests | where it runs | when |
+|---|---|---|---|
+| 1 | the whole suite in four shards, and the package tests | GitHub Actions, `.github/workflows/tests.yml` | Linux and Windows on every push and pull request; macOS on pull requests to `main` and nightly |
+| 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly, on demand, and before a release |
+| 3 | a real Claude Code session working under the guard | your machine | before a release |
+
+**Tier 1 locally** is the suite, the same way the release run starts it:
+
+```
+python -m pytest core adapters packs tests -q
+```
+
+**Tier 2** needs the test organization and four repository secrets, which
+the owner sets: `E2E_ADMIN_TOKEN`, `E2E_FORK_TOKEN`, `E2E_APP_ID` and
+`E2E_APP_PRIVATE_KEY`. It writes only inside `intellirig-e2e` and deletes
+what it created, even when a run fails or is cancelled. Repositories from a
+failed run are kept for `keep_days` (`tests/live/settings.json`) so you can
+look at them. Start a run with `gh workflow run live.yml --ref <branch>`. Its
+offline tests run with the suite.
+
+**Tier 3** runs Claude Code in `claude -p` sessions against a freshly built
+wheel:
+
+```
+python tests/live/agent.py            # every scenario
+python tests/live/agent.py a03 a06    # just these
+```
+
+You need `claude` on your PATH, logged in. Start from a shell where
+`ANTHROPIC_API_KEY` and the other credential variables are not set: a run
+that finds them in the environment fails, even though it strips them from
+the sessions it starts. The report is written to
+`rig/reports/tier3-<commit>-<start time>.json`, which git ignores, so a
+second run never overwrites the first. It records each session's model,
+turns, tools called and reported cost. Transcripts stay on your machine.
+
+**Every run is logged, so it can be traced later.** The committed file
+`rig/records/test-runs.jsonl` has one line per test run. Each line holds:
+
+- the commit, and whether the tree was clean;
+- when the run started, how long it took, and each scenario's result;
+- the cost and the model, where the tier reports them;
+- where the full report is, with its sha256, so anyone can check a report
+  is the one the line names;
+- for tier 3, the Claude Code session ids, to find each transcript on the
+  machine that ran it.
+
+Tier 3 writes its own line. Record a GitHub run with
+`python tests/live/run_log.py tier1 <run id>` or `tier2 <run id>`, which
+read the run through your `gh` login. List what is on record with
+`python tests/live/run_log.py show [<commit>]`. A line is never rewritten.
+
+**A manual test records who passed it.** A manual acceptance row is settled
+only by the tester's own words. Record them with:
+
+```
+python tests/live/run_log.py manual <plan> <row> --message "<their words>" --at <UTC time of their message>
+```
+
+The line holds the plan and the row, the tester's name and email as git
+has them, their words, the time and the commit. Nobody records a manual
+pass for someone else. The row's evidence cites the line.
+
+**Costs.** This repository is private, so tier 1's minutes count against the
+owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
+macOS runs only on pull requests to `main` and nightly. Tier 2's minutes
+count against `intellirig-e2e`'s own allowance. Tier 3 uses the logged-in
+Claude account. Each session is capped at `agent.max_turns` turns. A full
+run of six scenarios took about two minutes and reported USD 0.69. The
+audit of each release records what was used.
+
+**A release needs tiers 2 and 3 to have passed.** A release is two commits:
+
+1. The work.
+2. The release commit, which stages only the change log, the audit and what
+   `rig regen` writes.
+
+Before you make the release commit, run tier 2 on the work commit (by
+dispatch) and tier 3 on a clean checkout of it. Then run:
+
+```
+python tests/live/release_check.py
+```
+
+It refuses the release, naming the run or the report, unless:
+
+- the newest `live.yml` run for `HEAD` succeeded (it reads this through
+  your own `gh` login) and is in the test-run log;
+- the newest tier-3 run for `HEAD` in the log passed and was made from a
+  clean tree, and its report is on this machine with the sha256 the log
+  holds;
+- the staged change touches only `docs/**` and `rig/records/**`.
+
+When a run is missing from the log, the refusal gives the command that
+records it.
+
+**Every commit that reaches `main` is a tested commit** (constitution Article
+19). The plan gate holds a release commit while any acceptance row is open,
+whatever its kind, except the rows that can only be checked after the commit
+leaves the machine: `auto-post-release` (a CI or live run on the pushed
+code), `manual-post-release` and `prod`. Choose those kinds only for what
+really cannot be checked before the push; the owner approves each in the
+plan. A commit that is not a release, such as a checkpoint on your own
+branch, is judged as before.
+
+This check becomes part of the release run in the commit after tiers 2 and
+3 first pass.
+
+**Branch protection.** `main` requires tier 1 to pass and a review,
+administrators included. The owner sets this as a repository
+administrator. Code and agents never change it.
+
 ## Writing a migration
 
 `rig update` brings a project to the installed version. When a release

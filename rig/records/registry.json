@@ -9,19 +9,19 @@
    "integrity": 19,
    "librarian": 2,
    "memory": 3,
-   "self-eval": 6,
+   "self-eval": 7,
    "session": 1
   },
   "by_role": {
    "gate": 16,
    "hook": 2,
-   "library": 11,
+   "library": 12,
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
    "tool": 11
   },
-  "harness_tools": 47,
+  "harness_tools": 48,
   "level1_gates": 14,
   "level1_gates_off": 0,
   "level2_runs": 2,
@@ -536,6 +536,12 @@
    "writes": [
     "doc-catalog"
    ]
+  },
+  "core/intellirig/mark.py": {
+   "block": "self-eval",
+   "role": "library",
+   "scope": "harness",
+   "summary": "IntelliRig's mark, inlined in the pages the package shows"
   },
   "core/intellirig/mcp_health.py": {
    "block": "integrity",

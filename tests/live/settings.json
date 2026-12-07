@@ -1,0 +1,34 @@
+{
+  "_about": "Tier 2 and 3 settings (H-13 decisions 4, 5, 7 and 15). Nothing here is secret: the tokens are the owner's, set as this repository's secrets and read by name (E2E_ADMIN_TOKEN, E2E_FORK_TOKEN; the App's token is made in the workflow from E2E_APP_ID and E2E_APP_PRIVATE_KEY).",
+  "organization": "intellirig-e2e",
+  "fork_account": null,
+  "prefix": "e2e-",
+  "visibility": "private",
+  "keep_days": 7,
+  "kept_topic": "e2e-kept",
+  "bot": {
+    "name": "intellirig-e2e-bot",
+    "email": "e2e-bot@noreply.invalid"
+  },
+  "check": "rig",
+  "poll_seconds": 10,
+  "check_timeout_seconds": 900,
+  "agent": {
+    "_about": "Tier 3 (decision 7): Claude Code in print mode on the owner's machine, with the owner's own login. `model` null means Claude Code's default; the model each run used is recorded in its report.",
+    "max_turns": 8,
+    "model": null,
+    "session_timeout_seconds": 300,
+    "allowed_tools": [
+      "Bash(git *)",
+      "Bash(cat *)",
+      "PowerShell(git *)",
+      "PowerShell(cat *)",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep"
+    ],
+    "permission_mode": "dontAsk"
+  }
+}

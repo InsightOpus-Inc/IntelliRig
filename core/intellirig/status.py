@@ -32,7 +32,7 @@ from pathlib import Path
 
 from . import causal_graph as cg
 from . import acceptance_table, bench, changelog, compiler, constitution, enforcers, plan_gate, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
-from . import gates as rig_gates, rules as rig_rules, seeds
+from . import gates as rig_gates, mark, rules as rig_rules, seeds
 
 RIG = {
     "scope": "harness", "block": "self-eval", "role": "report", "fires": ["on-demand"],
@@ -650,8 +650,8 @@ def render(st: dict) -> str:
     ])
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rig status: {E(st['project'])}</title><style>{CSS}</style></head><body><main>
-<h1>Rig status: {E(st['project'])}</h1>
+<title>Rig status: {E(st['project'])}</title>{mark.icon_link()}<style>{CSS}{mark.HEAD_CSS}</style></head><body><main>
+<div class="rig-head">{mark.inline()}<h1>Rig status: {E(st['project'])}</h1></div>
 <div class="sub">{E(st['branch'] or 'no branch')} at <code>{E(st['commit'] or 'no commit')}</code> &middot; generated {E(st['generated'])} UTC &middot; this clone, this machine</div>
 <div class="verdict">{chip(st['verdict'])} <b>{E(headline)}</b>{f'<ul>{issues}</ul>' if issues else ''}</div>
 <div class="tiles">{''.join(tiles)}</div>

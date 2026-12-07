@@ -25,6 +25,14 @@ CLEAN.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTE
              GIT_COMMITTER_EMAIL="t@example.com", RIG_COMMAND_DIR="-", PYTHONDONTWRITEBYTECODE="1")
 
 
+def said(stdout: str) -> dict:
+    """What the Claude Code guard told the hook, as a decision: it prints nothing to allow, and context with no
+    decision to allow with a warning (H-13 Amendment 5)."""
+    import json as _json
+    spec = (_json.loads(stdout) if stdout.strip() else {}).get("hookSpecificOutput") or {}
+    return {"hookEventName": "PreToolUse", "permissionDecision": "allow", **spec}
+
+
 def bin_dir(venv: Path) -> Path:
     return venv / ("Scripts" if WINDOWS else "bin")
 
@@ -130,7 +138,9 @@ def test_the_wheel_carries_what_its_index_page_shows(wheel):
     """A20: the README as the long description, and the links, so the index page is not blank."""
     from email.parser import Parser
     meta = Parser().parsestr(zipfile.ZipFile(wheel).read(f"intellirig-{__version__}.dist-info/METADATA").decode())
-    assert meta["Description-Content-Type"] == "text/markdown" and meta.get_payload().lstrip().startswith("# intellirig")
+    readme = (SOURCE / "README.md").read_text(encoding="utf-8")
+    assert meta["Description-Content-Type"] == "text/markdown"
+    assert " ".join(meta.get_payload().split()) == " ".join(readme.split()) and "\n# intellirig\n" in readme
     repo = "https://github.com/InsightOpus-Inc/IntelliRig"
     urls = meta.get_all("Project-URL")
     for label in ("Homepage", "Documentation", "Source", "Issues", "Changelog"):
@@ -391,7 +401,7 @@ def test_a_version_the_project_does_not_require_stops_the_gates_the_guard_and_th
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": "s"})
     guard = subprocess.run(["rig", "guard", "claude-code"], input=payload, capture_output=True, text=True, cwd=p,
                            env=env_for(venv), shell=WINDOWS)
-    out = json.loads(guard.stdout)["hookSpecificOutput"]
+    out = said(guard.stdout)
     assert out["permissionDecision"] == "deny" and want in out["permissionDecisionReason"]
 
     for server in ("graph_server", "docs_server"):

@@ -24,6 +24,14 @@ for k in ("CLAUDE_PROJECT_DIR", "RIG_PROJECT_DIR", "RIG_GUARD_OWN", "RIG_GUARD_C
 NEXT = "0.13.0"
 
 
+def said(stdout: str) -> dict:
+    """What the Claude Code guard told the hook, as a decision: it prints nothing to allow, and context with no
+    decision to allow with a warning (H-13 Amendment 5)."""
+    import json as _json
+    spec = (_json.loads(stdout) if stdout.strip() else {}).get("hookSpecificOutput") or {}
+    return {"hookEventName": "PreToolUse", "permissionDecision": "allow", **spec}
+
+
 def rig(cwd, *args):
     return subprocess.run([sys.executable, "-m", "intellirig", *map(str, args)], cwd=cwd, capture_output=True, text=True,
                           env=ENV)
@@ -96,7 +104,7 @@ def guard(root, tool, **ti) -> str:
     payload = {"session_id": "s", "cwd": str(root), "tool_name": tool, "tool_input": ti}
     r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "claude-code"], input=json.dumps(payload),
                        capture_output=True, text=True, env={**ENV, "CLAUDE_PROJECT_DIR": str(root)}, cwd=root)
-    out = json.loads(r.stdout)["hookSpecificOutput"]
+    out = said(r.stdout)
     d = Decision(out["permissionDecision"])
     d.reason = out.get("permissionDecisionReason", "")
     return d

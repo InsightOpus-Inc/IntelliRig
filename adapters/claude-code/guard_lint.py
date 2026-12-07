@@ -11,6 +11,10 @@ Neither side can rot silently.
   * every entry in guard-rules.json is well formed and names an existing rule
   * every rule whose enforcement.kind is `hook` has a ref of the form
     `guard:<id>` naming an entry here, and that entry names the rule back
+  * every entry can fire: for each agent whose hooks the project installs,
+    the tools the entry checks are tools those hooks send to the guard
+    (H-13 Amendment 4). Cursor sends no file reads (D-H-13-2): an entry it
+    cannot see for that reason is reported, not refused.
 """
 from __future__ import annotations
 
@@ -94,6 +98,91 @@ def lint(registry_path: Path, rules_dirs) -> list[str]:
     return out
 
 
+# What each agent's hooks send to the guard (H-13 Amendment 4): read from the project's own hook files, so a
+# project still holding an older matcher is told so.
+HOOK_FILES = {"claude-code": ".claude/settings.json", "codex": ".codex/hooks.json", "cursor": ".cursor/hooks.json"}
+GUARD_CALL = {"claude-code": ("guard claude-code", "rig_guard.py"), "codex": ("guard codex", "codex_guard.py"),
+              "cursor": ("guard cursor", "cursor_guard.py")}
+CURSOR_EVENTS = {"beforeShellExecution": ("Bash", "PowerShell")}
+READ_TOOLS = ("Read", "Grep", "Glob")
+
+
+def entry_tools(entry: dict) -> tuple[str, ...]:
+    """The tools an entry checks, as rig_guard.check reads them."""
+    if entry.get("tools"):
+        return tuple(entry["tools"])
+    kind = entry["kind"]
+    if kind in ("command", "hooks_path"):
+        return rig_guard.SHELL_TOOLS
+    if kind in ("path", "surface", "plan_approved"):
+        return rig_guard.EDIT_TOOLS
+    return ()                                              # mcp_freshness: its own matcher, by server
+
+
+def _calls_guard(hook: dict, agent: str) -> bool:
+    return any(n in str(hook.get("command") or "") for n in GUARD_CALL[agent])
+
+
+def _matches(matcher: str, tool: str) -> bool:
+    if matcher in ("", "*"):
+        return True
+    try:
+        return re.fullmatch(matcher, tool) is not None
+    except re.error:
+        return matcher == tool
+
+
+def reach(root: Path) -> dict[str, callable]:
+    """{agent: tool -> sent to the guard?} for each agent whose hook file calls the guard."""
+    out = {}
+    for agent, rel in HOOK_FILES.items():
+        try:
+            doc = json.loads((root / rel).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        hooks = doc.get("hooks") if isinstance(doc, dict) else None
+        if not isinstance(hooks, dict):
+            continue
+        if agent in ("claude-code", "codex"):
+            matchers = [str(g.get("matcher", "")) for g in hooks.get("PreToolUse") or []
+                        if isinstance(g, dict) and any(_calls_guard(h, agent) for h in g.get("hooks") or [])]
+            if matchers:
+                out[agent] = lambda tool, m=tuple(matchers): any(_matches(x, tool) for x in m)
+        else:
+            sent, pre = set(), []
+            for event, groups in hooks.items():
+                for g in groups or []:
+                    if not (isinstance(g, dict) and _calls_guard(g, agent)):
+                        continue
+                    sent |= set(CURSOR_EVENTS.get(event, ()))
+                    if event == "preToolUse":
+                        pre.append(str(g.get("matcher", "")))
+            if sent or pre:
+                out[agent] = lambda tool, s=frozenset(sent), m=tuple(pre): tool in s or any(_matches(x, tool) for x in m)
+    return out
+
+
+def reach_problems(root: Path, registry: dict) -> tuple[list[str], list[str]]:
+    """(problems, notes): entries an installed agent's hooks never send to the guard."""
+    problems, notes = [], []
+    for agent, sends in sorted(reach(root).items()):
+        for rid, e in sorted(registry.items()):
+            missing = [t for t in entry_tools(e) if not sends(t)]
+            if agent == "cursor":
+                # Cursor has no PowerShell tool and sends no reads (D-H-13-2); its edits arrive as Write.
+                missing = [t for t in missing if t not in ("PowerShell", "Edit", "MultiEdit", "NotebookEdit")]
+                reads = [t for t in missing if t in READ_TOOLS]
+                if reads:
+                    notes.append(f"guard entry {rid} checks {', '.join(reads)}, which Cursor does not send to the "
+                                 "guard: it cannot fire in Cursor (D-H-13-2)")
+                missing = [t for t in missing if t not in READ_TOOLS]
+            if missing:
+                problems.append(f"guard entry {rid} checks {', '.join(missing)}, which {agent}'s hooks in "
+                                f"{HOOK_FILES[agent]} never send to the guard, so it cannot fire there. Run "
+                                "`rig update` to bring the hooks up to date")
+    return problems, notes
+
+
 def main() -> int:
     root = rig_guard.repo_root()
     rules_dirs = [root / "rig" / "rules"]
@@ -108,8 +197,14 @@ def main() -> int:
         except (json.JSONDecodeError, AttributeError):
             pass
     problems = lint(rig_guard.REGISTRY, rules_dirs)
+    notes = []
+    if not problems:
+        reached, notes = reach_problems(root, rig_guard.load_registry())
+        problems += reached
     for p in problems:
         print(f"guard lint: {p}")
+    for n in notes:
+        print(f"guard lint: note: {n}")
     if not problems:
         print(f"guard lint: {len(rig_guard.load_registry())} entries, each naming a rule")
     return 1 if problems else 0

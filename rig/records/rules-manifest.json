@@ -714,6 +714,20 @@
    "supersedes": "b66eedaa5ca734dcf0c179a5190680d3fcc10d974d152cd93b361cd7ab1c67c2",
    "version": 6,
    "written_at": "2026-12-04T22:05:01Z"
+  },
+  {
+   "sha256": "8752f66084a248a24aea4fc54e3f0502b45b60875e3b048169e1019e0edb07b4",
+   "slug": "the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "supersedes": "2bc8f2f3ebdf31f7e139dedf6a99c4ee564146f7c03d64094f3d0e4339d5eabe",
+   "version": 2,
+   "written_at": "2026-12-07T20:32:43Z"
+  },
+  {
+   "sha256": "412a1fce91d78a7007b7eec81071f74f14f319bdac1765cd20d3bb7174d825ab",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "13990e28d23e7b81fbd52984f0fc3b0db9e7a98c897a93a2529d9ceec47a7211",
+   "version": 7,
+   "written_at": "2026-12-07T20:32:43Z"
   }
  ]
 }

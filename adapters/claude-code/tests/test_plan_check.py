@@ -36,6 +36,14 @@ approved:
 """
 
 
+def said(stdout: str) -> dict:
+    """What the Claude Code guard told the hook, as a decision: it prints nothing to allow, and context with no
+    decision to allow with a warning (H-13 Amendment 5)."""
+    import json as _json
+    spec = (_json.loads(stdout) if stdout.strip() else {}).get("hookSpecificOutput") or {}
+    return {"hookEventName": "PreToolUse", "permissionDecision": "allow", **spec}
+
+
 @pytest.fixture
 def project(project, tmp_path):
     repo = project
@@ -59,7 +67,7 @@ def project(project, tmp_path):
                            input=json.dumps(payload).encode("utf-8"), cwd=repo,
                            env={**env, "CLAUDE_PROJECT_DIR": str(repo), "PYTHONPATH": str(core)})
         assert r.returncode == 0, r.stderr.decode()
-        spec = json.loads(r.stdout)["hookSpecificOutput"]
+        spec = said(r.stdout)
         return spec["permissionDecision"], spec.get("permissionDecisionReason", "")
 
     def plan(message="yes, build it", at="2026-03-01T10:00:00Z"):

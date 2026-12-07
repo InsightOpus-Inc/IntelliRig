@@ -29,6 +29,11 @@ This commit gate checks what a commit can check:
     ruling, approved or deferred (see approve.py);
   * no acceptance row of a blocking kind is still unsettled. Approval to build
     is not approval to commit: the person accountable verifies first.
+  * at a release, no acceptance row is unsettled, whatever its kind, except the
+    kinds that can only be checked after the commit leaves the machine (config
+    `plan.post_release_kinds`). Every commit that reaches the shared branch is a
+    tested commit (Article 19). A release is what `rig gates` calls one: a commit
+    staging one of `release.trigger_paths`, or one forced by `release.force_env`.
 
 It cannot prove that the approving message was really typed by a person. That
 proof needs the session's transcript, which only an agent adapter's session
@@ -98,6 +103,20 @@ def is_code(rel_path: str, cfg: dict) -> bool:
         if fnmatch.fnmatch(rel, glob) or (glob.endswith("/**") and rel.startswith(glob[:-2])):
             return False
     return True
+
+
+def is_release(root: Path, cfg: dict, env: dict | None = None) -> bool:
+    """The same test `rig gates` uses to choose level 2."""
+    env = os.environ if env is None else env
+    rel = cfg["release"]
+    staged = {f.strip() for f in _git(root, "diff", "--cached", "--name-only").splitlines() if f.strip()}
+    return any(p in staged for p in rel["trigger_paths"]) or env.get(rel["force_env"]) == "1"
+
+
+def release_pending(text: str, cfg: dict) -> list[str]:
+    """What a release still has open: every unsettled row but the post-release kinds, named with kind and status."""
+    return [f"{rid} ({kind}, {status or 'no status'})"
+            for rid, kind, status in at.unsettled_except(text, cfg["plan"]["post_release_kinds"])]
 
 
 def staged_code(root: Path, cfg: dict) -> list[str]:
@@ -337,11 +356,22 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
             return [f"{o} is finished and not closed: it is approved, its acceptance is settled, and no log entry cites it. "
                     f"Write the entry for that work with plan:{o} in its annotation. Commit it first, or stage it with this "
                     "commit"], notes
-    pending = at.unsettled(plan.read_text(encoding="utf-8", errors="replace"), cfg["plan"]["blocking_kinds"])
+    plan_text = plan.read_text(encoding="utf-8", errors="replace")
+    pending = at.unsettled(plan_text, cfg["plan"]["blocking_kinds"])
+    line = ""
     if pending:
         line = (f"{rel}: acceptance still open for {', '.join(pending)}. The work is unverified by its own "
                 f"plan; report what is ready and what needs the {cfg['owner_role']}, and commit when the rows "
                 "are settled")
+    elif is_release(root, cfg, env):
+        open_rows = release_pending(plan_text, cfg)
+        if open_rows:
+            after = ", ".join(cfg["plan"]["post_release_kinds"])
+            line = (f"{rel}: this is a release, and acceptance is still open for {'; '.join(open_rows)}. Every "
+                    f"commit that reaches the shared branch is a tested commit (Article 19): settle each row, or, "
+                    f"if it can only be checked after the commit leaves the machine, make it one of {after} in an "
+                    f"amendment the {cfg['owner_role']} approves")
+    if line:
         if env.get(cfg["plan"]["allow_unverified_env"]) == "1":
             notes.append(f"WAIVED by {cfg['plan']['allow_unverified_env']}=1: {line}")
         else:

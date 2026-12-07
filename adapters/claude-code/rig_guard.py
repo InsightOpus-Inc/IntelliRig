@@ -627,9 +627,19 @@ def trace(payload: dict, out: dict) -> None:
         pass
 
 
+def for_the_hook(out: dict) -> dict | None:
+    """What Claude Code is told (H-13 Amendment 5). Claude Code takes a hook's `allow` as permission given, which
+    would skip the person's own permission rules and prompts. So an allow is said by printing nothing, and a warning
+    by context with no decision; a deny is printed as it is."""
+    spec = out.get("hookSpecificOutput") or {}
+    if spec.get("permissionDecision") != "allow":
+        return out
+    context = spec.get("additionalContext")
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": context}} if context else None
+
+
 def main() -> int:
     if os.environ.get(DISABLE_ENV):
-        print(json.dumps(allow()))
         return 0
     try:
         # Decode stdin as UTF-8 explicitly. The default is the locale encoding,
@@ -644,7 +654,9 @@ def main() -> int:
         return 0
     out = evaluate(payload)
     trace(payload, out)
-    print(json.dumps(out))
+    said = for_the_hook(out)
+    if said:
+        print(json.dumps(said))
     return 0
 
 

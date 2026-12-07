@@ -204,6 +204,9 @@ DEFAULTS: dict = {
         "sealed_from": None,
         # Acceptance rows of these kinds must be settled before code is committed.
         "blocking_kinds": ["manual"],
+        # At a release, every acceptance row must be settled, whatever its kind, except these: the kinds that can
+        # only be checked after the commit leaves the machine (Article 19, H-13 Amendment 9).
+        "post_release_kinds": ["auto-post-release", "manual-post-release", "prod"],
         # The pickup duty. A plan owes the open, eligible deferrals on the
         # files it changes, up to this many: each is taken, or left by the
         # owner in words. This is what keeps the debt from accumulating.

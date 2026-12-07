@@ -42,7 +42,7 @@ import webbrowser
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import bench, causal_graph as cg, changelog, config as rig_config, rules as rig_rules, scorecard
+from . import bench, causal_graph as cg, changelog, config as rig_config, mark, rules as rig_rules, scorecard
 from .causal_grammar import Grammar
 
 RIG = {
@@ -243,7 +243,8 @@ def summary(d: dict) -> str:
 
 def render(d: dict) -> str:
     blob = json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    return PAGE.replace("__DATA__", blob)
+    page = PAGE.replace("__ICON__", mark.icon_link()).replace("__MARK_CSS__", mark.HEAD_CSS).replace("__MARK__", mark.inline())
+    return page.replace("__DATA__", blob)
 
 
 def write(root: Path, cfg: dict, out: Path | None = None, data: dict | None = None) -> tuple[Path, dict]:

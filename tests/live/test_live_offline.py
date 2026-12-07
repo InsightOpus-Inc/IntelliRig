@@ -1,0 +1,186 @@
+"""Tier 2's machinery, offline (H-13 section C): the fence (A5), the sweep's sorting and the two-ended check (A11),
+the scenario file, and the pins of every action the workflows use. No network: the API is a fake transport."""
+import datetime as dt
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+import github_api
+import live
+import runner
+from github_api import Client, Fence, OutsideTheOrganization
+from github_backend import DEMO_WORKFLOW, GitHubBackend
+
+ROOT = Path(__file__).resolve().parents[2]
+CFG = github_api.settings()
+ORG = CFG["organization"]
+
+
+class Fake:
+    """A transport answering GETs from `repos` and recording every request."""
+
+    def __init__(self, repos: dict):
+        self.repos, self.calls = repos, []
+
+    def __call__(self, method, url, headers, body):
+        path = url.replace(github_api.API, "")
+        self.calls.append((method, path))
+        if method == "GET":
+            m = re.match(r"^/repos/([^/]+/[^/?]+)$", path)
+            if m and m.group(1) in self.repos:
+                return 200, {}, json.dumps(self.repos[m.group(1)]).encode()
+            return 404, {}, b'{"message": "Not Found"}'
+        return 201, {}, b"{}"
+
+
+def repo(owner, name, fork=False, parent=None):
+    doc = {"full_name": f"{owner}/{name}", "name": name, "owner": {"login": owner}, "fork": fork}
+    if parent:
+        doc["parent"] = {"owner": {"login": parent}}
+    return doc
+
+
+def writes(fake):
+    return [c for c in fake.calls if c[0] != "GET"]
+
+
+# ------------------------------------------------------------------ A5: the fence
+
+@pytest.mark.parametrize("method, path, repos, needle", [
+    ("DELETE", "/repos/InsightOpus-Inc/IntelliRig", {}, "InsightOpus-Inc/IntelliRig is not a repository of"),
+    ("PUT", "/repos/someone/project/branches/main/protection", {}, "someone/project is not a repository of"),
+    ("POST", "/orgs/InsightOpus-Inc/repos", {}, "InsightOpus-Inc is not " + ORG),
+    ("DELETE", f"/repos/{ORG}/moved", {f"{ORG}/moved": repo("elsewhere", "moved")}, f"{ORG}/moved is not a repository"),
+    ("DELETE", "/repos/forker/x", {"forker/x": repo("forker", "x", fork=True, parent="someone")}, "forker/x is not"),
+    ("DELETE", "/repos/forker/y", {"forker/y": repo("forker", "y")}, "forker/y is not"),
+    ("POST", "/user/repos", {}, "does not know what this writes to"),
+    ("PATCH", "/user", {}, "does not know what this writes to"),
+])
+def test_the_fence_refuses_a_write_outside_the_organization_before_sending_it(method, path, repos, needle):
+    fake = Fake(repos)
+    fence = Fence(Client("t", fake), ORG, "forker")
+    with pytest.raises(OutsideTheOrganization) as e:
+        fence.write(method, path, {})
+    assert needle in str(e.value) and writes(fake) == []
+
+
+@pytest.mark.parametrize("method, path, repos", [
+    ("POST", f"/orgs/{ORG}/repos", {}),
+    ("DELETE", f"/repos/{ORG}/e2e-1-g01", {f"{ORG}/e2e-1-g01": repo(ORG, "e2e-1-g01")}),
+    ("PUT", f"/repos/{ORG}/e2e-1-g01/branches/main/protection", {f"{ORG}/e2e-1-g01": repo(ORG, "e2e-1-g01")}),
+    ("DELETE", "/repos/forker/e2e-1-g05", {"forker/e2e-1-g05": repo("forker", "e2e-1-g05", fork=True, parent=ORG)}),
+    ("PATCH", "/user/repository_invitations/7", {}),
+])
+def test_the_fence_lets_a_write_to_the_organization_through(method, path, repos):
+    fake = Fake(repos)
+    Fence(Client("t", fake), ORG, "forker").write(method, path, {})
+    assert writes(fake) == [(method, path)]
+
+
+def test_an_error_names_the_request_and_never_the_token():
+    def transport(method, url, headers, body):
+        return 422, {}, b'{"message": "Validation Failed"}'
+    with pytest.raises(github_api.ApiError) as e:
+        Client("ghp_secretvalue", transport).request("POST", f"/orgs/{ORG}/repos", {})
+    assert str(e.value) == f"POST /orgs/{ORG}/repos: 422 Validation Failed" and "secret" not in str(e.value)
+
+
+def test_git_gets_the_token_in_its_environment_never_in_an_argument():
+    from github_backend import with_token
+    env = with_token({}, "abc")
+    assert env["GIT_CONFIG_KEY_0"] == "http.https://github.com/.extraheader"
+    assert "abc" not in env["GIT_CONFIG_VALUE_0"] and env["GIT_CONFIG_VALUE_0"].startswith("AUTHORIZATION: basic ")
+
+
+# ------------------------------------------------------- A11: the sweep's sorting and the two-ended check
+
+ON = dt.date(2026, 12, 7)
+
+
+def org_repo(name, kept=None):
+    r = {"name": name, "full_name": f"{ORG}/{name}", "topics": [], "description": "IntelliRig e2e run 1"}
+    if kept:
+        r["topics"] = [CFG["kept_topic"]]
+        r["description"] = f"IntelliRig e2e run 1: failed, kept until {kept}"
+    return r
+
+
+def test_the_sweep_keeps_a_failed_runs_repository_until_its_limit_and_never_touches_anything_else():
+    repos = [org_repo("e2e-1-g01"), org_repo("e2e-2-g02", kept="2026-12-10"), org_repo("e2e-3-g03", kept="2026-12-06"),
+             org_repo("e2e-4-g04", kept="not a date"), org_repo("notes")]
+    got = live.classify(repos, CFG, ON)
+    assert got == {"keep": [f"{ORG}/e2e-2-g02"], "foreign": [f"{ORG}/notes"],
+                   "delete": [f"{ORG}/e2e-1-g01", f"{ORG}/e2e-3-g03", f"{ORG}/e2e-4-g04"]}
+    # A successful run deletes every kept repository too.
+    assert live.classify(repos, CFG, ON, succeeded=True)["keep"] == []
+
+
+def test_the_check_names_everything_that_should_not_be_there():
+    org = live.Org(CFG, None, None)
+    inv = {"repositories": [f"{ORG}/e2e-1-g01", f"{ORG}/e2e-2-g02", f"{ORG}/e2e-3-g03"],
+           "kept": {f"{ORG}/e2e-2-g02": "2026-12-10", f"{ORG}/e2e-3-g03": "2026-12-01"},
+           "forks": ["forker/e2e-1-g05"], "rulesets": ["e2e-r"], "outside_collaborators": ["forker"]}
+    assert org.unexpected(inv, ON) == [f"repository {ORG}/e2e-1-g01", f"repository {ORG}/e2e-3-g03, kept past 2026-12-01",
+                                       "fork forker/e2e-1-g05", "organization ruleset e2e-r", "outside collaborator forker"]
+    assert org.unexpected({"repositories": [f"{ORG}/e2e-2-g02"], "kept": {f"{ORG}/e2e-2-g02": "2026-12-10"},
+                           "forks": [], "rulesets": [], "outside_collaborators": []}, ON) == []
+
+
+def test_a_kept_repository_is_marked_private_with_its_date():
+    fake = Fake({f"{ORG}/e2e-1-g01": repo(ORG, "e2e-1-g01")})
+    org = live.Org({**CFG, "fork_account": None}, Fence(Client("t", fake), ORG), None)
+    org.keep(f"{ORG}/e2e-1-g01", "1", ON)
+    assert writes(fake) == [("PATCH", f"/repos/{ORG}/e2e-1-g01"), ("PUT", f"/repos/{ORG}/e2e-1-g01/topics")]
+
+
+# ------------------------------------------------------------------ the scenarios and the workflows
+
+SCENARIOS = json.loads((Path(live.HERE) / "scenarios.json").read_text(encoding="utf-8"))["scenarios"]
+
+
+def test_every_live_step_is_one_the_backend_plays_and_every_wait_is_named():
+    assert len({s["id"] for s in SCENARIOS}) == len(SCENARIOS)
+    for s in SCENARIOS:
+        for step in s["steps"]:
+            assert hasattr(GitHubBackend, "do_" + step["do"]), (s["id"], step["do"])
+    waiting = {s["id"] for s in SCENARIOS if any(st.get("waits") for st in s["steps"])}
+    assert waiting == {"g09-commit-without-hooks-refused-by-ci", "g10-plan-gate-on-pr", "g11-merge-queue"}
+
+
+def test_the_app_merges_every_pull_request_and_every_merge_is_followed_by_the_identity_check():
+    for s in SCENARIOS:
+        steps = [st["do"] for st in s["steps"]]
+        assert all("by" not in st for st in s["steps"] if st["do"] == "merge"), s["id"]
+        if "merge" in steps:
+            assert "identity" in steps[steps.index("merge"):], s["id"]
+
+
+def test_a_waiting_step_is_reported_as_waiting_never_as_passed(tmp_path):
+    backend = GitHubBackend.__new__(GitHubBackend)          # a waiting step is refused before anything is set up
+    backend.name = "github"
+    rep = runner.play(next(s for s in SCENARIOS if s["id"] == "g11-merge-queue"), backend)
+    assert rep.status == "waiting" and [r.status for r in rep.results] == ["waiting"]
+
+
+def test_identity_and_visibility_settings_say_nothing_of_the_owner():
+    assert CFG["visibility"] == "private" and CFG["bot"]["email"].endswith(".invalid")
+
+
+@pytest.mark.parametrize("text", [
+    (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"),
+    (ROOT / ".github/workflows/live.yml").read_text(encoding="utf-8"),
+    DEMO_WORKFLOW,
+], ids=["tests.yml", "live.yml", "demo"])
+def test_every_action_is_pinned_by_its_full_hash(text):
+    uses = re.findall(r"uses:\s*(\S+)", text)
+    assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u) for u in uses), uses
+
+
+def test_the_demo_workflow_installs_the_wheel_by_hash_and_runs_on_the_runner_a_scenario_names():
+    text = DEMO_WORKFLOW.format(pyyaml="6.0.1")
+    assert "--require-hashes -r ci/requirements.txt" in text and "--no-index" in text
+    assert "${{ vars.RIG_RUNNER || 'ubuntu-latest' }}" in text
+    assert [l.strip() for l in text.splitlines() if l.strip().startswith("- run: rig")] == [
+        "- run: rig join", "- run: rig verify", "- run: rig gates"]

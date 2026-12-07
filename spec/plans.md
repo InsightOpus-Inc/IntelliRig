@@ -42,8 +42,16 @@ person. A project without an adapter has the commit tier alone.
 ## What varies
 
 Whether the gate is enforced (`plan.enforce`, off by default), the not-code
-globs, the required sections, which acceptance kinds block a commit, and where
-plans live.
+globs, the required sections, which acceptance kinds block a commit, which
+kinds may stay open through a release, and where plans live.
+
+At a release, every acceptance row must be settled, whatever its kind, except
+the kinds in `plan.post_release_kinds` (by default `auto-post-release`,
+`manual-post-release` and `prod`): the checks that can only run once the
+commit leaves the machine. A commit that is not a release is judged by
+`plan.blocking_kinds` alone, so a person can still make a checkpoint on their
+own branch. This holds constitution Article 19: every commit that reaches the
+shared branch is a tested commit.
 
 The gate reads `plan.enforce`, the not-code globs and the rest of its config
 from the config committed at HEAD, not from the working copy: a commit is

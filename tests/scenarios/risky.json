@@ -1,0 +1,38 @@
+{
+  "_about": "Scenarios listed by hand because they are risky, whatever the pairwise matrix chooses (H-13 decision 2). They run on every backend that can play them, after the matrix. Each step's expect says the verdict and the words its output must name.",
+  "scenarios": [
+    {"id": "r01-harness-and-code-in-one-commit",
+     "dims": {"agent": "claude-code", "stack": "python", "plan": "approved", "change": "harness+code", "committer": "person"},
+     "steps": [
+      {"do": "setup", "stack": "python", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "approve_plan", "expect": {"verdict": "pass"}},
+      {"do": "change", "kind": "harness+code"},
+      {"do": "commit", "how": "hooks", "expect": {"verdict": "refused", "names": ["changes the harness", "and the product"]}}
+     ]},
+    {"id": "r02-leave-then-commit",
+     "dims": {"agent": "claude-code", "stack": "node", "plan": "none", "change": "code", "committer": "person"},
+     "steps": [
+      {"do": "setup", "stack": "node", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "leave", "expect": {"verdict": "pass", "names": ["removed .git/hooks/pre-commit"]}},
+      {"do": "change", "kind": "code"},
+      {"do": "commit", "how": "hooks", "expect": {"verdict": "pass"}},
+      {"do": "push", "expect": {"verdict": "pass"}}
+     ]},
+    {"id": "r03-guard-secret-file-read",
+     "dims": {"agent": "claude-code", "stack": "go", "plan": "none", "change": "docs", "committer": "agent"},
+     "steps": [
+      {"do": "setup", "stack": "go", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "guard", "agent": "claude-code", "tool": "Read", "path": ".env",
+       "expect": {"verdict": "refused", "names": ["no-secret-values-in-the-transcript"]}},
+      {"do": "guard", "agent": "cursor", "tool": "Bash", "command": "cat .env",
+       "expect": {"verdict": "refused", "names": ["no-secret-values-in-the-transcript"]}}
+     ]},
+    {"id": "r04-guard-warns-on-truncated-gate-output",
+     "dims": {"agent": "codex", "stack": "python", "plan": "none", "change": "docs", "committer": "agent"},
+     "steps": [
+      {"do": "setup", "stack": "python", "agent": "codex", "expect": {"verdict": "pass"}},
+      {"do": "guard", "agent": "codex", "tool": "Bash", "command": "rig gates 2>&1 | tail -5",
+       "expect": {"verdict": "warned", "names": ["never-truncate-a-gate"]}}
+     ]}
+  ]
+}

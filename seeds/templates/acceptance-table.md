@@ -18,7 +18,7 @@ reword it.
 | column | holds |
 |---|---|
 | id | a letter and a number: `A1`, `L2`, `P1`, `M14` (a lower-case suffix is allowed: `A6b`) |
-| kind | one of `auto`, `local`, `probe`, `manual`, `manual-post-release`, `prod` |
+| kind | one of `auto`, `auto-post-release`, `local`, `probe`, `manual`, `manual-post-release`, `prod` |
 | status | **the verdict ALONE**: one of `PASS`, `FAIL`, `OPEN`, `N/A`, `SKIP`, `WAIVED` |
 | workspace | the account and environment, or `n/a` for `auto` |
 | steps | what is done: the screen and the gesture, the command, or the test |
@@ -41,11 +41,16 @@ for a pass.
 | local | the agent | a command against the local stack; expected is its output |
 | probe | the agent | a read-only query; expected is the row it must return |
 | manual | the owner | on screen: the screen and the gesture |
+| auto-post-release | CI or a live run | an automated check only possible once the commit leaves the machine: a CI run, a live run against the code as pushed |
 | manual-post-release | the owner | a manual check only possible after release |
 | prod | the operator | a check in production after release, read-only |
 
 By default the plan gate holds a code commit while a `manual` row is unsettled
-(config `plan.blocking_kinds`).
+(config `plan.blocking_kinds`). At a release it holds the commit while any row
+is unsettled, whatever its kind, except the kinds that can only be checked
+after the commit leaves the machine: `auto-post-release`,
+`manual-post-release` and `prod` (config `plan.post_release_kinds`). Every
+commit that reaches the shared branch is a tested commit.
 
 ## Order
 

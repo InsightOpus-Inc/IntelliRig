@@ -38,7 +38,7 @@ RIG = {
 }
 
 COLUMNS = ("id", "kind", "status", "workspace", "steps", "expected", "evidence")
-KINDS = ("auto", "local", "probe", "manual", "manual-post-release", "prod")
+KINDS = ("auto", "auto-post-release", "local", "probe", "manual", "manual-post-release", "prod")
 STATUSES = ("PASS", "FAIL", "OPEN", "N/A", "SKIP", "WAIVED")
 SETTLED = ("PASS", "N/A", "SKIP", "WAIVED")
 LETTER_ORDER = ("A", "L", "P", "M")
@@ -139,6 +139,13 @@ def unsettled(doc: str, kinds: tuple | list) -> list[str]:
     """ids of the rows of the given kinds whose verdict is not settled."""
     return [r["id"].strip("* ").strip() for r in rows(doc)
             if r["kind"].strip() in kinds and not is_settled(r["status"])]
+
+
+def unsettled_except(doc: str, after_kinds: tuple | list) -> list[tuple[str, str, str]]:
+    """(id, kind, status) of every row whose verdict is not settled, whatever its kind, except the kinds that can
+    only be checked after the commit leaves the machine. What a release must have settled (Article 19)."""
+    return [(r["id"].strip("* ").strip(), r["kind"].strip(), r["status"].strip()) for r in rows(doc)
+            if r["kind"].strip() not in after_kinds and not is_settled(r["status"])]
 
 
 # -- editing -------------------------------------------------------------------

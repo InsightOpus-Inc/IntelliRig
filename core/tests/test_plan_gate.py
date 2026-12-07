@@ -396,3 +396,55 @@ def test_a_finished_unit_is_closed_before_the_next_is_committed(project):
     project.write_plan(plan_text(m1="OPEN", ev=""), name="unit-5-plan.md")
     os.utime(plans / "unit-5-plan.md", (1_000_000_000, 1_000_000_000))
     assert decide(project)[0] == []
+
+
+# ------------------------------------------------- Article 19: a release is a tested commit (H-13 Amendment 9, A19)
+
+def with_row(kind, status, rid="A2"):
+    return plan_text(extra="").replace(
+        "| L1 | local |", f"| {rid} | {kind} | {status} | n/a | `x` | y | |\n| L1 | local |")
+
+
+RELEASE = {"RIG_FULL": "1"}
+
+
+@pytest.mark.parametrize("kind,status", [("auto", "OPEN"), ("local", "OPEN"), ("probe", "OPEN"), ("auto", "FAIL")])
+def test_a_release_with_any_open_row_is_refused_whatever_its_kind(project, kind, status):
+    project.write_plan(with_row(kind, status))
+    failures, _ = decide(project, env=RELEASE)
+    assert len(failures) == 1, failures
+    assert f"this is a release, and acceptance is still open for A2 ({kind}, {status})" in failures[0]
+    assert "Article 19" in failures[0] and "auto-post-release, manual-post-release, prod" in failures[0]
+
+
+@pytest.mark.parametrize("kind", ["auto-post-release", "manual-post-release", "prod"])
+def test_a_release_lets_through_only_rows_that_can_be_checked_after_the_commit_leaves(project, kind):
+    project.write_plan(with_row(kind, "OPEN"))
+    failures, _ = decide(project, env=RELEASE)
+    assert failures == []
+
+
+def test_a_commit_that_is_not_a_release_is_judged_by_the_blocking_kinds_as_before(project):
+    project.write_plan(with_row("auto", "OPEN"))
+    failures, _ = decide(project)
+    assert failures == []
+
+
+def test_a_release_is_detected_by_the_staged_change_log_as_rig_gates_detects_it(project):
+    import subprocess
+    project.write_plan(with_row("auto", "OPEN"))
+    root, cfg = config.load(project)
+    log = root / cfg["release"]["trigger_paths"][0]
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("# Change log\n")
+    subprocess.run(["git", "add", str(log)], cwd=root, check=True)
+    assert plan_gate.is_release(root, cfg, {})
+    failures, _ = decide(project)
+    assert len(failures) == 1 and "this is a release" in failures[0]
+
+
+def test_the_new_kind_is_a_kind_of_the_table():
+    assert "auto-post-release" in at.KINDS
+    doc = TABLE.format(m1="PASS", ev="x").replace("| A1 | auto | PASS |", "| A1 | auto-post-release | OPEN |")
+    assert at.unsettled_except(doc, ("auto-post-release",)) == []
+    assert at.unsettled_except(doc, ()) == [("A1", "auto-post-release", "OPEN")]

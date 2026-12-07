@@ -15,6 +15,7 @@ relates:
 occurrences:
   - "2026-12-04"
   - "2026-12-04"
+  - "2026-12-07"
 ---
 
 **The rule.** An approval seals the file as it stands. Before asking for one, make every part the plan gate reads match what the plan says, then run `python core/intellirig acceptance_table <plan> --check` and `python core/intellirig plan_gate --status` and read them. Only then ask.
