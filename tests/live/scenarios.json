@@ -79,7 +79,7 @@
      ]},
     {"id": "g09-commit-without-hooks-refused-by-ci",
      "steps": [
-      {"do": "create_repo", "stack": "python", "waits": "`rig gates --ci` (H-15)"},
+      {"do": "create_repo", "stack": "python", "waits": "`rig gates --ci` (H-16)"},
       {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
       {"do": "protect", "expect": {"verdict": "pass"}},
       {"do": "branch_change", "branch": "work", "kind": "code", "how": "no-verify", "expect": {"verdict": "pass"}},
@@ -87,7 +87,7 @@
      ]},
     {"id": "g10-plan-gate-on-pr",
      "steps": [
-      {"do": "create_repo", "stack": "node", "waits": "`rig gates --ci` (H-15)"},
+      {"do": "create_repo", "stack": "node", "waits": "`rig gates --ci` (H-16)"},
       {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
       {"do": "protect", "expect": {"verdict": "pass"}},
       {"do": "branch_change", "branch": "work", "plan": true, "kind": "code", "how": "no-verify", "expect": {"verdict": "pass"}},

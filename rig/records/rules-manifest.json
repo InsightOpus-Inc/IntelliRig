@@ -728,6 +728,13 @@
    "supersedes": "13990e28d23e7b81fbd52984f0fc3b0db9e7a98c897a93a2529d9ceec47a7211",
    "version": 7,
    "written_at": "2026-12-07T20:32:43Z"
+  },
+  {
+   "sha256": "cf12c4a61f60f9ea96dfa953ffbfe95c0244d0e7afde986cbf437a89fff9b675",
+   "slug": "a-test-never-imports-from-conftest",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-08T18:28:28Z"
   }
  ]
 }

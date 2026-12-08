@@ -226,7 +226,34 @@ def test_every_shipped_file_that_can_carry_its_license_does():
     assert len(files) > 90 and [f for f in files if SPDX not in head(f)] == []
 
 
-COVENANT_2_1_SHA256 = "977d781349351fd7c1f076e4c7dc7de2a05b40e12c773542c3815dd4ce7f37ba"   # contributor-covenant.org, v2.1
+CONFTEST_IMPORT = r"^[ \t]*(from[ \t]+conftest[ \t]+import\b|import[ \t]+conftest\b)"
+
+
+def conftest_imports(base: Path, folders) -> list[str]:
+    """Test files under `folders` that import from conftest, as `path:line`."""
+    import re
+    pattern = re.compile(CONFTEST_IMPORT, re.M)
+    out = []
+    for folder in folders:
+        for f in sorted((base / folder).rglob("test_*.py")):
+            text = f.read_text(encoding="utf-8", errors="replace")
+            for m in pattern.finditer(text):
+                out.append(f"{f.relative_to(base).as_posix()}:{text.count(chr(10), 0, m.start()) + 1}")
+    return out
+
+
+def test_no_test_imports_from_conftest(tmp_path):
+    """H-15 A1, rule a-test-never-imports-from-conftest: with several conftest files in one run, the module named
+    conftest is whichever loaded first, so such an import passes with its own folder and fails in the full suite."""
+    assert conftest_imports(SOURCE, ["core", "adapters", "packs", "tests"]) == []
+    planted = tmp_path / "pkg" / "tests"
+    planted.mkdir(parents=True)
+    (planted / "test_planted.py").write_text("import os\n\nfrom conftest import X\n", encoding="utf-8")
+    (planted / "test_clean.py").write_text("from conftest_helpers import X  # a module of its own name\n", encoding="utf-8")
+    assert conftest_imports(tmp_path, ["pkg"]) == ["pkg/tests/test_planted.py:3"]
+
+
+COVENANT_2_1_SHA256 ="977d781349351fd7c1f076e4c7dc7de2a05b40e12c773542c3815dd4ce7f37ba"   # contributor-covenant.org, v2.1
 
 
 def test_the_code_of_conduct_is_the_contributor_covenant_with_only_its_contact_filled():

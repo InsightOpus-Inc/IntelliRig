@@ -402,6 +402,11 @@
    "t": "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   },
   {
+   "f": "entry:2026-12-08-a59206",
+   "kind": "occurrence_of",
+   "t": "rule:a-test-never-imports-from-conftest"
+  },
+  {
    "f": "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "kind": "relates:see-also",
    "t": "rule:read-back-what-a-tool-wrote"
@@ -440,6 +445,11 @@
    "f": "rule:a-requirement-added-after-approval-is-an-amendment",
    "kind": "relates:sibling",
    "t": "rule:plan-approved-before-code"
+  },
+  {
+   "f": "rule:a-test-never-imports-from-conftest",
+   "kind": "relates:sibling",
+   "t": "rule:check-the-environment-the-person-runs"
   },
   {
    "f": "rule:approval-to-build-is-not-approval-to-commit",
@@ -1420,7 +1430,9 @@
    "entry:2026-11-29-aa954d"
   ],
   "core/tests/test_commit_msg.py": [
-   "entry:2026-11-30-f04f0a"
+   "entry:2026-11-30-f04f0a",
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest"
   ],
   "core/tests/test_gates.py": [
    "entry:2026-11-30-6636e0"
@@ -1476,9 +1488,11 @@
   "docs/records/handoff-2026-11-30.md": [
    "entry:2026-11-30-a12e6b"
   ],
-  "docs/records/plans/drafts/H-15-plan.md": [
+  "docs/records/plans/drafts/H-16-plan.md": [
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -1512,7 +1526,9 @@
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "requirements-harness.txt": [
-   "entry:2026-11-30-a12e6b"
+   "entry:2026-11-30-a12e6b",
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest"
   ],
   "rig.config.example.json": [
    "entry:2026-12-03-2b231d",
@@ -1566,7 +1582,9 @@
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rig/supply-chain.json": [
-   "entry:2026-11-30-a12e6b"
+   "entry:2026-11-30-a12e6b",
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest"
   ],
   "rig/surface.json": [
    "entry:2026-11-28-510dcb",
@@ -1586,6 +1604,10 @@
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "rules/local/a-test-never-imports-from-conftest.md": [
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest"
   ],
   "rules/local/look-up-a-record-by-the-name-its-writer-gave-it.md": [
    "entry:2026-11-30-daecbe",
@@ -1782,6 +1804,8 @@
   "tests/live/github_backend.py": [
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -1806,6 +1830,8 @@
   "tests/live/scenarios.json": [
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
+   "entry:2026-12-08-a59206",
+   "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -1910,7 +1936,9 @@
    "entry:2026-11-30-e9b60f",
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-08-a59206",
    "rule:a-layout-change-ships-its-migration",
+   "rule:a-test-never-imports-from-conftest",
    "rule:look-up-a-record-by-the-name-its-writer-gave-it",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -3884,7 +3912,7 @@
     "core/tests/test_mark.py",
     "core/tests/test_plan_gate.py",
     "docs/brand/README.md",
-    "docs/records/plans/drafts/H-15-plan.md",
+    "docs/records/plans/drafts/H-16-plan.md",
     "rig.config.example.json",
     "rig/constitution.md",
     "rig/records/test-runs.jsonl",
@@ -3924,7 +3952,7 @@
     "tests/test_seeds.py"
    ],
    "moved": {
-    "docs/records/plans/drafts/H-15-plan.md": "docs/records/plans/drafts/H-14-plan.md"
+    "docs/records/plans/drafts/H-16-plan.md": "docs/records/plans/drafts/H-14-plan.md"
    },
    "plan": "docs/records/plans/H-13-plan.md",
    "title": "H-13: Test automation in three tiers, and the Claude Code guard reaches every read and grants no permission (0.12.1)",
@@ -3938,7 +3966,7 @@
     "core/intellirig/__init__.py",
     "core/intellirig/causal_graph.py",
     "core/tests/test_causal_graph.py",
-    "docs/records/plans/drafts/H-15-plan.md",
+    "docs/records/plans/drafts/H-16-plan.md",
     "rig.config.example.json",
     "rig/records/test-runs.jsonl",
     "seeds/seed.json",
@@ -3947,8 +3975,28 @@
     "tests/live/scenarios.json",
     "tests/live/test_run_log_offline.py"
    ],
+   "moved": {
+    "docs/records/plans/drafts/H-16-plan.md": "docs/records/plans/drafts/H-15-plan.md"
+   },
    "plan": "docs/records/plans/H-14-plan.md",
    "title": "H-14: What tier 1's first run found: the causal graph counts only what can be committed, and CI builds the wheel on Windows (0.12.2)",
+   "type": "entry"
+  },
+  "entry:2026-12-08-a59206": {
+   "cause": "incident",
+   "date": "2026-12-08",
+   "files": [
+    "core/tests/test_commit_msg.py",
+    "docs/records/plans/drafts/H-16-plan.md",
+    "requirements-harness.txt",
+    "rig/supply-chain.json",
+    "rules/local/a-test-never-imports-from-conftest.md",
+    "tests/live/github_backend.py",
+    "tests/live/scenarios.json",
+    "tests/test_self_hosted.py"
+   ],
+   "plan": "docs/records/plans/H-15-plan.md",
+   "title": "H-15: The suite runs on every Python IntelliRig supports, with the harness's pytest moved to 9",
    "type": "entry"
   },
   "rule:a-change-the-guard-judges-by-leaves-every-repair-open": {
@@ -4004,6 +4052,19 @@
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
+   "type": "rule"
+  },
+  "rule:a-test-never-imports-from-conftest": {
+   "description": "A test file never imports from conftest; a name it needs is defined in the file or in an importable module, because with several conftest files in one run the module called conftest is whichever loade",
+   "enforcement": "test",
+   "origin": "induced",
+   "seed": null,
+   "source": "own",
+   "strikes": [
+    "2026-11-29",
+    "2026-12-08"
+   ],
+   "transfer": "craft",
    "type": "rule"
   },
   "rule:approval-to-build-is-not-approval-to-commit": {

@@ -3,8 +3,6 @@
   "images": {},
   "sweep": {
     "method": "osv-api",
-    "holds": {
-      "GHSA-6w46-j5rx-g56g": "CVE-2025-71176 affects pytest on UNIX hosts where other local users share /tmp. This pin records a single-user Windows machine, so it does not apply here. Moving to pytest 9 is a separate unit of work."
-    }
+    "holds": {}
   }
 }

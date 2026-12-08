@@ -1,5 +1,5 @@
 # The environment that runs this repository's own gates, pinned so the
 # dependency sweep has true versions to look up. Not what adopters install:
 # they install core/requirements.txt, which stays a range.
-PyYAML==6.0.1
-pytest==7.3.1
+PyYAML==6.0.4
+pytest==9.2.0

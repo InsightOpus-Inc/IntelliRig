@@ -6,11 +6,13 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from conftest import CORE
 from intellirig import commit_msg
+
+CORE = Path(__file__).resolve().parents[1]      # not from conftest (rule a-test-never-imports-from-conftest)
 
 WHO = "t <t@example.com>"
 WORDS = 'Waived-by: t <t@example.com>: "skip M1 for this commit, it needs the next one"'
