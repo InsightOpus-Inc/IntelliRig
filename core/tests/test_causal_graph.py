@@ -94,6 +94,48 @@ def test_graph_nodes_edges_and_file_index(repo):
     assert "src/missing.py" not in graph["file_index"]      # a backticked path that does not exist
 
 
+IGNORED_LOG = LOG.replace("touched `src/a.py` and `src/missing.py`",
+                          "touched `src/a.py`, `src/missing.py` and `out/run.jsonl`")
+
+
+def test_a_file_git_ignores_is_never_in_the_graph(repo, monkeypatch, capsys):
+    """H-14 A1: a record names a file git ignores. The graph built where it exists must equal the graph of a
+    clean checkout, where it does not; a file git tracks, even one an ignore pattern matches, still counts."""
+    root, cfg = prepare(repo, log=IGNORED_LOG)
+    (repo / "out").mkdir()
+    (repo / "out" / "run.jsonl").write_text("{}\n")
+    (repo / ".gitignore").write_text("out/\nsrc/a.py\n")
+    repo.git("add", "-f", "src/a.py")                       # tracked, though a pattern matches it
+    graph = causal_graph.build(root, cfg)
+    assert "out/run.jsonl" not in graph["file_index"]
+    assert "src/a.py" in graph["file_index"]
+    assert not any("out/run.jsonl" in n.get("files", []) for n in graph["nodes"].values())
+    monkeypatch.chdir(repo)
+    assert causal_graph.main(["--write"]) == 0
+    assert causal_graph.main(["--check"]) == 0
+    (repo / "out" / "run.jsonl").unlink()                  # a clean checkout: the ignored file is not there
+    capsys.readouterr()
+    assert causal_graph.main(["--check"]) == 0, capsys.readouterr().out
+
+
+def test_outside_git_nothing_is_ignored(tmp_path):
+    """H-14 A1: with no repository to ask, a mentioned file that exists is counted, as before."""
+    # Not conftest's Repo: in the full suite another package's conftest is the module of that name.
+    class Plain(type(tmp_path)):
+        def configure(self, **over):
+            (self / "rig.config.json").write_text(json.dumps(over), encoding="utf-8")
+
+    plain = Plain(tmp_path)
+    (plain / "rig" / "rules").mkdir(parents=True)
+    root, cfg = prepare(plain, log=IGNORED_LOG)
+    (plain / "out").mkdir()
+    (plain / "out" / "run.jsonl").write_text("{}\n")
+    (plain / ".gitignore").write_text("out/\n")
+    assert causal_graph.ignored_paths(root, ["out/run.jsonl", "src/a.py"]) == set()
+    graph = causal_graph.build(root, cfg)
+    assert "out/run.jsonl" in graph["file_index"] and "src/a.py" in graph["file_index"]
+
+
 def test_build_is_deterministic_and_check_detects_drift(repo, monkeypatch, capsys):
     root, cfg = prepare(repo)
     assert causal_graph.to_text(causal_graph.build(root, cfg)) == causal_graph.to_text(causal_graph.build(root, cfg))

@@ -66,11 +66,35 @@ def norm(path: str) -> str:
     return p
 
 
-def mine_paths(text: str, root: Path, moved: dict[str, str] | None = None) -> list[str]:
-    """Backticked paths in prose that are files: here, or where the moves record says they went."""
-    moved = moved or {}
+def ignored_paths(root: Path, paths) -> set[str]:
+    """The paths among `paths` that git ignores, asked of git once. A file git
+    ignores is never committed, so a graph that counted it would differ between
+    the machine that has it and a clean checkout (H-14). Outside a git
+    repository, or if git cannot be run, nothing is ignored."""
+    paths = sorted({norm(p) for p in paths})
+    if not paths:
+        return set()
+    # NUL-separated bytes: in text mode Windows would send each name with a carriage return, which git
+    # takes as part of the name and so never matches.
+    try:
+        r = subprocess.run(["git", "check-ignore", "-z", "--stdin"], cwd=root,
+                           input="\0".join(paths).encode("utf-8") + b"\0", capture_output=True)
+    except OSError:
+        return set()
+    # 0: some are ignored; 1: none is; anything else (not a repository) means nothing is known to be ignored.
+    if r.returncode != 0:
+        return set()
+    return {norm(p) for p in r.stdout.decode("utf-8", errors="replace").split("\0") if p.strip()}
+
+
+def mine_paths(text: str, root: Path, moved: dict[str, str] | None = None,
+               ignored: set[str] | None = None) -> list[str]:
+    """Backticked paths in prose that are files that can be committed: here, or
+    where the moves record says they went, and not ignored by git."""
+    moved, ignored = moved or {}, ignored or set()
     return sorted({norm(p) for p in _TICKED_PATH.findall(text)
-                   if (root / norm(p)).is_file() or (root / rig_moves.resolve(norm(p), moved)).is_file()})
+                   if norm(p) not in ignored
+                   and ((root / norm(p)).is_file() or (root / rig_moves.resolve(norm(p), moved)).is_file())})
 
 
 def commit_nodes(root: Path, grammar: Grammar, limit: int = 2000) -> list[dict]:
@@ -133,9 +157,10 @@ def build(root: Path, cfg: dict) -> dict:
 
     # Oldest first, so a deferral's first appearance is its declaration.
     log = changelog.read_all(root, cfg)
+    ignored = ignored_paths(root, [p for e in log for p in _TICKED_PATH.findall(e["text"])])
     for e in sorted(log, key=lambda x: (x["date"], -x["line"])):
         ann = grammar.parse_annotation(e["text"]) or {}
-        written = {norm(f) for f in ann.get("files", [])} | set(mine_paths(e["text"], root, moved))
+        written = {norm(f) for f in ann.get("files", [])} | set(mine_paths(e["text"], root, moved, ignored))
         files = sorted({here(f) for f in written})
         nodes[e["id"]] = {"type": "entry", "date": e["date"], "title": e["title"],
                           "cause": ann.get("cause"), "plan": ann.get("plan"), "files": files}

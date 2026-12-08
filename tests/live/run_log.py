@@ -155,7 +155,8 @@ def gh(*args: str) -> str:
 def describe(r: dict) -> str:
     if r["tier"] == "manual":
         return f"{r['run']}: {r['row']} of {r['plan']}, by {r['by']['name']} at {r['started']} on {r['commit'][:12]}: \"{r['words']}\""
-    passed = sum(v == "passed" for v in r["scenarios"].values())
+    # Tier 3 says `passed`; GitHub, for tier 1's jobs and tier 2's run, says `success` (H-14 Amendment 1).
+    passed = sum(v in ("passed", "success") for v in r["scenarios"].values())
     return (f"{r['run']}: {r['status']} on {r['commit'][:12]}{'' if r['clean'] else ' (tree not clean)'}, "
             f"{passed} of {len(r['scenarios'])} passed")
 

@@ -260,6 +260,11 @@
    "from": "templates/test-cases.md",
    "to": "seeds/templates/test-cases.md",
    "commit": "4cde9840e9"
+  },
+  {
+   "from": "docs/records/plans/drafts/H-14-plan.md",
+   "to": "docs/records/plans/drafts/H-15-plan.md",
+   "commit": "staged"
   }
  ]
 }

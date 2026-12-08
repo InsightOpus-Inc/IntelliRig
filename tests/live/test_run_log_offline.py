@@ -56,6 +56,18 @@ def test_tier_1_and_tier_2_lines_come_from_the_github_run(repo, tmp_path):  # no
     assert t1["scenarios"] == {"ubuntu-latest py3.10 shard 1/4": "success", "windows-latest py3.10 shard 2/4": "failure"}
 
 
+def test_a_summary_counts_githubs_success_as_a_pass():
+    """H-14 Amendment 1, A3: tier 1's first run had three jobs pass and was shown as 0 of 8."""
+    jobs = [{"name": f"{os} shard {n}/4", "conclusion": "success" if os == "ubuntu" and n != 3 else "failure"}
+            for os in ("ubuntu", "windows") for n in range(1, 5)]
+    t1 = run_log.from_tier1({"id": 9, "head_sha": "b" * 40, "conclusion": "failure",
+                             "run_started_at": "2026-12-08T00:57:46Z", "html_url": "https://github.invalid/runs/9"}, jobs)
+    assert run_log.describe(t1) == f"tier1-9: failure on {'b' * 12}, 3 of 8 passed"
+    t3 = {"run": "tier3-x", "tier": 3, "commit": "c" * 40, "clean": False, "status": "passed",
+          "scenarios": {"a01": "passed", "a02": "failed"}}
+    assert run_log.describe(t3) == f"tier3-x: passed on {'c' * 12} (tree not clean), 1 of 2 passed"
+
+
 @pytest.fixture
 def planned(repo):  # noqa: F811
     p = repo / PLAN

@@ -34,7 +34,7 @@ from runner import Outcome, Unplayable, Waiting  # noqa: E402
 
 DEMO_WORKFLOW = """\
 # The demo repository's check (H-13 Amendment 1): rig installed from the wheel
-# under test by its hash, then join, verify and the gates. Until H-14 builds
+# under test by its hash, then join, verify and the gates. Until H-15 builds
 # `rig gates --ci`, the gates judge the checked-out tree.
 name: rig
 on:
