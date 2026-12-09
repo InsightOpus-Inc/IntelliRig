@@ -418,6 +418,16 @@
   },
   {
    "f": "entry:2026-12-09-456612",
+   "kind": "declares",
+   "t": "D-H-16-3"
+  },
+  {
+   "f": "entry:2026-12-09-456612",
+   "kind": "occurrence_of",
+   "t": "rule:the-rig-checks-itself-before-green"
+  },
+  {
+   "f": "entry:2026-12-09-456612",
    "kind": "occurrence_of",
    "t": "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   },
@@ -852,6 +862,11 @@
    "t": "rule:read-back-what-a-tool-wrote"
   },
   {
+   "f": "rule:the-rig-checks-itself-before-green",
+   "kind": "relates:sibling",
+   "t": "rule:check-the-environment-the-person-runs"
+  },
+  {
    "f": "rule:verdict-cell-holds-only-the-verdict",
    "kind": "relates:specializes",
    "t": "rule:guard-string-in-prose"
@@ -893,6 +908,7 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   ".gitattributes": [
@@ -915,6 +931,7 @@
   ],
   "AGENTS.md": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "BOOTSTRAP.md": [
@@ -928,10 +945,12 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "CLAUDE.md": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "CODE_OF_CONDUCT.md": [
@@ -967,6 +986,7 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "SECURITY.md": [
@@ -1005,6 +1025,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "adapters/claude-code/settings.example.json": [
@@ -1013,6 +1034,7 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "adapters/claude-code/surface.fragment.json": [
@@ -1020,6 +1042,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "adapters/claude-code/tests/test_guard.py": [
@@ -1037,6 +1060,7 @@
   ],
   "adapters/claude-code/tests/test_stop.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "adapters/claude-code/transcripts.py": [
@@ -1086,6 +1110,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/hooks/pre-commit": [
@@ -1097,6 +1122,7 @@
    "entry:2026-12-08-44eced",
    "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/__main__.py": [
@@ -1105,6 +1131,7 @@
    "entry:2026-11-29-bd1797",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/acceptance_table.py": [
@@ -1128,6 +1155,7 @@
    "entry:2026-11-30-68c64e",
    "entry:2026-11-30-a79516",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/bench.py": [
@@ -1184,6 +1212,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/constitution.py": [
@@ -1260,6 +1289,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/join.py": [
@@ -1270,12 +1300,14 @@
    "entry:2026-11-29-e38e0a",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/librarian.py": [
    "D-H-4-25",
    "entry:2026-11-30-68c64e",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/mark.py": [
@@ -1288,6 +1320,7 @@
   ],
   "core/intellirig/memory.py": [
    "D-H-10-6",
+   "D-H-16-3",
    "D-H-4-17",
    "D-H-4-25",
    "entry:2026-11-29-47007b",
@@ -1295,6 +1328,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/migrations/__init__.py": [
@@ -1302,6 +1336,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/migrations/m0_12_0_seeds.py": [
@@ -1312,6 +1347,7 @@
   ],
   "core/intellirig/migrations/m0_13_0_recall.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/moves.py": [
@@ -1349,10 +1385,12 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/privacy.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/receipts.py": [
@@ -1365,6 +1403,7 @@
    "entry:2026-11-29-685f7c",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/requirement.py": [
@@ -1383,11 +1422,13 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/rulings.py": [
    "D-H-16-1",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/scorecard.py": [
@@ -1402,6 +1443,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/separation.py": [
@@ -1416,6 +1458,7 @@
   ],
   "core/intellirig/settlement.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/shipped.py": [
@@ -1488,6 +1531,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/verify.py": [
@@ -1495,6 +1539,7 @@
    "entry:2026-11-29-df39ad",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/requirements.txt": [
@@ -1522,6 +1567,7 @@
   "core/tests/test_gates.py": [
    "entry:2026-11-30-6636e0",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_librarian.py": [
@@ -1530,6 +1576,7 @@
    "rule:check-the-environment-the-person-runs",
    "rule:normalise-before-converting-a-fixture",
    "rule:read-back-what-a-tool-wrote",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_mark.py": [
@@ -1539,6 +1586,7 @@
   ],
   "core/tests/test_memory.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_plan_gate.py": [
@@ -1551,14 +1599,18 @@
   ],
   "core/tests/test_privacy.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_recall.py": [
+   "D-H-16-3",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_rulings.py": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_seed_rules.py": [
@@ -1643,6 +1695,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rig.config.json": [
@@ -1662,6 +1715,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rig/constitution.md": [
@@ -1681,6 +1735,7 @@
   ],
   "rig/memory.md": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rig/records/moves.json": [
@@ -1694,6 +1749,7 @@
   ],
   "rig/records/topics.json": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rig/supply-chain.json": [
@@ -1710,6 +1766,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rules/local/a-change-the-guard-judges-by-leaves-every-repair-open.md": [
@@ -1736,11 +1793,17 @@
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
+  "rules/local/the-rig-checks-itself-before-green.md": [
+   "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
   "rules/local/write-escapes-with-the-file-tool-not-a-heredoc.md": [
    "entry:2026-12-03-2b231d",
    "entry:2026-12-07-41cf65",
    "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/LICENSE": [
@@ -1767,6 +1830,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/rules/practice/a-person-makes-the-ruling.md": [
@@ -1790,6 +1854,7 @@
   "seeds/rules/practice/what-is-worth-remembering-goes-in-the-repository.md": [
    "entry:2026-11-30-e2bfad",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/seed.json": [
@@ -1799,6 +1864,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/templates/README.md": [
@@ -1829,6 +1895,7 @@
    "entry:2026-11-29-69d4cd",
    "entry:2026-11-30-68c64e",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/templates/rule.md": [
@@ -1877,11 +1944,13 @@
   ],
   "spec/librarian.md": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "spec/memory.md": [
    "entry:2026-11-30-d96529",
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "spec/plans.md": [
@@ -1901,6 +1970,7 @@
   ],
   "spec/rulings.md": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "spec/sealed-mode.md": [
@@ -1912,6 +1982,7 @@
   ],
   "spec/surface-and-registry.md": [
    "entry:2026-12-09-456612",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "spec/threat-model.md": [
@@ -1945,6 +2016,7 @@
    "entry:2026-12-09-456612",
    "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/live/live.py": [
@@ -1972,6 +2044,7 @@
    "entry:2026-12-09-456612",
    "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/live/settings.json": [
@@ -2054,6 +2127,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/test_package.py": [
@@ -2070,6 +2144,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/test_self_hosted.py": [
@@ -2083,6 +2158,7 @@
    "rule:a-test-never-imports-from-conftest",
    "rule:look-up-a-record-by-the-name-its-writer-gave-it",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/test_update.py": [
@@ -2093,6 +2169,7 @@
    "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:the-rig-checks-itself-before-green",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ]
  },
@@ -2513,6 +2590,20 @@
    "files": [
     "adapters/codex/codex_guard.py",
     "adapters/cursor/cursor_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-16-3": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-09",
+   "declared_by": "entry:2026-12-09-456612",
+   "files": [
+    "core/intellirig/memory.py",
+    "core/tests/test_recall.py"
    ],
    "open": true,
    "ref": null,
@@ -4217,6 +4308,7 @@
     "rig/memory.md",
     "rig/records/topics.json",
     "rig/surface.json",
+    "rules/local/the-rig-checks-itself-before-green.md",
     "rules/local/write-escapes-with-the-file-tool-not-a-heredoc.md",
     "seeds/guard/rules.json",
     "seeds/rules/practice/what-is-worth-remembering-goes-in-the-repository.md",
@@ -4996,6 +5088,18 @@
     "2026-12-07"
    ],
    "transfer": "craft",
+   "type": "rule"
+  },
+  "rule:the-rig-checks-itself-before-green": {
+   "description": "Here, where IntelliRig runs under its own harness, nothing is called green until `python core/intellirig status` and `memory --health` run after the last change and the last manual step pass, because ",
+   "enforcement": "prose",
+   "origin": "induced",
+   "seed": null,
+   "source": "own",
+   "strikes": [
+    "2026-12-09"
+   ],
+   "transfer": "codebase",
    "type": "rule"
   },
   "rule:timeout-belongs-on-the-blocking-call": {

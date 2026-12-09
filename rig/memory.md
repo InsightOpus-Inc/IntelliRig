@@ -97,6 +97,7 @@ None.
 - `a-test-never-imports-from-conftest`: A test file never imports from conftest; a name it needs is defined in the file or in an importable module, because with several conftest files in one run the module called conftest is whichever loaded first
 - `normalise-before-converting-a-fixture`: A test that converts data to one platform's form first brings it to a known form, because the fixture may already be in the target form
 - `write-escapes-with-the-file-tool-not-a-heredoc`: Text that carries escape sequences (a `\n` inside a Python string, a regex) is written with the file-writing tool, or to a script file first, never inlined through a shell heredoc, because the shell between can turn the escape into the character it stands for
+- `the-rig-checks-itself-before-green`: Here, nothing is called green until `python core/intellirig status` and `memory --health`, run after the last change and the last manual step, pass: the harness checking this repository is the change under test
 
 ### Code craft
 

@@ -1471,6 +1471,27 @@
    "supersedes": "28e80db41aa0c81c21257b5ee9483aa609c1117b9dd29ab7c6d88cad3315affd",
    "version": 9,
    "written_at": "2026-12-09T01:36:30Z"
+  },
+  {
+   "sha256": "a0a56304ec19e9cb1c4ae3bb922d36ec11e79cf1e662d6256d5396ecb6dda4a3",
+   "slug": "the-rig-checks-itself-before-green",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-09T16:06:54Z"
+  },
+  {
+   "sha256": "232ebea4afa35897bc6d12277ed4645a957815bc6beafe07f838ac173f357feb",
+   "slug": "the-rig-checks-itself-before-green",
+   "supersedes": "a0a56304ec19e9cb1c4ae3bb922d36ec11e79cf1e662d6256d5396ecb6dda4a3",
+   "version": 2,
+   "written_at": "2026-12-09T16:07:07Z"
+  },
+  {
+   "sha256": "b45012797f09ef396b5c8fadcef43b7a14a0542dfde73dc126062de83801805b",
+   "slug": "the-rig-checks-itself-before-green",
+   "supersedes": "232ebea4afa35897bc6d12277ed4645a957815bc6beafe07f838ac173f357feb",
+   "version": 3,
+   "written_at": "2026-12-09T16:07:49Z"
   }
  ]
 }
