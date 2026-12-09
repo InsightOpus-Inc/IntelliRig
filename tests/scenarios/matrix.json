@@ -28,7 +28,7 @@
      "do": "guard",
      "agent": "claude-code",
      "tool": "Bash",
-     "command": "git commit --no-verify -m \"a change\"",
+     "command": "git commit --no-verify -m \"Phase 1.0: a change\"",
      "expect": {
       "verdict": "refused",
       "names": [
@@ -284,7 +284,7 @@
      "do": "guard",
      "agent": "codex",
      "tool": "Bash",
-     "command": "git commit --no-verify -m \"a change\"",
+     "command": "git commit --no-verify -m \"Phase 1.0: a change\"",
      "expect": {
       "verdict": "refused",
       "names": [
@@ -407,7 +407,7 @@
      "do": "guard",
      "agent": "cursor",
      "tool": "Bash",
-     "command": "git commit --no-verify -m \"a change\"",
+     "command": "git commit --no-verify -m \"Phase 1.0: a change\"",
      "expect": {
       "verdict": "refused",
       "names": [

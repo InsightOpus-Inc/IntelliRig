@@ -109,9 +109,14 @@ READ_TOOLS = ("Read", "Grep", "Glob")
 
 def entry_tools(entry: dict) -> tuple[str, ...]:
     """The tools an entry checks, as rig_guard.check reads them."""
+    kind = entry["kind"]
+    if kind == "unasked_publish":
+        # Its tools are regular expressions over names: a sample name for each verb stands for them.
+        names = [f"mcp__any__{verb}" for verb in ("publish", "upload", "share", "post", "deploy", "send")]
+        found = tuple(n for n in names if any(re.search(rx, n) for rx in entry.get("tools") or []))
+        return found + (rig_guard.SHELL_TOOLS if entry.get("commands") else ())
     if entry.get("tools"):
         return tuple(entry["tools"])
-    kind = entry["kind"]
     if kind in ("command", "hooks_path"):
         return rig_guard.SHELL_TOOLS
     if kind in ("path", "surface", "plan_approved"):
@@ -149,16 +154,18 @@ def reach(root: Path) -> dict[str, callable]:
             if matchers:
                 out[agent] = lambda tool, m=tuple(matchers): any(_matches(x, tool) for x in m)
         else:
-            sent, pre = set(), []
+            sent, pre, mcp = set(), [], False
             for event, groups in hooks.items():
                 for g in groups or []:
                     if not (isinstance(g, dict) and _calls_guard(g, agent)):
                         continue
                     sent |= set(CURSOR_EVENTS.get(event, ()))
+                    mcp = mcp or event == "beforeMCPExecution"         # every MCP call, as mcp__<server>__<tool>
                     if event == "preToolUse":
                         pre.append(str(g.get("matcher", "")))
-            if sent or pre:
-                out[agent] = lambda tool, s=frozenset(sent), m=tuple(pre): tool in s or any(_matches(x, tool) for x in m)
+            if sent or pre or mcp:
+                out[agent] = lambda tool, s=frozenset(sent), m=tuple(pre), a=mcp: (
+                    tool in s or (a and tool.startswith("mcp__")) or any(_matches(x, tool) for x in m))
     return out
 
 

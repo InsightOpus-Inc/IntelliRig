@@ -132,6 +132,22 @@ harness log for a change to the harness. Until then the plan is open.
 4. **The status page lists every open plan** as awaiting approval, in
    progress, or not closed.
 
+## The plan a change belongs to (H-17)
+
+With one plan open, the commit gate judges a change against it. With several,
+the change belongs to the plan of the unit its commit's subject names
+(`H-17: ...` judges against `H-17-plan.md`). Only the commit-msg gate can read
+the subject, so pre-commit leaves the judgement to it and says so. A subject
+that names no unit, or a unit with no open plan, is judged against the newest
+plan, and the gate says which one it chose and why.
+
+The session guard sees no commit subject: it allows an edit against the
+newest open plan, as before.
+
+Every plan is presented to the owner, and the agent then stops. The
+instruction section `rig init` writes says so for every plan, not only for an
+amendment.
+
 ## The pickup duty
 
 Deferred work is debt, and a ledger that only records debt lets it grow. So

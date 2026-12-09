@@ -49,6 +49,12 @@ Entry kinds in guard-rules.json
     surface        any call, while the harness's own settings, hooks or server
                    registrations differ from the declared surface; edits to
                    the surface's own files stay allowed, so it can be repaired
+    unasked_publish a call to a tool whose name matches one of `tools` (regular
+                   expressions), or a shell command matching `commands`, when
+                   the person's last message does not match one of `asked`:
+                   an agent's own publish or upload tool runs only when the
+                   owner asked in that turn (H-17, decision 12). With no
+                   transcript to read, it is not proven that they asked
     open_claim     the Stop hook, not a tool call: a final message matching one
                    of `phrases`, in a turn where no tool call matched one of
                    `lookups`, is refused once (Claude Code Stop: `decision:
@@ -81,7 +87,8 @@ HERE = Path(__file__).resolve().parent
 REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "seeds" / "guard" / "rules.json")
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
-KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim")
+KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim",
+         "unasked_publish")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -187,6 +194,15 @@ def load_registry(path: Path = REGISTRY) -> dict:
             problems.append(f"{rid}: a tool entry needs tools")
         if e.get("kind") == "mcp_freshness" and not e.get("servers"):
             problems.append(f"{rid}: an mcp_freshness entry needs servers")
+        if e.get("kind") == "unasked_publish":
+            if not (e.get("tools") or e.get("commands")) or not e.get("asked"):
+                problems.append(f"{rid}: an unasked_publish entry needs tools or commands, and asked "
+                                "(regular expressions)")
+            for rx in list(e.get("tools") or []) + list(e.get("commands") or []) + list(e.get("asked") or []):
+                try:
+                    re.compile(rx)
+                except re.error as err:
+                    problems.append(f"{rid}: {rx!r} is not a valid regular expression ({err})")
         if e.get("kind") == "open_claim":
             if not e.get("phrases") or not e.get("lookups"):
                 problems.append(f"{rid}: an open_claim entry needs phrases and lookups (regular expressions)")
@@ -567,6 +583,17 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
         return f"{rel} is covered by this rule"
     if kind == "tool":
         return f"a call to {tool}" if tool in entry["tools"] else None
+    if kind == "unasked_publish":
+        named = any(re.search(rx, tool) for rx in entry.get("tools") or [])
+        cmd = str(ti.get("command") or "") if tool in SHELL_TOOLS else ""
+        named = named or any(re.search(rx, cmd) for rx in entry.get("commands") or [] if cmd)
+        if not named:
+            return None
+        asked = last_user_text(Path(str((payload or {}).get("transcript_path") or "")))
+        if asked is not None and any(re.search(rx, asked, re.I) for rx in entry["asked"]):
+            return None
+        return (f"a call to {tool}, and " + ("the person's last message does not ask to publish" if asked is not None
+                                             else "there is no transcript to show the person asked to publish"))
     if kind == "mcp_freshness":
         m = re.match(r"mcp__(.+?)__(\w+)$", tool)
         if not m or m.group(1) not in entry["servers"]:
@@ -631,6 +658,25 @@ def _genuine_user_turn(rec: dict) -> bool:
         return bool(content.strip())
     return isinstance(content, list) and any(isinstance(c, dict) and c.get("type") == "text" for c in content) \
         and not any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content)
+
+
+def last_user_text(transcript: Path) -> str | None:
+    """The text of the person's last message, or None when the transcript cannot be read."""
+    try:
+        lines = transcript.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for ln in reversed(lines):
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and _genuine_user_turn(rec):
+            content = (rec.get("message") or {}).get("content")
+            if isinstance(content, str):
+                return content
+            return "\n".join(str(c.get("text") or "") for c in content if isinstance(c, dict) and c.get("type") == "text")
+    return ""
 
 
 def turn_calls(transcript: Path) -> tuple[list[str], str]:

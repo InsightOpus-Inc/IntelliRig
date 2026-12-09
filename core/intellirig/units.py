@@ -60,6 +60,18 @@ def seen(root: Path, cfg: dict) -> tuple[list[tuple[int, ...]], list[int]]:
     return sorted(product, key=lambda v: (v + (0,))[:3]), sorted(harness)
 
 
+def subject_unit(subject: str, cfg: dict) -> str | None:
+    """The unit a commit subject starts with (H-17, decision 1): `H-7: ...` gives `H-7`, `Phase 3.2: ...` gives
+    `Phase 3.2`. A unit named later in the subject is not the commit's unit. The one parser for the commit-msg
+    gate, the scorecard and the plan gate."""
+    s = subject.strip()
+    m = re.match(r"H-(\d+):\s", s + " ")
+    if m:
+        return f"H-{m.group(1)}"
+    m = re.match(rf"{re.escape(cfg['work_unit'])}[ -](\d+)\.(\d+)(?:\.(\d+))?:\s", s + " ", re.I)
+    return label(cfg, tuple(int(x) for x in m.groups() if x is not None)) if m else None
+
+
 def label(cfg: dict, version: tuple[int, ...]) -> str:
     return f"{cfg['work_unit'].capitalize()} {'.'.join(map(str, version))}"
 

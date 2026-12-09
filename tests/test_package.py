@@ -211,7 +211,7 @@ def test_a_project_of_any_stack_is_set_up_from_the_wheel_and_commits_through_the
         if f.is_file() and not rel.startswith(".git/") and rel not in before:
             assert f.suffix not in (".py", ".sh", ".ps1", ".cmd", ".exe") and f.read_bytes()[:2] != b"#!", rel
     git(p, "add", "-A")
-    c = git(p, "commit", "-m", "Bootstrap the harness", venv=venv)
+    c = git(p, "commit", "-m", "H-1: Bootstrap the harness", venv=venv)
     assert c.returncode == 0 and "FAIL" not in c.stderr, c.stdout + c.stderr
     for args in (("status", "--no-open"), ("regen",), ("units",)):
         r = rig(venv, p / ("demo" if stack == "python" else "."), *args)
@@ -244,7 +244,7 @@ def test_the_servers_start_help_runs_nothing_and_update_finds_the_project_from_a
     p = new_project(tmp_path / "p", STACKS["node"][0])
     init(venv, p, {"agents": ["claude-code"]})
     git(p, "add", "-A")
-    assert git(p, "commit", "-m", "Bootstrap the harness", venv=venv).returncode == 0
+    assert git(p, "commit", "-m", "H-1: Bootstrap the harness", venv=venv).returncode == 0
     # The servers are declared with {PYTHON}; the release gate starts them as join registers them.
     h = rig(venv, p, "mcp_health")
     assert h.returncode == 0 and "DOWN" not in h.stdout + h.stderr, h.stdout + h.stderr
@@ -266,7 +266,7 @@ def test_a_clone_joins_and_without_the_package_its_commits_are_refused(wheel, tm
     p = new_project(tmp_path / "p", STACKS["python"][0])
     init(v, p, {"agents": ["claude-code"]})
     git(p, "add", "-A")
-    assert git(p, "commit", "-m", "Bootstrap the harness", venv=v).returncode == 0
+    assert git(p, "commit", "-m", "H-1: Bootstrap the harness", venv=v).returncode == 0
     clone = tmp_path / "clone"
     assert git(tmp_path, "clone", "-q", str(p), str(clone)).returncode == 0
     old = tmp_path / "home-bin"                                            # A18: the launcher joining a clone left before H-11
@@ -283,7 +283,7 @@ def test_a_clone_joins_and_without_the_package_its_commits_are_refused(wheel, tm
     assert f"INSTALL_PYTHON='{python_of(v).as_posix()}'" in hook.replace("\\", "/")
     (clone / "demo/__init__.py").write_text("x = 2\n")
     git(clone, "add", "-A")
-    assert git(clone, "commit", "-m", "a change", venv=v).returncode == 0
+    assert git(clone, "commit", "-m", "Phase 1.0: a change", venv=v).returncode == 0
 
     r = subprocess.run([str(python_of(v)), "-m", "pip", "uninstall", "-y", "-q", "intellirig"], capture_output=True, text=True,
                        env=env_for(None))
@@ -344,7 +344,7 @@ def test_with_the_package_read_only_every_artifact_lands_in_the_project(wheel, t
     p = new_project(tmp_path / "p", STACKS["python"][0])
     init(v, p, {"agents": ["claude-code"], "packs": ["supply-chain"], "plan_enforce": True})
     git(p, "add", "-A")
-    first = git(p, "commit", "-m", "Bootstrap the harness", venv=v)
+    first = git(p, "commit", "-m", "H-1: Bootstrap the harness", venv=v)
     assert first.returncode == 0, first.stdout + first.stderr
     venv_before = _snapshot(v)
     _read_only(package, True)
@@ -361,7 +361,7 @@ def test_with_the_package_read_only_every_artifact_lands_in_the_project(wheel, t
             r = rig(v, p, *args)
             assert r.returncode == 0, (args, r.stdout + r.stderr)
         git(p, "add", "-A")
-        c = git(p, "commit", "-m", "U-1: a first unit", venv=v)
+        c = git(p, "commit", "-m", "Phase 1.0: a first unit", venv=v)          # U-1 is the plan's name; the subject takes the project's unit form
         assert c.returncode == 0, c.stdout + c.stderr
     finally:
         _read_only(package, False)
@@ -378,7 +378,7 @@ def test_a_version_the_project_does_not_require_stops_the_gates_the_guard_and_th
     p = new_project(tmp_path / "p", STACKS["python"][0])
     init(venv, p, {"agents": ["claude-code"]})
     git(p, "add", "-A")
-    assert git(p, "commit", "-m", "Bootstrap the harness", venv=venv).returncode == 0
+    assert git(p, "commit", "-m", "H-1: Bootstrap the harness", venv=venv).returncode == 0
     log = p / "docs/history/harness-log.md"
     head, rest = log.read_text().split("\n- ", 1)
     log.write_text(f"{head}\n- **2026-12-03** H-2: Require another version\n"
@@ -391,11 +391,11 @@ def test_a_version_the_project_does_not_require_stops_the_gates_the_guard_and_th
     assert want in rig(venv, p, "regen").stdout + rig(venv, p, "regen").stderr     # the tools stop too, and say how
     git(p, "add", "-A")
     # The commit that changes the requirement is judged by the config before it (H-5), which this version meets.
-    moved = git(p, "commit", "-m", "require another version", venv=venv)
+    moved = git(p, "commit", "-m", "H-2: require another version", venv=venv)
     assert moved.returncode == 0, moved.stdout + moved.stderr
     (p / "demo/__init__.py").write_text("x = 2\n")
     git(p, "add", "-A")
-    gates = git(p, "commit", "-m", "the next change", venv=venv)
+    gates = git(p, "commit", "-m", "Phase 1.0: the next change", venv=venv)
     assert gates.returncode != 0 and want in gates.stdout + gates.stderr, gates.stdout + gates.stderr
 
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": "s"})

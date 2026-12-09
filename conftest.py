@@ -5,9 +5,14 @@ it several times at once, each with `RIG_SHARD=i/N`, and this hook gives each
 start its share: a test belongs to the shard its id hashes to, so every test
 is in exactly one shard and a new test needs no bookkeeping. With the
 variable unset, everything runs.
+
+Every session also runs the store guard (`rig_store_guard.py`, H-17, decision
+12): a session that changes a committed store fails, naming it.
 """
 import os
 import zlib
+
+pytest_plugins = ["rig_store_guard"]
 
 
 def shard_of(nodeid: str, n: int) -> int:

@@ -220,7 +220,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "53aa850b214b",
+   "digest": "374afd4cb7e6",
    "inbound": 0
   },
   {
@@ -449,6 +449,34 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "84f8fc34508a",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-17-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-17: A release does not ship on a broken server, a stale finding or a wrong health check, and every commit names its unit: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-09",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-17: A release does not ship on a broken server, a stale finding or a wrong health check, and every commit names its unit: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Do-not-repeat lookup at code complete",
+    "Parallel paths",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "af74fbb9d8f2",
    "inbound": 0
   },
   {
@@ -913,6 +941,47 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-17-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-17: A release does not ship on a broken server, a stale finding or a wrong health check, and every commit names its unit (0.14.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-09",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-17: A release does not ship on a broken server, a stale finding or a wrong health check, and every commit names its unit (0.14.0)",
+    "Deferrals taken: 4 (4 owner)",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: Every commit names its unit",
+    "B: Default release runs and the update's offer",
+    "C: The plan a change belongs to, and the manifest from the parent",
+    "D: Health check 6",
+    "E: The harness level and the release artifacts",
+    "F: The instruction section, the code-graph check, the smaller checks",
+    "G: Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Recall refresh",
+    "Deferred",
+    "Appendix: decision history"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "1a5ecc9b1c5e",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -1167,6 +1236,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "7d35658d56f7",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-17-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-17",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-09",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-17",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "92f9f032746e",
    "inbound": 0
   },
   {
@@ -2323,11 +2417,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 87,
+  "documents": 90,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 28
+   "record": 31
   },
   "broken_links": 0
  }

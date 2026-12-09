@@ -366,6 +366,32 @@ def mcp_servers() -> dict:
                      "tools": ["check_freshness", "ask", "locate", "authority", "read_doc", "conflicts"]}}
 
 
+def default_release_runs(cfg: dict) -> list[dict]:
+    """The level-2 runs every project gets (H-17, decision 3), each with the variable that waives it, loudly.
+
+    `mcp_health` only when the project declares an MCP server: with none there is nothing to probe."""
+    from . import config as rig_config, mcp_health
+
+    runs = []
+    if cfg.get("mcp_servers"):
+        runs.append({"label": "mcp health", "cmd": "python -m intellirig.mcp_health",
+                     "waiver": mcp_health.ALLOW_DOWN_ENV})
+    stale = (cfg.get("oracles") or {}).get("allow_stale_env") or rig_config.DEFAULTS["oracles"]["allow_stale_env"]
+    runs.append({"label": "oracles due", "cmd": "python -m intellirig.oracles --due", "waiver": stale})
+    # Not `release_artifacts` (decision 9): it refuses a release whose entry cites no audit, which a project that
+    # keeps none would meet at every release. A project adds it to level 2 when it keeps audits; this one does.
+    # H-17, decision 11: a declared code-graph server is reindexed and checked against the tree.
+    if ((cfg.get("code_graph") or {}).get("files")):
+        runs.append({"label": "code graph fresh", "cmd": "python -m intellirig.code_graph_fresh"})
+    return runs
+
+
+def default_harness_runs(cfg: dict) -> list[dict]:
+    """The harness level every project gets (H-17, decision 8): does the harness still work, and does each server."""
+    runs = [{"label": "rig verify", "cmd": "python -m intellirig.verify --harness"}]
+    return runs + [r for r in default_release_runs(cfg) if r["label"] == "mcp health"]
+
+
 def build_config(answers: dict, target: Path) -> dict:
     from . import config as rig_config
 
@@ -397,6 +423,17 @@ def build_config(answers: dict, target: Path) -> dict:
                                 "check": "python -m intellirig.packs.supply_chain.sweep --ready"})   # the check says what to install
     for key, val in answers["config"].items():
         cfg[key] = {**cfg[key], **val} if isinstance(val, dict) and isinstance(cfg.get(key), dict) else val
+    # H-17, decision 1: every commit names its unit, from the first one.
+    cfg["commit_msg"] = {"unit": True, **(cfg.get("commit_msg") or {})}
+    # H-17, decision 3: a release does not ship on a server that is down or an oracle finding past its deadline.
+    release = dict(cfg.get("release") or {})
+    have = {r.get("label") for r in release.get("level2", []) if isinstance(r, dict)}
+    release["level2"] = list(release.get("level2", [])) + [r for r in default_release_runs(cfg) if r["label"] not in have]
+    # H-17, decision 8: the harness level, run by a commit that stages the harness log.
+    have = {r.get("label") for r in release.get("harness_runs", []) if isinstance(r, dict)}
+    release["harness_runs"] = (list(release.get("harness_runs", []))
+                               + [r for r in default_harness_runs(cfg) if r["label"] not in have])
+    cfg["release"] = release
     try:
         problems = rig_config.validate(rig_config._merge(rig_config.DEFAULTS, cfg))
     except rig_config.ConfigError as e:
@@ -513,6 +550,9 @@ project's own and stays here: rules, rulings, plans, logs and records.
 - Before editing a file, look up what the record says about it: the
   `query_files` tool of the `rig-graph` server. After a plan is approved, ask
   `rules_for_task` which rules apply to the work.
+- Every plan, and every amendment, is presented to the {cfg['owner_role']}
+  and then you stop: no code until they approve it in words. Approval to
+  build is not approval to commit.
 - An approval covers the plan as it read when it was given. Record it with
   `rig approve <plan> --message "<the {cfg['owner_role']}'s words>" --at <UTC time>`,
   where the time is that of their message, not of your running the command:

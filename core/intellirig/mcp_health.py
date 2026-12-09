@@ -24,10 +24,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 from . import config as rig_config
+
+# Setting this to 1 lets a run pass with a server down (H-17, decision 3). Deliberately loud: the run says it was
+# used, and the owner's words for it belong in the commit message.
+ALLOW_DOWN_ENV = "RIG_ALLOW_MCP_DOWN"
 from . import mcp_stdio as ms
 
 RIG = {
@@ -108,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"mcp health: {name} is DOWN: {line}. {FIX}")
     if not servers and not a.only:
         print("mcp health: no servers declared")
+    if down and os.environ.get(ALLOW_DOWN_ENV) == "1":
+        print(f"mcp health: WAIVED by {ALLOW_DOWN_ENV}=1: {down} server(s) down")
+        return 0
     return 1 if down else 0
 
 

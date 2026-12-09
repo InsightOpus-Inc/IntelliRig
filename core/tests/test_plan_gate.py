@@ -398,6 +398,43 @@ def test_a_finished_unit_is_closed_before_the_next_is_committed(project):
     assert decide(project)[0] == []
 
 
+def test_a_change_is_judged_against_the_plan_its_subject_names(project, monkeypatch, capsys):
+    """H-17, A8 (D-H-4-12): two open plans; the older is approved, the newer is not."""
+    import os
+    plans = project / "docs/records/plans"
+    project.write_plan(plan_text(), name="H-6-plan.md")
+    project.write_plan(PLAN.format(by="null", at="null", message="null", extra="",
+                                   table=TABLE.format(m1="OPEN", ev="")), name="H-7-plan.md")
+    os.utime(plans / "H-6-plan.md", (1_000_000_000, 1_000_000_000))                    # older
+    root, cfg = config.load(project)
+    failures, notes = plan_gate.decide(root, cfg, ["src/app.py"], {}, subject="H-6: fix the parser")
+    assert failures == [] and "chosen: the plan of H-6, which the commit's subject names" in notes
+    failures, _ = plan_gate.decide(root, cfg, ["src/app.py"], {}, subject="Fix the parser")
+    assert failures and all("H-7-plan.md does not yet allow code" in f for f in failures)
+    assert "the subject names no unit; the newest of 2 open plans was used" in failures[0]
+    failures, _ = plan_gate.decide(root, cfg, ["src/app.py"], {}, subject="H-9: fix the parser")
+    assert "the subject names H-9, which has no open plan; the newest of 2 open plans was used" in failures[0]
+    # As the hooks run it: pre-commit cannot read the subject and leaves the choice to the commit-msg gate.
+    monkeypatch.chdir(project)
+    project.git("add", "rig.config.json")
+    project.git("commit", "-qm", "the harness")
+    project.git("add", "-A")
+    assert plan_gate.main([]) == 0 and "the commit-msg gate judges this change" in capsys.readouterr().out
+    assert plan_gate.main(["--subject", "H-6: fix the parser"]) == 0
+    assert plan_gate.main(["--subject", "Fix the parser"]) == 1 and "the newest of 2" in capsys.readouterr().out
+
+
+def test_with_one_open_plan_the_commit_msg_gate_leaves_it_to_pre_commit(project, monkeypatch, capsys):
+    project.write_plan(plan_text(), name="H-6-plan.md")
+    monkeypatch.chdir(project)
+    project.git("add", "rig.config.json")
+    project.git("commit", "-qm", "the harness")
+    project.git("add", "-A")
+    assert plan_gate.main([]) == 0
+    capsys.readouterr()
+    assert plan_gate.main(["--subject", "Fix the parser"]) == 0 and capsys.readouterr().out == ""
+
+
 # ------------------------------------------------- Article 19: a release is a tested commit (H-13 Amendment 9, A19)
 
 def with_row(kind, status, rid="A2"):

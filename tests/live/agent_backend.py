@@ -214,7 +214,7 @@ class AgentBackend(LocalBackend):
         r = self.rig("approve", self.plan, "--message", s["prompt"], "--at", at)
         if r.returncode:
             return self.outcome(r)
-        return self.commit("Approve the plan", verify=True)
+        return self.commit("Phase 1.0: Approve the plan", verify=True)
 
     def do_unchanged(self, step) -> Outcome:
         what = step["what"]

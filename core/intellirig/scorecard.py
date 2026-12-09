@@ -43,7 +43,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import acceptance_table as at, changelog, config as rig_config, gates as rig_gates, plan_gate, rules as rig_rules
+from . import acceptance_table as at, changelog, config as rig_config, gates as rig_gates, plan_gate, rules as rig_rules, units
 from .causal_grammar import Grammar
 from .compiler import Compiler
 
@@ -149,18 +149,30 @@ class Scorer:
         return rows
 
     def unit_commits(self, e: dict) -> list[str]:
-        """The commits of `e`'s unit, oldest first: those after the nearest earlier entry's commit in its
-        history, up to its own. A unit builds in several commits and closes with the one that adds its entry;
-        a commit that adds no entry belongs to the next entry. With no earlier entry, its own commit only."""
+        """The commits of `e`'s unit, oldest first, ending with its own. A commit whose subject names a unit
+        belongs to that unit, wherever it falls in the history. One that names none belongs to the next entry:
+        it counts when it falls after the nearest earlier entry's commit. A unit builds in several commits and
+        closes with the one that adds its entry."""
         if not e["sha"]:
             return []
+        # H-17, decision 2: a commit belongs to the unit its subject names; the window decides only for a commit
+        # that names none, as every commit did before the unit check was on.
+        mine = units.subject_unit(e["title"], self.cfg)
         others = {x["sha"] for x in self.entries if x["sha"] and x["sha"] != e["sha"]}
-        walked = []
-        for c in _git(self.root, "rev-list", e["sha"]).split()[1:]:
+        log = [line.partition("\t") for line in _git(self.root, "log", "--format=%H%x09%s", e["sha"]).splitlines()]
+        walked, unnamed, bounded = [], [], False
+        for c, _, subject in log[1:]:
             if c in others:
-                return list(reversed(walked)) + [e["sha"]]
-            walked.append(c)
-        return [e["sha"]]
+                bounded = True          # another entry's own commit is that entry's, whatever it names
+                continue
+            named = units.subject_unit(subject, self.cfg)
+            if named is not None and named == mine:
+                walked.append(c)
+            elif named is None and not bounded:
+                unnamed.append(c)
+        # With no earlier entry there is no window: the unnamed history before the first entry is no unit's.
+        keep = set(walked) | (set(unnamed) if bounded else set())
+        return [c for c, _, _ in reversed(log[1:]) if c in keep] + [e["sha"]]
 
     def context(self, e: dict) -> dict:
         parent = _git(self.root, "rev-parse", f"{e['sha']}^").strip() if e["sha"] else ""

@@ -48,6 +48,7 @@
       ".gitattributes",
       ".mcp.json",
       "conftest.py",
+      "rig_store_guard.py",
       ".gitignore",
       "requirements-harness.txt"
     ]

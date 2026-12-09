@@ -93,14 +93,38 @@ def as_argv(cmd) -> list[str]:
     return [sys.executable if p == "python" else p for p in parts]
 
 
-def read_manifest(path: Path) -> list[tuple[str, list[str]]]:
+def parse_manifest(text: str) -> list[tuple[str, list[str]]]:
     gates = []
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.split("#", 1)[0].strip()
-            if line:
-                gates.append((line, as_argv(line)))
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            gates.append((line, as_argv(line)))
     return gates
+
+
+def read_manifest(path: Path) -> list[tuple[str, list[str]]]:
+    return parse_manifest(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def judged_manifest(root: Path, rel: str) -> tuple[str, str | None]:
+    """(the manifest that judges the next commit, the working copy's when it differs).
+
+    As the config is (H-5), the manifest is read from the commit's parent (H-17, decision 6, D-H-5-1): a commit
+    that removes a gate's line is still judged by that gate. With nothing committed, the working copy decides."""
+    path = root / rel
+    work = path.read_text(encoding="utf-8") if path.is_file() else ""
+    r = _run(["git", "show", f"HEAD:{rel}"], root)
+    if r.returncode != 0:
+        return work, None
+    norm = lambda t: t.replace("\r\n", "\n")    # noqa: E731
+    return r.stdout, (work if norm(work) != norm(r.stdout) else None)
+
+
+def staged_log_names(root: Path, cfg: dict, rel: str) -> bool:
+    """Does a log this commit stages add a line naming `rel`? A harness file that changes is named in its entry."""
+    logs = [cfg["paths"][k] for k in ("change_log", "harness_log") if cfg["paths"].get(k)]
+    added = _run(["git", "diff", "--cached", "-U0", "--", *logs], root).stdout
+    return any(ln.startswith("+") and not ln.startswith("+++") and rel in ln for ln in added.splitlines())
 
 
 def staged_files(root: Path) -> list[str]:
@@ -188,20 +212,43 @@ class Runner:
             except OSError:
                 out = ""
             runtime = f"{env}: {out.splitlines()[0][:80] if out else 'unknown'}"
-        return self.gate(label, as_argv(run["cmd"]), env, runtime, detached=True, extra=run.get("set"))
+        ok = self.gate(label, as_argv(run["cmd"]), env, runtime, detached=not run.get("_judged"), extra=run.get("set"))
+        if not ok and run.get("waiver"):
+            with self.lock:     # H-17, decision 3: the run names its own waiver, which needs the owner's words
+                print(f"       waived only by the owner: {run['waiver']}=1, with their words in the commit message")
+        return ok
 
     def main(self) -> int:
         rel = self.cfg["release"]
         staged = staged_files(self.root)
         full = (any(p in staged for p in rel["trigger_paths"])
                 or os.environ.get(rel["force_env"]) == "1")
-        print(f"rig gates: level {'2 (release)' if full else '1 (fast)'}")
+        # H-17, decision 8: a commit that stages the harness log changes the harness, and runs the harness level.
+        harness = bool(rel.get("harness_runs")) and self.cfg["paths"].get("harness_log") in staged
+        print(f"rig gates: level {'2 (release)' if full else '1 (fast)'}" + (", with the harness level" if harness else ""))
 
-        manifest = self.root / self.cfg["paths"]["gates_manifest"]
+        man = self.cfg["paths"]["gates_manifest"]
+        text, changed = judged_manifest(self.root, man)
+        ok = True
+        if changed is not None:
+            print(f"rig gates: judged by the committed manifest; {man} changes with this commit")
+            if man in staged and not staged_log_names(self.root, self.cfg, man):
+                why = (f"this commit changes the gates manifest {man}, and no log entry it stages names it. "
+                       f"Which gates judge commits is a harness change: name `{man}` in the entry")
+                self.record("manifest change", "fail", 0.0, why, "host", host_runtime())
+                print(f"  FAIL manifest change\n       {why}")
+                ok = False
         # Run every gate and report every failure; stopping at the first hides the rest.
-        ok = all([self.gate(label, cmd) for label, cmd in read_manifest(manifest)])
-        if full:
-            runs, workers = expand(rel["level2"]), max(1, int(rel.get("parallel") or 1))
+        ok = all([self.gate(label, cmd) for label, cmd in parse_manifest(text)]) and ok
+        if full or harness:
+            runs = expand(rel["level2"]) if full else []
+            have = {r["label"] for r in runs}
+            # A harness-level run checks this project as this commit leaves it, as a level-1 gate does: it keeps the
+            # commit's bindings and is judged by the committed config, so a commit that moves the project to another
+            # version (H-12, Amendment 4) is checked by the version the project required before it.
+            runs += [{**r, "_judged": True} for r in expand(rel.get("harness_runs") or [])
+                     if harness and r["label"] not in have]
+            workers = max(1, int(rel.get("parallel") or 1))
             if workers == 1 or len(runs) < 2:
                 results = [self.level2(run) for run in runs]
             else:

@@ -160,6 +160,18 @@ def test_protocol_basics(capsys):
 # ------------------------------------------------- the reference client, if present
 
 
+def test_a_project_with_entries_and_no_rule_yet_has_a_working_canary(repo):
+    """H-17: a project set up with no seeds commits its first entry before it writes a rule; the release run's
+    `mcp health` reads this canary, so "no rule yet" must not read as broken. A rule file on disk that the
+    store does not hold still does."""
+    from intellirig.graph_server import GraphServer
+    server = GraphServer(repo)
+    graph = {"nodes": {"entry:2026-03-01": {"type": "entry"}}, "edges": [], "file_index": {}}
+    assert server.canary(graph) == {"ok": True, "reason": "no rule exists yet: nothing to probe"}
+    (repo / "rig" / "rules" / "a-rule.md").write_text("---\nname: a-rule\n---\nText.\n")
+    assert server.canary(graph) == {"ok": False, "reason": "entries exist but the store holds no rules"}
+
+
 def test_the_official_client_can_drive_the_server(installed):
     mcp = pytest.importorskip("mcp")
     repo, _ = installed

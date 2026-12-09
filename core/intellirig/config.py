@@ -97,9 +97,11 @@ DEFAULTS: dict = {
         # Where `memory --health --record` writes its dated record.
         "health_records": "docs/records/memory-health",
         # What an agent prints when a file it loads arrived cut: regular expressions, matched case-insensitively
-        # against what the session was given. The health check reads the transcripts for them.
-                "truncation_notices": [r"(memory\.md|claude\.md)[^\n]{0,200}\b(truncated|was cut|only the first)",
-                               r"\b(truncated|only the first [0-9,]+ (lines|bytes|characters))[^\n]{0,200}(memory\.md|claude\.md)"],
+        # against what the session was given, one line at a time. The health check reads the transcripts for them.
+        # "will be truncated" is advice about a limit (Claude Code's own memory guidance says it), not a notice.
+        "truncation_notices": [r"(memory\.md|claude\.md)[^\n]{0,200}\b((?<!will be )truncated|was cut|only the first)",
+                               r"\b((?<!will be )truncated|only the first [0-9,]+ (lines|bytes|characters))[^\n]{0,200}"
+                               r"(memory\.md|claude\.md)"],
     },
     "constitution": {
         # When true, a commit fails while there is no ratified constitution.
@@ -245,8 +247,16 @@ DEFAULTS: dict = {
         # Setting this environment variable to 1 forces level 2 on any commit.
         "force_env": "RIG_FULL",
         # Level-2 runs. Each: {"label", "cmd", "environment", "runtime_cmd",
-        # "requires": [{"check": cmd, "unavailable": message}]}.
+        # "requires": [{"check": cmd, "unavailable": message}], "waiver": the variable
+        # that lets the run pass, named when it fails (H-17)}.
         "level2": [],
+        # The harness level (H-17, decision 8): runs of the same shape, started when a commit stages the
+        # harness log (`paths.harness_log`), whether or not it is a release. `rig init` writes `rig verify`
+        # and `mcp_health`; empty leaves a project as it was until it answers `rig update`'s offer.
+        "harness_runs": [],
+        # Globs of the project's shared helpers. A release that adds or moves one needs a row in its audit's
+        # "Parallel paths" table (H-17, decision 9; `release_artifacts`).
+        "shared_helpers": [],
         # How many level-2 runs go at once. A run with "shards": N is started
         # N times with RIG_SHARD=i/N; its command must run only its share.
         "parallel": 1,
@@ -283,7 +293,7 @@ DEFAULTS: dict = {
         "promotion_adopted": None,
         "promoted_kinds": ["gate", "hook", "oracle", "test"],
     },
-    # The commit-msg gate (intellirig.commit_msg). Both off by default: a project
+    # The commit-msg gate (intellirig.commit_msg). All off by default: a project
     # chooses its own contribution policy.
     "commit_msg": {
         # Each commit carries `Signed-off-by:` naming its committer (the
@@ -292,6 +302,9 @@ DEFAULTS: dict = {
         # A commit made under the plan gate's waiver carries `Waived-by:` with
         # the owner's words, so the waiver is on the record in the repository.
         "waiver_words": False,
+        # The subject starts with the commit's unit, `H-7: ` or `Phase 3.2: `; merges and reverts are exempt, and
+        # RIG_NO_UNIT=1 lets one commit through, recorded in its message (H-17). `rig init` turns it on.
+        "unit": False,
     },
     # MCP servers the harness depends on, by name. Each:
     #   {"command": "...", "args": [...], "tools": [...], "freshness_tool": "check_freshness"}
@@ -299,6 +312,10 @@ DEFAULTS: dict = {
     # lists the tools the server must offer. `freshness_tool` is called and its
     # canary read; set it to null for a server that has no freshness check.
     "mcp_servers": {},
+    # An optional code-graph server: an index of the code that an agent queries (H-17, decision 11). Declared
+    # by `files`, a command that prints each file the index holds, one repo path a line. `reindex` rebuilds the
+    # index first. `include` globs pick, from the files git tracks, the ones the index should hold.
+    "code_graph": {"reindex": "", "files": "", "include": []},
     # What every member's machine must have for this project's harness to do
     # its work: [{"name", "check": a command that exits 0 when it is there,
     # "install": what to tell a member who lacks it}]. `join` and `verify` run
@@ -395,8 +412,9 @@ def validate(cfg: dict) -> list[str]:
                 out.append(f"seeds[{i}]: include and stack are lists")
         names = [s.get("source") for s in seeds if isinstance(s, dict)]
         out += [f"seeds: the source {n!r} is listed twice" for n in sorted({n for n in names if names.count(n) > 1})]
-    for i, run in enumerate(cfg["release"]["level2"]):
-        where = f"release.level2[{i}]"
+    for i, (kind, run) in enumerate([("level2", r) for r in cfg["release"]["level2"]]
+                                    + [("harness_runs", r) for r in cfg["release"]["harness_runs"]]):
+        where = f"release.{kind}[{i if kind == 'level2' else i - len(cfg['release']['level2'])}]"
         if not isinstance(run, dict) or not run.get("label") or not run.get("cmd"):
             out.append(f"{where}: needs a label and a cmd")
             continue
@@ -404,6 +422,8 @@ def validate(cfg: dict) -> list[str]:
             out.append(f"{where}: `shards` is a whole number, 1 or more")
         if not isinstance(run.get("set", {}), dict):
             out.append(f"{where}: `set` is a map of environment variables to values")
+        if not isinstance(run.get("waiver", ""), str):
+            out.append(f"{where}: `waiver` is the name of the environment variable that waives the run")
         env = run.get("environment", "host")
         if env != "host" and not run.get("runtime_cmd"):
             # A check that cannot say where it ran is worth nothing.

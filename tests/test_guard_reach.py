@@ -40,7 +40,7 @@ def set_up(where: Path, agents: list[str]) -> Path:
     r = rig(where, "init", "--target", target, "--answers", answers)
     assert r.returncode == 0, r.stdout + r.stderr
     git(target, "add", "-A")
-    assert git(target, "commit", "-qm", "Bootstrap the harness").returncode == 0
+    assert git(target, "commit", "-qm", "H-1: Bootstrap the harness").returncode == 0
     return target
 
 

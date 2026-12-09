@@ -101,7 +101,8 @@ def found(env: dict | None = None, say=print) -> str:
         say(f"the rig on PATH ({first}) is the old launcher and could not be removed: remove it by hand")
         return "other-program"
     try:
-        r = subprocess.run([first, "--version"], capture_output=True, text=True, timeout=30, env=dict(env))
+        r = subprocess.run([first, "--version"], capture_output=True, text=True, timeout=30, env=dict(env),
+                           stdin=subprocess.DEVNULL)
         answer = (r.stdout or "").strip()
     except (OSError, subprocess.SubprocessError):
         answer = ""

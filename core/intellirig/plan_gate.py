@@ -57,7 +57,7 @@ from pathlib import Path
 
 import yaml
 
-from . import acceptance_table as at, approve, changelog, config as rig_config
+from . import acceptance_table as at, approve, changelog, config as rig_config, units
 from .causal_grammar import Grammar
 
 RIG = {
@@ -331,10 +331,27 @@ def declared_here(root: Path, cfg: dict) -> set[str]:
     return ids(_git(root, "show", f":{log}")) - ids(_git(root, "show", f"HEAD:{log}"))
 
 
-def approval(root: Path, cfg: dict, code_files: list[str]) -> tuple[list[str], list[str], Path | None, dict | None]:
+def choose(plans: list[Path], subject: str | None, cfg: dict) -> tuple[Path, str]:
+    """(the plan a change belongs to, why that one), from the open plans, newest first (H-17, decision 5, D-H-4-12).
+
+    The plan of the unit the commit's subject names; when it names none, or a unit with no open plan, the newest."""
+    newest = plans[0]
+    unit = units.subject_unit(subject, cfg) if subject else None
+    if unit:
+        named = [p for p in plans if p.name.lower() == units.plan_name(unit).lower()]
+        if named:
+            return named[0], f"the plan of {unit}, which the commit's subject names"
+        why = f"the subject names {unit}, which has no open plan"
+    else:
+        why = "the subject names no unit" if subject is not None else "no commit subject to read"
+    return newest, (f"{why}; the newest of {len(plans)} open plans was used" if len(plans) > 1 else why)
+
+
+def approval(root: Path, cfg: dict, code_files: list[str],
+             subject: str | None = None) -> tuple[list[str], list[str], Path | None, dict | None]:
     """(failures, notes, the plan, its record): may `code_files` be changed at all?
     This is the part a session guard asks before an edit; `decide` adds what a
-    commit must also satisfy."""
+    commit must also satisfy. `subject` is the commit's, when it is known."""
     owner = cfg["owner_role"]
     if not code_files:
         return [], ["no code in this change"], None, None
@@ -344,21 +361,23 @@ def approval(root: Path, cfg: dict, code_files: list[str]) -> tuple[list[str], l
         return ([f"{shown} is code, and there is no open plan. Write the plan under {cfg['paths']['plans']}/, "
                  f"present it, and wait for the {owner}'s approval (or plan deferral) before changing code"],
                 [], None, None)
-    plan = plans[0]
+    plan, why = choose(plans, subject, cfg)
     rel = plan.relative_to(root).as_posix()
     problems, rec = plan_problems(plan, root, cfg)
     if problems:
-        return [f"{rel} does not yet allow code: {p}" for p in problems], [], plan, rec
+        return [f"{rel} does not yet allow code: {p}" + (f" (chosen: {why})" if len(plans) > 1 else "")
+                for p in problems], [], plan, rec
     notes = [f"plan: {rel}, approved {rec['at']}" + (" (plan deferral)" if rec.get("kind") == "plan_deferral" else "")]
     if len(plans) > 1:
-        notes.append(f"{len(plans)} plans are open; the newest was used")
+        notes.append(f"chosen: {why}")
     return [], notes, plan, rec
 
 
-def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None) -> tuple[list[str], list[str]]:
-    """(failures, notes) for a COMMIT that stages `code_files`."""
+def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None,
+           subject: str | None = None) -> tuple[list[str], list[str]]:
+    """(failures, notes) for a COMMIT that stages `code_files`, whose subject is `subject` when it is known."""
     env = os.environ if env is None else env
-    failures, notes, plan, _ = approval(root, cfg, code_files)
+    failures, notes, plan, _ = approval(root, cfg, code_files, subject)
     if failures or plan is None:
         return failures, notes
     rel = plan.relative_to(root).as_posix()
@@ -457,8 +476,9 @@ def _working_enforce(root: Path, cfg: dict) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv not in ([], ["--status"]):
-        print("usage: python -m intellirig.plan_gate [--status]")
+    subject = argv[1] if len(argv) == 2 and argv[0] == "--subject" else None
+    if argv not in ([], ["--status"]) and subject is None:
+        print("usage: python -m intellirig.plan_gate [--status | --subject <the commit's subject>]")
         return 2
     try:
         root, cfg = rig_config.load()
@@ -480,7 +500,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     on, committed = enforced(root, cfg)
     wc = _working_enforce(root, cfg)
+    # H-17, decision 5: with one open plan the choice is made at pre-commit. With several, the plan is the one the
+    # commit's subject names, and only the commit-msg gate can read the subject: it runs this with --subject.
+    several = len(open_plans(root, cfg)) > 1
+    if argv and not several:
+        return 0                                        # pre-commit judged it, against the one open plan
     if not on:
+        if argv:
+            return 0
         print("intellirig.plan_gate: plan.enforce is false" + (" in the committed config" if committed else "")
               + ", so nothing is required" + ("; plans are required from the next commit"
                                                if committed and wc else ""))
@@ -503,10 +530,15 @@ def main(argv: list[str] | None = None) -> int:
 
         if all(norm(p) in new or norm(p) in separation.NEUTRAL or separation.is_machinery(p, cfg)
                or declares_requirement(p) for p in code):
-            print("intellirig.plan_gate: this commit installs the harness, the one change no plan can precede. "
-                  "Plans are required from the next commit")
+            if not argv:
+                print("intellirig.plan_gate: this commit installs the harness, the one change no plan can precede. "
+                      "Plans are required from the next commit")
             return 0
-    failures, notes = decide(root, cfg, code)
+    if several and not argv and code:
+        print(f"intellirig.plan_gate: {len(open_plans(root, cfg))} plans are open: the commit-msg gate judges this "
+              "change against the plan its subject names")
+        return 0
+    failures, notes = decide(root, cfg, code, subject=subject)
     for n in notes:
         print(f"intellirig.plan_gate: {n}")
     for f in failures:

@@ -38,8 +38,10 @@ def tools_path(root: Path) -> str:
     return os.pathsep.join(x for x in (str(here), os.environ.get("PYTHONPATH", "")) if x)
 
 
-def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
-    """(verdict, check, detail) rows; verdict is ok | MISSING | advisory."""
+def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str, str]]:
+    """(verdict, check, detail) rows; verdict is ok | MISSING | advisory. With `harness` (the harness level of a
+    commit, H-17), what this machine lacks of the project's own requirements is advisory: the commit is judged on
+    the harness, and the machine was told at `rig join`; the gate that needs the tool refuses the work that needs it."""
     rows: list[tuple[str, str, str]] = []
 
     def row(ok: bool, name: str, detail: str = "", advisory: bool = False) -> None:
@@ -103,7 +105,7 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
                            extra={"PYTHONPATH": tools_path(root)})
         said = (r.stdout or r.stderr or "").strip().splitlines()
         row(r.returncode == 0, f"this machine has what the project requires: {need['name']}",
-            " ".join(x for x in (said[-1] if said else "", need.get("install", "")) if x))
+            " ".join(x for x in (said[-1] if said else "", need.get("install", "")) if x), advisory=harness)
 
     log = root / cfg["paths"]["run_log"]
     ignored = subprocess.run(["git", "check-ignore", "-q", str(log)], cwd=root, stderr=subprocess.DEVNULL,
@@ -116,6 +118,10 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
         "compiler.promotion_adopted is null: due rules are reported, never failed", advisory=True)
     row(bool(_git(root, "remote")), "git remote configured",
         "no remote: this machine holds the only copy of the record", advisory=True)
+    # H-17, decision 11: a code-graph server is optional; say so when there is none, so its absence is a fact.
+    row(bool(cfg["code_graph"]["files"]), "code-graph server declared",
+        "no code-graph server is declared (config code_graph): nothing checks a code index against the tree",
+        advisory=True)
     return rows
 
 
@@ -155,7 +161,7 @@ def main() -> int:
     except rig_config.ConfigError as e:
         print(f"MISSING   config: {e}")
         return 1
-    rows = checks(root, cfg)
+    rows = checks(root, cfg, harness="--harness" in sys.argv[1:])
     for verdict, name, detail in rows:
         print(f"{verdict:<9} {name}" + (f"  ({detail})" if detail and verdict != "ok" else ""))
     missing = sum(1 for v, _, _ in rows if v == "MISSING")

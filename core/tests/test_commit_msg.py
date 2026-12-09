@@ -74,7 +74,8 @@ def test_the_committed_config_decides_and_a_broken_one_refuses(signing, monkeypa
     signing.configure(commit_msg={"sign_off": False})                              # the repair, not yet committed
     assert judge(signing, monkeypatch, "Fix\n") == 1                                  # judged with every switch on
     assert "every switch on" in capsys.readouterr().out
-    assert judge(signing, monkeypatch, f"Fix\n\nSigned-off-by: {WHO}\n") == 0
+    assert judge(signing, monkeypatch, f"Fix\n\nSigned-off-by: {WHO}\n") == 1       # the unit check is one of them
+    assert judge(signing, monkeypatch, f"H-1: Fix\n\nSigned-off-by: {WHO}\n") == 0
     (signing / "rig.config.json").unlink()
     signing.git("add", "-A")
     signing.git("-c", "core.hooksPath=no-hooks", "commit", "-q", "-m", "gone")
@@ -97,3 +98,47 @@ def test_the_hook_refuses_a_real_commit_and_records_it(signing, monkeypatch):
     assert r.returncode == 0, r.stdout + r.stderr
     log = [json.loads(ln) for ln in (signing / "rig/reports/checks.jsonl").read_text().splitlines()]
     assert [x["status"] for x in log if x["check"] == "commit-msg"] == ["fail", "pass"]
+
+
+@pytest.fixture
+def naming(repo):
+    repo.configure(commit_msg={"unit": True})
+    (repo / ".gitignore").write_text("rig/reports/\nMSG\n")
+    repo.git("add", "-A")
+    repo.git("-c", "core.hooksPath=no-hooks", "commit", "-q", "-m", "H-1: config in force")
+    return repo
+
+
+@pytest.mark.parametrize("message, code", [
+    ("Fix the gate\n", 1),
+    ("H-17: fix the gate\n", 0),
+    ("Phase 1.2: fix\n", 0),
+    ("Record the audit of the last unit\n", 1),             # records-only commits name their unit too
+    ("Merge branch 'side'\n", 0),
+    ('Revert "H-16: fix the gate"\n\nThis reverts commit abc.\n', 0),
+    ("H-17 fix the gate\n", 1),                             # the unit then ": ", at the start
+    ("Fix H-17: the gate\n", 1),
+])
+def test_every_commit_names_its_unit_at_the_start_of_its_subject(naming, monkeypatch, capsys, message, code):
+    """H-17, A1."""
+    monkeypatch.delenv("RIG_NO_UNIT", raising=False)
+    assert judge(naming, monkeypatch, message) == code
+    if code:
+        assert "commit-names-its-work-unit" in capsys.readouterr().out
+
+
+def test_the_escape_lets_one_commit_through_and_says_so_in_its_message(naming, monkeypatch, capsys):
+    monkeypatch.setenv("RIG_NO_UNIT", "1")
+    assert judge(naming, monkeypatch, "Fix the gate\n") == 0
+    assert (naming / "MSG").read_text(encoding="utf-8").endswith("\n\nUnit-waived: yes\n")
+    assert "Unit-waived: yes" in capsys.readouterr().out
+    assert judge(naming, monkeypatch, "H-17: fix the gate\n") == 0            # a named unit needs no escape
+    assert "Unit-waived" not in (naming / "MSG").read_text(encoding="utf-8")
+
+
+def test_a_commit_under_way_in_a_merge_is_exempt(naming, monkeypatch):
+    monkeypatch.delenv("RIG_NO_UNIT", raising=False)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=naming, capture_output=True, text=True,
+                          check=True).stdout.strip()
+    (naming / ".git" / "MERGE_HEAD").write_text(head + "\n")
+    assert judge(naming, monkeypatch, "Join the side branch\n") == 0

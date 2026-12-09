@@ -124,6 +124,12 @@ class GraphServer:
         if not graph["nodes"]:
             return {"ok": True, "reason": "the sources are empty: no rules and no entries"}
         if not rules:
+            # A project set up with no seeds has entries and, until it writes one, no rule (H-17): nothing to probe.
+            # Rule files on disk that the store does not hold are a broken build, counted apart from the loader.
+            on_disk = [p for d in self.rules_dirs if d.dir.is_dir()
+                       for p in d.dir.rglob("*.md") if p.name.lower() != "readme.md"]
+            if not on_disk:
+                return {"ok": True, "reason": "no rule exists yet: nothing to probe"}
             return {"ok": False, "reason": "entries exist but the store holds no rules"}
         degree = dict.fromkeys(rules, 0)
         for e in graph["edges"]:

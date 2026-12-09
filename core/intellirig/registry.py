@@ -290,6 +290,25 @@ def build(root: Path, cfg: dict) -> tuple[dict, list[str]]:
     unlaunched = sorted(rel for rel, d in tools.items()
                         if d.get("role") == "mcp-server" and rel not in server_files)
 
+    # H-17, decision 12: the oracles that run, and the scanners the supply-chain pack pins, are read from their
+    # own lists: what a release depends on is in one place.
+    from . import oracles as rig_oracles
+    oracles = {"built_in": [fn.__name__ for fn in rig_oracles.ORACLES],
+               "project": sorted(str(c.get("name")) for c in cfg["oracles"]["commands"] if isinstance(c, dict))}
+    pins, pin_source = {}, None
+    from .packs.supply_chain import pins as sc_pins, settings as sc_settings
+    # Read by the pack's settings file, not by `packs` in the config: the commit that switches the pack on is
+    # judged by the committed config, which does not have it yet, and the registry it stages must still check.
+    if (root / sc_settings.SETTINGS).is_file():
+        try:
+            pin_source = sc_settings.load(root)[1]["pins"]
+            if (root / pin_source).is_file():
+                pins = {str(t.get("name")): {"image": t.get("image"), "version": t.get("version"),
+                                             "digest": t.get("digest")}
+                        for t in sc_pins.load(root / pin_source).get("tools") or [] if isinstance(t, dict)}
+        except Exception as e:                          # a pin file that cannot be read is a finding, not a blank
+            problems.append(f"the scanner pin file: unreadable ({e})")
+
     harness = {k: v for k, v in tools.items() if v.get("scope") == "harness"}
 
     def by(key: str) -> dict:
@@ -302,12 +321,16 @@ def build(root: Path, cfg: dict) -> tuple[dict, list[str]]:
         "sources": {"tools": "RIG declarations in " + ", ".join(
                         (["the installed intellirig package"] if packaged(cfg) else []) + cfg["registry"]["scope"]),
                     "level1": cfg["paths"]["gates_manifest"], "level2": "rig.config.json release.level2",
-                    "mcp_servers": "rig.config.json mcp_servers", "session_rules": cfg["registry"]["guard_rules"]},
+                    "mcp_servers": "rig.config.json mcp_servers", "session_rules": cfg["registry"]["guard_rules"],
+                    "oracles": "intellirig.oracles ORACLES and rig.config.json oracles.commands",
+                    **({"scanner_pins": pin_source} if pin_source else {})},
         "counts": {"harness_tools": len(harness), "product_tools": len(tools) - len(harness),
                    "by_block": by("block"), "by_role": by("role"), "level1_gates": sum(1 for g in level1 if "off" not in g),
                    "level1_gates_off": sum(1 for g in level1 if "off" in g),
-                   "level2_runs": len(level2), "mcp_servers": len(servers), "session_rules": len(session_rules)},
+                   "level2_runs": len(level2), "mcp_servers": len(servers), "session_rules": len(session_rules),
+                   "oracles": len(oracles["built_in"]) + len(oracles["project"]), "scanner_pins": len(pins)},
         "tools": tools, "level1": level1, "level2": level2, "mcp_servers": servers,
+        "oracles": oracles, "scanner_pins": pins,
         "mcp_servers_not_launched": unlaunched,
         "session_rules": session_rules,
     }
@@ -361,6 +384,15 @@ def main(argv: list[str] | None = None) -> int:
         for p in problems:
             print(f"PROBLEM {p}")
         return 1 if problems else 0
+    if a.check:
+        # The registry describes the tree being committed, its config included, and `rig regen` writes it from the
+        # working copy's config. Judged by the committed config, a commit that changes `release.level2` would find
+        # the registry it stages stale (H-17, audit finding 26). Which gates run stays the committed config's.
+        try:
+            cfg = rig_config.working(root)
+        except (OSError, rig_config.ConfigError) as e:
+            print(f"harness registry: the working copy's rig.config.json: {e}")
+            return 1
     problems = write(root, cfg) if a.write else check(root, cfg)
     for p in problems:
         print(f"harness registry: {p}")

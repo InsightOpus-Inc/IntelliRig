@@ -5,7 +5,7 @@
    "artifacts": 4,
    "causality": 6,
    "compiler": 2,
-   "gates": 4,
+   "gates": 7,
    "integrity": 20,
    "librarian": 2,
    "memory": 4,
@@ -13,7 +13,7 @@
    "session": 1
   },
   "by_role": {
-   "gate": 17,
+   "gate": 20,
    "hook": 2,
    "library": 12,
    "mcp-server": 2,
@@ -21,13 +21,15 @@
    "report": 4,
    "tool": 12
   },
-  "harness_tools": 50,
-  "level1_gates": 15,
+  "harness_tools": 53,
+  "level1_gates": 16,
   "level1_gates_off": 0,
-  "level2_runs": 2,
+  "level2_runs": 6,
   "mcp_servers": 2,
+  "oracles": 7,
   "product_tools": 0,
-  "session_rules": 17
+  "scanner_pins": 0,
+  "session_rules": 20
  },
  "level1": [
   {
@@ -83,6 +85,10 @@
    "tool": "core/intellirig/privacy.py"
   },
   {
+   "command": "python -m intellirig.ratchet",
+   "tool": "core/intellirig/ratchet.py"
+  },
+  {
    "command": "python -m intellirig.guard lint",
    "tool": "core/intellirig/guard.py"
   },
@@ -99,6 +105,22 @@
   {
    "label": "guard lint",
    "tool": "adapters/claude-code/guard_lint.py"
+  },
+  {
+   "label": "memory health",
+   "tool": "core/intellirig/memory.py"
+  },
+  {
+   "label": "mcp health",
+   "tool": "core/intellirig/mcp_health.py"
+  },
+  {
+   "label": "oracles due",
+   "tool": "core/intellirig/oracles.py"
+  },
+  {
+   "label": "release artifacts",
+   "tool": "core/intellirig/release_artifacts.py"
   }
  ],
  "mcp_servers": {
@@ -127,6 +149,19 @@
   }
  },
  "mcp_servers_not_launched": [],
+ "oracles": {
+  "built_in": [
+   "generated_store_freshness",
+   "prose_vs_data",
+   "documented_examples_parse",
+   "called_deferral_unsettled",
+   "rule_due_for_promotion",
+   "duty_vs_artifact",
+   "project_commands"
+  ],
+  "project": []
+ },
+ "scanner_pins": {},
  "session_rules": {
   "agent_memory_outside_repository": {
    "decision": "deny",
@@ -135,6 +170,10 @@
   "agent_memory_written_by_shell": {
    "decision": "warn",
    "rule": "what-is-worth-remembering-goes-in-the-repository"
+  },
+  "agent_publish_unasked": {
+   "decision": "deny",
+   "rule": "no-outward-publish-without-asking"
   },
   "approval_before_gate_form": {
    "decision": "warn",
@@ -164,6 +203,10 @@
    "decision": "deny",
    "rule": "never-bypass-a-gate"
   },
+  "live_system_probe": {
+   "decision": "warn",
+   "rule": "no-active-probes-in-production"
+  },
   "outward_publish": {
    "decision": "warn",
    "rule": "no-outward-publish-without-asking"
@@ -175,6 +218,10 @@
   "plan_approved_before_code": {
    "decision": "deny",
    "rule": "plan-approved-before-code"
+  },
+  "plan_narration": {
+   "decision": "warn",
+   "rule": "plan-states-the-settled-end-state"
   },
   "secret_file_printed": {
    "decision": "deny",
@@ -201,6 +248,8 @@
   "level1": "core/hooks/fast-gates.txt",
   "level2": "rig.config.json release.level2",
   "mcp_servers": "rig.config.json mcp_servers",
+  "oracles": "intellirig.oracles ORACLES and rig.config.json oracles.commands",
+  "scanner_pins": "rig/scanner-pins.json",
   "session_rules": "rig/guard-rules.json",
   "tools": "RIG declarations in core/intellirig/*.py, core/hooks/pre-commit"
  },
@@ -316,6 +365,19 @@
    "scope": "harness",
    "summary": "the one reader of the change log: splits it into dated entries"
   },
+  "core/intellirig/code_graph_fresh.py": {
+   "block": "gates",
+   "fires": [
+    "commit-l2"
+   ],
+   "reads": [
+    "config",
+    "git-history"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "a declared code-graph server's index is checked against an independent walk of the tree"
+  },
   "core/intellirig/command.py": {
    "block": "integrity",
    "fires": [
@@ -338,7 +400,7 @@
    ],
    "role": "gate",
    "scope": "harness",
-   "summary": "the commit-msg gate: a Signed-off-by naming the committer, and a waiver's words in the message",
+   "summary": "the commit-msg gate: a Signed-off-by naming the committer, a waiver's words, and the unit in the subject",
    "writes": [
     "run-log"
    ]
@@ -672,6 +734,19 @@
    "summary": "the naming gate: a term kept as a hash in privacy.term_hashes appears in no staged file",
    "writes": []
   },
+  "core/intellirig/ratchet.py": {
+   "block": "gates",
+   "fires": [
+    "commit-l1"
+   ],
+   "reads": [
+    "instruction-files",
+    "change-log"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "an agent's instruction file grows only with a log entry naming it"
+  },
   "core/intellirig/receipts.py": {
    "block": "self-eval",
    "fires": [
@@ -706,6 +781,22 @@
    "writes": [
     "registry"
    ]
+  },
+  "core/intellirig/release_artifacts.py": {
+   "block": "gates",
+   "fires": [
+    "commit-l2"
+   ],
+   "reads": [
+    "change-log",
+    "plans",
+    "audits",
+    "supply-chain-records",
+    "config"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "a release carries its artifacts: the scan record, the audit's tools table, a probe row, a parallel-paths row"
   },
   "core/intellirig/requirement.py": {
    "block": "integrity",

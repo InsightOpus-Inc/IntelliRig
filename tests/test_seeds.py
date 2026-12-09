@@ -194,7 +194,7 @@ def test_a_project_with_no_seeds_is_a_full_setup(tmp_path):
     log.write_text(log.read_text() + "\n- **2026-12-02** Fix the input check\n"
                    "  **Trigger:** [cause:bug pattern:check-the-input] the input was used unchecked\n")
     (target / "src/app.py").write_text("x = 2\n")
-    c = commit(target, "Fix the input check")
+    c = commit(target, "Phase 1.0: Fix the input check")
     assert c.returncode == 0, c.stdout + c.stderr
     assert rig(target, "compiler", "--check").returncode == 0 and rig(target, "scorecard", "--check").returncode == 0
     (target / "rig/constitution.md").unlink()
@@ -403,7 +403,7 @@ def test_a_new_seed_with_a_project_rules_name_stops_until_adopted_or_renamed(pro
         "occurrences: []", 'occurrences: ["2026-12-01"]'))
     log = project / "docs/history/change-log.md"
     log.write_text(log.read_text() + f"\n- **2026-12-01** Fix\n  **Trigger:** [cause:bug pattern:{name}] unchecked\n")
-    assert commit(project, "Fix").returncode == 0
+    assert commit(project, "Phase 1.0: Fix").returncode == 0
     nxt = next_version(tmp_path)
     (nxt / f"rules/practice/{name}.md").write_text(rule(name, "Input is checked where it enters"))
     code, out = seeds_update(project, nxt, monkeypatch)

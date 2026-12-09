@@ -70,6 +70,36 @@
       "pattern": "\\b(gh\\s+(gist|release)\\s+create|npm\\s+publish|docker\\s+push|twine\\s+upload)\\b",
       "why": "publishing outside the machine needs the owner's say-so every time; if they have not asked for this, stop and ask"
     },
+    "agent_publish_unasked": {
+      "rule": "no-outward-publish-without-asking",
+      "kind": "unasked_publish",
+      "decision": "deny",
+      "tools": [
+        "^mcp__.+__(?:publish|upload|share|post|deploy|send)\\w*$"
+      ],
+      "asked": [
+        "\\b(?:publish|upload|share|post|deploy|send|push|release)\\w*\\b"
+      ],
+      "why": "an agent's own publish or upload tool puts work outside the machine; it runs only when the owner asked for that in this turn, and is refused otherwise"
+    },
+    "plan_narration": {
+      "rule": "plan-states-the-settled-end-state",
+      "kind": "path",
+      "decision": "warn",
+      "paths": [
+        "docs/records/plans/*.md",
+        "docs/records/plans/**/*.md"
+      ],
+      "content": "(?i)\\b(?:we (?:first|initially|originally) (?:tried|considered|planned|thought)|(?:at first|initially|originally),? (?:we|the plan)|it turned out|after (?:some )?discussion|we went back and forth|on second thought)\\b",
+      "why": "a plan states its settled end state; how it got there belongs in its appendix, or the overturned reasoning stays in the body and reads as the plan"
+    },
+    "live_system_probe": {
+      "rule": "no-active-probes-in-production",
+      "kind": "command",
+      "decision": "warn",
+      "pattern": "(?i)\\b(?:curl|wget|http|psql|mysql|mongosh|mongo|redis-cli|kubectl\\s+exec|ssh)\\b[^|;&]*\\b(?:prod|production)\\b",
+      "why": "production is for read-only capture and for reading logs and metrics; probes, simulations and fix verification run in a local environment"
+    },
     "store_queried_before_freshness": {
       "rule": "check-freshness-before-trusting-a-derived-store",
       "kind": "mcp_freshness",

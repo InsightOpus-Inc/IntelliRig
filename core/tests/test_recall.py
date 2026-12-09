@@ -151,6 +151,32 @@ def test_a_resident_rule_and_a_canary_need_their_line(rig):
     assert res[3].status == "PASS" and res[5].status == "PASS"
 
 
+def test_this_repositorys_release_run_stops_on_a_health_fail_and_not_on_a_warn(rig, monkeypatch, capsys):
+    """H-17, A11: the `memory health` run of this repository's own level 2, as a release runs it."""
+    from intellirig import gates
+
+    source = Path(__file__).resolve().parents[2]
+    (run,) = [r for r in json.loads((source / "rig.config.json").read_text(encoding="utf-8"))["release"]["level2"]
+              if r["label"] == "memory health"]
+    rule(rig, "unfiled-one", "a rule nobody filed", extra="index: {section: Code, order: 3}\n")
+    rig.configure(memory={"enforce": True}, release={"level2": [run]})
+    root, cfg = load(rig)
+    memory.write(root, cfg)
+    monkeypatch.chdir(rig)
+    monkeypatch.setenv("PYTHONPATH", str(source / "core"))
+    monkeypatch.setenv("RIG_FULL", "1")
+    text = (rig / "rig" / "memory.md").read_text(encoding="utf-8")
+    (rig / "rig" / "memory.md").write_text(text.replace("- `utc-timestamps`: times are UTC\n", ""), encoding="utf-8")
+    capsys.readouterr()
+    assert gates.Runner(*load(rig)).main() == 1                                  # a resident rule lost its line
+    out = capsys.readouterr().out
+    assert "FAIL memory health" in out and "commit blocked" in out
+    memory.write_index(*load(rig))
+    assert {r.n: r.status for r in memory.health(*load(rig))}[5] == "WARN"       # no canaries named: a WARN only
+    assert gates.Runner(*load(rig)).main() == 0
+    assert "ok   memory health" in capsys.readouterr().out
+
+
 def test_init_imports_the_index_or_carries_a_copy(rig):
     cfg = config._merge(config.DEFAULTS, {"owner_role": "owner"})
     claude = init.instruction_section(cfg, imports=True)
@@ -255,6 +281,34 @@ def test_a_session_given_a_cut_file_fails_check_6(rig, monkeypatch, tmp_path):
     (folder / "b.jsonl").write_text(json.dumps(given) + "\n", encoding="utf-8")
     r = memory.outside_the_repository(root, cfg, home=tmp_path)
     assert r.status == "FAIL" and any("a session on 2026-12-09 (b.jsonl)" in ln for ln in r.lines)
+
+
+def test_check_6_reads_within_a_line_of_the_decoded_record(rig, monkeypatch, tmp_path):
+    """H-17 A10, D-H-16-3: the git-status snapshot of 2026-12-09 that opened a session (its shape, with the
+    paths and the email made up) lists rig/memory.md and, lines later, says the status was truncated."""
+    folder = tmp_path / "t"
+    folder.mkdir()
+    monkeypatch.setenv("INTELLIRIG_TRANSCRIPTS", str(folder))
+    root, cfg = load(rig)
+    status = ("Current branch: main\n\nStatus:\nM  CLAUDE.md\nA  rig/memory.md\nM  rig/records/causal-graph.json\n"
+              "M  src/app.py\n... (truncated because it exceeds 2k characters. If you need more information, run "
+              "\"git status\" using Bash)\n\nRecent commits:\nabc1234 H-1: start")
+    snapshot = {"type": "attachment", "timestamp": "2026-12-09T15:00:00Z", "isSidechain": False,
+                "attachment": {"type": "context", "context": {"userEmail": "someone@example.com", "gitStatus": status}},
+                "rendered": [{"content": "# gitStatus\n" + status}], "renderedRole": "user"}
+    guidance = {"type": "system", "timestamp": "2026-12-09T15:01:00Z",
+                "content": "- `MEMORY.md` is always loaded into your conversation context, and lines after 200 will "
+                           "be truncated, so keep the index concise"}
+    (folder / "a.jsonl").write_text(json.dumps(snapshot) + "\n" + json.dumps(guidance) + "\n", encoding="utf-8")
+    assert '\\n' in json.dumps(snapshot)                  # encoded, the snapshot is one line: what the check misread
+    r = memory.outside_the_repository(root, cfg, home=tmp_path)
+    assert r.status != "FAIL", r.lines
+    cut = {"type": "system", "timestamp": "2026-12-09T16:00:00Z",
+           "content": "Note: CLAUDE.md is 40000 characters: only the first 25000 characters were loaded"}
+    (folder / "b.jsonl").write_text(json.dumps(cut) + "\n", encoding="utf-8")
+    r = memory.outside_the_repository(root, cfg, home=tmp_path)
+    assert r.status == "FAIL" and [ln for ln in r.lines if "a session on" in ln] == [
+        ln for ln in r.lines if "(b.jsonl)" in ln], r.lines
 
 
 def test_a_rule_leaves_the_index_only_by_ruling_and_never_when_the_replay_missed_it(rig, monkeypatch):

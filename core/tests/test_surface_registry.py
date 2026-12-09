@@ -169,6 +169,25 @@ def test_every_shipped_tool_declares_itself_and_agrees_with_the_manifests(instal
     assert not any(t.startswith((".githooks/", ".claude/", "rig/")) for t in reg["tools"])     # no code in the tree
 
 
+def test_the_registry_reads_the_oracle_list_and_the_pin_file(installed):
+    """H-17, decision 12: what a release depends on is in one place."""
+    from intellirig import oracles
+    installed.configure(mcp_servers={}, packs=["supply-chain"],
+                        oracles={"commands": [{"name": "row-counts", "cmd": "python -c pass"}]})
+    (installed / "rig" / "supply-chain.json").write_text("{}")         # the pack's settings: what the section is read by
+    (installed / "rig" / "scanner-pins.json").write_text(json.dumps({"tools": [
+        {"name": "trivy", "image": "aquasec/trivy", "version": "0.74.0", "digest": "sha256:" + "a" * 64}]}))
+    reg, _ = registry.build(*config.load(installed))
+    assert reg["oracles"]["built_in"] == [fn.__name__ for fn in oracles.ORACLES]
+    assert reg["oracles"]["project"] == ["row-counts"]
+    assert reg["scanner_pins"] == {"trivy": {"image": "aquasec/trivy", "version": "0.74.0", "digest": "sha256:" + "a" * 64}}
+    assert reg["sources"]["scanner_pins"] == "rig/scanner-pins.json"
+    assert reg["counts"]["scanner_pins"] == 1 and reg["counts"]["oracles"] == len(oracles.ORACLES) + 1
+    (installed / "rig" / "scanner-pins.json").write_text("{broken")
+    _, found = registry.build(*config.load(installed))
+    assert any("the scanner pin file: unreadable" in f for f in found)
+
+
 def test_write_then_check_then_stale(in_tree, monkeypatch, capsys):
     monkeypatch.chdir(in_tree)
     assert registry.main(["--check"]) == 1 and "is missing" in capsys.readouterr().out
@@ -178,6 +197,24 @@ def test_write_then_check_then_stale(in_tree, monkeypatch, capsys):
     tool = in_tree / "core" / "intellirig" / "newtool.py"
     tool.write_text('RIG = {"scope": "harness", "block": "integrity", "role": "tool", "summary": "a new tool"}\n')
     assert registry.main(["--check"]) == 1 and "is stale" in capsys.readouterr().out
+
+
+def test_a_commit_that_adds_a_level2_run_checks_the_registry_it_stages(in_tree, monkeypatch, capsys):
+    """H-17, audit finding 26: the commit is judged by the committed config, which does not hold the new run;
+    the registry it stages describes the config being committed, as `rig regen` wrote it."""
+    monkeypatch.chdir(in_tree)
+    assert registry.main(["--write"]) == 0
+    in_tree.git("add", "-A")
+    in_tree.git("-c", "core.hooksPath=no-hooks", "commit", "-qm", "H-1: the harness")
+    cfg = json.loads((in_tree / "rig.config.json").read_text())
+    cfg["release"] = {"level2": [{"label": "mcp health", "cmd": "python -m intellirig.mcp_health"}]}
+    (in_tree / "rig.config.json").write_text(json.dumps(cfg))
+    assert registry.main(["--write"]) == 0
+    in_tree.git("add", "-A")
+    monkeypatch.setenv(config.JUDGE_ENV, "1")
+    capsys.readouterr()
+    assert registry.main(["--check"]) == 0, capsys.readouterr().out
+    assert config.load()[1]["release"]["level2"] == []                  # the gates themselves: the committed config
 
 
 @pytest.mark.parametrize("source,needle", [

@@ -117,7 +117,7 @@ def test_the_default_install_verifies_and_the_first_commit_passes_every_gate(tar
     assert "intellirig-hook: written by rig join" in (target / ".git/hooks/pre-commit").read_text()
     assert executables(target) == ["src/app.py"]                          # only the project's own code
     git(target, "add", "-A")
-    c = git(target, "commit", "-m", "Bootstrap the harness")
+    c = git(target, "commit", "-m", "H-1: Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
     assert c.stderr.count("  ok   ") >= 12 and "FAIL" not in c.stderr
     assert git(target, "ls-files", "--eol", ".githooks/fast-gates.txt").stdout.split()[:2] == ["i/lf", "w/lf"]
@@ -154,7 +154,7 @@ def test_every_agent_and_the_pack_install_together_and_commit(target):
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
     py = Path(sys.executable).as_posix()
-    assert "recorded hook enforcement for 9 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
+    assert "recorded hook enforcement for 11 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "{PYTHON}"
     assert cfg["packs"] == ["supply-chain"]
@@ -177,7 +177,7 @@ def test_every_agent_and_the_pack_install_together_and_commit(target):
     assert tool(target, "intellirig.memory", "--check").returncode == 0
     assert executables(target) == ["src/app.py"]
     git(target, "add", "-A")
-    c = git(target, "commit", "-m", "Bootstrap the harness")
+    c = git(target, "commit", "-m", "H-1: Bootstrap the harness")
     assert c.returncode == 0, c.stdout + c.stderr
     assert git(target, "status", "--short").stdout.strip() == ""        # .mcp.json is machine-specific and ignored
 
@@ -285,7 +285,7 @@ def test_the_requirement_is_declared_where_the_project_keeps_its_dev_tools(tmp_p
     if where == "pyproject.toml":
         assert 'find-links = ["../wheels"]' in text
         git(t, "add", "-A")                                               # a harness change, though in a product file
-        c = git(t, "commit", "-m", "Bootstrap the harness")
+        c = git(t, "commit", "-m", "H-1: Bootstrap the harness")
         assert c.returncode == 0 and "FAIL" not in c.stderr, c.stderr
 
 
@@ -442,7 +442,7 @@ def test_the_skill_installs_where_each_agent_looks(tmp_path):
 def test_a_harness_change_and_a_product_change_cannot_share_a_commit(target):
     assert install(target).returncode == 0
     git(target, "add", "-A")
-    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     manifest = target / ".githooks/fast-gates.txt"
     manifest.write_text(manifest.read_text() + "git diff --cached --check\n")
     (target / "src/app.py").write_text("x = 2\n")
@@ -456,21 +456,21 @@ def test_a_harness_change_and_a_product_change_cannot_share_a_commit(target):
     weakened = manifest.read_text()
     git(target, "checkout", "--", ".githooks/fast-gates.txt", "rig/records")
     git(target, "add", "src/app.py")
-    alone = git(target, "commit", "-m", "the feature alone")
+    alone = git(target, "commit", "-m", "Phase 1.0: the feature alone")
     assert alone.returncode == 0, alone.stderr
     manifest.write_text(weakened)
     log = target / "docs/history/harness-log.md"
     log.write_text(log.read_text().replace("\n- **", "\n- **2099-01-01** Gate off\n  **Trigger:** [cause:owner files:.githooks/fast-gates.txt] a note\n\n- **", 1))
     tool(target, "regen")
     git(target, "add", "-A")
-    alone = git(target, "commit", "-m", "the harness change, recorded")
+    alone = git(target, "commit", "-m", "H-2: the harness change, recorded")
     assert alone.returncode == 0, alone.stderr
 
 
 def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     assert install(target, {"agents": ["claude-code"]}).returncode == 0
     git(target, "add", "-A")
-    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     clone = tmp_path / "teammate"
     assert git(tmp_path, "clone", "-q", str(target), str(clone)).returncode == 0
     assert not (clone / ".git/hooks/pre-commit").exists()                             # a clone carries no hooks
@@ -487,11 +487,11 @@ def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     rule.write_text("---\ndescription: a rule a teammate compiled\ntransfer: craft\norigin: induced\n"
                     "enforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\nbody\n")
     git(clone, "add", "-A")
-    stale = git(clone, "commit", "-m", "a rule")
+    stale = git(clone, "commit", "-m", "H-2: a rule")
     assert stale.returncode != 0 and "causal graph is stale" in stale.stderr
     assert "rule manifest: 1 new version(s)" in tool(clone, "regen").stdout
     git(clone, "add", "-A")
-    assert git(clone, "commit", "-m", "a rule").returncode == 0
+    assert git(clone, "commit", "-m", "H-2: a rule").returncode == 0
 
 
 def test_join_will_not_replace_a_hook_it_did_not_write(target):
@@ -515,7 +515,7 @@ def test_a_project_with_history_bootstraps_in_one_commit(target):
     assert git(target, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "the product so far").returncode == 0
     assert install(target, {"agents": ["claude-code", "codex", "cursor"]}).returncode == 0
     git(target, "add", "-A")
-    c = git(target, "commit", "-m", "Bootstrap the harness")
+    c = git(target, "commit", "-m", "H-1: Bootstrap the harness")
     assert c.returncode == 0 and "FAIL" not in c.stderr, c.stderr
 
 
@@ -556,7 +556,7 @@ def test_the_rig_command_runs_the_project_you_are_standing_in(target, tmp_path):
 def test_leave_undoes_join_and_touches_nothing_committed(target):
     assert install(target, {"agents": ["claude-code"]}).returncode == 0
     git(target, "add", "-A")
-    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     mcp = target / ".mcp.json"
     doc = json.loads(mcp.read_text())
     doc["mcpServers"]["mine"] = {"command": "x"}                        # a server of the person's own
@@ -624,7 +624,7 @@ def test_a_policy_choice_is_applied_by_the_install_and_not_left_for_an_agent_to_
     assert "it is already on (plan.enforce)" in done.stdout
 
     git(target, "add", "-A")
-    first = git(target, "commit", "-m", "Bootstrap the harness")
+    first = git(target, "commit", "-m", "H-1: Bootstrap the harness")
     assert first.returncode == 0, first.stderr                           # the install itself needs no plan
 
     (target / "src/app.py").write_text("x = 2\n")
@@ -735,6 +735,6 @@ def test_the_commit_msg_hook_is_written_by_join_and_off_until_the_project_choose
     assert out.returncode == 0, out.stdout + out.stderr
     assert "intellirig.commit_msg" in (target / ".git/hooks/commit-msg").read_text()
     assert git(target, "add", "-A").returncode == 0
-    r = git(target, "commit", "-q", "-m", "Bootstrap the harness")                  # no sign-off: the project has not chosen one
+    r = git(target, "commit", "-q", "-m", "H-1: Bootstrap the harness")                  # no sign-off: the project has not chosen one
     assert r.returncode == 0, r.stdout + r.stderr
     assert '"check": "commit-msg", "status": "pass"' in (target / "rig/reports/checks.jsonl").read_text(encoding="utf-8")

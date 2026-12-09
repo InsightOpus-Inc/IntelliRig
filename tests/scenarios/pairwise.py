@@ -103,7 +103,7 @@ def choose(spec: dict) -> list[dict]:
 
 # --------------------------------------------------------------- steps
 
-MESSAGE = "a change"
+MESSAGE = "Phase 1.0: a change"
 
 
 def expand(row: dict) -> list[dict]:

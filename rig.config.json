@@ -23,7 +23,11 @@
        "set": {"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}, "shards": 4,
        "requires": [{"check": "python -m pytest --version",
                      "unavailable": "pytest is not installed for the interpreter the hook uses. Install it: python -m pip install pytest"}]},
-      {"label": "guard lint", "cmd": "python adapters/claude-code/guard_lint.py"}
+      {"label": "guard lint", "cmd": "python adapters/claude-code/guard_lint.py"},
+      {"label": "memory health", "cmd": "python -m intellirig.memory --health"},
+      {"label": "mcp health", "cmd": "python -m intellirig.mcp_health", "waiver": "RIG_ALLOW_MCP_DOWN"},
+      {"label": "oracles due", "cmd": "python -m intellirig.oracles --due", "waiver": "RIG_ALLOW_STALE_ORACLES"},
+      {"label": "release artifacts", "cmd": "python -m intellirig.release_artifacts"}
     ]
   },
   "grammar": {"adopted": "2026-11-28"},
@@ -37,7 +41,7 @@
   "privacy": {"term_hashes": ["b04f086beadd57ac4d65a7dbe06ffc9dea61f71ae6b863b0e463829cbe461221",
                               "2b757ef4f10984e7f975d5f6b26638a75d071b782641bebce10e9eb42f41dcf7"]},
   "plan": {"enforce": true, "sealed_from": "2026-11-30", "standing_from": "2026-12-09"},
-  "commit_msg": {"sign_off": true, "waiver_words": true},
+  "commit_msg": {"sign_off": true, "waiver_words": true, "unit": true},
   "separation": {"enforce": false},
   "mcp_servers": {
     "rig-graph": {

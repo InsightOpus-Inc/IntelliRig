@@ -15,7 +15,7 @@ None.
 
 ## Standing rulings
 
-None.
+- 2026-12-09 `plans-progress-in-sequence`: "plans progress in sequence"
 
 ## Rules
 

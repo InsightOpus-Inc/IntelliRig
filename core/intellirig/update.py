@@ -174,7 +174,61 @@ def plan_update(target: Path, add_pack: str | None = None) -> dict:
                                    inst.manifest_lines(answers))
     return {"target": target, "answers": answers, "from_version": version, "to": __version__, "raw": raw, "cfg": cfg,
             "seeds": seeds, "manifest": merged, "manifest_rel": cfg["paths"]["gates_manifest"], "gates": gates,
-            "add_pack": add_pack, "new": (lock or {}).get("new", "review")}
+            "add_pack": add_pack, "new": (lock or {}).get("new", "review"), "offers": offers(cfg), "accepted": []}
+
+
+def offers(cfg: dict) -> list[dict]:
+    """What this version turns on for a new project and an existing one has not: each asked, never switched on silently.
+
+    H-17, decision 3 (D-H-4-3): the unit check of decision 1 and each default release run the project lacks."""
+    out = []
+    if not cfg["commit_msg"].get("unit"):
+        out.append({"id": "unit", "question": "Refuse a commit whose subject does not begin with its unit "
+                                              "(commit_msg.unit; merges and reverts are exempt)?"})
+    have = {r.get("label") for r in cfg["release"]["level2"] if isinstance(r, dict)}
+    for run in inst.default_release_runs(cfg):
+        if run["label"] not in have:
+            out.append({"id": run["label"], "run": run, "list": "level2",
+                        "question": f"Add the release run '{run['label']}' ({run['cmd']})"
+                                    + (f", waived only by {run['waiver']}=1 with the owner's words?"
+                                       if run.get("waiver") else "?")})
+    have = {r.get("label") for r in cfg["release"]["harness_runs"] if isinstance(r, dict)}
+    for run in inst.default_harness_runs(cfg):
+        if run["label"] not in have:
+            out.append({"id": f"harness: {run['label']}", "run": run, "list": "harness_runs",
+                        "question": f"Run '{run['label']}' ({run['cmd']}) on a commit that stages the harness log?"})
+    return out
+
+
+def take_offers(raw: dict, accepted: list[dict]) -> dict:
+    """The config with each accepted offer applied, and nothing else changed."""
+    new = json.loads(json.dumps(raw))
+    for o in accepted:
+        if o["id"] == "unit":
+            new.setdefault("commit_msg", {})["unit"] = True
+        else:
+            new.setdefault("release", {}).setdefault(o["list"], []).append(o["run"])
+    return new
+
+
+def ask_offers(u: dict, ask, say=print) -> list[dict]:
+    """Ask each offer yes or no. With no one to ask, accept nothing and say what was offered."""
+    if not u["offers"]:
+        return []
+    if ask is None:
+        say("update: offered, not added (no terminal to answer; run rig update in a terminal to answer):")
+        for o in u["offers"]:
+            say(f"  {o['question']}")
+        return []
+    accepted = []
+    for o in u["offers"]:
+        try:
+            answer = ask(f"update: {o['question']} [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() in ("y", "yes"):
+            accepted.append(o)
+    return accepted
 
 
 def migrations_due(target: Path) -> list:
@@ -200,10 +254,12 @@ def render(u: dict) -> str:
         out += ["", u["migrations_text"]]
     out += ["", f"gates added ({len(u['gates'])}):"] + [f"  {g}" for g in u["gates"]]
     out += [""] + (rig_seeds.render(u["seeds"], False).splitlines() if u["seeds"] else ["seeds: none imported"])
+    if u.get("offers"):
+        out += ["", f"offered, each asked yes or no ({len(u['offers'])}):"] + [f"  {o['question']}" for o in u["offers"]]
     out += ["", f"the requirement: {inst.requirement()}, in rig.config.json's requires and the project's manifest",
             "never touched: rig/constitution.md, both logs, the plans, the project's rules and overlays, "
             "rig/guard-rules.json, rig/seed-choices.json but for new seeds, recorded strikes, and every "
-            "rig.config.json key but requires, packs and the seed lock",
+            "rig.config.json key but requires, packs, the seed lock and what an offer was answered yes to",
             "also refreshed: the declared surface, each agent's hook settings, the harness section of the instruction file"]
     return "\n".join(out)
 
@@ -314,7 +370,7 @@ def apply(u: dict, say=print) -> int:
             "(git checkout -- . and delete its drafted plan), then update again")
         return 1
     inst.write(target, u["manifest_rel"], u["manifest"])
-    new_raw = raise_requirement(raw, answers)
+    new_raw = take_offers(raise_requirement(raw, answers), u.get("accepted") or [])
     if "supply-chain" in answers["packs"]:
         sep = new_raw.setdefault("separation", {})
         sep["harness"] = sorted(set(sep.get("harness") or []) | {"rig/supply-chain.json", "rig/scanner-pins.json",
@@ -373,6 +429,13 @@ def apply(u: dict, say=print) -> int:
     waiting = rig_seeds.waiting(target)
     # A guarded file a migration changed is named in the entry, as the surface gate asks of any change to it.
     named = sorted(set(merged.get("record_required_for") or []) & set(u.get("migrated_paths") or []))
+    # H-17: the commit of this update is judged by the manifest-change gate and by `ratchet`, which ask that a
+    # changed gates manifest, and a grown instruction file, be named by the entry the commit stages.
+    from .ratchet import instruction_files
+    watched = [u["manifest_rel"], *instruction_files()]
+    diff = subprocess.run(["git", "-C", str(target), "diff", "HEAD", "--name-only", "--", *watched], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    harness_files = [ln.strip() for ln in diff.stdout.splitlines() if ln.strip()] if diff.returncode == 0 else []
     entry = (f"- **{today}** {number}: Harness updated from {old} to {new}" + "".join(f"; {m.SUMMARY}" for m, _ in ran) + "\n"
              f"  **Trigger:** [cause:planned{cite}] the harness was brought up to {new}, a development requirement "
              f"of this project"
@@ -385,6 +448,7 @@ def apply(u: dict, say=print) -> int:
              + (f"; the pack {u['add_pack']} switched on" if u["add_pack"] else "")
              + (f". What the harness's own files may consist of changed in `{paths['surface']}`" if surface_changed else "")
              + (f". The migrations changed {', '.join(f'`{p}`' for p in named)}" if named else "")
+             + (f". Changed with it: {', '.join(f'`{p}`' for p in harness_files)}" if harness_files else "")
              + "\n")
     inst.write_log(target / paths["harness_log"], "# Harness log\n\n", entry)
 
@@ -456,7 +520,12 @@ def apply(u: dict, say=print) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None, say=print) -> int:
+def _terminal_ask():
+    """input, when a person is at a terminal to answer; None otherwise."""
+    return input if sys.stdin is not None and sys.stdin.isatty() else None
+
+
+def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
     ap = argparse.ArgumentParser(prog="rig update", description=__doc__.splitlines()[0])
     ap.add_argument("--target", help="the project (default: the one the current folder is in)")
     ap.add_argument("--dry-run", action="store_true", help="print what would change and write nothing")
@@ -518,6 +587,7 @@ def main(argv: list[str] | None = None, say=print) -> int:
         say("\nDry run: nothing was written." if not stopped else
             "\nSTOPPED: nothing was written. Settle each STOP with the owner, then update again.")
         return 1 if stopped else 0
+    u["accepted"] = ask_offers(u, _terminal_ask() if ask == "terminal" else ask, say)
     return apply(u, say)
 
 

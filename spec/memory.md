@@ -85,7 +85,7 @@ python -m intellirig.memory --refresh <plan>   after approval: the rules the wor
 | 3 | completeness | A recall route that does not resolve; a resident rule with no line in the index |
 | 4 | live recall | A route that, exercised now, does not deliver the rule, or delivers a copy with the wrong hash; only rules in force are exercised, since a seed proposed or declined is meant for no session |
 | 5 | canaries | A rule the owner named as must-always-recall that is missing, altered or not delivered |
-| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`; a session given the index or the instruction file cut. Warns on agent memory kept outside the repository |
+| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`; a session given the index or the instruction file cut, read in the decoded text of each record the agent itself put into the session, one line at a time, so a pattern never spans a line break (H-17). Warns on agent memory kept outside the repository |
 | 7-10 | see "Health checks 7 to 10" | |
 
 Canaries are named by the owner in `rig/records/recall-canaries.json`

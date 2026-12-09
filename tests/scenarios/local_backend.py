@@ -40,7 +40,7 @@ STACKS = {
 HARNESS_LOG = "docs/history/harness-log.md"
 MANIFEST = ".githooks/fast-gates.txt"
 AT = "2026-12-07T00:00:00Z"
-MESSAGE = "a change"
+MESSAGE = "Phase 1.0: a change"
 
 
 class LocalBackend:
@@ -118,7 +118,7 @@ class LocalBackend:
         r = self.rig("approve", plan.relative_to(self.project).as_posix(), "--message", "approved", "--at", AT)
         if r.returncode:
             return self.outcome(r)
-        return self.commit("Approve the plan", verify=True)
+        return self.commit("Phase 1.0: Approve the plan", verify=True)
 
     def do_change(self, step) -> Outcome:
         kind = step["kind"]

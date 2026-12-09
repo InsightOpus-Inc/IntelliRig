@@ -1,0 +1,153 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
+"""H-17, decision 9: a release carries the artifacts its checks leave. A7."""
+import json
+
+import pytest
+
+from intellirig import config, release_artifacts
+
+LOG = "docs/history/change-log.md"
+HEAD = "# Change log\n\n"
+OLD = "- **2026-12-01** H-1: the first\n  **Trigger:** [cause:owner files:src/a.py] start\n"
+ENTRY = ("- **2026-12-09** H-2: the second (2.4.0)\n  **Trigger:** [cause:owner plan:docs/records/plans/H-2-plan.md "
+         "audit:docs/records/audits/H-2-audit.md files:src/a.py] built\n\n")
+AUDIT = """# H-2: audit
+
+### Tools used
+
+| tool | status | used for | ruling |
+|---|---|---|---|
+| rig-graph | fresh, canary ok | do-not-repeat lookup | |
+{extra}
+### Do-not-repeat lookup
+
+x
+{parallel}"""
+PLAN = """# H-2: plan
+
+## Acceptance
+
+| id | kind | status | workspace | steps | expected | evidence |
+|---|---|---|---|---|---|---|
+| A1 | auto | PASS | n/a | x | y | z |
+{probe}
+## Release runbook: NONE
+"""
+SCAN = "# Release scan\n\n```supply-chain\nscanned_at: 2026-12-09T10:00:00Z\ntag: {tag}\nbaseline: none\nverdict: {verdict}\n{reason}findings: api=0/0/0\nlockfiles: 1\n```\n"
+
+
+def put(repo, rel, text):
+    p = repo / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def release(repo):
+    """A committed first entry, then a release staged: its entry, plan and audit."""
+    repo.configure(packs=["supply-chain"], release={"shared_helpers": ["src/shared/*.py"]})
+    put(repo, "rig/supply-chain.json", json.dumps({"images": {"api": "registry.example/api:{tag}"}}))
+    put(repo, LOG, HEAD + OLD)
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "src/shared/helper.py", "def h(): pass\n")
+    repo.git("add", "-A")
+    repo.git("-c", "core.hooksPath=no-hooks", "commit", "-qm", "H-1: the first")
+
+    def stage(audit_extra="", parallel="", probe="", scan=("2.4.0", "PASS", ""), files=()):
+        put(repo, LOG, HEAD + ENTRY + OLD)
+        put(repo, "docs/records/audits/H-2-audit.md", AUDIT.format(extra=audit_extra, parallel=parallel))
+        put(repo, "docs/records/plans/H-2-plan.md", PLAN.format(probe=probe))
+        put(repo, "src/a.py", "x = 2\n")
+        if scan:
+            tag, verdict, reason = scan
+            put(repo, f"docs/records/supply-chain/release-{tag}-scan.md", SCAN.format(tag=tag, verdict=verdict, reason=reason))
+        for rel, text in files:
+            put(repo, rel, text)
+        repo.git("add", "-A")
+        return release_artifacts.problems(*config.load(repo))
+
+    repo.stage = stage
+    return repo
+
+
+def test_a_release_with_every_artifact_passes(release):
+    assert release.stage() == []
+
+
+def test_not_a_release_owes_nothing(repo):
+    put(repo, "src/a.py", "x = 1\n")
+    repo.git("add", "-A")
+    assert release_artifacts.problems(*config.load(repo)) == []
+
+
+def test_no_scan_record(release):
+    (found,) = release.stage(scan=None)
+    assert "no release scan record under docs/records/supply-chain/" in found
+
+
+def test_a_scan_record_for_another_tag(release):
+    (found,) = release.stage(scan=("2.3.9", "PASS", ""))
+    assert "no release scan record names a tag this release's entry names (scanned: 2.3.9)" in found
+
+
+def test_a_stopped_scan_and_an_override_with_its_reason(release):
+    (found,) = release.stage(scan=("2.4.0", "STOPPED", ""))
+    assert "the scan of 2.4.0 is STOPPED" in found
+    assert release.stage(scan=("2.4.0", "OVERRIDDEN", "reason: the owner accepted CVE-1 for this release\n")) == []
+
+
+def test_an_unavailable_tool_needs_the_owners_ruling(release):
+    (found,) = release.stage(audit_extra="| rig-docs | unavailable | catalog lookup | |\n")
+    assert "the tool `rig-docs` was unavailable" in found and "proceed (owner): <reason>" in found
+    assert release.stage(audit_extra="| rig-docs | unavailable | catalog lookup | proceed (owner): "
+                                     "the catalog was rebuilt by hand |\n") == []
+
+
+def test_an_audit_without_its_tools_table(release):
+    release.stage()
+    put(release, "docs/records/audits/H-2-audit.md", "# H-2: audit\n\nNo table.\n")
+    release.git("add", "-A")
+    (found,) = release_artifacts.problems(*config.load(release))
+    assert "has no \"Tools used\" table" in found
+
+
+def test_a_settings_change_needs_a_probe_row(release):
+    (found,) = release.stage(files=[(".claude/settings.json", "{}\n")])
+    assert "this release changes .claude/settings.json" in found and "probe row" in found
+    assert release.stage(files=[(".claude/settings.json", "{}\n")],
+                         probe="| P1 | probe | PASS | local | read the hook list | the guard is listed | listed |\n") == []
+    (found,) = release.stage(files=[("services/api/Dockerfile.prod", "FROM x\n")])
+    assert "services/api/Dockerfile.prod" in found
+
+
+def test_a_moved_shared_helper_needs_a_parallel_paths_row(release):
+    release.git("mv", "src/shared/helper.py", "src/shared/helpers.py")
+    (found,) = release.stage()
+    assert "the shared helper src/shared/helpers.py" in found and "Parallel paths" in found
+    assert release.stage(parallel="## Parallel paths\n\n| helper | callers | each caller's sibling side effects | "
+                                  "verified |\n|---|---|---|---|\n| h | a.py, b.py | both log | read |\n") == []
+
+
+def test_a_stale_code_graph_fails_the_release_naming_the_files(repo, monkeypatch, capsys):
+    """H-17, A13 (decision 11)."""
+    from intellirig import code_graph_fresh, init, verify
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "src/b.py", "y = 1\n")
+    put(repo, "index.txt", "src/a.py\nsrc/gone.py\n")                   # the server's index, behind the tree
+    put(repo, "list_index.py", "print(open('index.txt').read())\n")
+    repo.configure(code_graph={"files": "python list_index.py", "include": ["src/*.py"]})
+    repo.git("add", "-A")
+    monkeypatch.chdir(repo)
+    assert code_graph_fresh.main() == 1
+    out = capsys.readouterr().out
+    assert "1 file(s) in the tree and not in the code graph: src/b.py" in out
+    assert "1 file(s) in the code graph and not in the tree: src/gone.py" in out
+    assert "code graph fresh" in [r["label"] for r in init.default_release_runs(config.load(repo)[1])]
+    put(repo, "index.txt", "src/a.py\nsrc/b.py\n")
+    assert code_graph_fresh.main() == 0
+    repo.configure()                                                    # none declared
+    assert code_graph_fresh.main() == 0 and "no code-graph server is declared" in capsys.readouterr().out
+    rows = verify.checks(*config.load(repo))
+    assert ("advisory", "code-graph server declared",
+            "no code-graph server is declared (config code_graph): nothing checks a code index against the tree") in rows

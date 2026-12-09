@@ -1067,15 +1067,34 @@ def truncated_sessions(folder: Path, notices: list[str]) -> list[tuple[str, str]
         if not pre.search(data):
             continue
         for line in data.splitlines():
-            if not pre.search(line) or not any(p.search(line) for p in pats):
+            if not pre.search(line):
                 continue
             try:
                 rec = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(rec, dict) and _injected(rec):
+            if not (isinstance(rec, dict) and _injected(rec)):
+                continue
+            # H-17, D-H-16-3: the patterns are read against the record's decoded text, one line at a time. In the
+            # encoded record a line break is the two characters `\n`, so a pattern meant for one line ran across a
+            # whole git-status snapshot.
+            if any(p.search(ln) for ln in _texts_of(rec) for p in pats):
                 out.append((f.name, str(rec.get("timestamp", ""))[:10] or "?"))
                 break
+    return out
+
+
+def _texts_of(rec) -> list[str]:
+    """Every line of every string a record holds, decoded."""
+    out, stack = [], [rec]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            out += v.splitlines()
+        elif isinstance(v, dict):
+            stack += v.values()
+        elif isinstance(v, list):
+            stack += v
     return out
 
 

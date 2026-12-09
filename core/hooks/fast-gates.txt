@@ -35,6 +35,9 @@ python -m intellirig.seeds --check
 # No staged file names a term the project never names (privacy.term_hashes:
 # hashes only, so the config does not name them). Passes with none configured.
 python -m intellirig.privacy --check
+# An agent's instruction file grows only with a log entry naming it: every
+# session reads it, and a long one is cut.
+python -m intellirig.ratchet
 # The session guard's entries and the rule files agree, in both directions.
 python -m intellirig.guard lint
 # Inert until rig.config.json sets plan.enforce to true.

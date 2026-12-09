@@ -45,7 +45,7 @@ def project(tmp_path):
     r = rig(tmp_path, "init", "--target", str(target), "--answers", str(answers))
     assert r.returncode == 0, r.stdout + r.stderr
     git(target, "add", "-A")
-    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     return target
 
 
@@ -85,7 +85,7 @@ def test_the_readme_setup_section_takes_the_current_text_and_the_rest_is_kept(tm
              "Every member, once per clone: install the development requirements.\n\n## Licence\n\nOurs.\n")
     readme.write_text(older)                                               # the section as an earlier wheel wrote it
     git(target, "add", "-A")
-    assert git(target, "commit", "-m", "Bootstrap the harness").returncode == 0
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     out = run(target)
     assert out.returncode == 0, out.stdout + out.stderr
     now = readme.read_text()
@@ -144,7 +144,7 @@ def test_an_update_keeps_what_the_project_decided(project):
 
     # It commits on its own, through every gate, and then there is nothing left to do.
     git(project, "add", "-A")
-    done = git(project, "commit", "-m", "Update the harness")
+    done = git(project, "commit", "-m", "H-2: Update the harness")
     assert done.returncode == 0, done.stdout + done.stderr
     again = run(project, "--dry-run").stdout
     assert "gates added (0)" in again and "added:" not in again and "changed:" not in again
@@ -159,7 +159,7 @@ def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     log.write_text(f"{head}\n- **2026-05-02** H-2: Plans required\n  **Trigger:** [cause:owner] the owner turned plans on\n\n- {rest}")
     assert rig(project, "regen").returncode == 0
     git(project, "add", "-A")
-    on = git(project, "commit", "-m", "require plans")              # a commit may turn plans on by itself
+    on = git(project, "commit", "-m", "H-2: require plans")              # a commit may turn plans on by itself
     assert on.returncode == 0, on.stdout + on.stderr
     out = run(project)
     assert out.returncode == 0, out.stdout + out.stderr
@@ -172,7 +172,7 @@ def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     assert "Nothing waits for review" in draft and "seed-update.md" not in draft and "{" not in draft
     assert "`rig verify` was run after the update: 0 missing." in draft
     git(project, "add", "-A")
-    refused = git(project, "commit", "-m", "Update the harness")
+    refused = git(project, "commit", "-m", "H-2: Update the harness")
     assert refused.returncode != 0 and "approved" in refused.stderr                      # not until the owner approves
 
 
@@ -224,7 +224,7 @@ def test_a_pack_is_switched_on_by_an_update(project):
     assert "intellirig.packs.supply_chain.pins --check" in (project / ".githooks/fast-gates.txt").read_text()
     assert "no pack named 'nope'" in run(project, "--add-pack", "nope", "--dry-run").stdout
     git(project, "add", "-A")
-    done = git(project, "commit", "-m", "Switch on the supply-chain pack")
+    done = git(project, "commit", "-m", "H-2: Switch on the supply-chain pack")
     assert done.returncode == 0, done.stderr
 
 
@@ -300,7 +300,7 @@ def test_a_project_set_up_again_as_the_refusal_says_keeps_its_own_and_commits_wi
         r = rig(target, gate, "--check")
         assert r.returncode == 0, gate + r.stdout + r.stderr
     git(target, "add", "-A")
-    done = git(target, "commit", "-m", "Set the harness up again")      # HEAD requires 0.11.0; this one, the running
+    done = git(target, "commit", "-m", "H-2: Set the harness up again")      # HEAD requires 0.11.0; this one, the running
     assert done.returncode == 0, done.stdout + done.stderr
 
 
@@ -318,7 +318,7 @@ def test_the_requirement_a_commit_sets_or_the_one_before_it_must_be_met(project)
             cfg["requires"].append(f"intellirig=={version}")
         (project / "rig.config.json").write_text(json.dumps(cfg, indent=2))
         git(project, "add", "-A")
-        return git(project, "commit", "-m", f"Require {version}")
+        return git(project, "commit", "-m", f"H-2: Require {version}")
     ahead = move_to("9.9.9")                                    # made with the version HEAD requires
     assert ahead.returncode == 0, ahead.stdout + ahead.stderr
     neither = move_to("9.9.8")                                  # the running version meets neither

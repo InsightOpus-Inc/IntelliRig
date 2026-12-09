@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -301,6 +302,33 @@ def test_a_unit_runs_from_the_previous_entry_to_its_own_and_the_first_is_its_own
     assert subjects(unit) == ["base records", "unit: a", "unit: b", "unit: close"]       # the records commit adds no code
 
 
+def test_a_commit_is_scored_under_the_unit_its_subject_names(repo):
+    """H-17, A2: a harness commit inside a product unit's window is not that unit's; a commit naming the unit
+    counts though it falls before the previous entry; one naming nothing keeps the window."""
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    put(repo, "src/early.py", "e = 1\n")
+    commit(repo, "Phase 1.2: started early", "2026-03-01")
+    put(repo, "docs/history/change-log.md", HEAD + "- **2026-03-01** Phase 1.1: Base\n  **Trigger:** [cause:owner "
+        "files:src/a.py] start\n\n")
+    put(repo, "src/a.py", "x = 1\n")
+    regen(repo)
+    commit(repo, "Phase 1.1: base", "2026-03-01")
+    put(repo, "src/a.py", "x = 2\n")
+    commit(repo, "Phase 1.2: a", "2026-03-02")
+    put(repo, "rig/harness.txt", "h\n")
+    commit(repo, "H-3: a harness fix", "2026-03-02")
+    put(repo, "src/b.py", "y = 1\n")
+    commit(repo, "no unit named", "2026-03-02")
+    put(repo, "docs/history/change-log.md", HEAD + "- **2026-03-03** Phase 1.2: Unit\n  **Trigger:** [cause:owner "
+        "files:src/a.py] built\n\n" + (repo / "docs/history/change-log.md").read_text()[len(HEAD):])
+    regen(repo)
+    commit(repo, "Phase 1.2: close", "2026-03-03")
+    s = scorer(repo)
+    (unit,) = s.select("Phase 1.2", False)
+    subjects = [scorecard._git(repo, "log", "-1", "--format=%s", c).strip() for c in s.unit_commits(unit)]
+    assert subjects == ["Phase 1.2: started early", "Phase 1.2: a", "no unit named", "Phase 1.2: close"]
+
+
 def test_a_rule_on_a_file_an_earlier_commit_changed_expects_a_pattern(repo):
     unit_history(repo, taken="| D-U-1 | fix_tested |\n", pattern=True)
     b = plan_bit(row_for(repo, "Unit"), "pattern")
@@ -483,6 +511,31 @@ def test_an_acknowledged_finding_stays_in_the_sweep_and_leaves_the_deadline(hist
     (history / "rig/records/oracle-acknowledgements.json").write_text("{broken")
     with pytest.raises(json.JSONDecodeError):
         oracles.load_acks(root, cfg)                                                  # never read as "none"
+
+
+def test_a_release_does_not_ship_on_an_oracle_finding_past_its_deadline(history, monkeypatch, capsys):
+    """H-17, A5: the default release run `rig init` writes, run as a release runs it."""
+    from intellirig import gates, init
+
+    monkeypatch.chdir(history)
+    monkeypatch.setenv("PYTHONPATH", str(Path(init.__file__).resolve().parents[1]))
+    monkeypatch.delenv("RIG_ALLOW_STALE_ORACLES", raising=False)
+    root, cfg = config.load(history)
+    assert oracles.main(["--record"], env={}) == 0                             # findings recorded today
+    ledger = history / "rig/reports/oracle-findings.jsonl"
+    ledger.write_text(ledger.read_text().replace(oracles._today(None), "2026-01-01"))
+    history.configure(grammar={"adopted": "2026-01-01"}, compiler={"promotion_adopted": "2026-01-01"},
+                      release={"level2": init.default_release_runs({"mcp_servers": {}})})
+    monkeypatch.setenv("RIG_FULL", "1")
+    capsys.readouterr()
+    assert gates.Runner(*config.load(history)).main() == 1
+    out = capsys.readouterr().out
+    assert "FAIL oracles due" in out and "past the 7-day deadline" in out
+    assert "waived only by the owner: RIG_ALLOW_STALE_ORACLES=1" in out
+    monkeypatch.setenv("RIG_ALLOW_STALE_ORACLES", "1")
+    assert gates.Runner(*config.load(history)).main() == 0
+    runs = [json.loads(ln) for ln in (history / "rig/reports/checks.jsonl").read_text().splitlines()]
+    assert "WAIVED by RIG_ALLOW_STALE_ORACLES=1" in [r for r in runs if r["check"] == "oracles due"][-1]["detail"]
 
 
 def test_due_fails_past_the_deadline_and_the_waiver_is_loud(history, monkeypatch, capsys):

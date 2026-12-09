@@ -744,7 +744,8 @@ def rename_local(root: Path, cfg: dict, slug: str, new: str) -> Path:
     dest = old.with_name(f"{new}.md")
     if dest.exists():
         raise SeedError(f"{dest.name} exists")
-    r = subprocess.run(["git", "-C", str(root), "mv", str(old), str(dest)], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(root), "mv", str(old), str(dest)], capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL)
     if r.returncode != 0:
         old.rename(dest)
     text = dest.read_text(encoding="utf-8")

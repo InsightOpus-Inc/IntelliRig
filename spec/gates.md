@@ -36,6 +36,42 @@ The commit hook is the harness's only enforcement trigger. Reference:
     when another fails, and the shares must add up to everything. A release
     check that takes minutes gets skipped, so this is part of the contract
     and not a convenience.
+11. **The manifest is read from the commit's parent,** as the config is
+    (H-17). A commit that removes a gate's line is still judged by that gate.
+    A commit that changes the manifest stages a log entry naming it, or the
+    commit is refused (`manifest change`).
+12. **A harness level.** A commit that stages the harness log
+    (`paths.harness_log`) runs the runs in `release.harness_runs`, whether or
+    not it is a release. `rig init` writes `rig verify` and `mcp_health`
+    there. Unlike a level-2 run, a harness-level run keeps the commit's
+    bindings and is judged by the committed config, as a level-1 gate is.
+13. **A run names its waiver.** A level-2 run may carry `waiver`, the
+    variable that lets it pass. When the run fails, the gate prints it, with
+    the reminder that the owner's words go in the commit message. The run
+    itself prints that it was waived.
+14. **Every commit names its unit** when `commit_msg.unit` is on: the
+    subject starts `H-<n>: ` or the product's `<Unit> 1.2: `, records-only
+    commits included. Merges and reverts are exempt. `RIG_NO_UNIT=1` lets
+    one commit through and writes `Unit-waived: yes` into its message. With
+    several plans open, the commit-msg gate runs the plan gate against the
+    plan the subject names (`spec/plans.md`).
+
+### The default runs
+
+`rig init` writes these. `rig update` asks yes or no for each one a project
+lacks, and for the unit check. With no terminal it adds nothing, and prints
+what it offered.
+
+| run | where | what fails it | waiver |
+|---|---|---|---|
+| `mcp_health` | level 2, harness level; only with an MCP server declared | a declared server that does not start, answer or deliver its canary | `RIG_ALLOW_MCP_DOWN` |
+| `oracles --due` | level 2 | an oracle finding past its deadline | `oracles.allow_stale_env` |
+| `release_artifacts` | level 2; not written by `rig init` nor offered by `rig update`: this repository runs it, and a project adds it when it keeps audit records | a release whose entry cites no audit, without its scan record (with images to scan), its audit's tools table, a probe row when settings, an image file or a dependency manifest change, or a parallel-paths row when a `release.shared_helpers` file is added or moved | none |
+| `code_graph_fresh` | level 2; only with `code_graph.files` declared | an index that disagrees with the files git tracks under `code_graph.include` | none |
+| `rig verify --harness` | harness level | a piece of the harness missing on this machine; a tool the project requires that this machine lacks is reported, not failed, since `rig join` said so and the gate that needs it refuses the work that does | none |
+
+Level 1 also runs `ratchet`: an agent's instruction file grows only in a
+commit that stages a log entry naming it. Shrinking it is free.
 
 ## What varies
 

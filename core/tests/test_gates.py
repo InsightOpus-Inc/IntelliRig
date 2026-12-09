@@ -344,3 +344,49 @@ def test_a_level2_run_does_not_read_the_committed_config(repo, monkeypatch):
     assert judge(repo, monkeypatch, f'python -c "{show}"') == 0
     assert detail(repo, f'python -c "{show}"')["detail"] == "judge=1"         # a gate judges the commit
     assert detail(repo, "suite")["detail"] == "judge=none"                    # the suite builds its own repositories
+
+
+def test_a_commit_that_removes_a_gate_is_still_judged_by_it(repo, capsys):
+    """H-17, A9 (D-H-5-1): the manifest is read from the commit's parent, and changing it needs a log entry."""
+    manifest(repo, "python -c pass", 'python -c "import sys; print(\'reason: still here\'); sys.exit(1)"')
+    repo.git("add", "-A")
+    repo.git("-c", "core.hooksPath=no-hooks", "commit", "-qm", "H-1: the gates")
+    manifest(repo, "python -c pass")                                   # the failing gate's line removed
+    repo.git("add", "-A")
+    capsys.readouterr()
+    assert run(repo) == 1
+    out = capsys.readouterr().out
+    assert "judged by the committed manifest" in out and "reason: still here" in out
+    assert "FAIL manifest change" in out and "no log entry it stages names it" in out
+    log_path = repo / "docs" / "history" / "harness-log.md"
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text("# Harness log\n\n- **2026-12-09** H-2: drop a gate from `.githooks/fast-gates.txt`\n")
+    repo.git("add", "-A")
+    assert run(repo) == 1                                              # the entry is there; the gate still judges
+    out = capsys.readouterr().out
+    assert "FAIL manifest change" not in out and "reason: still here" in out
+    repo.git("-c", "core.hooksPath=no-hooks", "commit", "-qm", "H-2: drop the gate")
+    assert run(repo) == 0                                              # the next commit is judged without it
+
+
+def test_a_harness_change_runs_the_harness_level(repo, monkeypatch, capsys):
+    """H-17, A6: a commit staging the harness log, with an MCP server that does not answer."""
+    monkeypatch.setenv("PYTHONPATH", str(CORE))
+    monkeypatch.delenv("RIG_ALLOW_MCP_DOWN", raising=False)
+    monkeypatch.delenv("RIG_FULL", raising=False)
+    manifest(repo, "python -c pass")
+    repo.configure(mcp_servers={"broken-one": {"command": "no-such-binary-xyz"}},
+                   release={"harness_runs": [{"label": "mcp health", "cmd": "python -m intellirig.mcp_health",
+                                              "waiver": "RIG_ALLOW_MCP_DOWN"}]})
+    assert run(repo) == 0                                              # no harness change: level 1 only
+    assert "mcp health" not in [r["check"] for r in log(repo)]
+    log_path = repo / "docs" / "history" / "harness-log.md"
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text("# Harness log\n\n- **2026-12-09** H-2: a harness change\n")
+    repo.git("add", "-A")
+    capsys.readouterr()
+    assert run(repo) == 1
+    out = capsys.readouterr().out
+    assert "level 1 (fast), with the harness level" in out
+    assert "FAIL mcp health" in out and "broken-one is DOWN" in out
+    assert "waived only by the owner: RIG_ALLOW_MCP_DOWN=1" in out
