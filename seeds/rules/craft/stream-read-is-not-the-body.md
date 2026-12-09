@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: failed-call-is-not-an-answer, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 720}
 ---
 
 **The rule.** On a real network a body arrives in pieces. One `read(n)` returns the first piece.

@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: commit-names-its-work-unit, kind: sibling}
 occurrences: []
+index: {section: "Gates and commits", order: 204}
 ---
 
 **The rule.** Stage by path. Leave out anything that is not this work's.

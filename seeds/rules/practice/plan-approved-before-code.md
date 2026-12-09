@@ -14,6 +14,7 @@ relates:
   - {to: never-assume-an-approval, kind: see-also}
   - {to: approval-to-build-is-not-approval-to-commit, kind: sibling}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 104}
 ---
 
 **The rule.** Before changing code, write the plan, present it, and stop until the owner approves it in words. Record the approving message, who gave it and when.

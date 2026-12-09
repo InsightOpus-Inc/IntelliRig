@@ -80,6 +80,29 @@ def check(slug: str, meta: dict) -> list[str]:
     occ = meta.get("occurrences") or []
     if not isinstance(occ, list):
         out.append(f"{slug}: occurrences must be a list of dates")
+    out += index_problems(slug, meta.get("index"))
+    return out
+
+
+INDEX_HOOK_MAX = 240
+
+
+def index_problems(slug: str, idx) -> list[str]:
+    """The optional `index: {section, order, hook}`: where the rule's one line sits in the memory index (H-16)."""
+    if idx is None:
+        return []
+    if not isinstance(idx, dict) or set(idx) - {"section", "order", "hook"}:
+        return [f"{slug}: index is {{section, order, hook}}"]
+    out = []
+    if not isinstance(idx.get("section"), str) or not idx["section"].strip() or "\n" in idx["section"]:
+        out.append(f"{slug}: index.section names the index section, on one line")
+    if not isinstance(idx.get("order"), int) or isinstance(idx.get("order"), bool):
+        out.append(f"{slug}: index.order is a whole number")
+    hook = idx.get("hook")
+    if hook is not None and (not isinstance(hook, str) or not hook.strip() or "\n" in hook
+                             or len(hook) > INDEX_HOOK_MAX):
+        out.append(f"{slug}: index.hook is the rule's key line: one line, at most {INDEX_HOOK_MAX} characters "
+                   "(omit it to use the description)")
     return out
 
 
@@ -108,7 +131,7 @@ class Folder(NamedTuple):
 
 
 # What an overlay may set: the project's own data about a seed rule (H-12, decision 4).
-OVERLAY_FIELDS = ("extends", "occurrences", "enforcement", "decided", "trigger", "relates", "retired")
+OVERLAY_FIELDS = ("extends", "occurrences", "enforcement", "decided", "trigger", "relates", "retired", "index")
 JOINED = ("trigger", "relates")                     # lists the project adds to
 IN_THIS_PROJECT = "## In this project"
 _EXTENDS = re.compile(r"^([\w.-]+)/([\w.-]+)@([\w.+-]+)$")

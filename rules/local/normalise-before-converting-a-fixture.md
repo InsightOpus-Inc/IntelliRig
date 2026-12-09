@@ -12,6 +12,7 @@ trigger:
 applies_to: [testing]
 occurrences:
   - "2026-11-28"
+index: {section: "Tests and verification", order: 605}
 ---
 
 **The rule.** Before converting test data to a platform's form, convert it to one known form.

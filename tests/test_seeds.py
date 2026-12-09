@@ -517,6 +517,25 @@ def test_new_seeds_arrive_proposed_and_review_records_only_the_answers(project, 
     assert "fourth-new" in in_force(eager) and "fourth-new" not in seeds.load_choices(eager)["proposed"]
 
 
+def test_a_seed_without_an_index_line_is_listed_and_never_written_to(project, tmp_path, monkeypatch):
+    """H-16 Amendment 1, A23."""
+    raw = json.loads((project / "rig.config.json").read_text())
+    seeds.lock_of(raw)["new"] = "accept"
+    (project / "rig.config.json").write_text(json.dumps(raw, indent=2))
+    nxt = next_version(tmp_path)
+    (nxt / "rules/practice/a-seed-unfiled.md").write_text(rule("a-seed-unfiled", "A seed nobody filed"))
+    assert seeds_update(project, nxt, monkeypatch)[0] == 0
+    [copy] = list((project / "rig/seeds").rglob("a-seed-unfiled.md"))
+    before = copy.read_bytes()
+    regen = rig(project, "regen")
+    assert regen.returncode == 0, regen.stdout + regen.stderr
+    assert copy.read_bytes() == before and "a-seed-unfiled" not in regen.stdout
+    text = (project / "rig/memory.md").read_text(encoding="utf-8")
+    assert text.index("### This project's rules") < text.index("- `a-seed-unfiled`: A seed nobody filed")
+    checked = rig(project, "memory", "--check")
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
 def test_a_changed_guard_entry_is_held_until_the_owner_accepts_it(project, tmp_path, monkeypatch):
     """A18 (decision 17)."""
     nxt = next_version(tmp_path)
@@ -644,6 +663,9 @@ def test_show_list_status_and_story_say_what_is_whose_and_what_waits(project, tm
     assert "proposed (1)\n  a-new-one" in listing and "1 waiting for review: rig seeds review" in listing
     status = rig(project, "status").stdout
     assert "1 seed waits for the owner's review: rig seeds review" in status
+    # A proposed seed is out of force: no session is meant to get it, so live recall does not ask its index line.
+    recall = next(r for r in memory.health(project, cfg_of(project)) if r.n == 4)
+    assert not any("a-new-one" in ln for ln in recall.lines), recall.lines
     assert rig(project, "seeds", "decline", "a-new-one", "--reason", "not here").returncode == 0
     from intellirig import story
     data = story.collect(project, cfg_of(project))

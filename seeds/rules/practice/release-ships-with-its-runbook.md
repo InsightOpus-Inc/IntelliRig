@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: every-released-unit-has-every-artifact, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 113}
 ---
 
 **The rule.** Each release has a runbook: what to deploy, in what order, how to verify, how to roll back. It is written while the work is fresh.

@@ -12,6 +12,7 @@ trigger:
 applies_to: [react]
 relates: []
 occurrences: []
+index: {section: "Code craft", order: 713}
 ---
 
 **The rule.** Write `{!!value && <Element/>}` or `{value ? <Element/> : null}`.

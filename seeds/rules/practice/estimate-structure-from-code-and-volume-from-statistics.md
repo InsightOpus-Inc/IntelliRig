@@ -12,6 +12,7 @@ trigger:
   - "using a historical average as an input"
 relates: []
 occurrences: []
+index: {section: "Evidence before conclusions", order: 508}
 ---
 
 **The rule.** Split every estimate into two kinds of quantity.

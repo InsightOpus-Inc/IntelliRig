@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: plan-approved-before-code, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 107}
 ---
 
 **The rule.** The body of a plan is something a reader can execute without reconstructing the conversation that produced it. The history of how it evolved goes in an appendix at the end.

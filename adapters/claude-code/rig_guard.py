@@ -49,6 +49,10 @@ Entry kinds in guard-rules.json
     surface        any call, while the harness's own settings, hooks or server
                    registrations differ from the declared surface; edits to
                    the surface's own files stay allowed, so it can be repaired
+    open_claim     the Stop hook, not a tool call: a final message matching one
+                   of `phrases`, in a turn where no tool call matched one of
+                   `lookups`, is refused once (Claude Code Stop: `decision:
+                   block` with a `reason`; allowed when `stop_hook_active`)
 """
 from __future__ import annotations
 
@@ -63,8 +67,10 @@ import tempfile
 from pathlib import Path
 
 RIG = {
-    "scope": "harness", "block": "session", "role": "hook", "fires": ["tool-call"], "reads": ["guard-rules", "config"],
-    "summary": "PreToolUse hook: refuses or warns on a tool call that breaks a rule; fails closed except for its own repair",
+    "scope": "harness", "block": "session", "role": "hook", "fires": ["tool-call", "turn-end"],
+    "reads": ["guard-rules", "config", "transcripts"],
+    "summary": "PreToolUse hook: refuses or warns on a tool call that breaks a rule; fails closed except for its own "
+               "repair. Stop hook: refuses once a final message that calls a decision open with no rulings lookup",
 }
 
 HERE = Path(__file__).resolve().parent
@@ -75,7 +81,7 @@ HERE = Path(__file__).resolve().parent
 REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "seeds" / "guard" / "rules.json")
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
-KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path")
+KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -181,6 +187,14 @@ def load_registry(path: Path = REGISTRY) -> dict:
             problems.append(f"{rid}: a tool entry needs tools")
         if e.get("kind") == "mcp_freshness" and not e.get("servers"):
             problems.append(f"{rid}: an mcp_freshness entry needs servers")
+        if e.get("kind") == "open_claim":
+            if not e.get("phrases") or not e.get("lookups"):
+                problems.append(f"{rid}: an open_claim entry needs phrases and lookups (regular expressions)")
+            for rx in list(e.get("phrases") or []) + list(e.get("lookups") or []):
+                try:
+                    re.compile(rx)
+                except re.error as err:
+                    problems.append(f"{rid}: {rx!r} is not a valid regular expression ({err})")
     if problems:
         raise RegistryError("; ".join(problems))
     return rules
@@ -606,6 +620,72 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
     return _out("allow", context="\n".join(warnings)) if warnings else allow()
 
 
+# ----------------------------------------------------------------------- stop
+
+def _genuine_user_turn(rec: dict) -> bool:
+    """A turn the person typed: not a tool result, not an injected record."""
+    if rec.get("type") != "user" or rec.get("isMeta"):
+        return False
+    content = (rec.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return bool(content.strip())
+    return isinstance(content, list) and any(isinstance(c, dict) and c.get("type") == "text" for c in content) \
+        and not any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content)
+
+
+def turn_calls(transcript: Path) -> tuple[list[str], str]:
+    """(the tool calls made since the person's last message, each as `name input`; the last text the agent wrote)."""
+    try:
+        lines = transcript.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return [], ""
+    recs = []
+    for ln in lines:
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            recs.append(rec)
+    start = max((i for i, r in enumerate(recs) if _genuine_user_turn(r)), default=-1)
+    calls, said = [], ""
+    for rec in recs[start + 1:]:
+        if rec.get("type") != "assistant":
+            continue
+        for c in (rec.get("message") or {}).get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_use":
+                calls.append(f"{c.get('name', '')} {json.dumps(c.get('input') or {})}")
+            elif isinstance(c, dict) and c.get("type") == "text" and str(c.get("text") or "").strip():
+                said = str(c["text"])
+    return calls, said
+
+
+def stop(payload: dict, registry_path: Path = REGISTRY) -> dict | None:
+    """The Stop hook (H-16, decision 10). A final message that calls a decision open, when no rulings lookup ran in
+    the turn, is refused once, naming the lookup. `stop_hook_active` means it was refused already: allow."""
+    if payload.get("stop_hook_active"):
+        return None
+    try:
+        registry = load_registry(registry_path)
+    except Exception as e:                                # fail closed, once: the next stop is allowed
+        return {"decision": "block", "reason": f"[rig guard halted] the guard's registry could not be read: {e}"}
+    calls, said = turn_calls(Path(str(payload.get("transcript_path") or "")))
+    text = str(payload.get("last_assistant_message") or said or "")
+    for rid, e in registry.items():
+        if e["kind"] != "open_claim":
+            continue
+        hit = next((m for m in (re.search(p, text, re.I) for p in e["phrases"]) if m), None)
+        if not hit or any(re.search(rx, c, re.I) for rx in e["lookups"] for c in calls):
+            continue
+        detail = (f"your final message says `{hit.group(0)[:80]}`, and no rulings lookup ran in this turn. Look it "
+                  f"up (`rig rule --list`, `rig rule --show <id>`, the rig-docs `ask` or `conflicts` tool, or a read of "
+                  f"the rulings store), then say what the record holds")
+        if e["decision"] == "deny":
+            return {"decision": "block", "reason": message(rid, e, detail)}
+        return {"systemMessage": message(rid, e, detail)}
+    return None
+
+
 # ----------------------------------------------------------------------- main
 
 def trace(payload: dict, out: dict) -> None:
@@ -651,6 +731,11 @@ def main() -> int:
     except Exception as e:
         # Unreadable, so a repair cannot be told from anything else: halt.
         print(json.dumps(halt(f"the hook payload could not be read ({type(e).__name__}: {e})")))
+        return 0
+    if payload.get("hook_event_name") == "Stop":
+        said = stop(payload)
+        if said:
+            print(json.dumps(said))
         return 0
     out = evaluate(payload)
     trace(payload, out)

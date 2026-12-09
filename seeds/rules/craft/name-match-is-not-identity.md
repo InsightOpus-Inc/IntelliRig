@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: failed-call-is-not-an-answer, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 712}
 ---
 
 **The rule.** A search by name returns everyone with that name. "Does the name agree?" is answered yes by every one of them.

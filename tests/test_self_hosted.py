@@ -35,6 +35,28 @@ def test_every_commit_gate_passes_on_this_repository(gate):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_every_session_here_is_given_the_index_and_no_record_as_the_state_of_the_work():
+    """H-16 A14."""
+    import re
+    from intellirig import librarian
+    text = (SOURCE / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "\n@rig/memory.md\n" in text
+    assert not re.search(r"docs/records/[^`\s]*\.md`?:? the state of the work", text)
+    assert not re.search(r"handoff-\d{4}-\d{2}-\d{2}\.md", text), "CLAUDE.md names a dated handoff"
+    root, cfg = config.load(SOURCE)
+    assert cfg["librarian"]["enforce"] is True
+    cards = librarian.build(root, cfg)["cards"]
+    # Under docs/records/: a record carries its as_of (an approved plan's is its approval date); a scorecard is
+    # generated; only a plan not yet approved, which records nothing yet, has no date.
+    undated = [c["path"] for c in cards if c["path"].startswith("docs/records/") and c["class"] != "generated"
+               and not (c["class"] == "record" and c["as_of"])]
+    from intellirig import plan_gate
+    drafts = [p for p in undated if p.startswith(cfg["paths"]["plans"] + "/") and plan_gate.record_problems(
+        plan_gate.approval_record((SOURCE / p).read_text(encoding="utf-8")))]
+    assert undated == drafts, sorted(set(undated) - set(drafts))
+    assert tool("librarian", "--check").returncode == 0
+
+
 def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
     local = rules.load_all(rules.Folder(Path("rules/local"), base=SOURCE))
     local = {k: v for k, v in local.items() if v.get("source") == "own"}

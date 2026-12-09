@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: verify-at-the-destination, kind: see-also}
 occurrences: []
+index: {section: "Gates and commits", order: 208}
 ---
 
 **The rule.** Before calling a capability done, follow the path a person would take to it, from a screen they can open to the code that runs.

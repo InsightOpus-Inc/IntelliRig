@@ -20,7 +20,8 @@
         "permissions"
       ],
       "allowed_events": [
-        "PreToolUse"
+        "PreToolUse",
+        "Stop"
       ],
       "allowed_commands": [
         "python3 \"$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py\" || python \"$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py\" || py \"$CLAUDE_PROJECT_DIR/adapters/claude-code/rig_guard.py\" || { echo \"rig_guard could not start: repair adapters/claude-code/rig_guard.py in an editor; every tool call is blocked until then\" >&2; exit 2; }"

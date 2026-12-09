@@ -1,3 +1,7 @@
+---
+librarian:
+  class: living
+---
 # IntelliRig's mark
 
 The mark is a pair of curly braces holding a branch that merges: code, and

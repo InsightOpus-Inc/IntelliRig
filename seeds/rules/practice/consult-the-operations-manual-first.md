@@ -11,6 +11,7 @@ trigger:
   - "about to run a command against a deployed or local environment"
 relates: []
 occurrences: []
+index: {section: "Memory, records and documents", order: 308}
 ---
 
 **The rule.** Operational commands (remote execution, log queries, data reads, status checks) come from the manual.

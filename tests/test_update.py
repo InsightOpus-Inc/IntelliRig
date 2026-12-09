@@ -122,6 +122,11 @@ def test_an_update_keeps_what_the_project_decided(project):
 
     # Judgment: never touched. The seeds, at the same version, are as they were.
     assert json.loads((project / "rig.config.json").read_text())["owner_role"] == "maintainer"
+    # The project's own rule had no `index:`: it is filed, one line added, nothing else changed (H-16 Amendment 1).
+    filed = keep.pop("rig/rules/local/ours.md").decode().splitlines()
+    now = (project / "rig/rules/local/ours.md").read_bytes().decode().splitlines()
+    assert [ln for ln in now if ln not in filed] == ["index: {section: \"This project's rules\", order: 1}"] \
+        and len(now) == len(filed) + 1
     for rel, data in keep.items():
         assert (project / rel).read_bytes() == data, rel
     assert {p.relative_to(project).as_posix(): p.read_bytes() for p in (project / "rig/seeds").rglob("*") if p.is_file()} \

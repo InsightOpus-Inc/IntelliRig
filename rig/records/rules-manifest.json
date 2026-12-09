@@ -735,6 +735,742 @@
    "supersedes": null,
    "version": 1,
    "written_at": "2026-12-08T18:28:28Z"
+  },
+  {
+   "sha256": "6d54133e399b6e2e3149094eec29b366dc807ea83d3163799cbdbf90d1084685",
+   "slug": "a-change-the-guard-judges-by-leaves-every-repair-open",
+   "supersedes": "6acdd9b4990a06d769698422d8c46e001cdfd6ffb5c97fac8fd5c509959f2af3",
+   "version": 4,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "f0289f2e75c931a1f1684b850f917251eccb22a119ee72c6c879edc93985ad74",
+   "slug": "a-layout-change-ships-its-migration",
+   "supersedes": "d1224f2a73cdfd769da07004ccdcfe6b49d6549a1002c754ea9c4843a564fc5e",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "2a37f68a618838c3ee4881a0c55a155954287990547cd1ea80337f59f323687d",
+   "slug": "a-miss-stays-on-the-record",
+   "supersedes": "48e44a1943288be12ad258f62b40186abcb85c6af2adf8491b0a72fc99fb733f",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "9786b12e8bcc0d74bc08d0e788318d5cb7bc99d3e79c73eb8aed83de8e3370dd",
+   "slug": "a-person-makes-the-ruling",
+   "supersedes": "f410cf8752a5dd3c37046026bfd29c44648aba48f589067ef2448f6a46ebef0a",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "e84e9609ffb77b3c204c511d0cc28235071aa8d91954132e16dc0462cb4a9ad0",
+   "slug": "a-requirement-added-after-approval-is-an-amendment",
+   "supersedes": "a1a711ea851f187bd2f8434cf86cefdb49d57b996841811b8e1dadc77e58f07e",
+   "version": 4,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "b836b4b1c095e20be20bb61c94ea608447edbf688ec2183dea6ab6ac078be776",
+   "slug": "a-test-never-imports-from-conftest",
+   "supersedes": "cf12c4a61f60f9ea96dfa953ffbfe95c0244d0e7afde986cbf437a89fff9b675",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "ec97509b8fa50b66162785081dcfc12164d59c2689cfacfb0098465f07cb1b4c",
+   "slug": "approval-to-build-is-not-approval-to-commit",
+   "supersedes": "1a369b00e5af22e9324e32b732f8588074ac5ace0fff3a86fbe18782fd43deb9",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "6acc04359bd355be413ea13f8a83e8c16a734d0bafad632b5e66f3a7b18e0c3a",
+   "slug": "attribution-key-threaded-through-every-hop",
+   "supersedes": "a1c10ec62566994dbcacc775aac471193437348198837097739e3b5e270f62ae",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "548f2d31ecd4998199b3cf1d65114188a4a52b0620c545e08a9c0bee971bf50b",
+   "slug": "audit-after-every-sub-unit",
+   "supersedes": "aecb954b43cedcbaba6050d73491867030d2268b610950212bf1a3a5b8ba7526",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "22980e20e198578b36560816bf996bdbdacfefa6e644b00a673d615aa327be73",
+   "slug": "backup-before-structural-surgery",
+   "supersedes": "3cc93d3f9becdc22e56c4e0dde987ef100d8996c3de546897505924d9ad344de",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "8adec3c49510e8a00342e7da1f784479fcc1466b0e145603f5a96471d4b1fb7f",
+   "slug": "capability-must-be-reachable",
+   "supersedes": "dde5d5431439b75cdbd5ac8701c53df0dcfb0f892f0fe947e6c2f8fcec8523ab",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "3a0a8e350ea283b8c18b020496944a938ac26521612660fdee74aa5ae48615a9",
+   "slug": "check-freshness-before-trusting-a-derived-store",
+   "supersedes": "effae734d5806dc747c1890fe981620cfdea417f395a5e66f591179e1912eb47",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "dd78f894eac0766344f14c3fe0175e06f99f7347693c972b20a535b50639f905",
+   "slug": "check-the-environment-the-person-runs",
+   "supersedes": "0439582dca3ce30f1bccee2c671337be45b29cd9c3354dbf5c8970d3fa9be53b",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "41686dcd4454f33a2b97658f588de0063c707e7cd32b4eee8b21825beefe094c",
+   "slug": "child-process-does-not-inherit-stdin",
+   "supersedes": "f541e299b915cac001050945040aad28879f21c53063d03f915be220045c2ed6",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "ad545a73f3f9f2b0e5f8098c224fac52a2596f6a9c7804ec9e16b269a4192c96",
+   "slug": "code-read-by-its-field-and-context",
+   "supersedes": "7c1e0e4a2609f3ee5176d247273c66ff955f4ba12cec181d9d8592916732c0d1",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "4715962a5c42b68631d942937711276c7533567571a44b1f4263a67197a183da",
+   "slug": "commit-names-its-work-unit",
+   "supersedes": "89f2ac0d3d9b65c01fa0541e1e07736164d5b8d9f4ece5d127503552a9a9ee60",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "23f8175274081326762b9f32d6b93bcc8511e8a141625372c9622694f65e2e50",
+   "slug": "commit-only-the-work-units-files",
+   "supersedes": "742bb80ffe34335cdefea4664d55b5143b11addb595f00689a5057079bb44b93",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "e4632a62e3a1b9813bb061ccbe336c4e03794d91b545889d24a8e46ab7198852",
+   "slug": "consult-the-operations-manual-first",
+   "supersedes": "c11354dc4e59925fce42d33380f7f915b5171abdfa1c4d4f95644b86502c941b",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "7b381c4e69d4fd289a0b17a3dbc3f81696292e8e17ef95da1cfba4ef9c82fac7",
+   "slug": "cookie-is-keyed-by-name-and-domain",
+   "supersedes": "eb369729da5bb3cbb7a1d3b5ae05bb78bf42e20b5ee74332a5f96635c85769b4",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "22bd778b59fffc430f1ef68ec99a3a58463a6fbbdb010df9b32eea9b51f73d46",
+   "slug": "dedup-key-identifies-the-row",
+   "supersedes": "c312785a8580450f6a5dcf1a474093805ca6e44c1c5ecd8afc6bd60b7cbe8dd2",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "bb974e7a27f0112baf196050c5ecb857698f91ebc1e7c67650b6b96ca8cdd7d6",
+   "slug": "deferrals-are-not-scheduled",
+   "supersedes": "788be4dffb332efc7f601ad642aae89cccac4e19a80ca2f3d9d9d7f00aca764c",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "7eb8dba4cf48e458560b90214ece10ac4d7cd4f25a5015b723821330db3b7639",
+   "slug": "dependency-governed-where-declared-and-resolved",
+   "supersedes": "f8221f6adf6e7adf82a3e2de9a04def97131468c064b1206f73e1be2fa736089",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "40e538343ead4e70ce8cbfe5bae7040f3e152195dde3c2f30c2411ca61780121",
+   "slug": "derive-conventions-from-the-corpus",
+   "supersedes": "b5d53b66957e3ecd4b467eff9834e324d26053b08a045ba973ed391e53ea3c3e",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "2e21e896aad34e0b7cd23d628eae5f4a53d1e9f71821134134893c8aa8f288af",
+   "slug": "empty-result-verify-the-names-first",
+   "supersedes": "c88e4994c65a89c56740fbc6c2f4c089e7411ec5c86fc321f6824778f721b3a9",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "6b4627de0408f33ee2a8c35b4e7cf935b9548780276e73d700fe36315da0677a",
+   "slug": "estimate-structure-from-code-and-volume-from-statistics",
+   "supersedes": "f86560e8298d1e7c38778990af580c06c707ba4a4b6a9d16f3361d4f16781bb4",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "c58be5bc8595b223cc03bfd72db625a9024b4be4a22b6f5a70c61a0771853bd5",
+   "slug": "every-released-unit-has-every-artifact",
+   "supersedes": "3eb275eebf6b9cdb8a9ae9c46095252ec9ee5d815bb8abac5e8c660a4871eb48",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "e21e99c162d5d5722f3fa4598dd36ba120e41f9927b13ec5fa0f360066ee4df9",
+   "slug": "except-handler-reads-only-bound-names",
+   "supersedes": "a9a56468bc5006d858de1c71f13228ea230dbb198d38cc1f15d35f8aa8cb36a5",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "b64399a2369b444f209bde5b331ed2daa4b3f3941eb7a4fef67911d698f14d2a",
+   "slug": "failed-call-is-not-an-answer",
+   "supersedes": "a82f09a702d8600b98d83f30b91f1daf68771945cda3c36d314129a45a57ebb9",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "9f4ec096815af375dd9d93583056b9cecf1a692107bef065f9154c0e86de04f7",
+   "slug": "feature-ships-with-its-support-content",
+   "supersedes": "0b30bf539be3045a8594e1715574381cb05372f3e2e7a343a5941c80b55af3b6",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "a77be2edbb6ec2fa33d86288961c696297b9d380d7d73d2017c03053ef9be7dc",
+   "slug": "function-level-import-shadows-the-module-name",
+   "supersedes": "19a55dde7edeed8b36f43c3bcdad32b9e015299478f2b6059d36bd565ef66b20",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "bb74a5e42a667a0ddc53e80732e5cac3b2f18feb83326d7f1cbe7c10067f137c",
+   "slug": "guard-string-in-prose",
+   "supersedes": "528a26a46c50eecc838a8476aed73cf086a47db2c157d3cc2945123593e8a0ba",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "bc73593d96a9944c9014a7082d4a6d97196b83f179f750a4314df92ebb54f466",
+   "slug": "harness-surface-is-declared",
+   "supersedes": "c1131f04ec7b6846c499c8c036484b4106edb62a429499c34bef622d52eb643a",
+   "version": 4,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "068a2363fbb182ad935c3327959fc1c96ffb22cc7509c2f07c79609ed82ea8d6",
+   "slug": "identifier-parser-accepts-the-full-grammar",
+   "supersedes": "b03f32811db4506a16afbedb99a0bf61a6dd6604cb0a6048612c6972df282b82",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "cc223ac6d45dd542040115811ccf8827be285dfa70f5b4272f6d6d145cb668e3",
+   "slug": "local-state-is-not-evidence",
+   "supersedes": "da7cbab2a4912a5fe695a6e8727679f63781877f4993e260ee290442fd12f84e",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "278fdb3c60c8180898d43d009e2f3382f35c28b81053e675c9d9a9ee1272e705",
+   "slug": "look-up-a-record-by-the-name-its-writer-gave-it",
+   "supersedes": "7981f75b45fd5a4247bac128d88747a42cc8c3662abb92f297253b02452f103e",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "343311f4a09516a5d544c99cb4b5e742581a0092e0fb97c45323c7e44bcc9bb9",
+   "slug": "manual-step-names-a-real-gesture",
+   "supersedes": "b7fb48c8c8aff596c09edd2ecbaf03f6844471221c056dee26d2b38cf24dfb4b",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "0ebc92a309278b6e47dcc9fd5424adc57bdfa9bdb8ad86736df6eb81dde0c927",
+   "slug": "measure-tests-the-words-of-the-claim",
+   "supersedes": "62726e400b2df8dbebfb243fc06aaf7993bdd96110e8b8f660c82b48a5ed9951",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "9d54809a5c0d5e2c93ad320fb88fae5ac11530601125f1d31677590a56e4936b",
+   "slug": "missing-cell-is-decided-by-isna",
+   "supersedes": "e6b8496fdcc6619292f4558e36475521fd136c9f989dfcd60325a207b3cecf34",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "de1c4e3a4249d27107628f8f5d18c96d3bf52a6508246f3376c38daaeca5257e",
+   "slug": "name-match-is-not-identity",
+   "supersedes": "16d8be8538b0be3bd00b6bb46e3ecd25f57be0bd2a9c921cb9975ddfd2902eda",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "a466371ee7e425feedb90f67c79433716f25f290e5443e59c73672e0a020fecd",
+   "slug": "never-assume-an-approval",
+   "supersedes": "7e36ca4191ab016f9b8115ed1ac8424374246bcb30048b19daccbfa0dd993e22",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "61f53604159a819e2a8d079946c331717fbc2c4f3d641f86fa98f5e7deacef6d",
+   "slug": "never-bypass-a-gate",
+   "supersedes": "3832e3d3fe9ee849d1d19c0def28856c67089724f1254556cf6411e56ced8095",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "0252a40be8b661769c21f593a2913852c9ae0d15cef3c5c1112ae8e18898d3b1",
+   "slug": "never-test-a-tool-against-a-real-record",
+   "supersedes": "5147857eb6745a9ca7ca7f7104aa01a1b674217ef2cb373fb1f4b038a7716f8e",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "eee9c3a3e4657cba74851d7275038378f89ff6b172381c943269c2fa2b19dbfc",
+   "slug": "never-truncate-a-gate",
+   "supersedes": "55df03081ef64a7f2da4d21a989eee5c15a50c4a02746d8d35add60fb05465b0",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "fd60538e1d5e4b27480eccc3d775fa8c01512f11f2fee8e14de8de821eae0647",
+   "slug": "no-active-probes-in-production",
+   "supersedes": "f0c8d279bbb260568f523f78487ae92f0c231ffe9bae97c1203dab8b3d26e6a4",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "5a29552cb092fa83a443dcd456deaef21f391acd80045e0a71849c92b2d92540",
+   "slug": "no-outward-publish-without-asking",
+   "supersedes": "9bb15788756c3e17b533e54fbcb71024d690a0a17d704a83ebd701f6e830a6d1",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "1eacb3c7112c816176757022e9ac242929b0e16edaae255d39fd3ab7d20ec6f5",
+   "slug": "no-personal-data-in-committed-artifacts",
+   "supersedes": "14b875f5a2091f8cb1143ee610a7bee6c36d9204ceea0f2c7e03332384a53119",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "e4b63d6f67ce45e9a6f0d75a0a1cefad00a7e84a440fa3a1add333a6cb6ec545",
+   "slug": "no-secret-values-in-the-transcript",
+   "supersedes": "aaa7da7ba4cf3c8b890f5ab1d3fd3a954da92c79fdb0be03a3dea3ac2ae2fc0f",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "21f37c8199d6f0cc55c0905df1c4364552385f0fc9fe6638cc7ff665ac61231f",
+   "slug": "normalise-before-converting-a-fixture",
+   "supersedes": "c0b6b11ce463e483577c6f49c4be26ec297a1af35c71b0ff92e1f7912f35d440",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "c0b28f02199b1e60270153b77fd0ddcec4a1165ad2a72d72291ffa1fd810b9fa",
+   "slug": "numeric-zero-renders-in-a-short-circuit",
+   "supersedes": "a24e264894d1c0cac5e4557ec38454f51232facf8e72d18d9893c8e751da9d74",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "0abe43ea655234226cb5859ea57f2b0f23e97051eb3ba38594b36d8a71eae7a7",
+   "slug": "one-authority-per-topic",
+   "supersedes": "298fc1024940c86679b4b13e3b8e809cee939338b6552643d3e0b0354290c25a",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "cd6078f9ab4ce03df8da9781daa6df92c5f43d8ae2a3af202c5bddfdd5942c75",
+   "slug": "optional-boolean-filter-is-not-tri-state",
+   "supersedes": "23507fd9587b5cf5d38a6bec57c8bbf97b9474e9842f3b13bdb374fb2dfef2c1",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "fa92c284e1a11da5a7f94e362c5268e48d07a6006addd5ec8767f67a5895f8e7",
+   "slug": "or-fallback-defeats-a-deliberate-null",
+   "supersedes": "fbf935c3050f6a201878e360889e5de1d902fe05f22e29bb981ea4cfe2ded13d",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "420e2e3488a854fe42f5ac420ec77482d4dddf1be43e47d4547ece947990d2e9",
+   "slug": "parse-boundary-refuses-when-the-marker-is-absent",
+   "supersedes": "76d7260185e0986db9f0bfd39fa6dca206d3dfa77444a1c9aefcf3be31fb3052",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "2f4f7c0023699e48bdd028fca40ae006ee7e8cf4396ff87215308bf4f785007e",
+   "slug": "per-tenant-state-is-keyed-on-the-tenant",
+   "supersedes": "252a00d4d796411589e84ae7414bce0960bb3ebc7d7f5e53e266398c659e5377",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "286f7dd284dee7f4810ac73761fa33fd87daf5aba9c80d91128bd15a6bc93be8",
+   "slug": "plan-approved-before-code",
+   "supersedes": "81ee6f1e03b3452b2bf7ae51e060e5a3ea8bb8b060ad80bb6a721ab3ba175377",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "f9e2e94b581f73bb0a4ff8e607cf5c8733a441cfeb799fc0bd3bbe04fd571e76",
+   "slug": "plan-carries-its-audit-section",
+   "supersedes": "6835baa8840266aa91ec82713f003211eb9951b8fa40fe0c07d46152cc6cc467",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "351cbe97edbeb0ff79f88d3af79379bc2991370db68e04b6379a98d6b57ba438",
+   "slug": "plan-enumerates-its-acceptance-cases",
+   "supersedes": "78bea053567b591d49b8b5464353738ec7a69276d8e1970bbc79d259c1ba56cb",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "6537fe9c8f7636d9eaf2da9cffbe2804d68b7ed7abfcfa541913b0393a2f3160",
+   "slug": "plan-states-the-settled-end-state",
+   "supersedes": "efb0e4833a84cc990461612aa640978392d3c4a2abe88a5d0721b2f430973c9b",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "0a5a5d2e83cd484a52e04fd25f78560ad0450f44104a95d7f5694828a3bbf246",
+   "slug": "plan-vetted-against-the-codebase",
+   "supersedes": "aa0602db121cbc1f887151af52313b05c933222caf828503ba6b17c645176b06",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "01c8888235dd9238891c9ddf8802bc1abc953ee31f76848e9ea9f5d90099a718",
+   "slug": "read-back-what-a-tool-wrote",
+   "supersedes": "7a9b11f7d895ace262ac8838e2c3ff663d1ec8cfb71f69299c79bc41031553f4",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "a7d4a0715aac826a428f4f452eabb73e62df583d3656fb10229b2d8614c784ce",
+   "slug": "read-the-documentation-before-concluding",
+   "supersedes": "1c97c22e413ff2ba9765dd923d993a6ffcb7c4d40b30d4965ebc9e3016afcb9f",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "e1741eb69e709e5b680e7f48abdf154c82ba733a96b3018969f6c10d5de136fc",
+   "slug": "read-the-logs-before-speculating",
+   "supersedes": "391eedbb74d6eac66dd5fae2f8dfa2782a49a21cfb58415cc7debe3bf2b9ab91",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "2acc6b858263243e807900f8e5cefe586f6a04875ab3cc14cbbae51e945fcef7",
+   "slug": "record-the-first-occurrence-where-the-second-will-find-it",
+   "supersedes": "bb6063f6ee83b053d08ad5b41abe1580337f11e95d1fcc3ba0804915746179bc",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "87584b36372741a94182ea532789339908f63284f5b5353cc86d372d150a4baa",
+   "slug": "record-what-was-asked-not-what-answered",
+   "supersedes": "2bd1f6010f8587c1d040f9abc773e467790089e2a9ca976a70b9852672de402e",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "7a61db401b50efe8d437c1a8c694fde144314550f7cbdd5bfa1487149b4deb34",
+   "slug": "release-ships-with-its-runbook",
+   "supersedes": "42ef487b0695dda2b43790a20efa119e23ed7aa32dbbd5d935292335e80008e8",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "5b44db93c9db0f9e5767f03e476ae749ff4513903155ebc195d59ae20c8ecef0",
+   "slug": "reproduce-in-the-shipping-runtime",
+   "supersedes": "a276f47ba2c4230ce2bf5024f7adc8049768a144067a03d12f652c0f6a8da445",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "fa3180eeca8ea75dbec6af2b03d1b06cc4f1fe323022f2d5989aaf7398691977",
+   "slug": "required-tool-unavailable-halt",
+   "supersedes": "67528a5ccdbc1b42d1245e4c3728cd2ab49326b754b0720e11420fbbf12c9358",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "83901e7337448dc2f3616d6ab8438e03afd48be270fc5bf23ea68d322abdfdb3",
+   "slug": "scan-what-ships-at-the-start",
+   "supersedes": "b731440c97b215f0806e1ba54e575d7f63eb8ac6de599fed6d0b4f2c3e547d5c",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "c9a97df4027b6f2229bbfdc774b3b2a31574780e5b9e6717a52c541b16e9050e",
+   "slug": "side-effects-split-across-parallel-paths",
+   "supersedes": "8d9223aff506ff0e22d49b296ac495b48d1994d6634e15418fe69d3dc31e9ecc",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "29a48f4cf6f1d0afa270f9267d0c37a57f2302def6143c93da76882505b61bc8",
+   "slug": "signature-sweep-resolves-aliases",
+   "supersedes": "1b5aeca449b7b7ed7a0af59c4844af578e193de7823015cd449bed770ac308a0",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "375d880dce0d72e60dee77ae478ac224983157d224371b2cbaf9fd8b5731319d",
+   "slug": "state-the-precondition-with-the-instruction",
+   "supersedes": "0dddd68fefdb218e5e3fb33c1f147c9f389eb918d018862d7de076b9e3a672e8",
+   "version": 5,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "514799bbc486329b1f4d268790e4c8f08a92722dc7be1ede958b3c4fabd1e8d8",
+   "slug": "stream-read-is-not-the-body",
+   "supersedes": "96022f9a7c7a0f6f436c8cffbe43269c2daddd3e33f95cf030455245bb371b19",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "bc034d244c9a6531b5e93ea2c3065b8a39326dbb67d83f3d0c491310c529e554",
+   "slug": "tamper-test-changes-the-decoded-value",
+   "supersedes": "114e64a0932e2c71fd2e2472c8db828665fc9fe3058990d1853e1846d502a7a6",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "ac7c439a3955a23708e346979ce4dbf9f61b801ee317cf2d47732e3a1a1f11d7",
+   "slug": "the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "supersedes": "8752f66084a248a24aea4fc54e3f0502b45b60875e3b048169e1019e0edb07b4",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "a49a3ceff652ef8d525d485c7c0a8150723623a6265ca267ef8872ff0742c9db",
+   "slug": "timeout-belongs-on-the-blocking-call",
+   "supersedes": "1d7825aa198d521131a6b33605142d96fbed4c91905dcf440692a793dd30a505",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "d40b00539689710dbb922dd26b02e6ed3e1de1ee9d685efe4a811efeb1a239a5",
+   "slug": "timestamps-are-utc-rfc-3339",
+   "supersedes": "cdda870f1aecce3a099da0bf1618a154bcf782fa88f669ed0a1d5e4bdc23ca16",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "6f9e59e6dd4f18c887ab74ec19eb1af9550468b01aa7f0dd8a7aae5acc268451",
+   "slug": "two-strike-compile",
+   "supersedes": "eeb67d82af555520dc0c015cc421c6db8016f8e8bd04e8ff2785a9321ca540dc",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "e5013287f80e966e35a51693e7b5d42c986edee2fc354634601c63331e172053",
+   "slug": "upload-streams-to-disk",
+   "supersedes": "b7268d73a4c8172060c541a1fa7d462ede2c737dd42efc30c953b2b7cf52e6f1",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "27be073a5ca8fd4d49062b26da956272dbfeb2815dc20755a20d533ce25247ba",
+   "slug": "verdict-cell-holds-only-the-verdict",
+   "supersedes": "187bf5d5cc05707fcf550f4c93d394867d4158e04265b21ec8d6f457171a438e",
+   "version": 3,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "7954538f74306780000f60329310869f03b6dd4489a33e5afa0269c49ecfa55a",
+   "slug": "verify-at-the-destination",
+   "supersedes": "e56078459b942b5e82c58d6268a74eb3a4b370f9f6b20a18108785574a301b57",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "5e796126dba67ca47c8e88cd7bdad35aa4d83ab264ac7caeaa59545e824e5276",
+   "slug": "verify-erasure-by-identifier-strings",
+   "supersedes": "0e8e0e86faf8e7c0deb3144f37c22bf1fd2afccbb80470e50acce5242b21c85a",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.12.2",
+   "sha256": "4ee48b81159d9d91881927d566a860ed91ec9814aabd2676dc56c2c4cb1791d8",
+   "slug": "what-is-worth-remembering-goes-in-the-repository",
+   "supersedes": "ec2f8763f56eb35c8260bb6449865d68b71e17b58b75c363d6eef0e9f39a500c",
+   "version": 2,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "28e80db41aa0c81c21257b5ee9483aa609c1117b9dd29ab7c6d88cad3315affd",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "412a1fce91d78a7007b7eec81071f74f14f319bdac1765cd20d3bb7174d825ab",
+   "version": 8,
+   "written_at": "2026-12-09T01:14:40Z"
+  },
+  {
+   "sha256": "c7ec1262b0582112898f7696fecc32a6b1b42a3cd3d46350c5e3cae15b49b396",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "28e80db41aa0c81c21257b5ee9483aa609c1117b9dd29ab7c6d88cad3315affd",
+   "version": 9,
+   "written_at": "2026-12-09T01:36:30Z"
   }
  ]
 }

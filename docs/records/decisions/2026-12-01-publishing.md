@@ -1,3 +1,9 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-01"
+rulings: [2026-12-01-identity-published, 2026-12-01-publish-to-github]
+---
 # Decision, 2026-12-01: publishing IntelliRig
 
 Recorded at the founder's request, so the decision is on the open record

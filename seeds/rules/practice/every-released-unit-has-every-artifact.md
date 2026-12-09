@@ -14,6 +14,7 @@ relates:
   - {to: identifier-parser-accepts-the-full-grammar, kind: see-also}
   - {to: release-ships-with-its-runbook, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 114}
 ---
 
 **The rule.** Decide the set of artifacts a released unit must have (plan, audit record, runbook, and whatever else the project requires) and check each one exists for that exact unit.

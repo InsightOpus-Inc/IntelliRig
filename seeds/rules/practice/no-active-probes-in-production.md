@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: local-state-is-not-evidence, kind: see-also}
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 405}
 ---
 
 **The rule.** Capture the inputs from production read-only, reproduce and probe locally, confirm the fix locally, then deploy.

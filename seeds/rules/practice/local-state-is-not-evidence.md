@@ -13,6 +13,7 @@ relates:
   - {to: no-active-probes-in-production, kind: see-also}
   - {to: empty-result-verify-the-names-first, kind: see-also}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 503}
 ---
 
 **The rule.**

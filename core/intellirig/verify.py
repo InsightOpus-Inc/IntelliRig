@@ -80,6 +80,19 @@ def checks(root: Path, cfg: dict) -> list[tuple[str, str, str]]:
         bad = [p for slug, m in files.items() for p in rig_rules.check(slug, m)]
         row(not bad, f"{len(files)} rules well formed", "; ".join(bad[:3]))
 
+    from .memory import INLINE_START
+    idx = cfg["memory"]["index"]
+    row((root / idx).is_file(), "memory index present", f"{idx}: run rig regen")
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        path = root / name
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        how = ("imports it" if f"@{idx}" in text.split() else
+               "carries a copy rig regen keeps" if INLINE_START in text else None)
+        row(how is not None, f"the memory index reaches the agent reading {name}" + (f": {name} {how}" if how else ""),
+            f"{name} neither imports {idx} (an `@{idx}` line) nor carries its markers: run rig update", advisory=True)
+
     lost = ignored_shared_files(root, cfg)
     row(not lost, "the harness's shared files are not gitignored",
         "; ".join(f"{path} is ignored by {rule}" for path, rule in lost[:3])

@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: commit-only-the-work-units-files, kind: sibling}
 occurrences: []
+index: {section: "Gates and commits", order: 203}
 ---
 
 **The rule.** A commit whose staged files include code says which unit of work it is part of. Documentation-only commits are exempt.

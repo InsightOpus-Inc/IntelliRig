@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: two-strike-compile, kind: see-also}
 occurrences: []
+index: {section: "Memory, records and documents", order: 304}
 ---
 
 **The rule.** When a duty is marked failed, the failure is the record. Fix the artifact because a future reader deserves a complete one, commit that as a plain later change, and leave the score where it landed.

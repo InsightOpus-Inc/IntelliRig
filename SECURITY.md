@@ -1,3 +1,7 @@
+---
+librarian:
+  class: living
+---
 # Security policy
 
 ## Reporting a vulnerability

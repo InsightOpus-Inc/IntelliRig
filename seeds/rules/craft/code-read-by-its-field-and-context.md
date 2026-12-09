@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: identifier-parser-accepts-the-full-grammar, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 703}
 ---
 
 **The rule.** Resolve each value using the field it came from and the parent it belongs to (a region code within its country), then compare the resolved values.

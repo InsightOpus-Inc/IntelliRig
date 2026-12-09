@@ -14,6 +14,7 @@ relates:
 occurrences:
   - "2026-11-29"
   - "2026-12-08"
+index: {section: "Tests and verification", order: 604}
 ---
 
 **The rule.** A test file never writes `from conftest import ...` or `import conftest`. What it needs is defined in the file itself, or in a module with a name of its own.

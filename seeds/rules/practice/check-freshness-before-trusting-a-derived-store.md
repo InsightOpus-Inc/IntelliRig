@@ -15,6 +15,7 @@ relates:
   - {to: empty-result-verify-the-names-first, kind: sibling}
   - {to: required-tool-unavailable-halt, kind: see-also}
 occurrences: []
+index: {section: "Memory, records and documents", order: 307}
 ---
 
 **The rule.** A tool that serves a derived store has three layers, used in order: check freshness, update, then query.

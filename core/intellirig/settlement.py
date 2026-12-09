@@ -98,7 +98,8 @@ def load_rulings(path: Path) -> list[dict]:
     if not path.exists():
         return []
     d = json.loads(path.read_text(encoding="utf-8"))
-    return d.get("rulings", []) if isinstance(d, dict) else list(d)
+    rows = d.get("rulings", []) if isinstance(d, dict) else list(d)
+    return [r for r in rows if isinstance(r, dict)]
 
 
 def model_trailers(root: Path) -> list[dict]:
@@ -183,8 +184,12 @@ def evaluate(did: str, d: dict, ctx: dict) -> dict:
         return out(WAITING, f"{len(after)} snapshot(s) since declaration, none truthy")
 
     if kind == "consent":
+        gone = {str(r.get("supersedes")) for r in ctx["rulings"] if isinstance(r, dict) and r.get("supersedes")}
         for r in ctx["rulings"]:
-            if ref and ref in str(r.get("id", "")) and (_d(r.get("date")) or date.min) >= (declared or date.min):
+            if not isinstance(r, dict) or str(r.get("id", "")) in gone:
+                continue
+            named = ref and (ref in str(r.get("id", "")) or ref == str(r.get("closes", "")))
+            if named and (_d(r.get("date")) or date.min) >= (declared or date.min):
                 return out(CALLED, f"ruling {r['id']} on {r.get('date')}: {str(r.get('ruling', ''))[:80]}", r.get("date"))
         return out(WAITING, f"no ruling matching '{ref}' since declaration")
 

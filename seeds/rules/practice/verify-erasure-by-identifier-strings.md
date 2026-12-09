@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: side-effects-split-across-parallel-paths, kind: see-also}
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 406}
 ---
 
 **The rule.** To prove an erasure, serialize every record in every store and search for each identifier the person had: email (case-insensitive), raw id, derived ids, and name where known.

@@ -14,6 +14,7 @@ relates:
   - {to: two-strike-compile, kind: specializes}
   - {to: what-is-worth-remembering-goes-in-the-repository, kind: sibling}
 occurrences: []
+index: {section: "Memory, records and documents", order: 302}
 ---
 
 **The rule.** The first time a failure happens, record it where a later lookup will find it: in the log entry for the work, with `cause:incident` where that fits, the files it touched, and a sentence naming the shape of the failure in words someone would search for.

@@ -407,6 +407,31 @@
    "t": "rule:a-test-never-imports-from-conftest"
   },
   {
+   "f": "entry:2026-12-09-456612",
+   "kind": "declares",
+   "t": "D-H-16-1"
+  },
+  {
+   "f": "entry:2026-12-09-456612",
+   "kind": "declares",
+   "t": "D-H-16-2"
+  },
+  {
+   "f": "entry:2026-12-09-456612",
+   "kind": "occurrence_of",
+   "t": "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  },
+  {
+   "f": "entry:2026-12-09-456612",
+   "kind": "resolves",
+   "t": "D-H-4-16"
+  },
+  {
+   "f": "entry:2026-12-09-456612",
+   "kind": "resolves",
+   "t": "D-H-4-17"
+  },
+  {
    "f": "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "kind": "relates:see-also",
    "t": "rule:read-back-what-a-tool-wrote"
@@ -866,6 +891,7 @@
   ".claude/settings.json": [
    "entry:2026-11-30-e9b60f",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -887,6 +913,10 @@
   ".gitignore": [
    "entry:2026-11-30-e9b60f"
   ],
+  "AGENTS.md": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
   "BOOTSTRAP.md": [
    "entry:2026-11-29-4c71f2",
    "entry:2026-11-29-e43c9f",
@@ -895,8 +925,13 @@
    "entry:2026-11-30-86b28f",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "CLAUDE.md": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "CODE_OF_CONDUCT.md": [
@@ -930,6 +965,7 @@
    "entry:2026-12-01-8a8d70",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -966,6 +1002,7 @@
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -974,11 +1011,13 @@
    "entry:2026-11-29-47007b",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "adapters/claude-code/surface.fragment.json": [
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -996,12 +1035,18 @@
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
+  "adapters/claude-code/tests/test_stop.py": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
   "adapters/claude-code/transcripts.py": [
    "D-H-10-2",
+   "D-H-16-1",
    "entry:2026-11-29-47007b"
   ],
   "adapters/codex/codex_guard.py": [
    "D-H-10-10",
+   "D-H-16-2",
    "D-H-4-21",
    "D-H-4-9"
   ],
@@ -1014,6 +1059,7 @@
   "adapters/cursor/cursor_guard.py": [
    "D-H-10-10",
    "D-H-13-2",
+   "D-H-16-2",
    "D-H-4-21",
    "D-H-4-22",
    "D-H-4-9"
@@ -1037,6 +1083,7 @@
    "entry:2026-11-29-3ed800",
    "entry:2026-11-30-e9b60f",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1048,6 +1095,7 @@
   "core/intellirig/__init__.py": [
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
+   "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -1055,7 +1103,9 @@
    "D-H-4-28",
    "entry:2026-11-29-199695",
    "entry:2026-11-29-bd1797",
-   "entry:2026-12-03-2b231d"
+   "entry:2026-12-03-2b231d",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/acceptance_table.py": [
    "D-H-13-4",
@@ -1076,7 +1126,9 @@
    "entry:2026-11-29-458c5d",
    "entry:2026-11-30-51e4db",
    "entry:2026-11-30-68c64e",
-   "entry:2026-11-30-a79516"
+   "entry:2026-11-30-a79516",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/bench.py": [
    "D-H-12-5",
@@ -1129,6 +1181,7 @@
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1204,6 +1257,7 @@
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1214,11 +1268,15 @@
    "entry:2026-11-29-199695",
    "entry:2026-11-29-bd1797",
    "entry:2026-11-29-e38e0a",
-   "entry:2026-12-03-2b231d"
+   "entry:2026-12-03-2b231d",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/librarian.py": [
    "D-H-4-25",
-   "entry:2026-11-30-68c64e"
+   "entry:2026-11-30-68c64e",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/mark.py": [
    "entry:2026-12-07-41cf65",
@@ -1234,12 +1292,14 @@
    "D-H-4-25",
    "entry:2026-11-29-47007b",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/migrations/__init__.py": [
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1248,6 +1308,10 @@
    "entry:2026-12-04-b35d03",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/intellirig/migrations/m0_13_0_recall.py": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/moves.py": [
@@ -1283,7 +1347,12 @@
    "entry:2026-12-01-8a8d70",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/intellirig/privacy.py": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/receipts.py": [
@@ -1294,7 +1363,9 @@
   "core/intellirig/registry.py": [
    "D-H-9-3",
    "entry:2026-11-29-685f7c",
-   "entry:2026-12-03-2b231d"
+   "entry:2026-12-03-2b231d",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/requirement.py": [
    "entry:2026-12-03-2b231d",
@@ -1309,8 +1380,14 @@
    "D-H-12-4",
    "D-H-12-5",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/intellirig/rulings.py": [
+   "D-H-16-1",
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/scorecard.py": [
@@ -1322,6 +1399,7 @@
   ],
   "core/intellirig/seeds.py": [
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1334,6 +1412,10 @@
    "entry:2026-12-04-b35d03",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/intellirig/settlement.py": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/intellirig/shipped.py": [
@@ -1403,6 +1485,7 @@
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1410,7 +1493,9 @@
   "core/intellirig/verify.py": [
    "entry:2026-11-29-0523b4",
    "entry:2026-11-29-df39ad",
-   "entry:2026-12-03-2b231d"
+   "entry:2026-12-03-2b231d",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/requirements.txt": [
    "entry:2026-11-30-a12e6b"
@@ -1435,17 +1520,25 @@
    "rule:a-test-never-imports-from-conftest"
   ],
   "core/tests/test_gates.py": [
-   "entry:2026-11-30-6636e0"
+   "entry:2026-11-30-6636e0",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_librarian.py": [
    "entry:2026-11-28-4bf902",
+   "entry:2026-12-09-456612",
    "rule:check-the-environment-the-person-runs",
    "rule:normalise-before-converting-a-fixture",
-   "rule:read-back-what-a-tool-wrote"
+   "rule:read-back-what-a-tool-wrote",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_mark.py": [
    "entry:2026-12-07-41cf65",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/tests/test_memory.py": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_plan_gate.py": [
@@ -1454,6 +1547,18 @@
    "entry:2026-12-01-8a8d70",
    "entry:2026-12-07-41cf65",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/tests/test_privacy.py": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/tests/test_recall.py": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "core/tests/test_rulings.py": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "core/tests/test_seed_rules.py": [
@@ -1488,7 +1593,7 @@
   "docs/records/handoff-2026-11-30.md": [
    "entry:2026-11-30-a12e6b"
   ],
-  "docs/records/plans/drafts/H-16-plan.md": [
+  "docs/records/plans/drafts/H-20-plan.md": [
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
    "entry:2026-12-08-a59206",
@@ -1535,6 +1640,7 @@
    "entry:2026-12-04-b35d03",
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1553,6 +1659,7 @@
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1572,6 +1679,10 @@
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
+  "rig/memory.md": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
   "rig/records/moves.json": [
    "entry:2026-12-03-2b231d"
   ],
@@ -1579,6 +1690,10 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
+  "rig/records/topics.json": [
+   "entry:2026-12-09-456612",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "rig/supply-chain.json": [
@@ -1592,6 +1707,7 @@
    "entry:2026-11-30-e9b60f",
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1623,6 +1739,7 @@
   "rules/local/write-escapes-with-the-file-tool-not-a-heredoc.md": [
    "entry:2026-12-03-2b231d",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
@@ -1647,6 +1764,7 @@
    "entry:2026-11-30-e2bfad",
    "entry:2026-12-01-8a8d70",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1670,12 +1788,15 @@
    "entry:2026-12-03-2b231d"
   ],
   "seeds/rules/practice/what-is-worth-remembering-goes-in-the-repository.md": [
-   "entry:2026-11-30-e2bfad"
+   "entry:2026-11-30-e2bfad",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/seed.json": [
    "entry:2026-12-04-b35d03",
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1706,7 +1827,9 @@
    "entry:2026-11-29-458c5d",
    "entry:2026-11-29-685f7c",
    "entry:2026-11-29-69d4cd",
-   "entry:2026-11-30-68c64e"
+   "entry:2026-11-30-68c64e",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "seeds/templates/rule.md": [
    "entry:2026-11-29-5afa97"
@@ -1752,8 +1875,14 @@
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
+  "spec/librarian.md": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
   "spec/memory.md": [
-   "entry:2026-11-30-d96529"
+   "entry:2026-11-30-d96529",
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "spec/plans.md": [
    "entry:2026-11-30-51e4db",
@@ -1770,12 +1899,20 @@
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
+  "spec/rulings.md": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
+  ],
   "spec/sealed-mode.md": [
    "entry:2026-12-01-8a8d70"
   ],
   "spec/self-evaluation.md": [
    "entry:2026-11-30-51e4db",
    "entry:2026-11-30-784a76"
+  ],
+  "spec/surface-and-registry.md": [
+   "entry:2026-12-09-456612",
+   "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "spec/threat-model.md": [
    "entry:2026-12-01-8a8d70"
@@ -1805,6 +1942,7 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
    "entry:2026-12-08-a59206",
+   "entry:2026-12-09-456612",
    "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1831,6 +1969,7 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-08-44eced",
    "entry:2026-12-08-a59206",
+   "entry:2026-12-09-456612",
    "rule:a-test-never-imports-from-conftest",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1912,6 +2051,7 @@
   ],
   "tests/test_migrations.py": [
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1927,6 +2067,7 @@
   "tests/test_seeds.py": [
    "entry:2026-12-04-b35d03",
    "entry:2026-12-07-41cf65",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -1937,6 +2078,7 @@
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-04-b35d03",
    "entry:2026-12-08-a59206",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:a-test-never-imports-from-conftest",
    "rule:look-up-a-record-by-the-name-its-writer-gave-it",
@@ -1948,6 +2090,7 @@
    "entry:2026-11-30-f04f0a",
    "entry:2026-12-03-2b231d",
    "entry:2026-12-04-b35d03",
+   "entry:2026-12-09-456612",
    "rule:a-layout-change-ships-its-migration",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -2348,6 +2491,34 @@
    "scope": "internal",
    "type": "deferral"
   },
+  "D-H-16-1": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-09",
+   "declared_by": "entry:2026-12-09-456612",
+   "files": [
+    "adapters/claude-code/transcripts.py",
+    "core/intellirig/rulings.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-16-2": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-09",
+   "declared_by": "entry:2026-12-09-456612",
+   "files": [
+    "adapters/codex/codex_guard.py",
+    "adapters/cursor/cursor_guard.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
   "D-H-4-1": {
    "blocked_by": "owner",
    "cat": "fix_visual",
@@ -2468,7 +2639,7 @@
    "moved": {
     "core/intellirig/approve.py": "core/rig/approve.py"
    },
-   "open": true,
+   "open": false,
    "ref": null,
    "scope": "internal",
    "type": "deferral"
@@ -2484,7 +2655,7 @@
    "moved": {
     "core/intellirig/memory.py": "core/rig/memory.py"
    },
-   "open": true,
+   "open": false,
    "ref": null,
    "scope": "internal",
    "type": "deferral"
@@ -3912,7 +4083,7 @@
     "core/tests/test_mark.py",
     "core/tests/test_plan_gate.py",
     "docs/brand/README.md",
-    "docs/records/plans/drafts/H-16-plan.md",
+    "docs/records/plans/drafts/H-20-plan.md",
     "rig.config.example.json",
     "rig/constitution.md",
     "rig/records/test-runs.jsonl",
@@ -3952,7 +4123,7 @@
     "tests/test_seeds.py"
    ],
    "moved": {
-    "docs/records/plans/drafts/H-16-plan.md": "docs/records/plans/drafts/H-14-plan.md"
+    "docs/records/plans/drafts/H-20-plan.md": "docs/records/plans/drafts/H-14-plan.md"
    },
    "plan": "docs/records/plans/H-13-plan.md",
    "title": "H-13: Test automation in three tiers, and the Claude Code guard reaches every read and grants no permission (0.12.1)",
@@ -3966,7 +4137,7 @@
     "core/intellirig/__init__.py",
     "core/intellirig/causal_graph.py",
     "core/tests/test_causal_graph.py",
-    "docs/records/plans/drafts/H-16-plan.md",
+    "docs/records/plans/drafts/H-20-plan.md",
     "rig.config.example.json",
     "rig/records/test-runs.jsonl",
     "seeds/seed.json",
@@ -3976,7 +4147,7 @@
     "tests/live/test_run_log_offline.py"
    ],
    "moved": {
-    "docs/records/plans/drafts/H-16-plan.md": "docs/records/plans/drafts/H-15-plan.md"
+    "docs/records/plans/drafts/H-20-plan.md": "docs/records/plans/drafts/H-15-plan.md"
    },
    "plan": "docs/records/plans/H-14-plan.md",
    "title": "H-14: What tier 1's first run found: the causal graph counts only what can be committed, and CI builds the wheel on Windows (0.12.2)",
@@ -3987,7 +4158,7 @@
    "date": "2026-12-08",
    "files": [
     "core/tests/test_commit_msg.py",
-    "docs/records/plans/drafts/H-16-plan.md",
+    "docs/records/plans/drafts/H-20-plan.md",
     "requirements-harness.txt",
     "rig/supply-chain.json",
     "rules/local/a-test-never-imports-from-conftest.md",
@@ -3995,8 +4166,75 @@
     "tests/live/scenarios.json",
     "tests/test_self_hosted.py"
    ],
+   "moved": {
+    "docs/records/plans/drafts/H-20-plan.md": "docs/records/plans/drafts/H-16-plan.md"
+   },
    "plan": "docs/records/plans/H-15-plan.md",
    "title": "H-15: The suite runs on every Python IntelliRig supports, with the harness's pytest moved to 9",
+   "type": "entry"
+  },
+  "entry:2026-12-09-456612": {
+   "cause": "incident",
+   "date": "2026-12-09",
+   "files": [
+    ".claude/settings.json",
+    "AGENTS.md",
+    "BOOTSTRAP.md",
+    "CLAUDE.md",
+    "README.md",
+    "adapters/claude-code/rig_guard.py",
+    "adapters/claude-code/settings.example.json",
+    "adapters/claude-code/surface.fragment.json",
+    "adapters/claude-code/tests/test_stop.py",
+    "core/hooks/fast-gates.txt",
+    "core/intellirig/__init__.py",
+    "core/intellirig/__main__.py",
+    "core/intellirig/approve.py",
+    "core/intellirig/config.py",
+    "core/intellirig/init.py",
+    "core/intellirig/join.py",
+    "core/intellirig/librarian.py",
+    "core/intellirig/memory.py",
+    "core/intellirig/migrations/__init__.py",
+    "core/intellirig/migrations/m0_13_0_recall.py",
+    "core/intellirig/plan_gate.py",
+    "core/intellirig/privacy.py",
+    "core/intellirig/registry.py",
+    "core/intellirig/rules.py",
+    "core/intellirig/rulings.py",
+    "core/intellirig/seeds.py",
+    "core/intellirig/settlement.py",
+    "core/intellirig/update.py",
+    "core/intellirig/verify.py",
+    "core/tests/test_gates.py",
+    "core/tests/test_librarian.py",
+    "core/tests/test_memory.py",
+    "core/tests/test_privacy.py",
+    "core/tests/test_recall.py",
+    "core/tests/test_rulings.py",
+    "rig.config.example.json",
+    "rig.config.json",
+    "rig/memory.md",
+    "rig/records/topics.json",
+    "rig/surface.json",
+    "rules/local/write-escapes-with-the-file-tool-not-a-heredoc.md",
+    "seeds/guard/rules.json",
+    "seeds/rules/practice/what-is-worth-remembering-goes-in-the-repository.md",
+    "seeds/seed.json",
+    "seeds/templates/plan.md",
+    "spec/librarian.md",
+    "spec/memory.md",
+    "spec/rulings.md",
+    "spec/surface-and-registry.md",
+    "tests/live/github_backend.py",
+    "tests/live/scenarios.json",
+    "tests/test_migrations.py",
+    "tests/test_seeds.py",
+    "tests/test_self_hosted.py",
+    "tests/test_update.py"
+   ],
+   "plan": "docs/records/plans/H-16-plan.md",
+   "title": "H-16: Every session holds what the owner has ruled and what the rules say, and a ruling is never asked again (0.13.0)",
    "type": "entry"
   },
   "rule:a-change-the-guard-judges-by-leaves-every-repair-open": {
@@ -4028,7 +4266,7 @@
    "description": "Never edit history to improve a score; a failed duty stays recorded where it happened, and a later fix benefits the next unit of work, not the one being scored",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4038,7 +4276,7 @@
    "description": "Ratifying the constitution, delegating authority to an outside enforcer and revoking it are rulings a person makes at a terminal; an agent prepares them and never runs them",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4048,7 +4286,7 @@
    "description": "A requirement that arrives while an approved plan is being built is written as a numbered amendment and approved or deferred by the owner before it is built; the approved text is never edited to fit i",
    "enforcement": "gate",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4071,7 +4309,7 @@
    "description": "\"Go ahead\" in response to a plan authorizes implementing it, not committing it; present what is ready and wait for an explicit instruction to commit",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4081,7 +4319,7 @@
    "description": "A key that attributes cost or ownership must be passed through every intermediate function; one hop that lets it default strands the amount in an unattributed bucket with no error",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4091,7 +4329,7 @@
    "description": "Run a fixed audit pass after each sub-unit of implementation before starting the next, covering the failure modes that recur across units",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4101,7 +4339,7 @@
    "description": "Before a structural cut-and-move on a core file, write the original to a tracked backup, and make the tool that performs the surgery take the backup itself",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4111,7 +4349,7 @@
    "description": "A capability that nothing a person can touch invokes is not shipped; tests at each layer verify the capability at that layer and nothing verifies the path a person takes to it",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4121,7 +4359,7 @@
    "description": "Any index or materialized store is checked for freshness, with a canary read, before a query against it is believed; an audit starts with that check and a refresh",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4143,7 +4381,7 @@
    "description": "A process spawned by code that may run under a stdio protocol passes a closed stdin or explicit input; a child that inherits stdin holds the protocol pipe and hangs every request",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4153,7 +4391,7 @@
    "description": "A short code is read by the field it came from and the context it sits in, then compared as a resolved value; the same letters mean different things in different fields",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4163,7 +4401,7 @@
    "description": "Every commit that touches code names the unit of work it belongs to in its subject, because attribution cannot be recovered afterwards",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4173,7 +4411,7 @@
    "description": "A commit stages only the files of the work it records; another unit's plan and unrelated work stay out, even when this work touched or renamed them",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4183,7 +4421,7 @@
    "description": "Before improvising an operational command, read the project's operations manual; do not reverse-engineer the invocation from a script",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4193,7 +4431,7 @@
    "description": "A cookie is identified by its name, domain and path; writing, expiring or reading it on one domain while the browser holds it on another leaves a copy behind",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4203,7 +4441,7 @@
    "description": "A deduplication key must identify the thing each row represents; a key built only from a parent entity's columns collapses distinct rows into \"exact duplicates\" that are dropped without review",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4213,7 +4451,7 @@
    "description": "A deferral records what is owed and what unblocks it, never when it will be done or which unit of work will do it; sequencing is decided at planning time over the whole pool",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4223,7 +4461,7 @@
    "description": "A dependency is governed only where it is declared and only where resolution actually re-runs; a minimum-version floor in a cached build layer freezes, and an environment with no manifest entry is gov",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4233,7 +4471,7 @@
    "description": "An artifact's location, class, name and internal format are facts about the existing corpus, never choices made fresh; look at the previous instances before writing a new one",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4243,7 +4481,7 @@
    "description": "Many stores return empty for a wrong collection or field name instead of raising; verify every name against its definition before reporting an empty result as a finding",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4253,7 +4491,7 @@
    "description": "An estimate takes which code path runs from the code and configuration, and how much that path consumes from measured statistics; a lifetime average spans a behaviour change and never sheds it",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4263,7 +4501,7 @@
    "description": "Every released unit of work, sub-units included, carries all of its artifacts under its own full identifier; a sibling's file never stands in, and a gap is never quiet",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4273,7 +4511,7 @@
    "description": "An exception handler that reads a name bound inside its own try block raises an unbound-name error and escapes the block meant to contain the failure; bind such names before the try",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4283,7 +4521,7 @@
    "description": "A call that failed (error status, rate limit, timeout, exhausted retries) must never be recorded as the answer a successful call would have given; mark it unresolved and keep the item",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4293,7 +4531,7 @@
    "description": "A user-visible feature ships with its help content in the same unit of work, because that content is the support surface, not documentation",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4303,7 +4541,7 @@
    "description": "In Python, an import inside a function makes that name local for the whole function, so an earlier use of the same module-level name raises an unbound-local error before the import line runs",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4313,7 +4551,7 @@
    "description": "A guard, probe or parser that matches a literal string will also match the prose that explains it; match structure, never substrings, and test the quoted-in-prose case",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4323,7 +4561,7 @@
    "description": "The files that run the harness (agent settings and hooks, git hooks, MCP server registrations) hold only what a declared surface lists; anything else is refused, and the surface itself changes only wi",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4333,7 +4571,7 @@
    "description": "A parser that extracts an identifier must accept the identifier's full grammar; a pattern that matches a valid prefix succeeds with the wrong value and never errors",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4343,7 +4581,7 @@
    "description": "Local stores hold months of test leftovers; a finding rests on code or read-only production evidence, and local state is evidence only for an experiment that created and cleaned it",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4366,7 +4604,7 @@
    "description": "A manual acceptance step names a screen and a gesture only after confirming in code that the element is mounted on that screen; an endpoint or an unplaced component is not a gesture",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4376,7 +4614,7 @@
    "description": "A measure is defined by the words of the claim it tests; before trusting a number, check that it answers that question and not a nearby one that the available data happened to support",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4386,7 +4624,7 @@
    "description": "Whether a DataFrame cell is missing is decided with an explicit missing-value check, never by truthiness or by converting to a string first; NaN is truthy and becomes the text \"nan\"",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4396,7 +4634,7 @@
    "description": "A search result whose name matches but that nothing else ties to the target is not the target; every acceptance site requires a second linking fact before merging",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4406,7 +4644,7 @@
    "description": "An approval that is ambiguous, mistyped or names an item that does not exist is asked about, never interpreted; only what was unambiguously approved is built",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4416,7 +4654,7 @@
    "description": "A failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag such as --no-verify",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4426,7 +4664,7 @@
    "description": "To find out what a tool that writes will do, run it on a copy; a probe against the real plan, log or ledger leaves a false entry that reads as a result",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4436,7 +4674,7 @@
    "description": "Piping a gate or check through tail, head or a success-only filter discards the failure lines and keeps the summary, which turns a red gate into a green report",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4446,7 +4684,7 @@
    "description": "Production is for read-only capture and for reading logs and metrics; probes, simulations and fix verification run in a local environment",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4456,7 +4694,7 @@
    "description": "Publishing anything outside the machine needs the owner's say-so every time; the default deliverable is a local file",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4466,7 +4704,7 @@
    "description": "Committed artifacts carry no personal or customer-identifying data; a finding is restated generically, with internal identifiers, at the moment it becomes a plan, record, test or rule",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4476,7 +4714,7 @@
    "description": "Never run a command that prints the resolved value of a secret, even to debug connectivity; confirm that it is set and diagnose from other signals",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4498,7 +4736,7 @@
    "description": "In JSX, a short-circuit of the form value && element renders a literal 0 when the value is the number zero; coerce to a boolean first",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4508,7 +4746,7 @@
    "description": "Every document is classified as living, record, generated or template, and each topic has exactly one authority; runtime state is answered by a probe, never by prose, and a record is cited with the da",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4518,7 +4756,7 @@
    "description": "An optional boolean filter exposed to model clients must not treat false as an active negative filter; clients fill optional booleans with false to mean \"not required\" and results silently collapse",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4528,7 +4766,7 @@
    "description": "An `or <original>` fallback downstream silently restores a value that a gate deliberately nulled, or replaces a real zero; check every write path downstream of a rejection",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4538,7 +4776,7 @@
    "description": "Rebuilding a composed string by splitting on a marker must refuse when the marker is absent; a split then returns the whole input and re-appending duplicates the part meant to be replaced",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4548,7 +4786,7 @@
    "description": "When two routes render the same component, switching between them does not remount it; state loaded once on mount for one tenant is silently applied to the next",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4558,7 +4796,7 @@
    "description": "No change to code without a plan the owner approved in words, whatever the size of the change; approval to write a plan is not approval to implement it",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4568,7 +4806,7 @@
    "description": "Every plan includes a post-implementation audit section, completed before commit, listing the standard passes and which apply",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4578,7 +4816,7 @@
    "description": "A plan enumerates its acceptance cases one by one, automated and manual, because a stated principle is not a test and a green suite proves almost nothing about a screen",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4588,7 +4826,7 @@
    "description": "A plan states its settled end state as a specification; how it got there belongs in an appendix, because narrative leaves overturned reasoning stranded in the body",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4598,7 +4836,7 @@
    "description": "Every implementation plan is checked against the actual code before review: real file and line references, real signatures, existing patterns reused instead of new ones invented",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4620,7 +4858,7 @@
    "description": "Never conclude how a third-party tool behaves from an experiment; read its documentation first, because a tool doing its job looks identical to a tool that is broken",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4630,7 +4868,7 @@
    "description": "When an error is reported, read the actual server log or trace before proposing a cause; gateway-level symptoms are usually downstream of something else",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4640,7 +4878,7 @@
    "description": "A failure seen once is recorded in a log entry that names the files and the shape of what went wrong, so that when it happens again the lookup finds it and the second occurrence is recognised as a sec",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4650,7 +4888,7 @@
    "description": "The record of a lookup lists every input that was queried, including those that returned nothing; an empty result is a result, and pasting tool output silently drops it",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4660,7 +4898,7 @@
    "description": "Writing the release runbook is a step in the plan that fires when the code is complete, not a deploy-day task; a convention with no gate is the one that gets missed",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4670,7 +4908,7 @@
    "description": "A reproduction or test runs in the runtime the product ships in, never in a convenient host environment whose dependencies differ",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4680,7 +4918,7 @@
    "description": "When the harness needs a tool and the tool is missing, erroring or reporting broken, it halts and says so; it never works around the tool and continues",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4690,7 +4928,7 @@
    "description": "Run dependency and vulnerability scans at the start of each unit of work, against the artifacts the previous one actually built, so the list of findings is current and describes what ships",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4700,7 +4938,7 @@
    "description": "When one operation has several side effects and is reached by several paths, a side effect added to one path leaves the others silently doing half the work; keep all of an operation's effects in one p",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4710,7 +4948,7 @@
    "description": "When changing a function's signature, find call sites by resolving imports and aliases, never by searching for the function's name; a text search cannot see an aliased import",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4720,7 +4958,7 @@
    "description": "Before giving a person a command or step, list what must already be true for it to work; if any of it is not yet true, have the person complete that first and confirm, and only then give the instructi",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4730,7 +4968,7 @@
    "description": "A single capped read from a network stream returns at most that many bytes of what has arrived, not the body; read to the end or to the cap, or the content is truncated at a random point",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4740,7 +4978,7 @@
    "description": "A negative test that tampers with encoded data must change the decoded value; flipping a character whose bits are padding leaves the data identical and the test passes or fails at random",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4764,7 +5002,7 @@
    "description": "Wrapping a non-blocking call in a timeout does nothing; inside a loop it spins a full core, so pass the timeout to the call that actually waits",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4774,7 +5012,7 @@
    "description": "Timestamps in project documents are UTC in RFC 3339 form with an explicit offset; a bare local date creates drift that is not real",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4784,7 +5022,7 @@
    "description": "The second occurrence of a failure shape compiles a rule before the entry recording it is finished; a rule that then keeps striking is promoted to a check or explicitly decided to stay prose",
    "enforcement": "gate",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4794,7 +5032,7 @@
    "description": "A file-upload endpoint streams the body to disk in chunks with a running byte counter enforcing the size limit; reading the whole body into memory makes memory use proportional to file size times conc",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4804,7 +5042,7 @@
    "description": "A field that a machine reads as a verdict holds only the verdict; notes, dates and quotes go in a separate evidence field, or an open case containing the word PASS reads as settled",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4814,7 +5052,7 @@
    "description": "A call site proves a value was computed and passed, not that the far side accepted it; verify at the destination, especially across an adapter, a template or another service",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "craft",
@@ -4824,7 +5062,7 @@
    "description": "Proving that a person's data was erased means scanning every store for their identifier strings, not counting rows by id fields; copies keyed by email or held in free text are never read by an id cens",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4834,7 +5072,7 @@
    "description": "A lesson, an instruction from the owner or a decision that must outlive the session is written into the repository as a rule, a log entry or a plan; the agent's own memory folder is never where it is ",
    "enforcement": "prose",
    "origin": "adopted",
-   "seed": "intellirig@0.12.2",
+   "seed": "intellirig@0.13.0",
    "source": "seed",
    "strikes": [],
    "transfer": "practice",
@@ -4854,7 +5092,9 @@
     "2026-12-04",
     "2026-12-04",
     "2026-12-04",
-    "2026-12-07"
+    "2026-12-07",
+    "2026-12-09",
+    "2026-12-09"
    ],
    "transfer": "craft",
    "type": "rule"

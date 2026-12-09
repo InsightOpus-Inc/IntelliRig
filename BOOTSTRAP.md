@@ -1,3 +1,7 @@
+---
+librarian:
+  class: living
+---
 # BOOTSTRAP.md
 
 The protocol a coding agent follows to set up a harness in one repository.
@@ -223,7 +227,13 @@ Apply exactly the approved plan, in this order. Every file you write is data.
    section to the target's agent instruction file (create `AGENTS.md` if none
    exists) saying that a harness is set up, where its rules are, that gates
    are never bypassed with `--no-verify`, and that the second occurrence of a
-   failure shape compiles a rule.
+   failure shape compiles a rule. The section carries the memory index: an
+   `@rig/memory.md` line where the agent's instruction file can import one
+   (Claude Code), or the markers `rig regen` copies the index between
+   (`AGENTS.md`). It also carries the duties to look up a ruling before
+   calling anything open, to record the owner's decisions with `rig rule`, to
+   cite a record with its date, and to write the recall refresh into an
+   approved plan before code (`rig memory --refresh <plan>`).
 9. Declare the graph server in `rig.config.json` under `mcp_servers`
    (command `{PYTHON}`, arguments `-m intellirig.graph_server {REPO}`), and
    the documentation server likewise if the librarian is adopted. `rig join`
@@ -281,7 +291,13 @@ If the person chose to classify documents, adopt the librarian now, following
 
 The rule manifest was written during Step 5, so `memory.enforce` can be set to
 true at this point as well: from then on a rule cannot change or disappear
-without a manifest row or a ruling.
+without a manifest row or a ruling. `memory.baseline` is `install`: every rule
+the install commit holds must stay in the index or leave it by ruling.
+
+If the person named terms the project must never mention (a former name, a
+client), ask them to hash each one themselves, `rig privacy --hash` reading
+from its input, and to add the hashes to `privacy.term_hashes`. Never write a
+term into the config, a file or a commit message yourself.
 
 Tell the person about the self-evaluation tools, which are run by hand: at
 the end of a unit of work, `rig scorecard --unit latest --write` scores it;

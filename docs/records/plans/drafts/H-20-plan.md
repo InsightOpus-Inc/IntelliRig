@@ -1,11 +1,11 @@
 ---
-name: H-16-plan
+name: H-20-plan
 approved:
   by: null
   at: null
   message: null
 ---
-# H-16: One member can use IntelliRig in their own clone without touching the team's repository, and an agent never commits or pushes on its own
+# H-20: One member can use IntelliRig in their own clone without touching the team's repository, and an agent never commits or pushes on its own
 
 ## Deferrals taken: NONE
 
@@ -112,7 +112,7 @@ until `rig join`, so the only check a member cannot skip is one in CI.
      `core.hooksPath` the team set is refused as it is today.
 6. **Personal mode supports Claude Code only** in this unit: Codex and Cursor
    have no per-person settings file the adapter can use without touching
-   shared files (deferral D-H-16-1).
+   shared files (deferral D-H-20-1).
 7. **What holds in personal mode, and what is weaker.**
    - Held as in project mode: the guard (including the asks), the commit and
      commit-message gates on the person's own commits, the plan gate on code,
@@ -130,7 +130,7 @@ until `rig join`, so the only check a member cannot skip is one in CI.
      scorecard`, `receipts`, `story`, `memory --replay`, `settlement`) say
      they need the harness committed rather than report empty results. The
      records live only in this clone: deleting it deletes them (backup is
-     D-H-16-2).
+     D-H-20-2).
    - The surface covers what the person owns: `.claude/settings.local.json`,
      `.git/hooks`, and `.mcp.json` when theirs. The team's shared settings
      are the team's, and are not checked.
@@ -311,7 +311,7 @@ until `rig join`, so the only check a member cannot skip is one in CI.
     - The team section of `BOOTSTRAP.md` says the same, so a team weighs it
       against its own data-retention policy before adoption, and the status
       page shows the retention in force.
-    - Proving an approval without keeping transcripts is D-H-16-3.
+    - Proving an approval without keeping transcripts is D-H-20-3.
 
 15. **How GitHub teams work, met where it would break decision 12**
     (owner, 2026-12-07: "go ahead with recommendation for 1-7 on H-14 plus
@@ -562,7 +562,7 @@ scripts are written with the file tool).
 - A test that personal mode never writes a tracked file, run over every
   command a personal setup uses.
 - A wording pass on the `BOOTSTRAP.md` team section.
-- Record at `docs/records/audits/H-16-audit.md`.
+- Record at `docs/records/audits/H-20-audit.md`.
 
 ## Release runbook
 
@@ -590,13 +590,13 @@ project is moved into it.
 
 ## Deferred
 
-- [D-H-16-1 blocked_by:owner cat:harness files:adapters/codex/codex_guard.py,adapters/cursor/cursor_guard.py,core/intellirig/init.py] Personal mode for Codex and Cursor, which need a per-person place for the guard's hook and the instructions that does not touch the team's files.
-- [D-H-16-2 blocked_by:owner cat:harness files:core/intellirig/init.py] A backup of a personal setup's records (a private repository of its own, or a copy kept outside the clone), so deleting the clone does not delete them.
-- [D-H-16-3 blocked_by:owner cat:harness files:core/intellirig/approve.py,adapters/claude-code/transcripts.py,adapters/claude-code/rig_guard.py] An approval proven once, when `rig approve` records it, and kept as a small proof (the turn's text, its time, the session id and a hash of the transcript line), so later checks need no transcript and transcripts can be kept for Claude Code's default 30 days; it is part of the owner-authority design of D-H-10-2.
-- [D-H-16-4 blocked_by:owner cat:harness files:core/intellirig/units.py,core/intellirig/changelog.py,core/intellirig/approve.py] Teams at scale: unit numbers taken from the pull request or issue so parallel branches do not collide; one entry file per change, assembled into the change log, so parallel pull requests do not conflict on the logs and records; a plan's approval as a maintainer's pull-request review, with several maintainers; approval per pull request where squash merges drop trailers; an audit of merges an administrator made with the check red; regenerated records that do not reset a review; signed commits and the DCO app; plans and deferrals linked to GitHub Issues.
-- [D-H-16-5 blocked_by:owner cat:harness files:adapters/claude-code/rig_guard.py,core/intellirig/init.py] Hosted coding agents (Copilot's cloud agent, Codex cloud, Cursor cloud agents, Claude Code web sessions): a setup step that installs `rig`, and an adapter for each agent's own hook mechanism (Copilot reads `.github/hooks` from the default branch only); until then CI judges their pull requests and the guard does not run there.
-- [D-H-16-6 blocked_by:owner cat:harness files:core/intellirig/gates.py] GitLab and Bitbucket: the base and head each provides, and what binds where required checks are not available.
-- [D-H-16-7 blocked_by:owner cat:harness files:core/intellirig/gates.py,core/intellirig/status.py] Repository shapes and lifecycle: submodules, sparse checkouts and partial clones; monorepos; repositories made from a template (committed but never joined); a renamed default branch; a transferred repository; dev containers and Codespaces; onboarding (a note on a pull request whose commits were not gated locally) and offboarding (`CODEOWNERS` naming people who left); release automation and backports.
+- [D-H-20-1 blocked_by:owner cat:harness files:adapters/codex/codex_guard.py,adapters/cursor/cursor_guard.py,core/intellirig/init.py] Personal mode for Codex and Cursor, which need a per-person place for the guard's hook and the instructions that does not touch the team's files.
+- [D-H-20-2 blocked_by:owner cat:harness files:core/intellirig/init.py] A backup of a personal setup's records (a private repository of its own, or a copy kept outside the clone), so deleting the clone does not delete them.
+- [D-H-20-3 blocked_by:owner cat:harness files:core/intellirig/approve.py,adapters/claude-code/transcripts.py,adapters/claude-code/rig_guard.py] An approval proven once, when `rig approve` records it, and kept as a small proof (the turn's text, its time, the session id and a hash of the transcript line), so later checks need no transcript and transcripts can be kept for Claude Code's default 30 days; it is part of the owner-authority design of D-H-10-2.
+- [D-H-20-4 blocked_by:owner cat:harness files:core/intellirig/units.py,core/intellirig/changelog.py,core/intellirig/approve.py] Teams at scale: unit numbers taken from the pull request or issue so parallel branches do not collide; one entry file per change, assembled into the change log, so parallel pull requests do not conflict on the logs and records; a plan's approval as a maintainer's pull-request review, with several maintainers; approval per pull request where squash merges drop trailers; an audit of merges an administrator made with the check red; regenerated records that do not reset a review; signed commits and the DCO app; plans and deferrals linked to GitHub Issues.
+- [D-H-20-5 blocked_by:owner cat:harness files:adapters/claude-code/rig_guard.py,core/intellirig/init.py] Hosted coding agents (Copilot's cloud agent, Codex cloud, Cursor cloud agents, Claude Code web sessions): a setup step that installs `rig`, and an adapter for each agent's own hook mechanism (Copilot reads `.github/hooks` from the default branch only); until then CI judges their pull requests and the guard does not run there.
+- [D-H-20-6 blocked_by:owner cat:harness files:core/intellirig/gates.py] GitLab and Bitbucket: the base and head each provides, and what binds where required checks are not available.
+- [D-H-20-7 blocked_by:owner cat:harness files:core/intellirig/gates.py,core/intellirig/status.py] Repository shapes and lifecycle: submodules, sparse checkouts and partial clones; monorepos; repositories made from a template (committed but never joined); a renamed default branch; a transferred repository; dev containers and Codespaces; onboarding (a note on a pull request whose commits were not gated locally) and offboarding (`CODEOWNERS` naming people who left); release automation and backports.
 
 ## From H-13: this unit's tests are scenarios
 
@@ -707,7 +707,9 @@ it is presented:
   found that the CI recipe passes the index-reading checks vacuously, and
   the owner ruled both ways through a pull request: a member tries and
   proposes it, and once adopted it binds everyone until the team removes it
-  (decision 12, section F). The owner then asked how removal works; the agent found that neither an uninstalled package nor deleted files leaves a clean state and that no command removes the harness; the owner ruled that `rig remove` is the only way, and that an uninstalled package prompts to install (decision 13, section G). Asked how a team's removal reaches each member, the agent described the pull request, the required check that cannot report, and what a pull leaves in each clone; the owner ruled the three additions: `pull_request` and not `pull_request_target`, the note naming `rig leave` for the hooks and server entries, and the removal in M2. Asked about forks, the agent found that a pull request can edit the workflow that judges it; the owner ruled the three additions: `CODEOWNERS` and an organization ruleset in the team section, a suggested `CODEOWNERS` block printed by `init` and `promote`, and the workflow edit and a fork's pull request in M2. Asked whether IntelliRig keeps transcripts and images, the agent found that it copies none but sets their retention to about a century without asking; the owner ruled that the install explains it and asks (decision 14), and deferred proving an approval without long retention (D-H-16-3). Asked what else teams do on GitHub, the agent researched current practice and comparable tools and checked the findings against this code (several were already handled: the guard fails closed when `rig` is missing, the hooks name their interpreter, the config is read from `HEAD`); the owner ruled items 1 to 7 and item 8 in its narrow form into this unit, unsplit (decision 15, section H), and the rest deferred (D-H-16-4 to D-H-16-7).
+  (decision 12, section F). The owner then asked how removal works; the agent found that neither an uninstalled package nor deleted files leaves a clean state and that no command removes the harness; the owner ruled that `rig remove` is the only way, and that an uninstalled package prompts to install (decision 13, section G). Asked how a team's removal reaches each member, the agent described the pull request, the required check that cannot report, and what a pull leaves in each clone; the owner ruled the three additions: `pull_request` and not `pull_request_target`, the note naming `rig leave` for the hooks and server entries, and the removal in M2. Asked about forks, the agent found that a pull request can edit the workflow that judges it; the owner ruled the three additions: `CODEOWNERS` and an organization ruleset in the team section, a suggested `CODEOWNERS` block printed by `init` and `promote`, and the workflow edit and a fork's pull request in M2. Asked whether IntelliRig keeps transcripts and images, the agent found that it copies none but sets their retention to about a century without asking; the owner ruled that the install explains it and asks (decision 14), and deferred proving an approval without long retention (D-H-20-3). Asked what else teams do on GitHub, the agent researched current practice and comparable tools and checked the findings against this code (several were already handled: the guard fails closed when `rig` is missing, the hooks name their interpreter, the config is read from `HEAD`); the owner ruled items 1 to 7 and item 8 in its narrow form into this unit, unsplit (decision 15, section H), and the rest deferred (D-H-20-4 to D-H-20-7).
 - 2026-12-07: the owner ruled the order and the numbers: test automation is H-13 and the personal-mode plan, drafted first as H-13, is H-14. Neither had been approved or committed, so no record cited either number.
 - 2026-12-08: tier 1's first run on GitHub failed after H-13 was released, and the fix needed a plan of its own, since a released plan is closed. The owner ruled that the fix takes the next number and the drafts move up: this draft, H-14 until then, is H-15, and its deferrals are D-H-15-n. The released records of H-13 still call it the H-14 draft; that is what it was called when they were written.
 - 2026-12-08: the newest Python on GitHub's runners (3.15) could not start the pinned pytest, which needed a unit of its own; the owner ruled it H-15 and the drafts move up again: this draft is H-16 and its deferrals are D-H-16-n. H-14's records call it the H-15 draft, as it was named when they were written.
+- 2026-12-08: the owner chose to build the recall plan first and ruled that it takes the next number and the drafts move up again: the recall plan is H-16, this draft is H-17, and its deferrals are D-H-17-n.
+- 2026-12-08: the owner ruled "yes, go ahead with that order and renumber the drafts": after the comparison with the originating harness, H-16 (rulings and recall), H-17 (release gates), H-18 (the causal duties) and H-19 (lessons) come first, and the drafts move up again: this draft is H-20, and its deferrals are D-H-20-n.

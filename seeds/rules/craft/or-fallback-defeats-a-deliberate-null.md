@@ -14,6 +14,7 @@ relates:
   - {to: failed-call-is-not-an-answer, kind: see-also}
   - {to: side-effects-split-across-parallel-paths, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 715}
 ---
 
 **The rule.** When code deliberately clears a value, audit every later write for `x = a or b or original`. The trailing term restores exactly what was rejected.

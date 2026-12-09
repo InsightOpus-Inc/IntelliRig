@@ -16,6 +16,7 @@ relates:
 occurrences:
   - "2026-12-01"
   - "2026-12-03"
+index: {section: "Gates and commits", order: 206}
 ---
 
 **The rule.** The session guard decides every tool call from files the agent can change. A change to one of those files is made so that, if it is wrong, some tool call that repairs it is still allowed. Where it cannot be, the change is made in one step that leaves the files consistent, and checked before the next call.

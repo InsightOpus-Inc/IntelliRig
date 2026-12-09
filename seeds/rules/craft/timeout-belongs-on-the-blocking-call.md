@@ -13,6 +13,7 @@ trigger:
 applies_to: [async]
 relates: []
 occurrences: []
+index: {section: "Code craft", order: 721}
 ---
 
 **The rule.** Check what the inner call does when nothing is available. If it returns immediately, an outer timeout never fires and the loop runs as fast as the processor allows.

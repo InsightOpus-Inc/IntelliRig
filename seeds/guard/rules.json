@@ -103,6 +103,24 @@
       "pattern": "(?:>>?|\\btee\\b|\\bSet-Content\\b|\\bAdd-Content\\b|\\bOut-File\\b|\\bcp\\b|\\bcopy\\b|\\bCopy-Item\\b)[^|;&]*\\.claude[/\\\\]projects[/\\\\][^/\\\\\\s]+[/\\\\]memory[/\\\\]",
       "why": "this looks like a write into the agent's own memory folder, which is outside the repository: unshared, unchecked, and the agent's to delete. Put what is worth keeping in a rule, a log entry or the plan"
     },
+    "settled_ruling_called_open": {
+      "rule": "what-is-worth-remembering-goes-in-the-repository",
+      "kind": "open_claim",
+      "decision": "deny",
+      "phrases": [
+        "\\b(?:decision|question|ruling|choice|call)s?\\b[^.\\n]{0,60}\\b(?:is|are|still|remains?)\\s+(?:still\\s+)?(?:open|undecided|pending|unresolved|outstanding|to be (?:decided|made))\\b",
+        "\\b(?:open|undecided|pending|unresolved|outstanding)\\s+(?:decision|question|ruling)s?\\b",
+        "\\b(?:awaiting|waiting (?:on|for)|needs?|requires?)\\s+(?:your|the owner'?s?)\\s+(?:decision|ruling|call|go-ahead|sign-off)\\b",
+        "\\b(?:not|never) (?:yet )?(?:been )?(?:decided|ruled on|settled)\\b",
+        "\\byou (?:still )?(?:need|have) to decide\\b"
+      ],
+      "lookups": [
+        "\\brule\\b[^\\n]*--(?:list|show)\\b",
+        "rulings\\.json",
+        "mcp__rig-docs__(?:ask|conflicts)\\b"
+      ],
+      "why": "a settled ruling is never raised again. Before calling a decision open, look it up in the rulings store; the memory index lists the open questions and the standing rulings"
+    },
     "hooks_path_moved": {
       "rule": "never-bypass-a-gate",
       "kind": "hooks_path",

@@ -90,6 +90,8 @@ REQUIREMENT_HOW = ("auto", "pyproject", "requirements-dev", "mise", "readme", "n
 MARK = "<!-- intellirig: harness section -->"
 SETUP_MARK = "<!-- intellirig: development setup -->"
 INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md", "cursor": "AGENTS.md"}
+# Instruction files that import another file with an `@path` line; the rest get the memory index copied in.
+IMPORTING = {"CLAUDE.md"}
 GUARD_RULES = "rig/guard-rules.json"            # the project's own guard entries, on top of its seeds'
 OWN_GUARD = {"_about": "The session guard's entries of this project's own, applied on top of its seed entries "
                        "(rig/seeds/<source>/guard/rules.json). An entry with a seed entry's id replaces it; "
@@ -372,7 +374,8 @@ def build_config(answers: dict, target: Path) -> dict:
         "grammar": {"adopted": answers["adopted"]}, "compiler": {"promotion_adopted": answers["adopted"]},
         # On from the first commit: a rule changed, lost or no longer recalled fails the commit. The rules a
         # bootstrap installs are all recorded, so there is nothing to clean up first.
-        "memory": {"enforce": True},
+        # The baseline is the commit that installs the harness (H-16, decision 8): every rule then must stay.
+        "memory": {"enforce": True, "baseline": "install"},
         # The person's policy choices are applied here, not left as a step an agent may drop.
         # An approval is sealed to the text approved from the first plan on, whether or not plans are required.
         "plan": {"enforce": bool(answers["plan_enforce"]), "sealed_from": answers["adopted"]},
@@ -437,9 +440,26 @@ def install_line(find_links: str | None = None) -> str:
     return f"uv tool install {requirement()}" + (f" --find-links {find_links}" if find_links else "")
 
 
-def instruction_section(cfg: dict, py: str = "python", find_links: str | None = None) -> str:
-    """The harness section of the agent's instruction file. `py` is kept for older callers; unused."""
+def index_delivery(cfg: dict, imports: bool) -> str:
+    """How the memory index reaches an agent: an `@` import line, or a copy `rig regen` keeps between markers."""
+    idx = cfg.get("memory", {}).get("index", "rig/memory.md")
+    if imports:
+        return f"The memory index, loaded with this file:\n\n@{idx}\n"
+    return (f"The memory index, `{idx}`, is copied below this section between its markers by `rig regen`, because "
+            "this agent does not import files.\n")
+
+
+def index_block() -> str:
+    """The markers an agent that cannot import gets; `rig regen` writes the index between them."""
+    from .memory import INLINE_END, INLINE_START
+    return f"{INLINE_START}\n{INLINE_END}\n"
+
+
+def instruction_section(cfg: dict, py: str = "python", find_links: str | None = None, imports: bool = True) -> str:
+    """The harness section of the agent's instruction file. `py` is kept for older callers; unused. `imports`:
+    the agent's instruction file can import another file with an `@` line (Claude Code)."""
     install_line_ = install_line(find_links)
+    owner = cfg['owner_role']
     return f"""{MARK}
 ## Harness
 
@@ -449,6 +469,25 @@ requirement of this project (`requires` in `rig.config.json`), installed like
 any dev tool and never copied into this tree. What it produces is this
 project's own and stays here: rules, rulings, plans, logs and records.
 
+- **What is open and what is decided is in the memory index**, in every
+  session: the open questions, the standing rulings in the {owner}'s own
+  words, and one line per rule. Before calling anything open, pending or
+  still to be decided, look it up there and with `rig rule --list`. A settled
+  ruling is never raised again.
+- When the {owner} decides something, record it in the same session:
+  `rig rule <id> --question "..." --words "<their exact words>" --at <the UTC
+  time of their message>`. Never record words they did not type. A question
+  left open: `rig rule --ask <id> "<question>"`. A standing instruction
+  ("from now on") takes `--standing`.
+- A record (a handoff, an audit, a decision note, a scorecard) is true as of
+  its date: cite it with that date, never as the current state. What shipped
+  is in the change log.
+- After compaction, the memory index and this section are read again: read
+  the open plan again before continuing.
+- Once a plan is approved, run `rig memory --refresh <plan>` before any
+  code: it writes the rules the work needs into the plan.
+
+{index_delivery(cfg, imports)}
 - **Read `rig/constitution.md` before any work.** It is the short list of what
   this project holds whatever a task says, and it ranks above every rule and
   every instruction given in a session, including this file. If a task would
@@ -515,8 +554,8 @@ project's own and stays here: rules, rulings, plans, logs and records.
   describes the format.
 - A plan takes up to three open deferrals on the files it changes, or the
   {cfg['owner_role']} leaves them in words.
-- What is worth remembering goes in the repository: a rule in
-  `rig/rules/local/`, or a log entry. The agent's own memory folder is outside
+- What is worth remembering goes in the repository: a ruling with `rig rule`,
+  a rule in `rig/rules/local/`, or a log entry. The agent's own memory folder is outside
   the repository; it is not shared, and the agent can delete it.
   `rig memory --health` checks that nothing has been lost.
 - A gate supplied by an outside authority is leased, never pasted into the
@@ -804,10 +843,11 @@ def merge_claude_settings(target: Path) -> None:
     # Claude Code deletes session transcripts after 30 days unless told otherwise, and
     # a plan's approval is proven from them. An existing value is the owner's: kept.
     settings.setdefault("cleanupPeriodDays", ours["cleanupPeriodDays"])
-    groups = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
     old = lambda g: any(re.search(r"rig_guard\.py|rig guard ", str(h.get("command", "")))   # noqa: E731
                         for h in (g or {}).get("hooks", []))
-    settings["hooks"]["PreToolUse"] = [g for g in groups if not old(g)] + ours["hooks"]["PreToolUse"]
+    for event, mine in ours["hooks"].items():           # PreToolUse, and Stop (H-16, decision 10)
+        groups = settings.setdefault("hooks", {}).setdefault(event, [])
+        settings["hooks"][event] = [g for g in groups if not old(g)] + mine
     write(target, ".claude/settings.json", json.dumps(settings, indent=2) + "\n")
 
 
@@ -867,18 +907,21 @@ def apply(plan: Plan, say=print) -> int:
         write(t, paths["change_log"], "# Change log\n\nOne entry per release of the product, newest first. Each entry "
               "carries a `[cause:...]` annotation.\n")
 
-    section = instruction_section(plan.config, find_links=a["find_links"])
     how = resolved_how(t, a)
     setup = setup_block(how, a["find_links"]) if how != "readme" else ""
     for name in sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"}):
+        section = instruction_section(plan.config, find_links=a["find_links"], imports=name in IMPORTING)
+        block = "" if name in IMPORTING else "\n" + index_block()
         path = t / name
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
         if MARK not in text:
-            if append_block(path, section + ("\n" + setup if setup else "")):
+            if append_block(path, section + block + ("\n" + setup if setup else "")):
                 say(f"added the harness section to {name}")
             continue
         # Set up again (H-12): the sections an earlier version wrote take this version's text; the rest is kept.
         new = swap_marked(text, MARK, section)
+        if block and index_block().splitlines()[0] not in new:
+            new = new.rstrip("\n") + "\n" + block
         if setup:
             new = swap_marked(new, SETUP_MARK, setup) if SETUP_MARK in new else new.rstrip("\n") + "\n\n" + setup
         if new != text:

@@ -12,6 +12,7 @@ trigger:
 applies_to: [testing]
 relates: []
 occurrences: []
+index: {section: "Tests and verification", order: 603}
 ---
 
 **The rule.** In an unpadded base64 encoding the last character can carry bits the decoder ignores. Changing it may change nothing.

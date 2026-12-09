@@ -14,6 +14,7 @@ relates:
   - {to: read-back-what-a-tool-wrote, kind: sibling}
 occurrences:
   - "2026-11-28"
+index: {section: "Evidence before conclusions", order: 504}
 ---
 
 **The rule.** To learn what a person's terminal would run, resolve the name on the search path first and run that file.

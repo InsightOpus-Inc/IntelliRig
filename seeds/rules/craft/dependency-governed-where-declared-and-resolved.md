@@ -14,6 +14,7 @@ relates:
   - {to: reproduce-in-the-shipping-runtime, kind: see-also}
   - {to: scan-what-ships-at-the-start, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 706}
 ---
 
 **The rule.** Three parts, each of which fails on its own:

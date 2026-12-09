@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: side-effects-split-across-parallel-paths, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 701}
 ---
 
 **The rule.** When a recorder accepts an attribution key, every function between the caller and the recorder takes it and passes it on.

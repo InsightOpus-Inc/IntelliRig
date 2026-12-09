@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: dependency-governed-where-declared-and-resolved, kind: see-also}
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 407}
 ---
 
 **The rule.** Before planning, scan the built artifacts from the last release, not the repository's manifests and not last month's report.

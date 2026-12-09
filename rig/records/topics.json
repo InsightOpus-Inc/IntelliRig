@@ -1,0 +1,8 @@
+{
+ "_about": "Topic to authority: the one document or file that is the truth on a topic. Asked through the rig-docs server's `ask` tool.",
+ "current-state": {
+  "aliases": ["state of the work", "what is open", "open questions", "what is decided", "rulings", "decisions",
+              "what is left", "current state", "standing rulings"],
+  "authority": {"kind": "doc", "ref": "rig/memory.md"}
+ }
+}

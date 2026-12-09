@@ -118,6 +118,8 @@ def install(repo):
     log.parent.mkdir(parents=True)
     log.write_text("# Change log\n\n- **2026-01-01** Harness bootstrapped\n"
                    "  **Trigger:** [cause:planned] installed; the surface is declared in `rig/surface.json`\n")
+    from intellirig import config, memory               # `rig regen`, which `rig join` runs, writes the index
+    memory.write_index(*config.load(repo))
 
 
 def regenerate(repo):

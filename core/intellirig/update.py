@@ -344,10 +344,15 @@ def apply(u: dict, say=print) -> int:
     if answers["agents"] and not (target / inst.GUARD_RULES).is_file():
         inst.write(target, inst.GUARD_RULES, json.dumps(inst.OWN_GUARD, indent=2) + "\n")
 
-    section = inst.instruction_section(cfg, find_links=answers["find_links"])
     how = inst.resolved_how(target, answers)
     for name in sorted({inst.INSTRUCTION_FILE[x] for x in answers["agents"]} or {"AGENTS.md"}):
-        _replace_section(target / name, section)
+        _replace_section(target / name, inst.instruction_section(cfg, find_links=answers["find_links"],
+                                                                 imports=name in inst.IMPORTING))
+        if name not in inst.IMPORTING:                     # the memory index is copied in between its markers
+            path = target / name
+            text = path.read_text(encoding="utf-8")
+            if inst.index_block().splitlines()[0] not in text:
+                path.write_text(text.rstrip("\n") + "\n\n" + inst.index_block(), encoding="utf-8", newline="\n")
         if how != "readme":
             _replace_setup(target / name, inst.setup_block(how, answers["find_links"]))
     if how == "readme":                    # the section is replaced when present, added when not; the rest is kept

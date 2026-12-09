@@ -14,6 +14,7 @@ relates:
   - {to: capability-must-be-reachable, kind: see-also}
   - {to: measure-tests-the-words-of-the-claim, kind: see-also}
 occurrences: []
+index: {section: "Tests and verification", order: 602}
 ---
 
 **The rule.** Counting call sites answers "did we send it". It does not answer "did it arrive".

@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: empty-result-verify-the-names-first, kind: see-also}
 occurrences: []
+index: {section: "Memory, records and documents", order: 305}
 ---
 
 **The rule.** When a duty says "record the lookup", record coverage of the inputs, not a transcript of the outputs.

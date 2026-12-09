@@ -1,3 +1,8 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-03"
+---
 # H-10: The threat model, and the design for sealing the rig: audit
 
 **Date:** 2026-12-01

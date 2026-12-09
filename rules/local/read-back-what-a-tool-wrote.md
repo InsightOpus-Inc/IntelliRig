@@ -14,6 +14,7 @@ relates:
   - {to: check-the-environment-the-person-runs, kind: sibling}
 occurrences:
   - "2026-11-28"
+index: {section: "Tests and verification", order: 601}
 ---
 
 **The rule.** After writing a file through a tool, read the file itself back and compare it with what was intended, before anyone runs it.

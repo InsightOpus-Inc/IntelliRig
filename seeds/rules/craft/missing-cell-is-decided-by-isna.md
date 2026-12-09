@@ -14,6 +14,7 @@ applies_to: [python, pandas]
 relates:
   - {to: or-fallback-defeats-a-deliberate-null, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 711}
 ---
 
 **The rule.** Use `pd.isna(value)` to decide whether a cell has a value, before anything else touches it.

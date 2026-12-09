@@ -11,6 +11,7 @@ trigger:
   - "spawning a subprocess from a library that a server imports"
 relates: []
 occurrences: []
+index: {section: "Code craft", order: 702}
 ---
 
 **The rule.** Every spawn sets stdin to the null device, or feeds the child its input explicitly.

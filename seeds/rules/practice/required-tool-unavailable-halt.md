@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: check-freshness-before-trusting-a-derived-store, kind: see-also}
 occurrences: []
+index: {section: "Gates and commits", order: 207}
 ---
 
 **The rule.** Name the tool, report what it said, and wait for it to be restored.

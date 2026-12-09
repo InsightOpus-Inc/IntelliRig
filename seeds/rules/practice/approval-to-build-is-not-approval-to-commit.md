@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: plan-approved-before-code, kind: sibling}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 103}
 ---
 
 **The rule.** After implementing and running the local checks, say what is ready (files changed, what to rebuild, how to verify) and stop. Commit when asked to.

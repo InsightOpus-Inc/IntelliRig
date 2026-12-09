@@ -327,7 +327,7 @@ def test_the_server_refreshes_a_stale_store_and_answers_like_the_command_line(in
         assert "deploys: doc docs/deploy.md" in s.call("authority", {"topic": "release steps"})
         record = s.call("read_doc", {"path": "docs\\history\\deploy-log.md"}).split("\n")
         assert record[1] == "[record, true as of 2026-02-01: history, not current truth]" and "# Deploy log" in record
-        assert json.loads(s.call("conflicts").split("\n", 1)[1]) == {"open": [], "settled": []}
+        assert json.loads(s.call("conflicts").split("\n", 1)[1]) == {"open": [], "settled": [], "rulings": []}
 
 
 def test_the_server_reads_only_catalogued_documents_and_keeps_serving(installed):

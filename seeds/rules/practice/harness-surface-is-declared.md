@@ -14,6 +14,7 @@ relates:
   - {to: required-tool-unavailable-halt, kind: see-also}
   - {to: never-bypass-a-gate, kind: see-also}
 occurrences: []
+index: {section: "Gates and commits", order: 205}
 ---
 
 **The rule.** Declare what the harness's own files may contain, and check them against the declaration at every commit and, where an adapter allows, at every tool call.

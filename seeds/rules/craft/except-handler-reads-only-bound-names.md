@@ -13,6 +13,7 @@ applies_to: [python]
 relates:
   - {to: signature-sweep-resolves-aliases, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 707}
 ---
 
 **The rule.** A "non-blocking" try and except is non-blocking only if the handler cannot throw.

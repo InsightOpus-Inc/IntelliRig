@@ -1,3 +1,8 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-04"
+---
 # H-11: IntelliRig is a package, and no IntelliRig code goes into a project's tree: audit
 
 **Date:** 2026-12-03

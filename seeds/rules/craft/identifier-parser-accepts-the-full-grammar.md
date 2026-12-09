@@ -14,6 +14,7 @@ relates:
   - {to: guard-string-in-prose, kind: sibling}
   - {to: parse-boundary-refuses-when-the-marker-is-absent, kind: sibling}
 occurrences: []
+index: {section: "Code craft", order: 710}
 ---
 
 **The rule.** A pattern written when every identifier had two parts keeps "working" when a third part appears: it returns the first two.

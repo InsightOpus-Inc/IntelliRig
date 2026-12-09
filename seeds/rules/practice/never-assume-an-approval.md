@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: plan-approved-before-code, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 102}
 ---
 
 **The rule.** When an approval could mean two things, stop and ask which was meant. Do not record it, do not build on it, and do not proceed with a note saying how you read it.

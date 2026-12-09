@@ -6,28 +6,28 @@
    "causality": 6,
    "compiler": 2,
    "gates": 4,
-   "integrity": 19,
+   "integrity": 20,
    "librarian": 2,
-   "memory": 3,
+   "memory": 4,
    "self-eval": 7,
    "session": 1
   },
   "by_role": {
-   "gate": 16,
+   "gate": 17,
    "hook": 2,
    "library": 12,
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 11
+   "tool": 12
   },
-  "harness_tools": 48,
-  "level1_gates": 14,
+  "harness_tools": 50,
+  "level1_gates": 15,
   "level1_gates_off": 0,
   "level2_runs": 2,
   "mcp_servers": 2,
   "product_tools": 0,
-  "session_rules": 16
+  "session_rules": 17
  },
  "level1": [
   {
@@ -77,6 +77,10 @@
   {
    "command": "python -m intellirig.seeds --check",
    "tool": "core/intellirig/seeds.py"
+  },
+  {
+   "command": "python -m intellirig.privacy --check",
+   "tool": "core/intellirig/privacy.py"
   },
   {
    "command": "python -m intellirig.guard lint",
@@ -183,6 +187,10 @@
   "secret_variable_printed": {
    "decision": "warn",
    "rule": "no-secret-values-in-the-transcript"
+  },
+  "settled_ruling_called_open": {
+   "decision": "deny",
+   "rule": "what-is-worth-remembering-goes-in-the-repository"
   },
   "store_queried_before_freshness": {
    "decision": "warn",
@@ -649,6 +657,21 @@
    "scope": "harness",
    "summary": "a commit that stages code needs an open, approved plan with its blocking acceptance rows settled"
   },
+  "core/intellirig/privacy.py": {
+   "block": "integrity",
+   "fires": [
+    "commit-l1",
+    "on-demand"
+   ],
+   "reads": [
+    "config",
+    "staged-files"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "the naming gate: a term kept as a hash in privacy.term_hashes appears in no staged file",
+   "writes": []
+  },
   "core/intellirig/receipts.py": {
    "block": "self-eval",
    "fires": [
@@ -698,6 +721,22 @@
    "role": "library",
    "scope": "harness",
    "summary": "the one reader of rule files: frontmatter to typed metadata"
+  },
+  "core/intellirig/rulings.py": {
+   "block": "memory",
+   "fires": [
+    "on-demand"
+   ],
+   "reads": [
+    "rulings",
+    "transcripts"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "record the owner's ruling in their own words, proven from the transcript; open questions; never re-asked",
+   "writes": [
+    "rulings"
+   ]
   },
   "core/intellirig/scorecard.py": {
    "block": "self-eval",

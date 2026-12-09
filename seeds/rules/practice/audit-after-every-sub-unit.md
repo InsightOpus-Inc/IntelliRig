@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: plan-carries-its-audit-section, kind: sibling}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 111}
 ---
 
 **The rule.** After each sub-unit, check the following before moving on. Fix any finding first. Ask when in doubt.

@@ -13,6 +13,7 @@ relates:
   - {to: identifier-parser-accepts-the-full-grammar, kind: sibling}
   - {to: or-fallback-defeats-a-deliberate-null, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 716}
 ---
 
 **The rule.** `text.split(MARKER)[0]` is the entire text when the marker is missing. Code that rebuilds `base + fresh_section` then emits the old section and the new one.

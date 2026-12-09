@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: capability-must-be-reachable, kind: specializes}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 116}
 ---
 
 **The rule.** Before a manual step tells someone to do something on a screen, find the element that does it and trace it to a page that renders it.

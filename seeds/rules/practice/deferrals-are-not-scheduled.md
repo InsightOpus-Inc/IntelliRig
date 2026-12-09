@@ -11,6 +11,7 @@ trigger:
   - "writing a Deferred block"
 relates: []
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 112}
 ---
 
 **The rule.** A deferral carries an id, its constraint (`blocked_by:`), its category and its evidence. It does not carry a schedule.

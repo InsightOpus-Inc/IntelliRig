@@ -14,6 +14,7 @@ applies_to: [react]
 relates:
   - {to: side-effects-split-across-parallel-paths, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 717}
 ---
 
 **The rule.** Any state that belongs to a tenant, workspace or account is keyed on that identity, so changing it reloads the state.

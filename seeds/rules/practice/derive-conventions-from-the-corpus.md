@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: plan-vetted-against-the-codebase, kind: sibling}
 occurrences: []
+index: {section: "Memory, records and documents", order: 309}
 ---
 
 **The rule.** Before writing an artifact, open the newest existing one of its kind and copy its folder, naming and structure.

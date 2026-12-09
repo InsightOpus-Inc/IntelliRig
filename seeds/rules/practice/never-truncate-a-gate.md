@@ -13,6 +13,7 @@ trigger:
   - "reporting that a check passed"
 relates: []
 occurrences: []
+index: {section: "Gates and commits", order: 202}
 ---
 
 **The rule.** Run gates bare. Never report a check as passing from a truncated

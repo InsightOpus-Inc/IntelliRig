@@ -1,3 +1,8 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-08"
+---
 # H-14: What tier 1's first run found: audit
 
 **Date:** 2026-12-08

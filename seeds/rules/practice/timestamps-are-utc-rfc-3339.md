@@ -11,6 +11,7 @@ trigger:
   - "writing a date or time into a document or record"
 relates: []
 occurrences: []
+index: {section: "Memory, records and documents", order: 312}
 ---
 
 **The rule.** Write instants as `2026-06-18T00:00:00Z`. A historical date may be the UTC full date `2026-06-18`.

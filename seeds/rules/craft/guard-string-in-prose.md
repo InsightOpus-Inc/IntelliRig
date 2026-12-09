@@ -14,6 +14,7 @@ relates:
   - {to: verdict-cell-holds-only-the-verdict, kind: see-also}
   - {to: identifier-parser-accepts-the-full-grammar, kind: sibling}
 occurrences: []
+index: {section: "Code craft", order: 709}
 ---
 
 **The rule.** Good code explains the defect it fixed, so the wrong pattern is written right next to the right one. Anything that decides by substring cannot tell them apart.

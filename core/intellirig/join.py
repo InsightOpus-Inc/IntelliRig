@@ -162,6 +162,9 @@ def leave(root: Path, cfg: dict, say=print, remove_command: bool = False) -> int
 
 
 def regen(root: Path, cfg: dict, say=print) -> int:
+    filed = memory.file_own(root, cfg)                  # H-16 Amendment 1: before the manifest records them
+    if filed:
+        say(f"filed under \"{memory.OWN_SECTION}\" in the memory index: {', '.join(filed)}")
     added = memory.write(root, cfg)
     say(f"rule manifest: {len(added)} new version(s)")
     reg, problems = registry.build(root, cfg)

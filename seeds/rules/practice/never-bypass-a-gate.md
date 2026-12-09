@@ -14,6 +14,7 @@ relates:
   - {to: never-truncate-a-gate, kind: sibling}
   - {to: required-tool-unavailable-halt, kind: see-also}
 occurrences: []
+index: {section: "Gates and commits", order: 201}
 ---
 
 **The rule.** When a gate is red, fix what it names. If the failure is a false positive, fix the gate, and pin the case in the gate's own tests.

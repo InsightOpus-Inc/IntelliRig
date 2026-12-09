@@ -12,6 +12,7 @@ trigger:
 applies_to: [tool-schemas, api]
 relates: []
 occurrences: []
+index: {section: "Code craft", order: 714}
 ---
 
 **The rule.** For an optional boolean filter, `false` and absent mean the same thing: do not filter.

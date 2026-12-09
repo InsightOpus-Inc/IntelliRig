@@ -13,6 +13,7 @@ trigger:
 applies_to: [web]
 relates: []
 occurrences: []
+index: {section: "Code craft", order: 704}
 ---
 
 **The rule.** Clear every copy, on the host and on each parent domain, then write one.

@@ -1,0 +1,57 @@
+{
+ "_about": "Proposed classes for the owner to review. Edit, then run `python -m intellirig.librarian --backfill --apply`.",
+ "docs": {
+  "BOOTSTRAP.md": {
+   "class": "living"
+  },
+  "CODE_OF_CONDUCT.md": {
+   "class": "living"
+  },
+  "SECURITY.md": {
+   "class": "living"
+  },
+  "docs/brand/README.md": {
+   "class": "living"
+  },
+  "docs/records/audits/H-10-audit.md": {
+   "class": "record",
+   "as_of": "2026-12-02"
+  },
+  "docs/records/audits/H-11-audit.md": {
+   "class": "record",
+   "as_of": "2026-12-03"
+  },
+  "docs/records/audits/H-12-audit.md": {
+   "class": "record",
+   "as_of": "2026-12-04"
+  },
+  "docs/records/audits/H-13-audit.md": {
+   "class": "record",
+   "as_of": "2026-12-07"
+  },
+  "docs/records/audits/H-14-audit.md": {
+   "class": "record",
+   "as_of": "2026-12-07"
+  },
+  "docs/records/audits/H-15-audit.md": {
+   "class": "record",
+   "as_of": "2026-12-08"
+  },
+  "docs/records/decisions/2026-12-01-publishing.md": {
+   "class": "record",
+   "as_of": "2026-11-30"
+  },
+  "docs/records/handoff-2026-11-28.md": {
+   "class": "record",
+   "as_of": "2026-11-29"
+  },
+  "docs/records/handoff-2026-11-29.md": {
+   "class": "record",
+   "as_of": "2026-11-29"
+  },
+  "docs/records/handoff-2026-11-30.md": {
+   "class": "record",
+   "as_of": "2026-11-29"
+  }
+ }
+}

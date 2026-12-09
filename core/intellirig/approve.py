@@ -115,6 +115,8 @@ def _digest(text: str) -> str:
 def fingerprints(text: str, cfg: dict) -> tuple[str, dict[str, str]]:
     """(the fingerprint of the plan as approved, {amendment id: its section's fingerprint})."""
     _, body = split(text)
+    from .memory import strip_refresh
+    body = strip_refresh(body)        # the recall refresh, its markers alone on their lines, is written after approval
     base, amendments = [], {}
     for heading, chunk in sections(body):
         aid = amendment_id(heading)

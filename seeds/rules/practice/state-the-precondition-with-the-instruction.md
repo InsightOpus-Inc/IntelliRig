@@ -14,6 +14,7 @@ trigger:
 relates:
   - {to: required-tool-unavailable-halt, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 117}
 ---
 
 **The rule.** Before giving a person a command or a step, work out what must already be true for it to succeed, and list it. If any of it is not yet true, or you do not know, stop there: give the person the precondition to complete, wait until they confirm it is done, and only then give the instruction. Never give an instruction whose preconditions you know are not met.

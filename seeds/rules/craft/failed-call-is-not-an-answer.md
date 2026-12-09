@@ -14,6 +14,7 @@ relates:
   - {to: or-fallback-defeats-a-deliberate-null, kind: see-also}
   - {to: empty-result-verify-the-names-first, kind: see-also}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 507}
 ---
 
 **The rule.** A failed call and a real "nothing" reach the caller as different values. The same holds for an item that was never looked up at all.

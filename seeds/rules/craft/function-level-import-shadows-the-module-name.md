@@ -13,6 +13,7 @@ applies_to: [python]
 relates:
   - {to: except-handler-reads-only-bound-names, kind: sibling}
 occurrences: []
+index: {section: "Code craft", order: 708}
 ---
 
 **The rule.** Do not import inside a function a name that the module already imports.

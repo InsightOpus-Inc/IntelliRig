@@ -70,9 +70,10 @@ lexical overlap. It is not a judgement that the rule applies.
 
 ```
 python -m intellirig.memory --check     the gate
-python -m intellirig.memory --write     append a manifest row for every changed rule
-python -m intellirig.memory --health    six read-only checks; any FAIL exits 1
+python -m intellirig.memory --write     append a manifest row for every changed rule; write the index
+python -m intellirig.memory --health    ten read-only checks; any FAIL exits 1 (--record keeps a dated record)
 python -m intellirig.memory --replay    would each route have delivered each needed rule
+python -m intellirig.memory --refresh <plan>   after approval: the rules the work needs, into the plan
 ```
 
 ### Health checks
@@ -81,10 +82,11 @@ python -m intellirig.memory --replay    would each route have delivered each nee
 |---|---|---|
 | 1 | integrity | A rule whose text is not its latest manifest row |
 | 2 | nothing lost | A forgotten rule, a rewritten row, a rule file deleted since `memory.baseline` with no ruling |
-| 3 | completeness | A recall route that does not resolve |
-| 4 | live recall | A route that, exercised now, does not deliver the rule, or delivers a copy with the wrong hash |
+| 3 | completeness | A recall route that does not resolve; a resident rule with no line in the index |
+| 4 | live recall | A route that, exercised now, does not deliver the rule, or delivers a copy with the wrong hash; only rules in force are exercised, since a seed proposed or declined is meant for no session |
 | 5 | canaries | A rule the owner named as must-always-recall that is missing, altered or not delivered |
-| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`. Warns on agent memory kept outside the repository |
+| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`; a session given the index or the instruction file cut. Warns on agent memory kept outside the repository |
+| 7-10 | see "Health checks 7 to 10" | |
 
 Canaries are named by the owner in `rig/records/recall-canaries.json`
 (`{"canaries": ["slug", ...]}`). An agent never adds one.
@@ -129,15 +131,73 @@ a unit that cited no plan.
 - Retiring a rule by ruling is new. The original forbade deletion outright,
   which does not fit a project that drops an adopted rule it does not want.
 
+## The memory index (H-16)
+
+"Resident" means "has a line in the index". `rig regen` (and `memory
+--write`) writes `rig/memory.md` (config `memory.index`), generated, never
+edited by hand:
+
+- a header naming how to reach the rest: the `rig-graph` and `rig-docs`
+  servers, `rig rule --list`;
+- **Open questions**, from the rulings store (`spec/rulings.md`);
+- **Standing rulings**, one line each, in the owner's words;
+- **Rules**: one key line per resident rule, grouped by the section in its
+  frontmatter `index: {section, order, hook}` (the hook defaults to the
+  description). `rig regen` and `memory --write` (which `rig update` runs)
+  file a rule of the project's own that has no `index:`, adding the one line
+  `index: {section: "This project's rules", order: N}` to its frontmatter
+  and changing nothing else; it can be moved later, and a filed rule is never
+  refiled. A seed is never written to: one with no `index:` is listed under
+  that section, after the filed ones, by name. `memory --check` fails only a
+  project's own rule left unfiled, saying to run `rig regen`.
+
+Claude Code's instruction file imports it with an `@rig/memory.md` line in the
+harness section. An agent that cannot import gets a copy between the markers
+`<!-- intellirig: memory index start -->` and `... end -->`, which `rig regen`
+keeps current. `rig verify` says for each instruction file how the index
+reaches it.
+
+The index is held under `memory.index_budget` bytes (24,400 by default, below
+the 25 KB Claude Code loads of a memory file). Past it, `memory --check`
+fails and says by how much. A file an agent loads arrives with a notice when
+it was cut, and health check 6 reads the transcripts for that notice
+(`memory.truncation_notices`) and fails a session that got the index or the
+instruction file cut.
+
+A rule leaves the index only by declaring a route and a standing ruling
+`route:<rule>` that cites the replay's verdict; `memory --check` fails a rule
+that left without one, and one the replay says every route missed.
+
+## The recall refresh (H-16)
+
+After a plan's approval and before code, `rig memory --refresh <plan>` writes
+between `<!-- refresh:auto:start -->` and `<!-- refresh:auto:end -->`, each
+alone on its line, the rules the work needs: those `rules_for_task` ranks for
+the plan's own text, every rule the causal graph ties to a path the plan
+names, and every `recall: file` rule listing one. Each row carries the rule's
+route and the hash of its latest manifest row. A rule whose text is not that
+row halts the run. The block is outside the seal; a re-run replaces it. For a
+plan approved on or after `memory.refresh_from`, the plan gate refuses code
+while the block is missing or a hash in it is no longer the rule's current one.
+
+## Health checks 7 to 10 (H-16)
+
+7. **Refresh against need.** Each unit since `refresh_from` whose entry has
+   `pattern:` tags: every rule it needed was resident when it began, or in its
+   plan's refresh block.
+8. **Route changes, with their rulings.** `--health --record` writes a dated
+   record under `memory.health_records` with the routes as they stand; the
+   next run names every route changed since and fails one with no ruling.
+9. **Memory-dependent duties against the trend.** The scorecard's
+   `two_strike` and `plan` duties for units since `refresh_from`, against
+   those before it.
+10. **Equivalence with the baseline.** Every rule of `memory.baseline` (a
+   commit, or `install`: the commit that added `rig.config.json`, which
+   bootstrap writes) is still in the index or ruled off it, or retired, and its
+   text is the baseline's or a version the manifest chains back to it.
+
 ## Pending
 
-- A generated always-loaded index of resident rules, with a size check. An
-  agent's instruction file is truncated silently past a limit, so a rule can
-  be indexed and never read.
-- Health checks that read session transcripts or the scorecard trend: index
-  truncation notices, whether each unit's refresh covered what it needed,
-  memory-dependent duties before and after a change of route.
-- A dated record of each health run, and the comparison with the previous one.
 - Needs taken from an audit record's rules-read table, in addition to
   `pattern:` tags.
 

@@ -46,8 +46,8 @@ RIG = {
     "block": "gates",              # gates, session, causality, memory, librarian, self-eval,
                                    # artifacts, supply-chain, integrity, compiler
     "role": "gate",                # gate, hook, oracle, mcp-server, library, tool, report, viewer, test
-    "fires": ["commit-l1"],        # plan, edit, tool-call, commit-msg, commit-l1, commit-l2,
-                                   # release, learn, on-demand
+    "fires": ["commit-l1"],        # plan, edit, tool-call, turn-end, commit-msg, commit-l1,
+                                   # commit-l2, release, learn, on-demand
     "reads": ["rules"], "writes": ["run-log"],
     "requires": [{"tool": "docker", "unavailable": "Start the container engine, then re-commit."}],
     "summary": "one line on what it does",

@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: empty-result-verify-the-names-first, kind: sibling}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 502}
 ---
 
 **The rule.** Before drawing a conclusion about what a tool does, what it found or whether it works, read what its maker says it does.

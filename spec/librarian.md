@@ -109,7 +109,7 @@ python -m intellirig.librarian --write         regenerate the catalogue
 python -m intellirig.librarian --ask "..."     one authoritative answer
 python -m intellirig.librarian --locate "..."  ranked documents
 python -m intellirig.librarian --authority T   who answers topic T
-python -m intellirig.librarian --conflicts     open and settled contradictions
+python -m intellirig.librarian --conflicts     open and settled contradictions, and every ruling
 python -m intellirig.librarian --classify      propose classes for unclassified documents
 python -m intellirig.librarian --backfill      show what the reviewed proposal would write
 python -m intellirig.librarian --backfill --apply
@@ -117,6 +117,18 @@ python -m intellirig.librarian --backfill --apply
 
 `--ask` on a question about lessons or gotchas is answered from the rules,
 because compiled lessons live there and not in the documentation.
+
+`--conflicts` also lists every ruling in the store (`spec/rulings.md`), each
+with its words, what it closes and whether it is standing or superseded, and
+reports a record that still lists as open a question a ruling has since
+closed. That report is history, not a defect: it never fails the gate. A
+project registers the topic `current-state` with the memory index as its
+authority, so "what is open" and "what is decided" are answered from the
+index, never from a dated handoff.
+
+A plan's `as_of` is the day of its approval. A date `--classify` proposes from
+git is the UTC day of the last commit that touched the file, as every date the
+harness records is.
 
 ## What the gate fails on
 

@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: audit-after-every-sub-unit, kind: sibling}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 109}
 ---
 
 **The rule.** A plan carries a standard audit section near its end. Each pass is marked as applying or not, with one line on what to check.

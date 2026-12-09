@@ -1,3 +1,8 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-08"
+---
 # H-15: The suite runs on every Python IntelliRig supports, with the harness's pytest moved to 9: audit
 
 **Date:** 2026-12-08

@@ -14,7 +14,8 @@
         "permissions"
       ],
       "allowed_events": [
-        "PreToolUse"
+        "PreToolUse",
+        "Stop"
       ],
       "allowed_commands": [
         "rig guard claude-code || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every tool call is blocked until then\" >&2; exit 2; }"

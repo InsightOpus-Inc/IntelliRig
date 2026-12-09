@@ -139,6 +139,42 @@ def test_the_registry_holds_every_migration_in_order_with_a_summary_and_a_test()
         assert f"MIGRATION_TESTED = {m.ID!r}" in tests, f"no test runs the migration {m.ID}"
 
 
+MIGRATION_TESTED = '0.13.0-recall'
+
+
+@pytest.mark.parametrize("enforce", [False, True])
+def test_the_0_13_0_update_adds_the_store_index_and_hook_and_switches_nothing_on(project, capsys, enforce):
+    """H-16 A18: a project set up by 0.12.2, plans off and on."""
+    cfg = json.loads((project / "rig.config.json").read_text())
+    cfg.setdefault("plan", {})["enforce"] = enforce
+    cfg.setdefault("librarian", {})["enforce"] = False
+    (project / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    (project / "rig/records/rulings.json").unlink(missing_ok=True)
+    ours = project / "rig/rules/local/ours.md"                      # Amendment 1 (A24): filed; an overlay is not
+    ours.parent.mkdir(parents=True, exist_ok=True)
+    ours.write_text("---\ndescription: our own rule\ntransfer: craft\norigin: induced\n"
+                    "enforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\nbody\n")
+    overlay = project / "rig/rules/never-truncate-a-gate.md"
+    overlay.write_text(f"---\nextends: intellirig/never-truncate-a-gate@{__version__}\noccurrences: ['2026-12-01']\n"
+                       "---\nWe pipe to a file.\n")
+    overlay_before = overlay.read_bytes()
+    at(project, "0.12.2")
+    before = json.loads((project / "rig.config.json").read_text())
+    assert update.main(["--target", str(project)], say=print) == 0, capsys.readouterr().out
+    after = json.loads((project / "rig.config.json").read_text())
+    for block in ("memory", "librarian", "plan"):
+        assert (after.get(block) or {}).get("enforce") == (before.get(block) or {}).get("enforce"), block
+    dated = [(after.get("memory") or {}).get("refresh_from"), (after.get("plan") or {}).get("standing_from")]
+    assert all(dated) if enforce else dated == [None, None]
+    assert json.loads((project / "rig/records/rulings.json").read_text())["rulings"] == []
+    assert (project / "rig/memory.md").is_file()
+    assert "\n@rig/memory.md\n" in (project / "CLAUDE.md").read_text()
+    assert "Stop" in json.loads((project / ".claude/settings.json").read_text())["hooks"]
+    assert "python -m intellirig.privacy --check" in (project / ".githooks/fast-gates.txt").read_text()
+    assert "index: {section: \"This project's rules\", order: 1}\n---\nbody\n" in ours.read_text()
+    assert overlay.read_bytes() == overlay_before
+
+
 def test_the_tree_reads_what_was_planned_and_writes_only_when_asked(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "a/x.txt").write_text("x")

@@ -17,6 +17,7 @@ relates:
   - {to: read-the-documentation-before-concluding, kind: see-also}
   - {to: local-state-is-not-evidence, kind: see-also}
 occurrences: []
+index: {section: "Memory, records and documents", order: 306}
 ---
 
 **The rule.** Classify every document, name one authority for each topic, and answer questions from the authority.

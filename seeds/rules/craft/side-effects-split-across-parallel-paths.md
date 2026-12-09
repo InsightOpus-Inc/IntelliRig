@@ -14,6 +14,7 @@ relates:
   - {to: or-fallback-defeats-a-deliberate-null, kind: see-also}
   - {to: verify-at-the-destination, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 718}
 ---
 
 **The rule.** Find every path that performs the operation before adding to one of them, and put the new effect where all of them get it.

@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: capability-must-be-reachable, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 115}
 ---
 
 **The rule.** A unit of work that ships something a user can see adds or updates the help content for it.

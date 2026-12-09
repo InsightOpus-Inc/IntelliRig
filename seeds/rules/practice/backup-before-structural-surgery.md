@@ -11,6 +11,7 @@ trigger:
   - "splitting, restructuring or migrating a core file in place"
 relates: []
 occurrences: []
+index: {section: "Gates and commits", order: 210}
 ---
 
 **The rule.** Keep the original as a named file before rewriting it, and pin its size and hash.

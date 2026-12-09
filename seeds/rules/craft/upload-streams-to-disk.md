@@ -11,6 +11,7 @@ trigger:
   - "writing an endpoint that accepts a file"
 relates: []
 occurrences: []
+index: {section: "Code craft", order: 722}
 ---
 
 **The rule.** Process memory for an upload is bounded by the chunk size, not the file size.

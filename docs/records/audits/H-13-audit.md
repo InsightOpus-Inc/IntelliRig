@@ -1,3 +1,8 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-07"
+---
 # H-13: Test automation in three tiers: audit
 
 **Date:** 2026-12-07

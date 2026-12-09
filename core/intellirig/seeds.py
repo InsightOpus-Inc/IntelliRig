@@ -727,13 +727,8 @@ def adopt(root: Path, cfg: dict, local: str, seed: str) -> Path:
 
 
 def _ruling(root: Path, cfg: dict, rid: str, text: str) -> None:
-    path = root / cfg["paths"]["rulings"]
-    doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    rows = doc.get("rulings", []) if isinstance(doc, dict) else list(doc)
-    rows.append({"id": rid, "date": utc_now()[:10], "ruling": text, "by": who(root)})
-    doc = {**(doc if isinstance(doc, dict) else {}), "rulings": rows}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="\n")
+    from . import rulings                       # the store has one writer
+    rulings.append_plain(root, cfg, rid, text, who(root), utc_now()[:10])
 
 
 def rename_local(root: Path, cfg: dict, slug: str, new: str) -> Path:

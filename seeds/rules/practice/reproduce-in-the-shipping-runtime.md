@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: dependency-governed-where-declared-and-resolved, kind: see-also}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 505}
 ---
 
 **The rule.** "Does this code do X" is answered where the code will actually run.

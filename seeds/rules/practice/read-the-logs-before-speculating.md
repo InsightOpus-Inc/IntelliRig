@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: empty-result-verify-the-names-first, kind: see-also}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 501}
 ---
 
 **The rule.** Find or ask for the server-side log first. Propose a fix after reading it.

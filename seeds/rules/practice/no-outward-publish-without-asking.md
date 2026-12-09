@@ -11,6 +11,7 @@ trigger:
   - "about to publish, post, upload or share an artifact"
 relates: []
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 401}
 ---
 
 **The rule.** Ask before anything leaves the machine: a hosted page, a gist, a post, an upload. Deliver locally by default.

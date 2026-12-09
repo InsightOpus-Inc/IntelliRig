@@ -139,6 +139,22 @@ component that reads each flag.
 
 Scope excluded on purpose, so a later reader does not take it for an oversight.
 
+## Standing rulings
+
+Each standing ruling the work touches (the memory index lists them; `rig rule
+--list`), by id, with what it binds here. Or `NONE` in this heading. Required
+for plans approved on or after config `plan.standing_from`.
+
+## Recall refresh
+
+Written by `rig memory --refresh <this file>` after the approval and before
+any code: the rules the work needs, each with the hash of the text served.
+Outside the seal. Run it again when a rule changes; the plan gate refuses code
+while a hash is stale (config `memory.refresh_from`).
+
+<!-- refresh:auto:start -->
+<!-- refresh:auto:end -->
+
 ## Deferred
 
 `[D-<unit>-1 blocked_by:<constraint> cat:<category> files:<path>,<path>] <what>`,

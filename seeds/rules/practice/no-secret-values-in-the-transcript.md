@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: no-personal-data-in-committed-artifacts, kind: sibling}
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 402}
 ---
 
 **The rule.** A secret's value never appears in a transcript, a log or shell history.

@@ -16,6 +16,7 @@ relates:
   - {to: never-assume-an-approval, kind: sibling}
   - {to: approval-to-build-is-not-approval-to-commit, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 106}
 ---
 
 **The rule.** An approval covers the plan as it read when it was given. Anything added afterwards, whether the person asked for it mid-build or the work showed it was needed, is an amendment. Write it as `## Amendment N: <title>` in the plan, present it, and stop. Build it after the owner approves it. If the owner defers it, it becomes a deferral for a later unit and is not built now.

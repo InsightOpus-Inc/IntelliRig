@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: no-secret-values-in-the-transcript, kind: sibling}
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 403}
 ---
 
 **The rule.** Plans, specifications, audit records, runbooks, change-log entries, tests, fixtures and rules contain no emails, personal names, customer names, profile links or customer file names.

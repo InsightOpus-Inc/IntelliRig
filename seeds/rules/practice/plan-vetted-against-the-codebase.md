@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: derive-conventions-from-the-corpus, kind: sibling}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 110}
 ---
 
 **The rule.** Before a plan is presented, verify each claim it makes about the codebase against the code. Say explicitly what already exists and is therefore reused, not built.

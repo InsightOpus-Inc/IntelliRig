@@ -13,6 +13,7 @@ relates:
   - {to: manual-step-names-a-real-gesture, kind: see-also}
   - {to: verdict-cell-holds-only-the-verdict, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 108}
 ---
 
 **The rule.** The plan lists every acceptance case with an id, its kind (automated, local, manual) and what passing looks like. Each case is run and recorded before release.

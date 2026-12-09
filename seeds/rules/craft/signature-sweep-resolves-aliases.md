@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: check-freshness-before-trusting-a-derived-store, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 719}
 ---
 
 **The rule.** A search for `name(` is not a search for callers. It misses `import name as other`, re-exports, and references passed as values.

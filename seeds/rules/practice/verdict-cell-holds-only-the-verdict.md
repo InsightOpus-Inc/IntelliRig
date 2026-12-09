@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: guard-string-in-prose, kind: specializes}
 occurrences: []
+index: {section: "Memory, records and documents", order: 311}
 ---
 
 **The rule.** A status cell is exactly one of the allowed verdicts. Everything else goes in the evidence column.

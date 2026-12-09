@@ -14,6 +14,7 @@ relates:
 occurrences:
   - "2026-11-30"
   - "2026-11-30"
+index: {section: "Memory, records and documents", order: 310}
 ---
 
 **The rule.** When code looks up entries in a record by name, it works the

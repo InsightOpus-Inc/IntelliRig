@@ -13,6 +13,7 @@ trigger:
   - "a failure that looks like one already recorded"
 relates: []
 occurrences: []
+index: {section: "Memory, records and documents", order: 303}
 ---
 
 **The rule.** When a failure shape occurs a second time, writing its rule is

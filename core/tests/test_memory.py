@@ -17,15 +17,16 @@ origin: ruled
 enforcement: {enf}
 trigger:
 {trig}
-{extra}occurrences: []
+{idx}{extra}occurrences: []
 ---
 {body}
 """
 
 
-def rule(repo, slug, desc, trig=("editing code",), enf="{kind: prose, ref: judgment}", extra="", body="**The rule.** Do it."):
+def rule(repo, slug, desc, trig=("editing code",), enf="{kind: prose, ref: judgment}", extra="", body="**The rule.** Do it.",
+         idx="index: {section: Code, order: 1}\n"):
     p = repo / "rig" / "rules" / f"{slug}.md"
-    p.write_text(RULE.format(desc=desc, enf=enf, trig="\n".join(f"  - \"{t}\"" for t in trig), extra=extra, body=body))
+    p.write_text(RULE.format(desc=desc, enf=enf, trig="\n".join(f"  - \"{t}\"" for t in trig), extra=extra, idx=idx, body=body))
     return p
 
 
@@ -49,6 +50,16 @@ def corpus(repo):
 
 def load(repo):
     return config.load(repo)
+
+
+def route_rulings(repo, *slugs):
+    """The owner's standing rulings that let each rule leave the index (H-16, decision 7)."""
+    path = repo / "rig" / "records" / "rulings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = json.loads(path.read_text()) if path.is_file() else {"rulings": []}
+    doc["rulings"] += [{"id": f"route:{s}", "date": "2026-03-01", "ruling": "the replay proved it", "standing": True}
+                       for s in slugs]
+    path.write_text(json.dumps(doc))
 
 
 # ------------------------------------------------------------------- manifest
@@ -89,6 +100,8 @@ def test_a_deleted_rule_is_forgotten_until_a_ruling_retires_it(corpus):
     assert any(ln.startswith("FAIL FORGOTTEN: utc-timestamps is in the manifest (v1)") for ln in lines)
     (corpus / "rig/records/rulings.json").write_text(json.dumps({"rulings": [
         {"id": "forgotten:utc-timestamps", "date": "2026-03-05", "ruling": "the platform now enforces it"}]}))
+    assert any("rig/memory.md is stale" in ln for ln in memory.check(*load(corpus))[1])  # its line is still there
+    memory.write(*load(corpus))
     assert memory.check(*load(corpus))[0] == 0
     assert any("utc-timestamps was retired by a recorded ruling" in ln for r in memory.health(*load(corpus)) for ln in r.lines)
 
@@ -112,7 +125,7 @@ def test_the_committed_manifest_is_append_only(corpus):
 def test_not_enforced_reports_and_passes(corpus):
     corpus.configure()
     code, lines = memory.check(*load(corpus))
-    assert code == 0 and "not enforced" in lines[-1] and "3 problem(s) would fail" in lines[-1]
+    assert code == 0 and "not enforced" in lines[-1] and "4 problem(s) would fail" in lines[-1]   # 3 rows, no index
 
 
 # --------------------------------------------------------------------- routes
@@ -144,6 +157,10 @@ def test_routes_that_resolve_pass_and_the_default_is_resident(corpus):
     rule(corpus, "c", "by its gate", extra="recall: {mechanism: python -m x}\n", enf="{kind: gate, ref: python -m x}")
     rule(corpus, "d", "a fact", extra="recall: {authority: pricing}\n")
     memory.write(*load(corpus))
+    lines = memory.check(*load(corpus))[1]                  # leaving the index takes a ruling (H-16, decision 7)
+    assert sorted(ln.split()[2] for ln in lines if "FAIL ROUTE" in ln) == ["a", "b", "c", "d"]
+    route_rulings(corpus, "a", "b", "c", "d")
+    memory.write(*load(corpus))                             # the standing rulings go into the index
     assert memory.check(*load(corpus))[0] == 0
     assert memory.route({}) == ("always", None) and memory.route({"recall": {"file": ["x"]}}) == ("file", ["x"])
     # The file route is real: the lookup an agent runs before editing returns the rule.
@@ -208,7 +225,7 @@ def test_health_passes_a_sound_corpus_and_names_each_failure(corpus):
     (corpus / "rig/records/recall-canaries.json").write_text(json.dumps({"canaries": ["a", "utc-timestamps"]}))
     memory.write(*load(corpus))
     results = memory.health(*load(corpus))
-    assert [r.status for r in results] == ["PASS"] * 6, memory.render_health(results)
+    assert [r.status for r in results] == ["PASS"] * 10, memory.render_health(results)
     assert "routes: always 3, file 1, task 1" in results[2].lines[0] and "2 canaries exercised" in results[4].lines[0]
 
     # A task-routed rule whose triggers no longer distinguish it is not delivered.
@@ -219,7 +236,7 @@ def test_health_passes_a_sound_corpus_and_names_each_failure(corpus):
     (corpus / "rig/records/recall-canaries.json").write_text(json.dumps({"canaries": ["a", "nope"]}))
     results = memory.health(*load(corpus))
     text = memory.render_health(results)
-    assert [r.status for r in results] == ["FAIL", "PASS", "PASS", "FAIL", "FAIL", "PASS"], text
+    assert [r.status for r in results] == ["FAIL", "PASS", "PASS", "FAIL", "FAIL", "PASS"] + ["PASS"] * 4, text
     assert "b: ranking rules for its own triggers does not put it in the top 1" in text
     assert "nope is named as a canary and no such rule exists" in text and text.endswith("memory health: FAIL")
 

@@ -216,7 +216,26 @@ def plan_problems(plan: Path, root: Path, cfg: dict) -> tuple[list[str], dict | 
         out += approve.problems(text, root, plan.relative_to(root).as_posix(), cfg, git_identity(root))
     if at.find_table(text):
         out += at.problems(text)
+    out += recall_problems(text, rec, root, cfg)
     return out, rec
+
+
+def _since(rec: dict | None, key: str | None) -> bool:
+    """Was the plan approved on or after the date `key` names?"""
+    return bool(key) and rec is not None and not record_problems(rec) and str(rec["at"])[:10] >= str(key)
+
+
+def recall_problems(text: str, rec: dict | None, root: Path, cfg: dict) -> list[str]:
+    """H-16: a plan approved since `plan.standing_from` names the standing rulings its work touches; one approved
+    since `memory.refresh_from` carries the recall refresh, current, before code."""
+    out = []
+    if _since(rec, cfg["plan"]["standing_from"]):
+        out += [p.replace("section", "section, naming each standing ruling the work touches, or NONE")
+                for p in section_problems(text, ["Standing rulings"])]
+    if _since(rec, cfg["memory"]["refresh_from"]):
+        from .memory import refresh_problems
+        out += refresh_problems(root, cfg, text)
+    return out
 
 
 def section(plan_text: str, name: str) -> str:

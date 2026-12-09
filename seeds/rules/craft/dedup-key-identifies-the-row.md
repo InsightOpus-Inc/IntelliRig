@@ -12,6 +12,7 @@ trigger:
 relates:
   - {to: name-match-is-not-identity, kind: see-also}
 occurrences: []
+index: {section: "Code craft", order: 705}
 ---
 
 **The rule.** Before deduplicating, state what one row is, and make sure the key includes what distinguishes one such thing from another.

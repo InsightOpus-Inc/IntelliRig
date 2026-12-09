@@ -22,13 +22,14 @@ RIG = {
 
 TOOLS = Path(__file__).resolve().parents[1]
 # Short names for the two things done most often.
-ALIASES = {"regen": ("join", ["--regen"]), "leave": ("join", ["--leave"]), "status": ("status", ["--open"])}
-ALIAS_HELP = {"regen": "rebuild every generated store; run before a commit",
+ALIASES = {"rule": ("rulings", []), "regen": ("join", ["--regen"]), "leave": ("join", ["--leave"]), "status": ("status", ["--open"])}
+ALIAS_HELP = {"rule": "record the owner's ruling in their own words; open questions; --list",
+              "regen": "rebuild every generated store; run before a commit",
               "leave": "undo join in this clone; --command also removes the rig command"}
 
 
 # Shown first by `rig help`: what a person runs by hand.
-COMMON = ("status", "story", "constitution", "join", "regen", "leave", "units", "approve", "bench", "enforcers", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
+COMMON = ("status", "story", "constitution", "join", "regen", "leave", "units", "approve", "rule", "bench", "enforcers", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
 
 
 def _summary(path: Path) -> str:

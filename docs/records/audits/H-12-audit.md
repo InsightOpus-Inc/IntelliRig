@@ -1,3 +1,8 @@
+---
+librarian:
+  class: record
+  as_of: "2026-12-05"
+---
 # H-12: Seeds are imported whole, kept as published, and what a project grows from them stays its own: audit
 
 **Date:** 2026-12-04

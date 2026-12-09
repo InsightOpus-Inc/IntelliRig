@@ -179,6 +179,9 @@ def build(root: Path, cfg: dict) -> dict:
         else:
             cls, by = _declared(rel, root, cfg)
             lib = {}
+            approved = (front or {}).get("approved") if by == "harness" and cls == "record" else None
+            if isinstance(approved, dict) and _ISO.match(str(approved.get("at") or "")[:10]):
+                lib = {"as_of": str(approved["at"])[:10]}     # a plan is true as of its approval (H-16)
         # Fenced blocks and inline code hold illustrative text; anything
         # link-shaped inside them is not a link.
         scan = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", body, flags=re.S))
@@ -351,10 +354,44 @@ def conflicts(root: Path, cfg: dict, cat: dict | None = None, topics: dict | Non
         if by_path[b["in"]]["class"] == "living":
             items.append({"id": f"link:{b['in']}:{b['target']}", "kind": "broken-living-link",
                           "detail": f"{b['in']} links to {b['target']}, which does not exist"})
+    items += closed_but_called_open(root, cfg, cat)
     settled = load_settled(root, cfg)
+    from . import rulings as rig_rulings
+    doc = rig_rulings.load(root, cfg)
+    gone = rig_rulings.superseded(doc)
     return {"open": [i for i in items if i["id"] not in settled],
             "settled": [{**i, "ruling": settled[i["id"]].get("ruling"), "date": settled[i["id"]].get("date")}
-                        for i in items if i["id"] in settled]}
+                        for i in items if i["id"] in settled],
+            # Every ruling, so a reader looking for contradictions also sees what the owner decided (H-16).
+            "rulings": [{"id": str(r.get("id")), "date": r.get("date"), "words": r.get("words") or r.get("ruling"),
+                         "closes": r.get("closes"), "standing": bool(r.get("standing")),
+                         "superseded": str(r.get("id")) in gone} for r in doc["rulings"] if isinstance(r, dict)]}
+
+
+def closed_but_called_open(root: Path, cfg: dict, cat: dict) -> list[dict]:
+    """A record that still lists as open a question a ruling has closed: the record is history, and a reader who
+    takes it for the current state raises a settled ruling again (H-16)."""
+    from . import rulings as rig_rulings
+    done = rig_rulings.closed(rig_rulings.load(root, cfg))
+    if not done:
+        return []
+    out = []
+    for c in cat["cards"]:
+        if c["class"] not in DATED:
+            continue
+        try:
+            text = (root / c["path"]).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for qid, r in sorted(done.items()):
+            if c["as_of"] and str(r.get("date") or "") <= c["as_of"]:
+                continue                                  # written after the ruling: not a stale claim
+            if re.search(rf"`{re.escape(qid)}`[^\n]{{0,80}}\b(open|pending|undecided|unresolved)\b"
+                         rf"|\b(open|pending|undecided|unresolved)\b[^\n]{{0,80}}`{re.escape(qid)}`", text, re.I):
+                out.append({"id": f"closed-question:{qid}:{c['path']}", "kind": "record-calls-a-closed-question-open",
+                            "detail": f"{c['path']} (as of {c['as_of'] or '?'}) lists `{qid}` as open; ruling "
+                                      f"{r['id']} closed it on {r.get('date', '?')}"})
+    return out
 
 
 # ------------------------------------------------------------------------ gate
@@ -392,7 +429,9 @@ def problems(root: Path, cfg: dict, cat: dict | None = None) -> list[str]:
     for c in cat["cards"]:
         out += card_problems(root, c)
     if not topic_problems(topics):
-        out += [f"{i['kind']}: {i['detail']}" for i in conflicts(root, cfg, cat, topics)["open"]]
+        # A record that calls a closed question open is history, not a defect to edit away: reported, never failed.
+        out += [f"{i['kind']}: {i['detail']}" for i in conflicts(root, cfg, cat, topics)["open"]
+                if i["kind"] != "record-calls-a-closed-question-open"]
     return out
 
 
@@ -559,9 +598,13 @@ def authority(root: Path, cfg: dict, topic: str) -> str:
 # ---------------------------------------------------- adoption: classify, backfill
 
 def _git_date(root: Path, rel: str) -> str | None:
-    r = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%ad", "--date=short", "--", rel],
+    """The UTC day of the last commit that touched the file. Never the committer's local day: a commit made in the
+    evening west of Greenwich is the next day in UTC, as every other date the harness records is (H-16)."""
+    from datetime import datetime, timezone
+    r = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%at", "--", rel],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
-    return r.stdout.strip() or None
+    stamp = r.stdout.strip()
+    return datetime.fromtimestamp(int(stamp), timezone.utc).strftime("%Y-%m-%d") if stamp.isdigit() else None
 
 
 def classify(root: Path, cfg: dict) -> tuple[Path, int]:

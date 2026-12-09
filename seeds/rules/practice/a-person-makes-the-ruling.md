@@ -14,6 +14,7 @@ relates:
   - {to: never-assume-an-approval, kind: sibling}
   - {to: never-bypass-a-gate, kind: see-also}
 occurrences: []
+index: {section: "Rulings, approvals and plans", order: 101}
 ---
 
 **The rule.** An agent may draft an amendment, prepare a delegation and say exactly which command the person should run. The person runs it. The agent does not.

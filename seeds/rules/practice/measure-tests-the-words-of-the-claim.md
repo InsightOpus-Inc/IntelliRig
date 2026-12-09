@@ -13,6 +13,7 @@ trigger:
 relates:
   - {to: verify-at-the-destination, kind: see-also}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 509}
 ---
 
 **The rule.** Write the claim down in its own words. Then check that the measure answers those words.

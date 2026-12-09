@@ -14,6 +14,7 @@ relates:
   - {to: a-miss-stays-on-the-record, kind: see-also}
   - {to: read-back-what-a-tool-wrote, kind: sibling}
 occurrences: []
+index: {section: "Safety, secrets and publishing", order: 404}
 ---
 
 **The rule.** An experiment with a tool that writes is run on a copy. Never run a write against the real plan, log, ledger, scorecard or record to learn whether it will be refused.

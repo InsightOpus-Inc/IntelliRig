@@ -14,6 +14,7 @@ relates:
   - {to: read-the-documentation-before-concluding, kind: sibling}
   - {to: check-freshness-before-trusting-a-derived-store, kind: sibling}
 occurrences: []
+index: {section: "Evidence before conclusions", order: 506}
 ---
 
 **The rule.** Do not report a defect from an empty result until the names in the query have been checked against the schema or model.
