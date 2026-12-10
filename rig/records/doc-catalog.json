@@ -250,6 +250,35 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/analysis/2026-12-10-paper-gap-register.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Gap register: the paper against IntelliRig, 2026-12-10",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-10",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Gap register: the paper against IntelliRig, 2026-12-10",
+    "Summary",
+    "1. Data classification (Sections 1, 9, 12, 18, 22)",
+    "2. The deterministic boundary and escalation (Sections 12 to 14, 16, 17)",
+    "3. What counts as code, and who changes judgment (Sections 3, 10, 11, 19 to 21)",
+    "4. The causal record and memory (Sections 2, 15, 18, 23, 33)",
+    "5. Duties and deferrals (Sections 26 to 32, 34 to 36)",
+    "6. Where the paper states as built what is true of the originating harness",
+    "7. Ahead of the paper: changes for its next version",
+    "Met",
+    "How to read the order"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "e6661f626d2e",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/audits/H-10-audit.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -2487,11 +2516,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 92,
+  "documents": 93,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 33
+   "record": 34
   },
   "broken_links": 0
  }
