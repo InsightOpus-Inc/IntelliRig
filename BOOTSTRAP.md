@@ -277,6 +277,15 @@ answers into the last section as articles. They ratify it; you never do:
 `rig constitution --ratify --reason "<why>"`. Until then it is a draft, and
 `rig status` says so.
 
+**Move the agent's own memory in.** If the installer said the agent keeps
+memory for this project outside the repository, it is unshared and unchecked.
+`rig harvest` lists it. Draft each lesson as a rule in `rig/rules/` or a log
+entry, and let the person keep, edit or drop each one; an instruction they
+once gave becomes a ruling only from their words typed now, as an ordinary
+message (`rig rule`). `rig harvest --land <file> --into <path>` records where
+each file went, and the person deletes the files with `rig harvest --delete`
+in a terminal: it removes only what has landed.
+
 If the person left plans off and wants them later, set `plan.enforce` to true
 in `rig.config.json` and commit that change on its own. A commit is judged by
 the config committed before it, so that commit needs no plan, and every commit

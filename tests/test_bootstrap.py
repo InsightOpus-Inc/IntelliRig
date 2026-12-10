@@ -154,7 +154,7 @@ def test_every_agent_and_the_pack_install_together_and_commit(target):
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
     py = Path(sys.executable).as_posix()
-    assert "recorded hook enforcement for 11 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
+    assert "recorded hook enforcement for 12 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "{PYTHON}"
     assert cfg["packs"] == ["supply-chain"]
@@ -217,7 +217,8 @@ def test_existing_files_are_added_to_and_never_replaced(target):
     assert (target / "docs/history/change-log.md").read_text().startswith("# Change log\n\n- **2026-01-01** Earlier release")
     assert "2026-06-01** H-1: Harness bootstrapped" in (target / "docs/history/harness-log.md").read_text()
     from intellirig import __version__
-    assert f'dev = ["intellirig=={__version__}", "pytest"]' in (target / "pyproject.toml").read_text()
+    py = (target / "pyproject.toml").read_text()                         # H-19 Amendment 1, decision 6
+    assert f'harness = ["intellirig=={__version__}"]' in py and 'dev = ["pytest"]' in py
     # The person's own hook is not on the declared surface, and the harness says so rather than hiding it.
     assert "hook command not on the surface: 'echo mine'" in tool(target, "intellirig.surface").stdout
 
@@ -260,8 +261,8 @@ def test_the_source_itself_is_never_a_target():
 # ------------------------------------------------------------ the requirement
 
 @pytest.mark.parametrize("files, how, where, needle", [
-    ({"pyproject.toml": '[project]\nname = "p"\n'}, "auto", "pyproject.toml", 'dev = ["intellirig=='),
-    ({"requirements.txt": "flask\n"}, "auto", "requirements-dev.txt", "--find-links ../wheels\nintellirig=="),
+    ({"pyproject.toml": '[project]\nname = "p"\n'}, "auto", "pyproject.toml", 'harness = ["intellirig=='),
+    ({"requirements.txt": "flask\n"}, "auto", "requirements-dev.txt", "intellirig=="),
     ({"mise.toml": '[tools]\nnode = "22"\n'}, "auto", "mise.toml", '[tools]\n"pypi:intellirig" = "'),
     ({"go.mod": "module x\n"}, "auto", "README.md", "uv tool install intellirig=="),
     ({"pyproject.toml": '[project]\nname = "p"\n'}, "none", None, None),
@@ -282,8 +283,11 @@ def test_the_requirement_is_declared_where_the_project_keeps_its_dev_tools(tmp_p
     for name, original in before.items():                                 # nothing else of a manifest is changed
         if name == where:
             assert all(line in text for line in original.splitlines())
+    # H-19 Amendment 1, decision 5 (A15): one machine's wheel folder is never written into a manifest the project
+    # commits; the setup prose names it, with the line each machine puts in its own uv settings.
+    if where in ("pyproject.toml", "requirements-dev.txt"):
+        assert "find-links" not in text and "../wheels" not in text
     if where == "pyproject.toml":
-        assert 'find-links = ["../wheels"]' in text
         git(t, "add", "-A")                                               # a harness change, though in a product file
         c = git(t, "commit", "-m", "H-1: Bootstrap the harness")
         assert c.returncode == 0 and "FAIL" not in c.stderr, c.stderr
@@ -353,7 +357,8 @@ def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(targe
     assert s["agents"] == ["claude-code", "cursor"] and s["packs"] == ["supply-chain"]
     assert s["stack"] == ["api", "async", "pandas", "python", "react", "testing", "web"]
     assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "seeds", "packs", "requirement",
-                                                    "find_links", "plan_enforce", "classify_documents", "dependency_scan"]
+                                                    "find_links", "plan_enforce", "classify_documents", "classify_data",
+                                                    "dependency_scan"]
     assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
     asked = {q["key"]: q for q in res["questions"]}                       # A17, from the source: nothing to offer
     assert "note" not in asked["requirement"] and asked["find_links"]["ask_when"] == "requirement is not none"
@@ -585,8 +590,8 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     """Not left to be discovered on a status page after the install."""
     out = inspect(target)
     choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
-    assert set(choices) == {"requirement", "plan_enforce", "classify_documents", "seeds"}   # no dependencies: no scan question
-    for key in ("plan_enforce", "classify_documents"):
+    assert set(choices) == {"requirement", "plan_enforce", "classify_documents", "classify_data", "seeds"}   # no dependencies: no scan question
+    for key in ("plan_enforce", "classify_documents", "classify_data"):
         q = choices[key]
         assert [o["value"] for o in q["options"]] == [True, False]
         assert all(o["label"] and len(o["means"]) > 60 for o in q["options"])
@@ -596,6 +601,7 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     done = install(target)
     assert "Left off by the person's choice: plans are not required" in done.stdout
     assert "Left off by the person's choice: documents are not classified" in done.stdout
+    assert "Left off by the person's choice: stored data is not classified" in done.stdout
     assert "name the few rules that must never be lost" in done.stdout
 
 

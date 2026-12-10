@@ -22,4 +22,4 @@ index: {section: "Evidence before conclusions", order: 503}
 - An observation in local state proves the state exists, not what caused it. Report it labelled as local and unattributed, never as corroboration.
 - Local state is evidence for a controlled experiment: one that creates its own state, records a baseline, attributes only the change after its action, and cleans up.
 
-**How to apply.** Before writing "found locally" into a finding, ask whether your experiment created that state. If not, drop it or label it.
+**How to apply.** Before writing "found locally" into a finding, ask whether your experiment created that state. If not, drop it or label it. A local service reached by a host port may be another, stale instance on the same port: when a probe returns implausibly little, suspect the wrong instance first.

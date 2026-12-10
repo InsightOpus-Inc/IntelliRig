@@ -26,4 +26,5 @@ index: {section: "Rulings, approvals and plans", order: 104}
 - There is no size exemption. Small and large are relative, and the harness cannot decide.
 - Code is anything that alters the state or behaviour of the published system: source, configuration, content loaded at run time. Tests, migrations and harness files count too.
 - A message that names the problem and the version is scoping, not approval.
+- An approval is recorded at the time of the owner's message, read from the transcript, never the clock when it is recorded.
 - The only exemption is the owner explicitly deferring the plan for one change. That opens a deferral, and the full plan is still owed before the work is recorded as done.

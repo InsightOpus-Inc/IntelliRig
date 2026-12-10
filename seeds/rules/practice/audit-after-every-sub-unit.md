@@ -33,3 +33,4 @@ index: {section: "Rulings, approvals and plans", order: 111}
 - At the end of each sub-unit, before starting the next, go down the eight checks against what the sub-unit changed, and write each finding into the unit's audit record as it is found.
 - A finding is fixed in the sub-unit that made it. One that cannot be fixed there is put to the owner, never carried silently into the next.
 - A check that does not apply is noted as such; it is not skipped.
+- A sub-unit that adds, renames or serialises fields checks that the keys producers write are the keys consumers read.

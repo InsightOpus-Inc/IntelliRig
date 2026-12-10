@@ -29,6 +29,7 @@ None.
 - `a-requirement-added-after-approval-is-an-amendment`: A requirement that arrives while an approved plan is being built is written as a numbered amendment and approved or deferred by the owner before it is built; the approved text is never edited to fit it
 - `plan-states-the-settled-end-state`: A plan states its settled end state as a specification; how it got there belongs in an appendix, because narrative leaves overturned reasoning stranded in the body
 - `plan-enumerates-its-acceptance-cases`: A plan enumerates its acceptance cases one by one, automated and manual, because a stated principle is not a test and a green suite proves almost nothing about a screen
+- `the-path-table-is-checked-against-what-changed`: Here, at code complete and before the release run, run the lookup on the staged change and give every open deferral on a changed file a row in the plan; a missing row found after L3 costs an amendment at commit time
 - `plan-carries-its-audit-section`: Every plan includes a post-implementation audit section, completed before commit, listing the standard passes and which apply
 - `plan-vetted-against-the-codebase`: Every implementation plan is checked against the actual code before review: real file and line references, real signatures, existing patterns reused instead of new ones invented
 - `audit-after-every-sub-unit`: Run a fixed audit pass after each sub-unit of implementation before starting the next, covering the failure modes that recur across units
@@ -38,6 +39,7 @@ None.
 - `feature-ships-with-its-support-content`: A user-visible feature ships with its help content in the same unit of work, because that content is the support surface, not documentation
 - `manual-step-names-a-real-gesture`: A manual acceptance step names a screen and a gesture only after confirming in code that the element is mounted on that screen; an endpoint or an unplaced component is not a gesture
 - `state-the-precondition-with-the-instruction`: Before giving a person a command or step, list what must already be true for it to work; if any of it is not yet true, have the person complete that first and confirm, and only then give the instruction. Never give an instruction whose preconditions are known not to be met
+- `the-owners-dev-loop-is-handed-to-them`: Steps of the owner's own dev loop (rebuild, recreate a local service) are handed to them; wait for their word
 
 ### Gates and commits
 
@@ -51,6 +53,8 @@ None.
 - `capability-must-be-reachable`: A capability that nothing a person can touch invokes is not shipped; tests at each layer verify the capability at that layer and nothing verifies the path a person takes to it
 - `a-layout-change-ships-its-migration`: A release that changes where a project's harness files live, or what they hold, ships a migration in core/intellirig/migrations/ that moves a project set up by the version before it, because without one every project on the old version is stuck until a person moves files by hand
 - `backup-before-structural-surgery`: Before a structural cut-and-move on a core file, write the original to a tracked backup, and make the tool that performs the surgery take the backup itself
+- `a-style-rule-lints-every-copy-surface`: A copy-style rule gets a lint covering every surface copy is written on; each restatement is a strike
+- `stage-by-the-tracked-case`: Stage by the exact case git tracks, and check the commit's file list; a wrong-case path stages nothing
 
 ### Memory, records and documents
 
@@ -76,6 +80,9 @@ None.
 - `no-active-probes-in-production`: Production is for read-only capture and for reading logs and metrics; probes, simulations and fix verification run in a local environment
 - `verify-erasure-by-identifier-strings`: Proving that a person's data was erased means scanning every store for their identifier strings, not counting rows by id fields; copies keyed by email or held in free text are never read by an id census
 - `scan-what-ships-at-the-start`: Run dependency and vulnerability scans at the start of each unit of work, against the artifacts the previous one actually built, so the list of findings is current and describes what ships
+- `never-rebind-a-grant`: Never rebind a grant to a resource other than the one consented to; deny and ask again
+- `never-edit-a-repository-another-agent-holds`: A change another agent's repository needs is a handoff document here, never a direct edit there
+- `a-new-store-is-classified-before-it-ships`: Classify a new store before it ships; an unclassified store is the owner's call, never a default bin
 
 ### Evidence before conclusions
 
@@ -88,6 +95,8 @@ None.
 - `failed-call-is-not-an-answer`: A call that failed (error status, rate limit, timeout, exhausted retries) must never be recorded as the answer a successful call would have given; mark it unresolved and keep the item
 - `estimate-structure-from-code-and-volume-from-statistics`: An estimate takes which code path runs from the code and configuration, and how much that path consumes from measured statistics; a lifetime average spans a behaviour change and never sheds it
 - `measure-tests-the-words-of-the-claim`: A measure is defined by the words of the claim it tests; before trusting a number, check that it answers that question and not a nearby one that the available data happened to support
+- `committed-config-is-not-the-running-config`: Read a config value off the running workload, not the committed file; repository sources drift together
+- `check-for-an-llms-txt-first`: Before crawling vendor docs, fetch /llms-full.txt or /llms.txt at the docs root
 
 ### Tests and verification
 
@@ -98,6 +107,9 @@ None.
 - `normalise-before-converting-a-fixture`: A test that converts data to one platform's form first brings it to a known form, because the fixture may already be in the target form
 - `write-escapes-with-the-file-tool-not-a-heredoc`: Text that carries escape sequences (a `\n` inside a Python string, a regex) is written with the file-writing tool, or to a script file first, never inlined through a shell heredoc, because the shell between can turn the escape into the character it stands for
 - `the-rig-checks-itself-before-green`: Here, nothing is called green until `python core/intellirig status` and `memory --health`, run after the last change and the last manual step, pass: the harness checking this repository is the change under test
+- `test-on-the-inputs-production-passes`: A test feeds what production feeds at that step; a test sharing the bug's assumption proves nothing
+- `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
+- `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it
 
 ### Code craft
 
@@ -123,3 +135,15 @@ None.
 - `stream-read-is-not-the-body`: A single capped read from a network stream returns at most that many bytes of what has arrived, not the body; read to the end or to the cap, or the content is truncated at a random point
 - `timeout-belongs-on-the-blocking-call`: Wrapping a non-blocking call in a timeout does nothing; inside a loop it spins a full core, so pass the timeout to the call that actually waits
 - `upload-streams-to-disk`: A file-upload endpoint streams the body to disk in chunks with a running byte counter enforcing the size limit; reading the whole body into memory makes memory use proportional to file size times concurrency
+- `a-new-surface-carries-the-label`: A surface serialising an id adds its human label, from the existing builder, scoped as the entity is shared
+- `decide-before-the-first-write`: Run every check that can reject an item before its first durable write; fix leftovers by moving the decision
+- `report-only-what-was-observed`: User-facing figures state what was observed (count, period, source), with no hedging prose
+- `confirmation-is-enforced-by-the-server`: Confirm-before-spending lives on the server: execute needs a recorded estimate for the same arguments
+- `scope-claim-read-in-both-forms`: Read token scopes from both the `scope` string and the `scp` array, and take their union
+- `signature-uri-uses-the-forwarded-host`: Behind a proxy, verify a URI-bound signature with the forwarded host and scheme, not the Host header
+- `naive-datetimes-coerced-before-comparing`: Set a store's naive datetimes to UTC before comparing them with aware ones
+- `a-changed-return-shape-audits-every-consumer`: When a response shape changes, find every consumer of the old key, renderers and prompt examples included
+- `a-reservation-settles-on-every-exit`: A held reservation (credits, quota, a lock) is settled or released on every exit path, each tested
+- `one-config-key-one-meaning`: Gate a destructive step on which flow is running, never on a shared config key being present
+- `one-to-many-needs-two-limits`: A one-to-many selection takes two limits; "all" is a finite ceiling; estimate and work share one planner
+- `tenant-key-at-every-write-and-job`: Set the tenant key at every constructor and job enqueue, enforced in one dispatcher, never defaulted

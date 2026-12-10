@@ -88,7 +88,7 @@ REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "se
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim",
-         "unasked_publish")
+         "unasked_publish", "heredoc_escape")
 DECISIONS = ("deny", "warn")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -187,6 +187,8 @@ def load_registry(path: Path = REGISTRY) -> dict:
                 problems.append(f"{rid}: outside holds an invalid regular expression ({err})")
         if e.get("kind") == "command" and not e.get("pattern"):
             problems.append(f"{rid}: a command entry needs a pattern")
+        if e.get("kind") == "heredoc_escape" and not e.get("content"):
+            problems.append(f"{rid}: a heredoc_escape entry needs content (what counts as an escape in the body)")
         if e.get("kind") == "path" and not (e.get("paths") or e.get("outside") or e.get("basenames")):
             problems.append(f"{rid}: a path entry needs paths (globs inside the repository), basenames (file "
                             "names, anywhere) or outside (regular expressions over a full path beyond it)")
@@ -322,6 +324,33 @@ def relative(path: str) -> str | None:
         return (p if p.is_absolute() else repo_root() / p).resolve().relative_to(repo_root()).as_posix()
     except (ValueError, OSError):
         return None
+
+
+# A heredoc's opening (`<<TAG`, `<<-'TAG'`, `<<"TAG"`), and a redirect or tee target on the line that opens it.
+_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
+_HEREDOC_TARGET = re.compile(r"(?:(?<![<>])>{1,2}\|?|\btee(?:[ \t]+-\S+)*)[ \t]*(['\"]?)([^\s'\";&|<>]+)\1")
+
+
+def check_heredoc_escape(command: str, escape: str) -> str | None:
+    """A heredoc whose body holds a backslash escape, unless the line opening it writes it outside the repository
+    (`write-escapes-with-the-file-tool-not-a-heredoc`, D-H-11-4). A heredoc fed to an interpreter writes wherever
+    its script says, so it counts as writing here."""
+    for m in _HEREDOC.finditer(command):
+        start = command.find("\n", m.end())
+        if start < 0:
+            continue
+        opening = command[command.rfind("\n", 0, m.start()) + 1:start]
+        rest = command[start + 1:]
+        end = re.search(rf"^[ \t]*{re.escape(m.group(2))}[ \t]*$", rest, re.M)
+        body = rest[:end.start()] if end else rest
+        hit = re.search(escape, body)
+        if not hit:
+            continue
+        target = _HEREDOC_TARGET.search(opening)
+        if target and relative(target.group(2)) is None:
+            continue
+        return f"a heredoc ({m.group(2)}) carries `{hit.group(0)}` in its body"
+    return None
 
 
 def new_text(ti: dict) -> str:
@@ -553,6 +582,10 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
         if tool not in (entry.get("tools") or SHELL_TOOLS):
             return None
         return check_hooks_path(str(ti.get("command") or ""))
+    if kind == "heredoc_escape":
+        if tool not in (entry.get("tools") or SHELL_TOOLS):
+            return None
+        return check_heredoc_escape(str(ti.get("command") or ""), entry["content"])
     if kind == "path":
         if tool not in (entry.get("tools") or EDIT_TOOLS):
             return None

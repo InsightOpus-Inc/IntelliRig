@@ -24,3 +24,4 @@ index: {section: "Safety, secrets and publishing", order: 407}
 
 - Scan the image or package that was actually built.
 - For each finding, check whether the flagged copy is reachable at run time.
+- A scanner that judges a release runs by pinned digest. The pin moves only to a vendor release that verifies. A broken pin means not scanned, never a fall back to a tag.

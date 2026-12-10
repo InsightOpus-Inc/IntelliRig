@@ -94,6 +94,14 @@ project before step 6.
    articles. Do not ratify it. They do, with
    `rig constitution --ratify --reason "<why>"`.
 
+   If the installer said the agent keeps memory for this project outside the
+   repository, move it in with the person: `rig harvest` lists it; draft each
+   lesson as a rule or log entry for them to keep, edit or drop; an
+   instruction they gave becomes a ruling only from their words typed now, as
+   an ordinary message (`rig rule`); `rig harvest --land <file> --into
+   <path>` records where each went. They delete the files themselves, with
+   `rig harvest --delete` in a terminal.
+
 10. **Tell the person** the next steps the installer printed: each teammate
    installs the project's dev requirements and runs `rig join` once per
    clone, and they must start a new session, because hooks and tools load

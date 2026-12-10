@@ -190,7 +190,7 @@ def test_uv_installs_from_a_folder_by_hash_offline(wheel, tmp_path):
 
 STACKS = {
     "python": ({"pyproject.toml": '[project]\nname = "demo"\nversion = "0.1"\n', "demo/__init__.py": "x = 1\n"},
-               "pyproject.toml", 'dev = ["intellirig=='),
+               "pyproject.toml", 'harness = ["intellirig=='),
     "node": ({"package.json": '{"name": "demo", "version": "0.1.0"}\n', "index.js": "module.exports = 1\n"},
              "README.md", "uv tool install intellirig=="),
     "go": ({"go.mod": "module example.com/demo\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n"},

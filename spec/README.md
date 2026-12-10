@@ -30,6 +30,7 @@ paper names them.
 | Measurement | Duty scorecard: one row per unit, read at its commit | [self-evaluation.md](self-evaluation.md) | `intellirig/scorecard.py` | Implemented; audit-record and pickup duties pending |
 | Measurement | Memory: an append-only rule manifest, recall routes, rules ranked for a task, health and replay | [memory.md](memory.md) | `intellirig/memory.py` | Implemented; off until a project turns it on |
 | Foundation | The constitution: articles, what holds each, ratification by signature | [constitution.md](constitution.md) | `intellirig/constitution.py` | Implemented; rules citing articles pending |
+| Foundation | Data classification: every store in one bin, an unclassified store escalated to the owner, a bin changed only by ruling | [classification.md](classification.md) | `intellirig/classification.py` | Implemented as a template a project may take; off until it does. Context Rights in the guard pending |
 | Checks | Leased enforcers: black-box gates from an outside authority, under a recorded delegation | [enforcers.md](enforcers.md) | `intellirig/enforcers.py` | Implemented; signed engines and proven delegation pending |
 | Measurement | The bench: depth per decision class, reversal rate per person | [bench.md](bench.md) | `intellirig/bench.py` | Implemented; shadow rulings and scoring pending |
 | Measurement | Judgment receipts | [self-evaluation.md](self-evaluation.md) | `intellirig/receipts.py` | Implemented; transcript-derived figures pending |

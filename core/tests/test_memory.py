@@ -369,4 +369,4 @@ def test_agent_memory_outside_the_repository_is_reported_with_where_it_is(corpus
     (mem / "MEMORY.md").write_text("- prefers tabs\n")
     r = _six(root, cfg, home)
     assert r.status == "WARN" and "1 file(s) of agent memory are kept outside the repository" in r.lines[-1]
-    assert "Compile what matters into a rule" in r.lines[-1]
+    assert "rig harvest lists them" in r.lines[-1] and "rig harvest --delete" in r.lines[-1]

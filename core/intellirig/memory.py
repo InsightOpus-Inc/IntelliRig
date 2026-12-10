@@ -1034,8 +1034,9 @@ def outside_the_repository(root: Path, cfg: dict, home: Path | None = None) -> R
     notes = sorted(p for p in mem.rglob("*") if p.is_file()) if mem.is_dir() else []
     if notes:
         r.warn(f"{len(notes)} file(s) of agent memory are kept outside the repository ({mem}). They are not shared "
-               "with the team, not checked, and the agent can delete them. Compile what matters into a rule "
-               f"under {cfg['paths']['rules']}")
+               "with the team, not checked, and the agent can delete them. Move them in with the person: "
+               f"rig harvest lists them; what matters becomes a rule under {cfg['paths']['rules']}, then the person "
+               "runs rig harvest --delete")
     elif mem.is_dir() or _claude_project_dir(root, home).is_dir():
         r.note("the agent keeps no memory of its own for this project outside the repository")
     else:

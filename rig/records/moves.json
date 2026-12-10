@@ -275,6 +275,11 @@
    "from": "docs/records/plans/drafts/H-16-plan.md",
    "to": "docs/records/plans/drafts/H-20-plan.md",
    "commit": "b34497b23f"
+  },
+  {
+   "from": "rules/local/a-test-never-imports-from-conftest.md",
+   "to": "seeds/rules/craft/a-test-never-imports-from-conftest.md",
+   "commit": "staged"
   }
  ]
 }

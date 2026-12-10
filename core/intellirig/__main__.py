@@ -22,8 +22,10 @@ RIG = {
 
 TOOLS = Path(__file__).resolve().parents[1]
 # Short names for the two things done most often.
-ALIASES = {"rule": ("rulings", []), "regen": ("join", ["--regen"]), "leave": ("join", ["--leave"]), "status": ("status", ["--open"])}
+ALIASES = {"rule": ("rulings", []), "classify": ("classification", []), "regen": ("join", ["--regen"]),
+           "leave": ("join", ["--leave"]), "status": ("status", ["--open"])}
 ALIAS_HELP = {"rule": "record the owner's ruling in their own words; open questions; --list",
+              "classify": "classify what the project stores: --adopt the template, --check the commit gate",
               "regen": "rebuild every generated store; run before a commit",
               "leave": "undo join in this clone; --command also removes the rig command"}
 

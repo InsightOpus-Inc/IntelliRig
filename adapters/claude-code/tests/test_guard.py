@@ -265,6 +265,23 @@ def test_truncating_a_gate_warns_and_the_call_proceeds():
     assert bash("python -m pytest | tail -3") == ("allow", "")       # not a gate of this harness
 
 
+def test_a_heredoc_carrying_an_escape_warns_unless_it_writes_outside_the_repository(tmp_path):
+    # H-19 A3 (D-H-11-4): the case of write-escapes-with-the-file-tool-not-a-heredoc.
+    script = "python - <<'EOF'\nopen('core/x.py', 'w').write('a\\nb')\nEOF"
+    decision, why = bash(script)
+    assert decision == "allow" and "[write-escapes-with-the-file-tool-not-a-heredoc]" in why
+    assert "\\n" in why
+    to_file = "cat > core/x.py <<EOF\nprint('a\\tb')\nEOF"
+    assert "[write-escapes-with-the-file-tool-not-a-heredoc]" in bash(to_file)[1]
+    # The same heredoc with no escape in it.
+    assert bash("python - <<'EOF'\nprint('plain')\nEOF") == ("allow", "")
+    # One whose own redirect writes outside the repository.
+    outside = (tmp_path / "scratch.py").as_posix()
+    assert bash(f"cat > {outside} <<'EOF'\nprint('a\\nb')\nEOF") == ("allow", "")
+    # An escape after the heredoc ends is not in its body.
+    assert bash("cat <<EOF\nplain\nEOF\necho 'a\\nb'") == ("allow", "")
+
+
 def test_publishing_warns():
     decision, why = bash("docker push registry.example/app:1.0")
     assert decision == "allow" and "[no-outward-publish-without-asking]" in why

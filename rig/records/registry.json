@@ -6,30 +6,30 @@
    "causality": 7,
    "compiler": 2,
    "gates": 7,
-   "integrity": 20,
+   "integrity": 21,
    "librarian": 2,
-   "memory": 4,
+   "memory": 5,
    "self-eval": 7,
    "session": 1
   },
   "by_role": {
-   "gate": 20,
+   "gate": 21,
    "hook": 2,
    "library": 12,
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 13
+   "tool": 14
   },
-  "harness_tools": 54,
-  "level1_gates": 16,
+  "harness_tools": 56,
+  "level1_gates": 17,
   "level1_gates_off": 0,
   "level2_runs": 6,
   "mcp_servers": 2,
   "oracles": 8,
   "product_tools": 0,
   "scanner_pins": 0,
-  "session_rules": 20
+  "session_rules": 21
  },
  "level1": [
   {
@@ -67,6 +67,10 @@
   {
    "command": "python -m intellirig.constitution --check",
    "tool": "core/intellirig/constitution.py"
+  },
+  {
+   "command": "python -m intellirig.classification --check",
+   "tool": "core/intellirig/classification.py"
   },
   {
    "command": "python -m intellirig.enforcers --check",
@@ -199,6 +203,10 @@
   "harness_surface": {
    "decision": "deny",
    "rule": "harness-surface-is-declared"
+  },
+  "heredoc_escape": {
+   "decision": "warn",
+   "rule": "write-escapes-with-the-file-tool-not-a-heredoc"
   },
   "hooks_path_moved": {
    "decision": "deny",
@@ -365,6 +373,26 @@
    "role": "library",
    "scope": "harness",
    "summary": "the one reader of the change log: splits it into dated entries"
+  },
+  "core/intellirig/classification.py": {
+   "block": "integrity",
+   "fires": [
+    "commit-l1",
+    "on-demand"
+   ],
+   "reads": [
+    "config",
+    "classification",
+    "rulings"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "every declared store is in one bin, none unclassified, no data file unclaimed or claimed twice, and a bin changes only by ruling",
+   "writes": [
+    "classification",
+    "constitution",
+    "config"
+   ]
   },
   "core/intellirig/code_graph_fresh.py": {
    "block": "gates",
@@ -548,6 +576,23 @@
    "role": "gate",
    "scope": "harness",
    "summary": "runs an agent's session guard, or the guard lint, from the installed package"
+  },
+  "core/intellirig/harvest.py": {
+   "block": "memory",
+   "fires": [
+    "on-demand"
+   ],
+   "reads": [
+    "agent-memory",
+    "memory-harvest"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "move the memory an agent keeps outside the repository into it, with the person deciding each step",
+   "writes": [
+    "memory-harvest",
+    "agent-memory"
+   ]
   },
   "core/intellirig/init.py": {
    "block": "integrity",

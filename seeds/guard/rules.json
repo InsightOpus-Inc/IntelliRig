@@ -27,6 +27,13 @@
       "pattern": "\\b(?:intelli)?rig(?:\\.|\\s+)(gates|compiler|causal_lint|causal_graph|verify|mcp_health)\\b(?:[^|;&]|>&\\d)*\\|\\s*(tail|head)\\b",
       "why": "checks print findings first and a status line last, so a truncated read keeps the reassurance and drops the evidence; run it bare or check the exit code"
     },
+    "heredoc_escape": {
+      "rule": "write-escapes-with-the-file-tool-not-a-heredoc",
+      "kind": "heredoc_escape",
+      "decision": "warn",
+      "content": "\\\\[ntrb0\\\\\"'xu]",
+      "why": "a shell layer between the agent and the file can turn an escape in a heredoc into the character it stands for; write the text with the file tool, or write a script file with it and run that"
+    },
     "secret_file_printed": {
       "rule": "no-secret-values-in-the-transcript",
       "kind": "command",

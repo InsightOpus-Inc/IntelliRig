@@ -110,6 +110,13 @@ DEFAULTS: dict = {
         # Different people who must ratify a text before it is in force.
         "quorum": 1,
     },
+    "classification": {
+        # When true, a commit fails while a store is unclassified, a tracked data file belongs to no store or to two,
+        # or a store's bin changes without a ruling (H-19). Off until a project adopts it: rig classify --adopt.
+        "enforce": False,
+        # The project's stores and their bins (seeds/templates/classification.json is the starting point).
+        "file": "rig/classification.json",
+    },
     "enforcers": {
         # An engine that has not answered in this long has failed, and blocks.
         "timeout_seconds": 60,

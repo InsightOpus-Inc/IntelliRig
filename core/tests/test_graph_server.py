@@ -14,7 +14,8 @@ from intellirig import config, mcp_health, mcp_server, mcp_stdio
 
 CORE = Path(__file__).resolve().parents[1]
 ROOT = CORE.parent
-N_RULES = sum(1 for d in ("rules", "seeds/rules") for p in (ROOT / d).rglob("*.md") if p.name != "README.md")
+N_RULES = sum(1 for d in ("rules", "seeds/rules") for p in (ROOT / d).rglob("*.md")
+              if p.name != "README.md" and "overlays" not in p.parts)
 
 LOG = """# Change log
 
@@ -33,7 +34,8 @@ def installed(repo):
     shutil.copytree(CORE / "intellirig", repo / "rig" / "tools" / "intellirig")
     shutil.rmtree(repo / "rig" / "rules")
     shutil.copytree(ROOT / "seeds" / "rules", repo / "rig" / "rules")             # the shipped rules are seeds
-    shutil.copytree(ROOT / "rules" / "local", repo / "rig" / "rules" / "local")
+    shutil.copytree(ROOT / "rules" / "local", repo / "rig" / "rules" / "local",
+                    ignore=shutil.ignore_patterns("overlays"))                     # overlays extend imported seeds
     (repo / "src").mkdir()
     (repo / "src" / "a.py").write_text("x = 1\n")
     log = repo / "docs" / "history" / "change-log.md"
@@ -91,7 +93,7 @@ def test_rule_tools(installed):
         assert "specializes <- verdict-cell-holds-only-the-verdict" in rule
         found = s.call("find_rules", {"transfer": "craft", "applies_to": "python"})
         assert "except-handler-reads-only-bound-names" in found and "plan-approved-before-code" not in found
-        assert s.call("find_rules", {"enforcement": "gate"}).strip().endswith(f"2 of {N_RULES} rules match")
+        assert s.call("find_rules", {"enforcement": "gate"}).strip().endswith(f"3 of {N_RULES} rules match")
         assert "never-truncate-a-gate" in s.call("find_rules", {"text": "exit code"})
         body = s.call("rule_content", {"name": "two-strike-compile"})
         assert "name: two-strike-compile" in body and "**The rule.**" in body

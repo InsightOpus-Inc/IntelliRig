@@ -54,7 +54,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "ecff449e571b",
+   "digest": "1ed4c62aa7b9",
    "inbound": 3
   },
   {
@@ -159,7 +159,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "fa3564e495b7",
+   "digest": "b711c901968b",
    "inbound": 0
   },
   {
@@ -220,7 +220,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "ed57c8beedf1",
+   "digest": "51164e44e7b7",
    "inbound": 0
   },
   {
@@ -534,6 +534,35 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "6023cf8fed5c",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-19-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-19: The originating harness's generic lessons ship as seed rules, this repository's generic rules ship with them, a project may take a data-classification template, an agent's memory outside the repository is harvested into it, and one machine's wheel folder is never written into a shared file: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-10",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-19: The originating harness's generic lessons ship as seed rules, this repository's generic rules ship with them, a project may take a data-classification template, an agent's memory outside the repository is harvested into it, and one machine's wheel folder is never written into a shared file: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Parallel paths",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "Deferrals recorded on the change-log entry"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "82cd82fdd486",
    "inbound": 0
   },
   {
@@ -1078,6 +1107,49 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "9705714267d7",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/plans/H-19-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-19: The originating harness's generic lessons ship as seed rules, this repository's generic rules ship with them, and a project may take a data-classification template whose gate escalates what is unclassified (0.16.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-10",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-19: The originating harness's generic lessons ship as seed rules, this repository's generic rules ship with them, and a project may take a data-classification template whose gate escalates what is unclassified (0.16.0)",
+    "Deferrals taken: 1 (1 owner)",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The lessons",
+    "B: This repository's generic rules ship",
+    "C: The heredoc warning",
+    "D: Data classification",
+    "E: The remainder declared",
+    "F: Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Recall refresh",
+    "Deferred",
+    "Amendment 1: an agent's memory outside the repository is harvested into it with the person's consent, and a machine's own wheel folder is never written into a shared file",
+    "Amendment 2: the guard file's deferrals get rows, and the path table is checked against what changed",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "716f0184c3b5",
    "inbound": 0
   },
   {
@@ -2516,11 +2588,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 93,
+  "documents": 95,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 34
+   "record": 36
   },
   "broken_links": 0
  }

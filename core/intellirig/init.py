@@ -39,6 +39,7 @@ Answers (every key is optional; an unknown key is refused):
       "config": {},                     anything else for rig.config.json, merged over the above
       "plan_enforce": false,            the person wants code to need an approved plan
       "classify_documents": false,      the person wants the librarian adopted
+      "classify_data": false,           the person takes the data-classification template (H-19)
       "dependency_scan": "off",         how dependencies are swept at the start of each unit:
                                         off, osv-api, trivy or osv-scanner; one method for every member
       "requirement": "auto",            where the project declares that it requires IntelliRig:
@@ -84,7 +85,8 @@ SEEDS = SOURCE / "seeds"
 AGENTS = ("claude-code", "codex", "cursor")
 PACKS = ("supply-chain",)
 ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "seeds", "adopted", "python", "gates", "config",
-               "plan_enforce", "classify_documents", "dependency_scan", "requirement", "find_links"}
+               "plan_enforce", "classify_documents", "classify_data", "dependency_scan", "requirement",
+               "find_links"}
 SEED_ANSWERS = ("all", "none")              # or {"include": [groups], "pick": false | true | [rule names to accept]}
 REQUIREMENT_HOW = ("auto", "pyproject", "requirements-dev", "mise", "readme", "none")
 MARK = "<!-- intellirig: harness section -->"
@@ -191,7 +193,7 @@ def load_answers_dict(a: dict) -> dict:
         raise InstallError(f"unknown answer {unknown[0]!r}; known: {', '.join(sorted(ANSWER_KEYS))}")
     out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "seeds": "all",
            "adopted": utc_today(), "python": "python", "gates": [], "config": {},
-           "plan_enforce": False, "classify_documents": False, "dependency_scan": "off",
+           "plan_enforce": False, "classify_documents": False, "classify_data": False, "dependency_scan": "off",
            "requirement": "auto", "find_links": None, **a}
     methods = ("off", *scan_runners().METHODS)
     if out["dependency_scan"] not in methods:
@@ -257,35 +259,76 @@ def ecosystem(target: Path) -> str:
     return "readme"
 
 
-def _with_pyproject(text: str, req: str, find_links: str | None) -> str:
-    """pyproject.toml with IntelliRig in the PEP 735 `dev` group (and uv's find-links, when given)."""
+# The PEP 735 group IntelliRig is declared in (H-19, Amendment 1, decision 6): not `dev`, so an install of the
+# project's own development dependencies (CI, a container) does not need it while it is not on an index.
+GROUP = "harness"
+
+
+def _add_to_group(text: str, req: str, group: str = GROUP) -> str:
+    if re.search(r"^\[dependency-groups\]\s*$", text, re.M):
+        m = re.search(rf"^\[dependency-groups\]\s*$(?:(?!^\[).)*?^{group}\s*=\s*\[", text, re.M | re.S)
+        if m:
+            return text[:m.end()] + f'"{req}", ' + text[m.end():]
+        h = re.search(r"^\[dependency-groups\]\s*$", text, re.M)
+        return text[:h.end()] + f'\n{group} = ["{req}"]' + text[h.end():]
+    return text.rstrip("\n") + f'\n\n[dependency-groups]\n{group} = ["{req}"]\n'
+
+
+def _with_pyproject(text: str, req: str, find_links: str | None = None) -> str:
+    """pyproject.toml with IntelliRig in the PEP 735 `harness` group. A wheel folder is one machine's path and is
+    never written here: every other machine, CI and a container build would fail to install (decision 5)."""
     if re.search(r'"intellirig\b[^"]*"', text):
         text = re.sub(r'"intellirig\b[^"]*"', f'"{req}"', text)
-    elif re.search(r"^\[dependency-groups\]\s*$", text, re.M):
-        m = re.search(r"^\[dependency-groups\]\s*$(?:(?!^\[).)*?^dev\s*=\s*\[", text, re.M | re.S)
-        if m:
-            text = text[:m.end()] + f'"{req}", ' + text[m.end():]
-        else:
-            h = re.search(r"^\[dependency-groups\]\s*$", text, re.M)
-            text = text[:h.end()] + f'\ndev = ["{req}"]' + text[h.end():]
     else:
-        text = text.rstrip("\n") + f'\n\n[dependency-groups]\ndev = ["{req}"]\n'
-    if find_links and "find-links" not in text:
-        h = re.search(r"^\[tool\.uv\]\s*$", text, re.M)
-        line = f'find-links = ["{find_links}"]'
-        text = (text[:h.end()] + "\n" + line + text[h.end():]) if h else text.rstrip("\n") + f"\n\n[tool.uv]\n{line}\n"
+        text = _add_to_group(text, req)
     return text if text.endswith("\n") else text + "\n"
 
 
-def _with_requirements(text: str, req: str, find_links: str | None) -> str:
+def _with_requirements(text: str, req: str, find_links: str | None = None) -> str:
+    """requirements-dev.txt with IntelliRig; never a wheel folder (decision 5)."""
     lines = text.splitlines()
     if any(re.match(r"\s*intellirig\b", ln) for ln in lines):
         lines = [req if re.match(r"\s*intellirig\b", ln) else ln for ln in lines]
     else:
         lines.append(req)
-    if find_links and not any(ln.strip().startswith("--find-links") for ln in lines):
-        lines.insert(0, f"--find-links {find_links}")
     return "\n".join(lines) + "\n"
+
+
+def without_shared_wheel_folder(target: Path, folder: str | None) -> list[tuple[str, str]]:
+    """(file, its new text) taking out what an earlier `rig init` wrote into shared files (decision 7): the
+    `find-links` line naming the folder it recorded, and IntelliRig in the `dev` group, moved to `harness`. A line
+    naming any other folder is the project's own and is left."""
+    out = []
+    py = target / "pyproject.toml"
+    if py.is_file():
+        text = py.read_text(encoding="utf-8")
+        new = text
+        if folder:
+            new = re.sub(rf'^find-links\s*=\s*\[\s*"{re.escape(folder)}"\s*\]\s*\n?', "", new, flags=re.M)
+            new = re.sub(r"^\[tool\.uv\]\s*\n(?=\s*(?:\[|\Z))", "", new, flags=re.M)
+        dev = re.search(r"^dev\s*=\s*\[[^\]]*\]", new, re.M)
+        req = re.search(r'"intellirig\b[^"]*"', dev.group(0)) if dev else None
+        if dev and req:
+            inner = re.sub(rf'\s*{re.escape(req.group(0))}\s*,?', "", dev.group(0), count=1)
+            inner = re.sub(r",\s*\]", "]", inner.replace("[ ", "["))
+            new = new[:dev.start()] + inner + new[dev.end():]
+            new = _add_to_group(new, req.group(0).strip('"'))
+        new = re.sub(r"\n{3,}", "\n\n", new)
+        if new != text:
+            out.append(("pyproject.toml", new if new.endswith("\n") else new + "\n"))
+    rd = target / "requirements-dev.txt"
+    if rd.is_file() and folder:
+        lines = rd.read_text(encoding="utf-8").splitlines()
+        kept = [ln for ln in lines if ln.strip() not in (f"--find-links {folder}", f"--find-links={folder}")]
+        if kept != lines:
+            out.append(("requirements-dev.txt", "\n".join(kept) + "\n"))
+    return out
+
+
+def uv_settings_line(find_links: str | None) -> str:
+    """Where, and what, a machine names its wheel folder in: its own uv settings, never the project."""
+    return (f'`find-links = ["{find_links}"]` in your own uv settings file (`%APPDATA%\\uv\\uv.toml` on Windows, '
+            "`~/.config/uv/uv.toml` elsewhere)") if find_links else ""
 
 
 def _with_mise(text: str, version: str) -> str:
@@ -301,8 +344,13 @@ def setup_block(how: str, find_links: str | None) -> str:
     """What every member does: install rig for themselves once per machine, join once per clone, code."""
     fl = f" --find-links {find_links}" if find_links else ""
     pipx = f"pipx install {requirement()}" + (f" --pip-args='{fl.strip()}'" if fl else "")
+    wheels = ("\n\n   IntelliRig is installed from a folder of wheels, not an index. That folder is a path on your "
+              f"machine,\n   so it is never written into a file this project commits: name it once in\n   "
+              f"{uv_settings_line(find_links)}.") if find_links else ""
     pinned, ci = {
-        "pyproject": ("the `dev` group of `pyproject.toml`", "`uv sync`, or `pip install --group dev` with pip 25.1+"),
+        "pyproject": ("the `harness` group of `pyproject.toml`",
+                      "`uv sync --group harness`; CI and containers that only lint, test and build need none of it, "
+                      "and `uv sync` leaves the group out"),
         "requirements-dev": ("`requirements-dev.txt`", "`pip install -r requirements-dev.txt`"),
         "mise": ("`mise.toml`", "`mise install`"),
         "readme": ("this section", f"`{install_line(find_links)}`"),
@@ -320,7 +368,7 @@ linter: it is required, not vendored, and the version is pinned in {pinned}.
    from an editor does not see that environment, and its session guard
    refuses every call. CI and containers install it with {ci}.
 2. Once per clone, run `rig join`. It writes this clone's git hooks and the
-   agents' server registrations; neither is committed.
+   agents' server registrations; neither is committed.{wheels}
 3. Code. Until IntelliRig is installed, the agent's session guard refuses every
    tool call with these instructions, and git refuses the commit.
 """
@@ -914,6 +962,10 @@ def apply(plan: Plan, say=print) -> int:
         say(f"imported the seeds of intellirig {__version__} into rig/seeds/intellirig/ ({', '.join(plan.include)}), "
             "locked in rig.config.json")
 
+    if a["classify_data"]:
+        from . import classification, config as rig_config
+        classification.adopt(t, rig_config._merge(rig_config.DEFAULTS, read_json(t / "rig.config.json")), say)
+
     write(t, paths["surface"], json.dumps(surface_for(a), indent=2) + "\n")
     if "claude-code" in a["agents"]:
         merge_claude_settings(t)
@@ -1035,6 +1087,13 @@ def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]
     if not a["classify_documents"]:
         steps.append("Left off by the person's choice: documents are not classified. To turn it on later:  "
                      "rig librarian --classify,  review the proposal, then set \"librarian\": {\"enforce\": true}")
+    if a["classify_data"]:
+        steps.append("The person took the data-classification template: list each store the project keeps in "
+                     "rig/classification.json, in `unclassified` until they decide its bin (rig/data-ownership.md says "
+                     "how), and have them read and ratify the constitution article it added")
+    else:
+        steps.append("Left off by the person's choice: stored data is not classified. To take it later:  "
+                     "rig classify --adopt")
     if a["dependency_scan"] != "off":
         steps.append(f"Dependencies are swept with {a['dependency_scan']}, as the person chose. After the first "
                      "commit, run the first sweep and commit its record:  rig sweep.  Every member uses this method; join "
@@ -1046,6 +1105,10 @@ def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]
     steps.append("Optional, and only the person can do it: name the few rules that must never be lost, in "
                  "rig/records/recall-canaries.json as {\"canaries\": [\"<rule name>\", ...]}. Memory health then tests "
                  "each one on every run")
+    from . import harvest
+    note = harvest.setup_note(t)
+    if note:
+        steps.append(note)
     steps.append("See the state of everything, and every choice that is off:  rig status")
     if a["classify_documents"]:
         steps.append("The person chose to classify documents. This one needs them: after the first commit run  "
@@ -1234,6 +1297,16 @@ def inspect(target: Path) -> dict:
              {"value": False, "label": "Leave documents alone for now (the default)",
               "means": "Documents are not checked. An agent may read a stale document as current. Turn it on later "
                        "with librarian.enforce in rig.config.json, after classifying."}]},
+        {"key": "classify_data", "kind": "choice", "default": False,
+         "ask": "Should the data this project stores be classified: whose each store is, and what may never leave "
+                "with anyone?",
+         "options": [
+             {"value": True, "label": "Take the data-classification template",
+              "means": "Writes rig/classification.json (each store in one bin: institution, shared by consent, "
+                       "personal, never transferable) and a guide, and adds an article to the constitution draft for "
+                       "the person to ratify. A commit with a store nobody classified is refused and names the owner."},
+             {"value": False, "label": "Not now (the default)",
+              "means": "Nothing about stored data is checked. Take it later with  rig classify --adopt."}]},
     ]
     if manifests or lockfiles:
         def option(method: str) -> dict:

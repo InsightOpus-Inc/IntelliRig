@@ -1,0 +1,38 @@
+{
+  "_about": "What this project stores, and whose it is. Every store is in exactly one bin; a store nobody has classified is in `unclassified`, which the commit gate refuses and names the owner: classifying it is their call. A store's bin changes only with a ruling (`ruled: <id>`), because moving data between bins changes whose it is. `inventory` lists globs of tracked files that hold stored data; every file they match belongs to exactly one store. See rig/data-ownership.md for how to decide a bin.",
+  "owner": "owner",
+  "bins": {
+    "institution": {
+      "classes": ["Institutional", "Attributed-Institutional"],
+      "means": "Work the institution paid for or produced in its course of business. Where a person's authorship matters, it is attributed to them and stays attributed.",
+      "on_exit": "Stays with the institution, reassigned to someone who stays; attribution is frozen where it matters.",
+      "consent": "not applicable"
+    },
+    "shared-by-consent": {
+      "classes": ["Shared-by-Consent"],
+      "means": "Something a person authored on their own account (a method, a way of working) that the institution may keep a copy of, only because the person agreed.",
+      "on_exit": "The person's live copy leaves with them. The institution keeps a frozen snapshot only if the person gave consent in the system, to a version of an agreement.",
+      "consent": "in the system only, recorded against a version of the agreement"
+    },
+    "personal": {
+      "classes": ["Personal"],
+      "means": "The person's own: their preferences, their notes, their account.",
+      "on_exit": "Removed.",
+      "consent": "not needed: it is theirs"
+    },
+    "never-transferable": {
+      "classes": ["Inalienable"],
+      "means": "What a system has learned about how a person decides: models, profiles or representations of their judgement.",
+      "on_exit": "Removed. Never copied to anyone else, with or without consent.",
+      "consent": "none: no consent makes it transferable"
+    },
+    "unclassified": {
+      "classes": ["Unclassified"],
+      "means": "A store nobody has classified yet.",
+      "on_exit": "Not permitted to stay: the owner classifies it first.",
+      "consent": "resolves to Escalate: the owner decides"
+    }
+  },
+  "inventory": [],
+  "stores": {}
+}

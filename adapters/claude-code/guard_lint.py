@@ -117,7 +117,7 @@ def entry_tools(entry: dict) -> tuple[str, ...]:
         return found + (rig_guard.SHELL_TOOLS if entry.get("commands") else ())
     if entry.get("tools"):
         return tuple(entry["tools"])
-    if kind in ("command", "hooks_path"):
+    if kind in ("command", "hooks_path", "heredoc_escape"):
         return rig_guard.SHELL_TOOLS
     if kind in ("path", "surface", "plan_approved"):
         return rig_guard.EDIT_TOOLS

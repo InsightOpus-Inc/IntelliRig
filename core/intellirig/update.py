@@ -174,10 +174,10 @@ def plan_update(target: Path, add_pack: str | None = None) -> dict:
                                    inst.manifest_lines(answers))
     return {"target": target, "answers": answers, "from_version": version, "to": __version__, "raw": raw, "cfg": cfg,
             "seeds": seeds, "manifest": merged, "manifest_rel": cfg["paths"]["gates_manifest"], "gates": gates,
-            "add_pack": add_pack, "new": (lock or {}).get("new", "review"), "offers": offers(cfg), "accepted": []}
+            "add_pack": add_pack, "new": (lock or {}).get("new", "review"), "offers": offers(cfg, target, answers), "accepted": []}
 
 
-def offers(cfg: dict) -> list[dict]:
+def offers(cfg: dict, target: Path | None = None, answers: dict | None = None) -> list[dict]:
     """What this version turns on for a new project and an existing one has not: each asked, never switched on silently.
 
     H-17, decision 3 (D-H-4-3): the unit check of decision 1 and each default release run the project lacks."""
@@ -194,6 +194,20 @@ def offers(cfg: dict) -> list[dict]:
         out.append({"id": "resolve_refs", "question": "Check that each of the project's rules names a test, guard "
                                                       "entry, gate or oracle that exists, plans a prose rule at its "
                                                       "second strike, and says how to apply it (compiler.resolve_refs)?"})
+    # H-19, decision 11: the data-classification template, offered to a project that has not taken it.
+    taken = target is not None and (target / cfg["classification"]["file"]).exists()
+    if not cfg["classification"].get("enforce") and not taken:
+        out.append({"id": "classification", "question": "Take the data-classification template: each store the "
+                                                        "project keeps in one bin, a store nobody classified refused "
+                                                        "until the owner decides (rig classify --adopt)?"})
+    # H-19, Amendment 1, decision 7: what an earlier install wrote into shared files that one machine's path breaks.
+    if target is not None:
+        edits = inst.without_shared_wheel_folder(target, (answers or {}).get("find_links"))
+        if edits:
+            out.append({"id": "shared_wheel_folder", "edits": edits,
+                        "question": f"Take out of {' and '.join(r for r, _ in edits)} what the install wrote there "
+                                    "that only works on one machine (the wheel folder line), and declare IntelliRig in "
+                                    "the `harness` dependency group, so CI and container builds install without it?"})
     have = {r.get("label") for r in cfg["release"]["level2"] if isinstance(r, dict)}
     for run in inst.default_release_runs(cfg):
         if run["label"] not in have:
@@ -219,6 +233,8 @@ def take_offers(raw: dict, accepted: list[dict]) -> dict:
             new.setdefault("grammar", {})["lookup_from"] = inst.utc_today()
         elif o["id"] == "resolve_refs":
             new.setdefault("compiler", {})["resolve_refs"] = True
+        elif o["id"] in ("classification", "shared_wheel_folder"):
+            pass                                           # applied to the project's files in apply
         else:
             new.setdefault("release", {}).setdefault(o["list"], []).append(o["run"])
     return new
@@ -395,6 +411,10 @@ def apply(u: dict, say=print) -> int:
     if u["seeds"]:
         rig_seeds.apply_plan(target, u["seeds"], u["new"])
     cfg = config._merge(config.DEFAULTS, json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+    if any(o["id"] == "classification" for o in u.get("accepted") or []):
+        from . import classification
+        classification.adopt(target, cfg, say)
+        cfg = config._merge(config.DEFAULTS, json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
 
     existing = inst.read_json(target / paths["surface"])
     merged = rig_surface.merge(existing, inst.surface_for(answers))
@@ -430,6 +450,10 @@ def apply(u: dict, say=print) -> int:
     else:
         for rel, text in inst.requirement_edits(target, answers["requirement"], answers["find_links"]):
             inst.write_keeping_endings(target, rel, text)
+    if any(o["id"] == "shared_wheel_folder" for o in u.get("accepted") or []):
+        for rel, text in inst.without_shared_wheel_folder(target, answers.get("find_links")):
+            inst.write_keeping_endings(target, rel, text)
+            say(f"took the one-machine wheel folder line out of {rel}, and declared IntelliRig in its `harness` group")
 
     old, new = _from(u), f"intellirig {u['to']}"
     today = inst.utc_today()                              # dates on the record are UTC
@@ -519,6 +543,10 @@ def apply(u: dict, say=print) -> int:
     if waiting:
         steps.append(f"{waiting} seed(s) wait for review: run  rig seeds review --list,  put each to the "
                      f"{cfg['owner_role']} in plain words, and record only what they answer")
+    from . import harvest
+    note = harvest.setup_note(target)
+    if note:
+        steps.append(note)
     if cfg["plan"]["enforce"]:
         steps.append(f"Plans are required here, and this is a change to the harness. A plan was drafted at {plan_rel}: "
                      f"present it to the {cfg['owner_role']}, and record their approval in it in their own words")

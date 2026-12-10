@@ -26,4 +26,7 @@ index: {section: "Memory, records and documents", order: 307}
 
 **Why.** The canary is what makes an empty result a real zero and not a broken index. Without it, "no callers found" and "the index is empty" look the same.
 
-**How to apply.** Make freshness the first pass of every audit, before any conclusion is written.
+**How to apply.**
+
+- Make freshness the first pass of every audit, before any conclusion is written.
+- A long-lived server that rebuilds or writes a store checks first that its own loaded code is current. When it is not, it reports itself broken and writes nothing.

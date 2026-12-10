@@ -8,6 +8,7 @@ same name, replaces the seed's.
 | When | Artifact | Template | Checked by |
 |---|---|---|---|
 | Once, before anything | The constitution: what the project holds whatever a task says | [`constitution.md`](constitution.md) | the constitution gate, at commit; ratified by a person |
+| Once, if the project chooses to classify its data | The data-ownership guide, the classification file and the constitution article that holds them (optional; `rig classify --adopt` writes all three) | [`data-ownership.md`](data-ownership.md), [`classification.json`](classification.json), [`classification-article.md`](classification-article.md) | the classification gate, at commit, once adopted; the article ratified by a person |
 | Before any code | The implementation plan, with its approval record | [`plan.md`](plan.md) | the plan gate, at commit |
 | With the plan | The acceptance table: every test case, one row each | [`acceptance-table.md`](acceptance-table.md) | the plan gate, at commit |
 | With the plan | How to choose and write each kind of test case | [`test-cases.md`](test-cases.md) | review |
