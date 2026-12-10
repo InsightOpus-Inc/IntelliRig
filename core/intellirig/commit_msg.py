@@ -116,6 +116,56 @@ def problems(message: str, cfg: dict, who: tuple[str, str], waived: bool, root: 
     return out
 
 
+def _staged(root: Path, rel: str) -> str | None:
+    r = subprocess.run(["git", "-C", str(root), "show", f":{rel}"], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", stdin=subprocess.DEVNULL)
+    return r.stdout if r.returncode == 0 else None
+
+
+def annotation_problems(message: str, root: Path, cfg: dict, today: tuple[str, ...]) -> list[str]:
+    """A standalone `[cause:...]` in the message is a record the causal graph reads (H-18, decision 9): it is
+    checked with the grammar the logs use, and a `pattern:` strike in it is recorded in the rule file staged with
+    the commit, under the commit's date (`today`: the dates the commit may carry, local and UTC)."""
+    from . import causal_graph, changelog, moves, rules as rig_rules
+    from .causal_grammar import Grammar
+    m = causal_graph._STANDALONE.search(message_lines(message))
+    if not m:
+        return []
+    text = m.group(0).strip()
+    grammar = Grammar(cfg["grammar"])
+    grammar.moves = moves.current(root, cfg)
+    known_ids = {d["id"] for e in changelog.read_all(root, cfg) for d in grammar.parse_deferrals(e["text"])}
+    folders = rig_config.rule_folders(root, cfg)
+    rules = rig_rules.load_all(folders, everything=True)
+    out = [f"the annotation in the message, `{text[:80]}`: {p}"
+           for p in grammar.check_entry(today[0], text, known_ids, set(rules), root)]
+    if grammar.parse_annotation(text) is None:
+        out.append(f"the annotation in the message, `{text[:80]}`, has no cause: the graph cannot read it")
+    for pat in (grammar.parse_annotation(text) or {}).get("pattern", []):
+        path = rig_rules.find(folders, pat)
+        if path is None:
+            continue                                         # check_entry has named it
+        rel = Path(path).resolve().relative_to(root.resolve()).as_posix()
+        body = _staged(root, rel)
+        body = body if body is not None else Path(path).read_text(encoding="utf-8")
+        try:
+            meta, _ = rig_rules.parse(body, rel)
+        except rig_rules.RuleError as e:
+            out.append(str(e))
+            continue
+        dates = {str(d)[:10] for d in meta.get("occurrences") or []}
+        if not dates & set(today):
+            out.append(f"the message strikes pattern:{pat}, and {rel} as staged does not record the strike: add "
+                       f"\"{today[0]}\" to its occurrences and stage it with this commit")
+    return out
+
+
+def _today() -> tuple[str, ...]:
+    from datetime import datetime, timezone
+    local, utc = datetime.now().astimezone().date().isoformat(), datetime.now(timezone.utc).date().isoformat()
+    return (local,) if local == utc else (local, utc)
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -145,6 +195,10 @@ def main(argv: list[str] | None = None) -> int:
         escaped = os.environ.get(NO_UNIT_ENV) == "1"
         found = problems(message, cfg, committer(root), os.environ.get(cfg["plan"]["allow_unverified_env"]) == "1",
                          root, escaped)
+        try:
+            found += annotation_problems(message, root, cfg, _today())
+        except (rig_config.ConfigError, ValueError) as e:     # a rule or log the gate cannot read is a finding
+            found.append(f"the annotation in the message cannot be checked: {e}")
         if not found and escaped and cfg["commit_msg"]["unit"] and unit_problem(message, cfg, root) \
                 and UNIT_WAIVED not in message:
             Path(argv[0]).write_text(message.rstrip("\n") + f"\n\n{UNIT_WAIVED}\n", encoding="utf-8")

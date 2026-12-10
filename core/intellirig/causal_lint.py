@@ -11,7 +11,10 @@ A commit gate. It reads the change log once and checks, for each entry:
   * that every `pattern:` strike is recorded on the rule it names. The entry's
     date must appear in the rule's `occurrences`. This is what feeds the
     judgment compiler: a counter that is not fed under-reports exactly the
-    rules that most need promoting.
+    rules that most need promoting;
+  * from `grammar.lookup_from`, that the entry's `audit:` record holds the
+    do-not-repeat lookup written by `rig lookup --write`, covering every file
+    the entry names, with every rule it surfaced answered.
 
 Entries dated before `grammar.adopted` are legacy. Their problems are reported
 and never fail the commit, so a project can adopt the grammar without rewriting
@@ -98,7 +101,30 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
                                 "annotation's brackets: citing a plan is what closes it")
                 break
         (failures if enforced else legacy).extend(f"{where(e)}: {p}" for p in problems)
+        lookup_from = cfg["grammar"].get("lookup_from")
+        # A unit of work releases through the change log; the harness log holds what `rig init` and `rig update`
+        # write, which no lookup precedes.
+        if lookup_from and e["date"] >= lookup_from and e.get("log") == "product":
+            failures.extend(f"{where(e)}: {p}" for p in lookup_problems(root, e, ann, grammar.moves))
     return failures, legacy
+
+
+def lookup_problems(root: Path, entry: dict, ann: dict | None, moved: dict[str, str]) -> list[str]:
+    """The entry's audit record carries the lookup over every file the entry names, each rule answered
+    (H-18, decision 1). `audit:` is read whether or not the grammar requires it; `audit:waived` is not checked."""
+    from . import lookup
+    from .release_artifacts import token
+    audit = token(entry, "audit")
+    if audit == "waived":
+        return []
+    if not audit:
+        return ["cites no audit: record, and the do-not-repeat lookup is written into one by `rig lookup --write`: "
+                "add audit:<path> to the annotation, or audit:waived"]
+    path = root / audit
+    if not path.is_file():
+        return [f"audit:{audit} does not exist"]
+    files = [f.replace("\\", "/") for f in (ann or {}).get("files", [])]
+    return [f"audit:{audit}: {p}" for p in lookup.problems(path.read_text(encoding="utf-8"), files, moved)]
 
 
 def main(argv: list[str] | None = None) -> int:

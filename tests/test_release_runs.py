@@ -122,3 +122,41 @@ def test_the_instruction_section_says_to_present_every_plan_and_stop():
     text = " ".join(init.instruction_section(config._merge(config.DEFAULTS, {"owner_role": "owner"})).split())
     assert "Every plan, and every amendment, is presented to the owner and then you stop" in text
     assert "no code until they approve it in words" in text
+
+
+# ------------------------------------------------------- H-18, decision 14: the lookup and the resolver (A17)
+
+def test_init_sets_the_lookup_from_the_install_date_and_resolves_refs(tmp_path):
+    cfg = init.build_config(init.load_answers_dict({**ANSWERS, "adopted": "2026-01-01"}), tmp_path)
+    assert cfg["grammar"]["lookup_from"] == init.utc_today()               # the install date, not the adoption date
+    assert cfg["compiler"]["resolve_refs"] is True
+
+
+@pytest.fixture
+def older(project):
+    """A project as 0.14.0 left it: neither switch."""
+    cfg = json.loads((project / "rig.config.json").read_text())
+    cfg["grammar"].pop("lookup_from", None)
+    cfg["compiler"].pop("resolve_refs", None)
+    (project / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    git(project, "add", "-A")
+    assert git(project, "commit", "-qm", "H-1: as 0.14.0 left it").returncode == 0
+    return project
+
+
+def test_update_adds_the_switch_answered_yes_and_not_the_other(older, capsys):
+    def ask(question):
+        return "y" if "grammar.lookup_from" in question else "n"
+
+    assert update.main(["--target", str(older)], say=print, ask=ask) == 0, capsys.readouterr().out
+    after = json.loads((older / "rig.config.json").read_text())
+    assert after["grammar"]["lookup_from"] == init.utc_today()
+    assert "resolve_refs" not in after["compiler"]
+
+
+def test_update_with_no_terminal_adds_neither_switch_and_prints_both(older, capsys):
+    assert update.main(["--target", str(older)], say=print, ask=None) == 0, capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "grammar.lookup_from" in out and "compiler.resolve_refs" in out
+    after = json.loads((older / "rig.config.json").read_text())
+    assert "lookup_from" not in after["grammar"] and "resolve_refs" not in after["compiler"]

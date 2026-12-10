@@ -30,8 +30,8 @@
       {"label": "release artifacts", "cmd": "python -m intellirig.release_artifacts"}
     ]
   },
-  "grammar": {"adopted": "2026-11-28"},
-  "compiler": {"promotion_adopted": "2026-11-28"},
+  "grammar": {"adopted": "2026-11-28", "lookup_from": "2026-12-10"},
+  "compiler": {"promotion_adopted": "2026-11-28", "resolve_refs": true},
   "memory": {"enforce": true, "refresh_from": "2026-12-09",
              "baseline": "c8e1b84d784e60ef593f2613231f563c254e744c"},
   "librarian": {"enforce": true,

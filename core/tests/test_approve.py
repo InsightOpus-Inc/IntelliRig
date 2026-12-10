@@ -169,7 +169,8 @@ def test_an_amendment_may_not_carry_its_own_acceptance_table(plan):
 # ------------------------------------------- what the owner left is recorded by a ruling
 
 PATH = ("## Deferrals taken: NONE\n\n## Deferrals on the path\n| id | cat | take / leave | reason |\n|---|---|---|---|\n"
-        "| D-1-1 | fix_tested | leave (owner) | not now |\n")
+        "| D-1-1 | fix_tested | leave (owner) | not now |\n"
+        "| D-1-4 | decision | leave (owner) | a ruling, which is not this unit's |\n")
 
 
 @pytest.fixture
@@ -184,13 +185,13 @@ def owed(plan):
 
 def test_an_approval_records_what_the_plan_left_at_that_moment(owed):
     owed.rule()
-    assert plan_gate.approval_record(owed.path.read_text())["left"] == ["D-1-1"]
+    assert plan_gate.approval_record(owed.path.read_text())["left"] == ["D-1-1", "D-1-4"]
     owed.edit("## Acceptance", "## Amendment 1: x\ny\n\n## Acceptance")
     owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n",
               "| D-1-1 | fix_tested | leave (owner) | not now |\n| D-1-2 | close | leave (owner) | later |\n")
     owed.rule("ok", amendment="1")
     front, _ = approve.split(owed.path.read_text())
-    assert front["amendments"]["1"]["left"] == ["D-1-1", "D-1-2"]
+    assert front["amendments"]["1"]["left"] == ["D-1-1", "D-1-2", "D-1-4"]
     root, cfg = config.load(owed)
     assert "left: D-1-1" in approve.show(owed.path.read_text(), root, REL, cfg, WHO)
 
@@ -215,7 +216,7 @@ def test_other_rows_of_the_path_may_change_and_an_old_approval_reads_its_rows(ow
     owed.edit("| D-1-2 | close | leave (owner) | later: the flag is read in production |\n",
               "| D-1-2 | close | leave (owner) | later: the flag is read in production |\n| D-1-3 | fix_tested | take | x |\n")
     assert decide(owed)[0] == []
-    owed.path.write_text(owed.path.read_text().replace("  left:\n  - D-1-1\n  - D-1-2\n", ""))   # recorded before H-7
+    owed.path.write_text(owed.path.read_text().replace("  left:\n  - D-1-1\n  - D-1-2\n  - D-1-4\n", ""))   # recorded before H-7
     assert "left" not in plan_gate.approval_record(owed.path.read_text())
     owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n", "| D-1-1 | fix_tested | leave (owner) | not now |\n")
     assert plan_gate.pickup(owed.path.read_text(), ["D-1-1", "D-1-2"], config.load(owed)[1])["met"] is True
@@ -285,3 +286,63 @@ def test_adding_a_row_to_an_approved_plan_says_it_needs_an_amendment(plan, capsy
     out = capsys.readouterr().out
     assert "a requirement added after approval" in out and "amendment" in out
     assert acceptance_failures(plan)
+
+
+# ------------------------------- H-18: propose, rows the gate can read, and a deferred amendment stays owed
+
+
+def test_a_proposal_the_approval_records_meets_the_pickup_owed(owed):
+    """A7: D-1-1 and D-1-2 are owed; the owner leaves one and proposes the other for a unit of its own."""
+    owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n",
+              "| D-1-1 | fix_tested | propose (owner) | a unit of its own |\n| D-1-2 | close | leave (owner) | later |\n")
+    owed.rule()
+    rec = plan_gate.approval_record(owed.path.read_text())
+    assert rec["proposed"] == ["D-1-1"] and rec["left"] == ["D-1-2", "D-1-4"]
+    failures, notes = decide(owed)
+    assert failures == [] and "pickup: owed 2, took 0, left by the owner 2" in notes
+
+
+@pytest.mark.parametrize("old,new,said", [
+    ("| D-1-1 | fix_tested | leave (owner) | not now |", "| D-1-1, D-1-2 | x | leave (owner) | both |",
+     "names 2 deferrals; one id per row"),
+    ("| D-1-1 | fix_tested | leave (owner) | not now |", "| D-1-1 | fix_tested | maybe | not now |",
+     "the row for D-1-1 under `## Deferrals on the path` reads none of"),
+    ("## Context", "## Context\nA9 is the check that proves it.\n", "names acceptance row A9, which the table"),
+])
+def test_approve_refuses_what_the_gate_cannot_read_and_writes_nothing(owed, old, new, said):
+    """A8 (D-H-12-3)."""
+    owed.edit(old, new)
+    before = owed.path.read_text()
+    with pytest.raises(ValueError, match="nothing was recorded") as e:
+        owed.rule()
+    assert said in str(e.value) and owed.path.read_text() == before
+
+
+def test_an_amendment_naming_a_row_the_table_lacks_is_refused(plan):
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1: more\nProved by M7.\n\n## Acceptance")
+    with pytest.raises(ValueError, match="acceptance row M7"):
+        plan.rule("ok", amendment="1")
+
+
+def _release(plan, log):
+    (plan / "docs" / "history").mkdir(parents=True, exist_ok=True)
+    (plan / "docs" / "history" / "change-log.md").write_text(log)
+    plan.git("add", "-A")
+    return decide(plan)[0]
+
+
+def test_a_deferred_amendment_stays_owed_at_a_release(plan):
+    """A10 (D-H-4-6)."""
+    plan.edit("| L1 | local |", "| A2 | auto | PASS | n/a | (Amendment 1) the new check | it runs | 3 passed |\n| L1 | local |")
+    plan.rule()
+    plan.edit("## Acceptance", "## Amendment 1: a new check\nBuilt later, under A2.\n\n## Acceptance")
+    plan.rule("not now", amendment="1", defer="D-9-9")
+    entry = "- **2026-03-05** Unit 7\n  **Trigger:** [cause:planned files:src/app.py{res}] done\n{dec}"
+    declared = "  **Deferred:** [D-9-9 blocked_by:owner cat:harness files:src/app.py] the new check\n"
+    found = " ".join(_release(plan, "# Change log\n\n" + entry.format(res="", dec="")))
+    assert "Amendment 1 was deferred under D-9-9, which no log declares" in found
+    found = " ".join(_release(plan, "# Change log\n\n" + entry.format(res=" resolves:D-9-9", dec=declared)))
+    assert "Amendment 1 was deferred under D-9-9, and this commit resolves it" in found
+    found = " ".join(_release(plan, "# Change log\n\n" + entry.format(res="", dec=declared)))
+    assert "Amendment 1 was deferred, and its acceptance row(s) A2 read PASS" in found

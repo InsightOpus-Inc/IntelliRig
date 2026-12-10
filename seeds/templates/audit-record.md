@@ -33,20 +33,15 @@ owner's ruling.
 
 ### Do-not-repeat lookup: every file this unit changed
 
-Run it at plan time and again at code complete. The second run is the one that
-counts, because work grows after planning.
+Written by `rig lookup --write <this record>` at code complete, over every file
+the unit changed since the last commit that changed a log: committed, staged,
+in the working tree, or untracked. Run it again after the last change; it keeps
+every answer already written. Answer each rule in the table: how it was applied,
+or "read: not applicable because ...". `rig lookup --check <this record>` says
+what is missing, and the change-log lint fails an entry whose record lacks it.
 
-```
-python -m intellirig.causal_graph --query-files <every changed path>
-```
-
-\<paste the output, including the paths that returned "none">
-
-Each rule the lookup named, and what it changed about the approach:
-
-| rule | applied how |
-|---|---|
-| `<rule-name>` | \<one line, or "read: not applicable because ..."> |
+<!-- lookup:auto:start -->
+<!-- lookup:auto:end -->
 
 ## Parallel paths
 

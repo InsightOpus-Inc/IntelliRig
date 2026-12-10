@@ -43,6 +43,17 @@ Only `practice` and `craft` rules can be adopted. Every rule shipped in
    indistinguishable from a waiver.
 7. **Malformed rule metadata fails the commit.** A reader that skips what it
    cannot parse stays green while rules go missing.
+8. **A rule's enforcement names something that exists** (H-18), under
+   `compiler.resolve_refs`. A `test` ref is `<path>::<name>`, a file that
+   defines that function or class (read, never imported); a `hook` ref is
+   `guard:<id>`, an entry in force; a `gate` ref is a gates-manifest line that
+   runs, or the label or command of a level-2 or harness-level run; an
+   `oracle` ref is a built-in oracle or `command:<name>`. A prose rule at the
+   threshold that is `planned` names a deferral that exists and is open; a
+   planned deferral that was resolved, or is declared nowhere, fails naming
+   it, and the open deferrals reach the ruling check too. Every rule's text
+   carries a "How to apply" section. A seed rule's problems are reported, not
+   failed: the seed source changes the seed, the project cannot.
 
 ## What varies
 

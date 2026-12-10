@@ -139,6 +139,14 @@ DEFAULTS: dict = {
         # manifest and its folder, rig.config.json and the surface file.
         "harness": [],
     },
+    # A deferral settles on evidence (H-18, decision 3): at a release, each deferral the entry resolves needs a
+    # changed file of the kind its category asks for.
+    "settlement": {
+        "evidence": {
+            # What a changed test file looks like, for a `fix_tested` deferral.
+            "tests": ["test_*.py", "*_test.py", "tests/**", "**/tests/**", "*.test.*", "*.spec.*"],
+        },
+    },
     "oracles": {
         # An unacknowledged finding older than this fails `--due`.
         "stale_after_days": 7,
@@ -284,6 +292,10 @@ DEFAULTS: dict = {
         # Extra annotation tokens that must be present, each from a date:
         # {"audit": "2026-01-01"}. The value is a repo path or "waived".
         "required_tokens": {},
+        # Change-log entries (not the harness log's) dated on or after this must cite an audit record whose do-not-repeat lookup, written by
+        # `rig lookup --write`, covers every file the entry names and answers every rule it surfaced.
+        # null = not adopted (H-18, decision 1).
+        "lookup_from": None,
     },
     "compiler": {
         # Strikes at which a prose rule must be promoted or decided.
@@ -292,6 +304,10 @@ DEFAULTS: dict = {
         # commit. Earlier strikes are backlog: reported and triaged once.
         "promotion_adopted": None,
         "promoted_kinds": ["gate", "hook", "oracle", "test"],
+        # Each rule's enforcement.ref must name what exists: a test function, a guard entry in force, a gate
+        # that runs, an oracle; a prose rule at the threshold planned on an open deferral or decided; every
+        # rule's text carries "How to apply". A seed rule's problems are reported, not failed (H-18, decision 2).
+        "resolve_refs": False,
     },
     # The commit-msg gate (intellirig.commit_msg). All off by default: a project
     # chooses its own contribution policy.
@@ -388,7 +404,7 @@ def validate(cfg: dict) -> list[str]:
     if not isinstance(hashes, list) or not all(isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h) for h in hashes):
         out.append("privacy.term_hashes: a list of SHA-256 hex digests (`rig privacy --hash` makes them); never the "
                    "terms themselves")
-    for key in (("memory", "refresh_from"), ("plan", "standing_from")):
+    for key in (("memory", "refresh_from"), ("plan", "standing_from"), ("grammar", "lookup_from")):
         v = cfg[key[0]][key[1]]
         if v is not None and not (isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)):
             out.append(f"{key[0]}.{key[1]}: a date, YYYY-MM-DD, or null")

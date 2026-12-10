@@ -160,6 +160,72 @@ def duty_vs_artifact(root: Path, cfg: dict) -> list[dict]:
     return out
 
 
+def _deferral_texts(root: Path, cfg: dict, grammar: Grammar) -> dict[str, str]:
+    """{deferral id: the words after its bracket}, from where the log declares it."""
+    from . import changelog
+    out: dict[str, str] = {}
+    for e in sorted(changelog.read_all(root, cfg), key=lambda x: (x["date"], -x["line"])):
+        for d in grammar.parse_deferrals(e["text"]):
+            m = re.search(rf"\[{re.escape(d['id'])}\b[^\]]*\]([^\[]*)", e["text"])
+            out.setdefault(d["id"], m.group(1) if m else "")
+    return out
+
+
+def missed_pickup(root: Path, cfg: dict) -> list[dict]:
+    """What a closed unit passed over without a word (H-18, decision 10). Units closed on or after
+    `grammar.lookup_from`, when every deferral on the path came to need a row; before it, none is read.
+
+    ASK: an eligible deferral open on the unit's files when it closed, which its plan neither took, left nor
+    proposed. PROPOSE: an open deferral whose text names a file a unit changed, without that file in its files:,
+    so no lookup on that file shows it."""
+    from . import plan_gate
+    since = cfg["grammar"].get("lookup_from")
+    if not since:
+        return []
+    grammar = Grammar(cfg["grammar"])
+    graph = cg.build(root, cfg)
+    nodes = graph["nodes"]
+    resolved_on: dict[str, list[tuple[str, str]]] = {}
+    for edge in graph["edges"]:
+        if edge["kind"] == "resolves" and edge["f"] in nodes:
+            resolved_on.setdefault(edge["t"], []).append((nodes[edge["f"]].get("date") or "", edge["f"]))
+    deferrals = {k: n for k, n in nodes.items() if n["type"] == "deferral"}
+    units = sorted(((k, n) for k, n in nodes.items() if n["type"] == "entry" and n.get("plan")
+                    and n["date"] >= since), key=lambda x: x[1]["date"])
+    out = []
+    for eid, e in units:
+        plan = root / str(e["plan"])
+        if not plan.is_file():
+            continue
+        text = plan.read_text(encoding="utf-8", errors="replace")
+        answered = (plan_gate.taken_ids(text) | plan_gate.left_ids(text, cfg) | plan_gate.proposed_ids(text, cfg)
+                    | plan_gate.disposed(text, cfg, "take"))
+        mine = set(e["files"])
+        for did, d in sorted(deferrals.items()):
+            if d["declared"] > e["date"] or d["declared_by"] == eid or did in answered:
+                continue
+            if any(by != eid and on <= e["date"] for on, by in resolved_on.get(did, [])):
+                continue                                          # closed before the unit closed
+            hit = sorted(mine & set(d["files"]))
+            if d["cat"] in cfg["grammar"]["defer_eligible"] and hit:
+                out.append(finding("missed_pickup", "ASK",
+                                   f"{did} was open on {', '.join(hit)} when {e['date']} {e['title']} closed, and its "
+                                   f"plan {e['plan']} neither took, left nor proposed it",
+                                   f"the {cfg['owner_role']} rules: take it in the next unit on those files, or leave it"))
+    texts = _deferral_texts(root, cfg, grammar)
+    changed = {f for _, e in units for f in e["files"]}
+    for did, d in sorted(deferrals.items()):
+        if not d["open"]:
+            continue
+        named = sorted(f for f in changed if f in texts.get(did, "") and f not in d["files"])
+        if named:
+            out.append(finding("missed_pickup", "PROPOSE",
+                               f"{did} names {', '.join(named)} in its text, which a unit changed, without it in files:",
+                               f"add files:{','.join(named)} to the deferral so the lookup on that file shows it, or "
+                               "dismiss the finding"))
+    return out
+
+
 def project_commands(root: Path, cfg: dict) -> list[dict]:
     """The project's own comparisons. A command that exits non-zero is a finding."""
     out = []
@@ -177,7 +243,7 @@ def project_commands(root: Path, cfg: dict) -> list[dict]:
 
 
 ORACLES = (generated_store_freshness, prose_vs_data, documented_examples_parse, called_deferral_unsettled,
-           rule_due_for_promotion, duty_vs_artifact, project_commands)
+           rule_due_for_promotion, duty_vs_artifact, missed_pickup, project_commands)
 
 
 def sweep(root: Path, cfg: dict, only: list[str] | None = None) -> list[dict]:

@@ -23,6 +23,9 @@ occurrences:
   - "2026-12-07"
   - "2026-12-09"
   - "2026-12-09"
+  - "2026-12-09"
+  - "2026-12-09"
+  - "2026-12-09"
 index: {section: "Tests and verification", order: 606}
 ---
 

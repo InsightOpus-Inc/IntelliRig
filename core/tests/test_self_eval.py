@@ -553,7 +553,7 @@ def test_due_fails_past_the_deadline_and_the_waiver_is_loud(history, monkeypatch
     assert oracles.main(["--acknowledge", "--reason", "history"], env={}) == 0
     assert oracles.main(["--due"], env={}) == 0
     assert oracles.main(["--acks"], env={}) == 0 and "2 acknowledged finding(s)" in capsys.readouterr().out
-    assert oracles.main([], env={}) == 0 and "2 disagreement(s) across 7 oracles" in capsys.readouterr().out
+    assert oracles.main([], env={}) == 0 and "2 disagreement(s) across 8 oracles" in capsys.readouterr().out
 
 
 def test_the_scorecard_carries_the_oracle_counts_as_observed_here(history):
@@ -619,3 +619,90 @@ def test_receipts_read_dates_in_utc_and_count_plan_rulings(history):
                    env={**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp})
     r = receipts.build(*config.load(history))
     assert r["as_of"] == "2026-04-02" and r["rulings"] == 2              # the approval and the amendment's ruling
+
+
+# --------------------------------------------------- H-18: the documentary duties, and recurrence after compiling
+
+AUDIT_BLOCK = """# U-1: audit
+
+### Do-not-repeat lookup
+
+<!-- lookup:auto:start -->
+```
+src/a.py:
+  [RULE ] guard-x (1 strikes, prose): d
+{more}```
+
+| rule | applied how |
+|---|---|
+| `guard-x` | {answer} |
+<!-- lookup:auto:end -->
+"""
+
+
+def _documented_unit(repo, date, audit):
+    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-05"})
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "src/b.py", "y = 1\n")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ="", body="**The rule.** Match the call, not the text."))
+    if audit is not None:
+        put(repo, "docs/records/audits/u-1.md", audit)
+    put(repo, "docs/history/change-log.md", HEAD + f"- **{date}** Unit one\n  **Trigger:** [cause:planned "
+        "files:src/a.py,src/b.py audit:docs/records/audits/u-1.md] the work\n\n")
+    regen(repo)
+    commit(repo, "U-1: the work", date)
+    return bits(row_for(repo, "Unit one"), "record")
+
+
+@pytest.mark.parametrize("date,audit,want", [
+    ("2026-03-10", None, {"audit_present": False, "lookup_complete": None, "rules_read_answered": None}),
+    ("2026-03-10", AUDIT_BLOCK.format(more="", answer="applied"),
+     {"audit_present": True, "lookup_complete": False, "rules_read_answered": True}),
+    ("2026-03-10", AUDIT_BLOCK.format(more="src/b.py: none\n", answer=""),
+     {"audit_present": True, "lookup_complete": True, "rules_read_answered": False}),
+    ("2026-03-10", AUDIT_BLOCK.format(more="src/b.py: none\n", answer="applied"),
+     {"audit_present": True, "lookup_complete": True, "rules_read_answered": True}),
+    ("2026-03-01", None, {"audit_present": None, "lookup_complete": None, "rules_read_answered": None}),
+])
+def test_card_a_scores_the_audit_record_and_its_lookup(repo, date, audit, want):
+    """A11."""
+    assert _documented_unit(repo, date, audit) == want
+
+
+def test_card_c_counts_recurrence_after_the_rule_was_compiled(repo):
+    """A12: struck twice before its file was added, once after."""
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "docs/history/change-log.md", HEAD + E1)
+    commit(repo, "first", "2026-03-01")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ='"2026-03-02", "2026-03-10"', body="**The rule.** x"))
+    commit(repo, "the rule is compiled", "2026-03-15")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ='"2026-03-02", "2026-03-10", "2026-03-20"', body="**The rule.** x"))
+    put(repo, "docs/history/change-log.md", HEAD + E2.replace("2026-03-10", "2026-03-20") + E1)
+    regen(repo)
+    commit(repo, "it struck again", "2026-03-20")
+    (struck,) = row_for(repo, "Guard fired")["C"]["rules_struck"]
+    assert struck["compiled"] == "2026-03-15"
+    assert (struck["recurrences_after_first"], struck["recurrences_after_compile"]) == (2, 1)
+
+
+def test_missed_pickup_finds_what_a_closed_unit_passed_over(repo):
+    """A14."""
+    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-01"})
+    for f in ("src/a.py", "src/b.py", "src/c.py"):
+        put(repo, f, "x = 1\n")
+    put(repo, "docs/records/plans/unit-7-plan.md", "# Unit 7\n\n## Deferrals taken: NONE\n\n## Deferrals on the path: NONE\n")
+    put(repo, "docs/history/change-log.md", HEAD
+        + "- **2026-03-10** Unit 7\n  **Trigger:** [cause:planned plan:docs/records/plans/unit-7-plan.md "
+          "files:src/a.py,src/b.py] done\n\n"
+        + "- **2026-02-01** Earlier\n  **Trigger:** [cause:planned files:src/a.py] start\n"
+          "  **Deferred:** [D-1-1 blocked_by:owner cat:fix_tested files:src/a.py] tidy the parser;\n"
+          "  [D-1-2 blocked_by:owner cat:decision files:src/c.py] the same flag is read in src/b.py\n\n")
+    root, cfg = config.load(repo)
+    found = oracles.missed_pickup(root, cfg)
+    ask = [f for f in found if f["triage"] == "ASK"]
+    propose = [f for f in found if f["triage"] == "PROPOSE"]
+    assert len(ask) == 1 and "D-1-1" in ask[0]["detail"] and "Unit 7" in ask[0]["detail"]
+    assert len(propose) == 1 and "D-1-2 names src/b.py" in propose[0]["detail"]
+    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-11"})
+    assert [f for f in oracles.missed_pickup(*config.load(repo)) if f["triage"] == "ASK"] == []

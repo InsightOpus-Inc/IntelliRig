@@ -75,6 +75,62 @@ def usage(names: list[str]) -> str:
                       "rig <tool> --help says what a tool accepts."])
 
 
+def config_message(error: Exception, tool: str) -> str:
+    """What a person reads when the project's config cannot be read (H-18, decision 13, D-H-17-2): the problem,
+    and what to do, never a traceback. An unknown key is still refused: a check an older reader skipped would
+    be a check that never runs while it reads as on."""
+    import re
+    from intellirig import __version__
+    text = str(error)
+    try:
+        from intellirig import config as rig_config
+        root = rig_config.find_root()
+        raw = (root / rig_config.CONFIG_NAME).read_text(encoding="utf-8", errors="replace")
+    except Exception:                                   # nothing more can be said about where it is
+        root, raw = None, ""
+    wanted = re.search(r"intellirig\s*(?:==|>=|~=)\s*[\w.]+", raw)
+    own_clone = root is not None and (root / "core" / "intellirig" / "__main__.py").is_file()
+    clone = f"\n  In IntelliRig's own clone, run the source instead: python core/intellirig {tool}" if own_clone else ""
+    key = re.search(r"unknown config key '([^']+)'", text)
+    if key:
+        need = (f"the version the project requires ({wanted.group(0).replace(' ', '')})" if wanted
+                else "the newer IntelliRig that wrote it")
+        return (f"rig {tool}: rig.config.json holds the key `{key.group(1)}`, which IntelliRig {__version__}, the one "
+                f"running, does not know: a newer IntelliRig wrote this config.\n  Install {need}, then run "
+                f"`rig {tool}` again; `rig update` moves the project and the config together." + clone)
+    if "not valid JSON" in text or "must hold a JSON object" in text:
+        where = root / rig_config.CONFIG_NAME if root is not None else "rig.config.json"
+        return f"rig {tool}: {where} cannot be read: {text}\n  Repair the file, or restore it from git." + clone
+    return f"rig {tool}: the project's config cannot be used: {text}" + clone
+
+
+# The tools that move a config from one version to another read it themselves.
+READS_ITS_OWN_CONFIG = ("intellirig.update", "intellirig.init")
+
+
+def _run(module: str, tool: str) -> int:
+    from intellirig import config as rig_config
+    if module not in READS_ITS_OWN_CONFIG:
+        # Read before the tool starts, with the reader every tool uses: a tool that catches the error itself would
+        # print only its reason, and the person would not hear what to install.
+        try:
+            root = rig_config.find_root()
+        except rig_config.ConfigError:
+            root = None                                   # no project here: the tool says what it needs
+        if root is not None:
+            try:
+                rig_config.working(root)
+            except rig_config.ConfigError as e:
+                print(config_message(e, tool), file=sys.stderr)
+                return 1
+    try:
+        runpy.run_module(module, run_name="__main__", alter_sys=True)
+    except rig_config.ConfigError as e:
+        print(config_message(e, tool), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main() -> int:
     if str(TOOLS) not in sys.path:
         sys.path.insert(0, str(TOOLS))
@@ -98,16 +154,14 @@ def main() -> int:
             tool = sys.argv.pop(1)
             module = f"intellirig.packs.{pack.name}.{tool}"
             sys.argv[0] = module
-            runpy.run_module(module, run_name="__main__", alter_sys=True)
-            return 0
+            return _run(module, tool)
         print(f"rig: no tool named {sys.argv[1]}\n\n{usage(names)}")
         return 2
     if described(Path(__file__).resolve().parent / f"{sys.argv[1]}.py", asked):
         return 0
     tool = sys.argv.pop(1)
     sys.argv[0] = f"intellirig.{tool}"
-    runpy.run_module(f"intellirig.{tool}", run_name="__main__", alter_sys=True)
-    return 0
+    return _run(f"intellirig.{tool}", asked or tool)          # named as the person typed it: `rig regen`, not join
 
 
 if __name__ == "__main__":

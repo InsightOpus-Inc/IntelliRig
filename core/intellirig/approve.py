@@ -289,7 +289,19 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
     base, found = fingerprints(text, cfg)
     from . import plan_gate                       # plan_gate imports this module
     left = sorted(plan_gate.left_ids(text, cfg))  # what the owner leaves by this ruling
+    proposed = sorted(plan_gate.proposed_ids(text, cfg))   # and proposes for a unit of its own (H-18, decision 5)
     required = acceptance_record(text)             # what the owner requires by this ruling
+    # A ruling seals what the file holds (D-H-12-3): rows the gate cannot read, and acceptance ids the table lacks,
+    # are refused before anything is written.
+    if amendment is None:
+        scope = body
+    else:
+        m = re.search(rf"^##\s+Amendment\s+{re.escape(str(amendment))}\b[^\n]*\n(.*?)(?=^##\s|\Z)", body, re.S | re.M | re.I)
+        scope = m.group(0) if m else ""
+    refused = plan_gate.path_row_problems(text, cfg) + plan_gate.acceptance_ref_problems(text, scope)
+    if refused:
+        raise ValueError("nothing was recorded, because the ruling would seal what the gate cannot read: "
+                         + "; ".join(refused))
     ruling = {"by": identity, "at": at, "message": message.strip()}
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     if amendment is None:
@@ -299,7 +311,8 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
         if old.get("fingerprint") or first_sealed(root, rel)[0]:
             raise ValueError("this plan is already approved and sealed. A change to it is an amendment: add "
                              "`## Amendment N: <title>` and approve that")
-        front["approved"] = {**ruling, "fingerprint": base, "left": left, "acceptance": required}
+        front["approved"] = {**ruling, "fingerprint": base, "left": left, "proposed": proposed,
+                             "acceptance": required}
         said = f"approved, sealed to {base[:12]}"
     else:
         aid = str(amendment).lower()
@@ -317,6 +330,7 @@ def record(path: Path, root: Path, cfg: dict, message: str, at: str | None = Non
             raise ValueError("--defer names the deferral the amendment is owed under: D-<slug>-<n>")
         ruling["fingerprint"] = found[aid]
         ruling["left"] = left
+        ruling["proposed"] = proposed
         ruling["acceptance"] = required
         if defer:
             ruling.update(kind="deferred", iou=defer)

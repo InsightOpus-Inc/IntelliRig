@@ -55,6 +55,20 @@ The commit hook is the harness's only enforcement trigger. Reference:
     one commit through and writes `Unit-waived: yes` into its message. With
     several plans open, the commit-msg gate runs the plan gate against the
     plan the subject names (`spec/plans.md`).
+15. **An annotation in a commit message is linted** (H-18). A standalone
+    `[cause:...]` line in the message is a record the causal graph reads, so
+    the commit-msg gate checks it with the grammar the logs use, and a
+    `pattern:` strike in it must have the commit's date in the rule's
+    `occurrences`, in the rule file staged with the commit. An annotation
+    quoted mid-sentence is prose and is not read.
+16. **A config the running IntelliRig cannot read is a message** (H-18).
+    `rig` reads the project's config before it starts a tool and, when it
+    cannot, prints what is wrong and what to do, and exits 1 with no
+    traceback: for a key it does not know, that a newer IntelliRig wrote the
+    config, the version running, the version the project requires, and in
+    IntelliRig's own clone the source command. The key is still refused: a
+    check an older reader skipped would be a check that never runs. `rig
+    update` and `rig init` read the config themselves.
 
 ### The default runs
 

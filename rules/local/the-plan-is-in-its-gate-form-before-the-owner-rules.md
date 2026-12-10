@@ -4,9 +4,8 @@ description: "Before asking the owner to approve a plan or an amendment, put eve
 transfer: craft
 origin: induced
 enforcement:
-  kind: prose
-  ref: "prose until `rig approve` refuses an amendment whose text names an acceptance row the table lacks"
-  planned: D-H-12-3
+  kind: test
+  ref: "core/tests/test_approve.py::test_approve_refuses_what_the_gate_cannot_read_and_writes_nothing"
 trigger:
   - "asking the owner to approve a plan or an amendment"
   - "an amendment that adds or changes an acceptance row or a deferral"

@@ -220,7 +220,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "374afd4cb7e6",
+   "digest": "ed57c8beedf1",
    "inbound": 0
   },
   {
@@ -477,6 +477,34 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "af74fbb9d8f2",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-18-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-18: The do-not-repeat lookup is written by a tool and every rule it surfaces is answered, a rule's enforcement points at something real, and a deferral closes only on evidence: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-09",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-18: The do-not-repeat lookup is written by a tool and every rule it surfaces is answered, a rule's enforcement points at something real, and a deferral closes only on evidence: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Parallel paths",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "6023cf8fed5c",
    "inbound": 0
   },
   {
@@ -979,6 +1007,48 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "1a5ecc9b1c5e",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/plans/H-18-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-18: The do-not-repeat lookup is written by a tool, every rule it surfaces is answered, and a deferral settles only on evidence (0.15.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-09",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-18: The do-not-repeat lookup is written by a tool, every rule it surfaces is answered, and a deferral settles only on evidence (0.15.0)",
+    "Deferrals taken: 3 (3 owner)",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The lookup writer and its lint",
+    "B: Enforcement that exists",
+    "C: Settlement on evidence, ruled checks riding along, deferred amendments",
+    "D: The path table, , one taken set",
+    "E: The scorecard",
+    "F: Commit annotations, the missed-pickup oracle, the replay",
+    "G: The config message and release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Recall refresh",
+    "Deferred",
+    "Amendment 1: D-H-11-4 rides along, and the owner disposes of it",
+    "Appendix: decision history"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "9705714267d7",
    "inbound": 0
   },
   {
@@ -2417,11 +2487,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 90,
+  "documents": 92,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 31
+   "record": 33
   },
   "broken_links": 0
  }

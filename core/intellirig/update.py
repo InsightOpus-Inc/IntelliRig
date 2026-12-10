@@ -185,6 +185,15 @@ def offers(cfg: dict) -> list[dict]:
     if not cfg["commit_msg"].get("unit"):
         out.append({"id": "unit", "question": "Refuse a commit whose subject does not begin with its unit "
                                               "(commit_msg.unit; merges and reverts are exempt)?"})
+    # H-18, decision 14.
+    if not cfg["grammar"].get("lookup_from"):
+        out.append({"id": "lookup_from", "question": "From today, require each change-log entry's audit record to "
+                                                     "carry the do-not-repeat lookup `rig lookup --write` writes, "
+                                                     "every rule it surfaces answered (grammar.lookup_from)?"})
+    if not cfg["compiler"].get("resolve_refs"):
+        out.append({"id": "resolve_refs", "question": "Check that each of the project's rules names a test, guard "
+                                                      "entry, gate or oracle that exists, plans a prose rule at its "
+                                                      "second strike, and says how to apply it (compiler.resolve_refs)?"})
     have = {r.get("label") for r in cfg["release"]["level2"] if isinstance(r, dict)}
     for run in inst.default_release_runs(cfg):
         if run["label"] not in have:
@@ -206,6 +215,10 @@ def take_offers(raw: dict, accepted: list[dict]) -> dict:
     for o in accepted:
         if o["id"] == "unit":
             new.setdefault("commit_msg", {})["unit"] = True
+        elif o["id"] == "lookup_from":
+            new.setdefault("grammar", {})["lookup_from"] = inst.utc_today()
+        elif o["id"] == "resolve_refs":
+            new.setdefault("compiler", {})["resolve_refs"] = True
         else:
             new.setdefault("release", {}).setdefault(o["list"], []).append(o["run"])
     return new

@@ -82,10 +82,14 @@ Read each rule the lookup names, and carry it into "Forbidden actions".
 
 ## Deferrals on the path
 
-The lookup also lists open deferrals on each path (`[OPEN ]` lines). Each one
-goes in this table, or write `## Deferrals on the path: NONE`.
+The lookup also lists open deferrals on each path (`[OPEN ]` lines). Each one,
+whatever its category, goes in this table with one id per row, or write
+`## Deferrals on the path: NONE`. The disposition is the owner's: `take (owner)`,
+`leave (owner)`, or `propose (owner)` for a deferral that gets a unit of its
+own. `rig approve` refuses a row in any other form, and the plan gate refuses a
+commit touching a file whose open deferral has no row.
 
-| id | cat | take / leave | reason |
+| id | cat | take / leave / propose | reason |
 |---|---|---|---|
 
 ## Forbidden actions

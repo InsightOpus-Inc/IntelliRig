@@ -55,6 +55,20 @@ a bracketed ID is a declaration.
 12. **A strike reaches its rule.** An entry's `pattern:` tag must have its date
     in the named rule's `occurrences`, or the commit fails. This is what feeds
     the judgment compiler.
+12a. **The lookup is written by a tool, and the lint reads it** (H-18).
+    `rig lookup --write <audit>` writes the do-not-repeat lookup into the
+    unit's audit record, between `<!-- lookup:auto:start -->` and
+    `<!-- lookup:auto:end -->`, each alone on its line: every file changed
+    since the last commit that changed a log (committed, staged, in the
+    working tree, or untracked), each tagged `created`, `deleted`,
+    `untracked` or `moved from <path>`, answered from the graph with its
+    commits, and a `| rule | applied how |` row for each rule the answers
+    surface. A second run keeps every answer already written. A change-log
+    entry dated on or after `grammar.lookup_from` fails the lint when its
+    `audit:` record has no block, when the block does not cover a file the
+    entry's `files:` names (a moved file followed), or when a surfaced rule
+    is unanswered. `audit:waived` is not checked; harness-log entries, which
+    `rig init` and `rig update` write, are not checked.
 
 ## The graph (`python -m intellirig.causal_graph`)
 

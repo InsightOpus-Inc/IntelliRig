@@ -301,6 +301,28 @@ def test_replay_judges_each_route_against_the_corpus_as_it_stood(corpus):
     assert "BIRTH: the rule did not exist yet" in text and "file no  task n/a mechanism no" in text
 
 
+def test_a_rule_the_audit_answers_is_a_need_of_the_unit(corpus):
+    """A15 (R10): the entry strikes one rule, and its audit answers another; both are needs."""
+    corpus.configure(memory={"replay_top": 2}, grammar={"adopted": "2026-01-01"})
+    (corpus / "src").mkdir()
+    (corpus / "src/guard.py").write_text("x = 1\n")
+    log = corpus / "docs/history/change-log.md"
+    log.parent.mkdir(parents=True)
+    log.write_text("# Change log\n\n")
+    commit(corpus, "base", "2026-03-01")
+    audit = corpus / "docs/records/audits/u-1.md"
+    audit.parent.mkdir(parents=True)
+    audit.write_text("# U-1\n\n<!-- lookup:auto:start -->\n```\nsrc/guard.py: none\n```\n\n| rule | applied how |\n"
+                     "|---|---|\n| `utc-timestamps` | stored the time in UTC |\n| `migration-has-a-rollback` |  |\n"
+                     "<!-- lookup:auto:end -->\n")
+    log.write_text("# Change log\n\n- **2026-03-05** First\n  **Trigger:** [cause:incident pattern:guard-matches-the-call "
+                   "files:src/guard.py audit:docs/records/audits/u-1.md] x\n\n")
+    (corpus / "src/guard.py").write_text("x = 2\n")
+    commit(corpus, "one", "2026-03-05")
+    needs = {r["slug"] for r in memory.replay(*load(corpus))["rows"]}
+    assert needs == {"guard-matches-the-call", "utc-timestamps"}          # an unanswered row is not a need
+
+
 # ------------------------------------------- nothing kept only where it can be purged
 
 def _six(root, cfg, home):

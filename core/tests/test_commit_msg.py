@@ -142,3 +142,44 @@ def test_a_commit_under_way_in_a_merge_is_exempt(naming, monkeypatch):
                           check=True).stdout.strip()
     (naming / ".git" / "MERGE_HEAD").write_text(head + "\n")
     assert judge(naming, monkeypatch, "Join the side branch\n") == 0
+
+
+# ------------------------------------------------- H-18, decision 9: an annotation in the message is a record
+
+STRUCK = """---
+name: keeps-striking
+description: "d"
+transfer: practice
+origin: induced
+enforcement: {{kind: prose, ref: "why"}}
+occurrences: [{occ}]
+---
+body
+"""
+
+
+def _annotated(repo, occ):
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    (repo / "rig" / "rules" / "keeps-striking.md").write_text(STRUCK.format(occ=occ), encoding="utf-8")
+    repo.git("add", "-A")
+    root = Path(repo)
+    from intellirig import config
+    return config.load(repo)[1], root
+
+
+@pytest.mark.parametrize("annotation,occ,said", [
+    ("[cause:typo files:src/a.py]", "", "unknown cause class 'typo'"),
+    ("[cause:incident pattern:keeps-striking files:src/a.py]", '"2026-01-02"',
+     "strikes pattern:keeps-striking, and rig/rules/keeps-striking.md as staged does not record the strike"),
+    ("[cause:incident pattern:keeps-striking files:src/a.py]", '"2026-03-05"', None),
+    ("  The commit message says [cause:typo] in passing.", "", None),          # quoted mid-sentence: prose
+])
+def test_a_standalone_annotation_in_the_message_is_linted(repo, annotation, occ, said):
+    """A13."""
+    cfg, root = _annotated(repo, occ)
+    message = f"H-18: a change\n\n{annotation}\n"
+    found = commit_msg.annotation_problems(message, root, cfg, ("2026-03-05",))
+    if said is None:
+        assert found == []
+    else:
+        assert any(said in f for f in found), found

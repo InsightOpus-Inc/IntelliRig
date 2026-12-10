@@ -1492,6 +1492,47 @@
    "supersedes": "232ebea4afa35897bc6d12277ed4645a957815bc6beafe07f838ac173f357feb",
    "version": 3,
    "written_at": "2026-12-09T16:07:49Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.15.0",
+   "sha256": "334f66c637fd2f8916d28d5cf7f50b56f91805cfb7a4e52131ea0b8759e90da8",
+   "slug": "audit-after-every-sub-unit",
+   "supersedes": "548f2d31ecd4998199b3cf1d65114188a4a52b0620c545e08a9c0bee971bf50b",
+   "version": 3,
+   "written_at": "2026-12-09T20:41:08Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.15.0",
+   "sha256": "bc713faa20530e9c80b0e4da60daa9759f4d0940bf88db70a219e08b534cd770",
+   "slug": "dependency-governed-where-declared-and-resolved",
+   "supersedes": "7eb8dba4cf48e458560b90214ece10ac4d7cd4f25a5015b723821330db3b7639",
+   "version": 3,
+   "written_at": "2026-12-09T20:41:08Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.15.0",
+   "sha256": "5d2eadf2e6c0978b059821ef5cd91d98d3904e3fd77d0db1832e02f91a8f7fc8",
+   "slug": "except-handler-reads-only-bound-names",
+   "supersedes": "e21e99c162d5d5722f3fa4598dd36ba120e41f9927b13ec5fa0f360066ee4df9",
+   "version": 3,
+   "written_at": "2026-12-09T20:41:08Z"
+  },
+  {
+   "sha256": "45c7f6de650dfdb59841b8bbb21deb4eb7da61707f652c544ee7829567df3504",
+   "slug": "the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "supersedes": "ac7c439a3955a23708e346979ce4dbf9f61b801ee317cf2d47732e3a1a1f11d7",
+   "version": 4,
+   "written_at": "2026-12-09T20:41:08Z"
+  },
+  {
+   "sha256": "b479d1f0772ae3cb0a14abd9537362f4b0d5f4d7f3d4da541fe0f1c227fce3e5",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "c7ec1262b0582112898f7696fecc32a6b1b42a3cd3d46350c5e3cae15b49b396",
+   "version": 10,
+   "written_at": "2026-12-09T20:59:39Z"
   }
  ]
 }

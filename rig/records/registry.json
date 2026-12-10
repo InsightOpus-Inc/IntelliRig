@@ -3,7 +3,7 @@
  "counts": {
   "by_block": {
    "artifacts": 4,
-   "causality": 6,
+   "causality": 7,
    "compiler": 2,
    "gates": 7,
    "integrity": 20,
@@ -19,14 +19,14 @@
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 12
+   "tool": 13
   },
-  "harness_tools": 53,
+  "harness_tools": 54,
   "level1_gates": 16,
   "level1_gates_off": 0,
   "level2_runs": 6,
   "mcp_servers": 2,
-  "oracles": 7,
+  "oracles": 8,
   "product_tools": 0,
   "scanner_pins": 0,
   "session_rules": 20
@@ -157,6 +157,7 @@
    "called_deferral_unsettled",
    "rule_due_for_promotion",
    "duty_vs_artifact",
+   "missed_pickup",
    "project_commands"
   ],
   "project": []
@@ -606,6 +607,20 @@
    "writes": [
     "doc-catalog"
    ]
+  },
+  "core/intellirig/lookup.py": {
+   "block": "causality",
+   "fires": [
+    "on-demand"
+   ],
+   "reads": [
+    "change-log",
+    "causal-graph",
+    "rules"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "writes the do-not-repeat lookup over every file the unit changed into its audit record"
   },
   "core/intellirig/mark.py": {
    "block": "self-eval",

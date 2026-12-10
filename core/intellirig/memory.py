@@ -1122,6 +1122,11 @@ def _context_of(plan_text: str) -> str:
     return m.group(1).strip() if m else ""
 
 
+def _audit_token(entry: dict) -> str | None:
+    from .release_artifacts import token
+    return token(entry, "audit")
+
+
 def replay(root: Path, cfg: dict) -> dict:
     """For every change-log entry that struck a rule: would each route have
     delivered that rule to the work, judged against the corpus AS IT STOOD at
@@ -1132,10 +1137,19 @@ def replay(root: Path, cfg: dict) -> dict:
     rows, unreplayable, per = [], [], {}
     for e in sorted(changelog.read(root / cfg["paths"]["change_log"]), key=lambda x: (x["date"], -x["line"])):
         ann = grammar.parse_annotation(e["text"]) or {}
-        needs = ann.get("pattern") or []
+        needs = list(ann.get("pattern") or [])
+        sha = None
+        # A rule the unit's audit answers in its rules read was one the work needed, struck or not (H-18, R10).
+        audit = _audit_token(e)
+        if audit and audit != "waived":
+            sha, _ = entry_commit(root, cfg, e)
+            from . import lookup
+            answered = lookup.answers(_git(root, "show", f"{sha}:{audit}") if sha else "")
+            needs += [r for r, a in answered.items() if lookup.answered(a) and r not in needs]
         if not needs:
             continue
-        sha, _ = entry_commit(root, cfg, e)
+        if sha is None:
+            sha, _ = entry_commit(root, cfg, e)
         parent = _git(root, "rev-parse", f"{sha}^").strip() if sha else ""
         if not parent:
             unreplayable.append(e["id"])

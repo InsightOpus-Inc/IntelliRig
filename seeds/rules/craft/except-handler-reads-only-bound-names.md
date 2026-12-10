@@ -30,3 +30,9 @@ except Exception as err:
 ```
 
 **Why.** When the first statement raises, later names in the try were never bound. The handler's own error replaces the original and points at the wrong line.
+
+**How to apply.**
+
+- Reading an `except` or `finally` block, list every name it reads. Each must be bound before the `try`, or be the exception itself.
+- Bind such a name to a neutral value (`None`, an empty collection) on the line before the `try`, and test for it in the handler.
+- A test for a non-blocking path raises from the try's first statement, so the handler runs with nothing else bound.

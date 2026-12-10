@@ -485,7 +485,7 @@ def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     # A rule the teammate adds is shared the ordinary way: it is a file, and the gates check it on commit.
     rule = clone / "rig/rules/local/first-local-rule.md"
     rule.write_text("---\ndescription: a rule a teammate compiled\ntransfer: craft\norigin: induced\n"
-                    "enforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\nbody\n")
+                    "enforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\nbody\n\n**How to apply.** As it says.\n")
     git(clone, "add", "-A")
     stale = git(clone, "commit", "-m", "H-2: a rule")
     assert stale.returncode != 0 and "causal graph is stale" in stale.stderr

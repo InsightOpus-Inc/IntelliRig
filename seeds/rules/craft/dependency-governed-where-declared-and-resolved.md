@@ -24,3 +24,9 @@ index: {section: "Code craft", order: 706}
 3. Settle which version is live by probing each environment, never by reading the repository.
 
 **Why.** A `>=` constraint in a cached layer resolves once and stays at whatever was current that day. A second environment whose manifest omits the dependency runs whatever happens to be installed.
+
+**How to apply.**
+
+- When adding or moving a dependency, list every environment that runs the code (each image, each job, each machine role) and find the manifest that provisions each one. One with no entry is a finding.
+- Pin the version where resolution actually re-runs on the next build. A floor in a cached layer is not a pin.
+- To say which version is live, run the probe in that environment (the interpreter's own import and version), and quote its output.

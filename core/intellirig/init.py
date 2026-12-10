@@ -397,7 +397,10 @@ def build_config(answers: dict, target: Path) -> dict:
 
     cfg = {
         "owner_role": answers["owner_role"], "work_unit": answers["work_unit"],
-        "grammar": {"adopted": answers["adopted"]}, "compiler": {"promotion_adopted": answers["adopted"]},
+        # H-18, decision 14: from the install date each unit's audit carries the lookup `rig lookup --write`
+        # writes, and each rule's enforcement names what exists.
+        "grammar": {"adopted": answers["adopted"], "lookup_from": utc_today()},
+        "compiler": {"promotion_adopted": answers["adopted"], "resolve_refs": True},
         # On from the first commit: a rule changed, lost or no longer recalled fails the commit. The rules a
         # bootstrap installs are all recorded, so there is nothing to clean up first.
         # The baseline is the commit that installs the harness (H-16, decision 8): every rule then must stay.

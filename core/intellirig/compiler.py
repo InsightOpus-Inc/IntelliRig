@@ -148,6 +148,105 @@ def load_triage(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+# ------------------------------------------------------------------ enforcement that exists (H-18, decision 2)
+
+HOW_TO_APPLY = re.compile(r"^\s*(?:\*\*How to apply\b|#{1,6}\s+How to apply\b)", re.M | re.I)
+
+
+def deferrals(root: Path, cfg: dict) -> dict[str, bool]:
+    """{deferral id: open} over the change logs and the commits, as the causal graph reads them."""
+    from . import causal_graph
+    full = causal_graph.with_commits(causal_graph.build(root, cfg), root, cfg)
+    return {k: bool(n.get("open")) for k, n in full["nodes"].items() if n["type"] == "deferral"}
+
+
+def _defined(path: Path, names: list[str]) -> bool:
+    """`path` defines each of `names` as a function or class (read, never imported)."""
+    import ast
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except (OSError, SyntaxError, ValueError):
+        return False
+    defined = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    return all(n in defined for n in names)
+
+
+def _gates(root: Path, cfg: dict) -> set[str]:
+    """What a gate ref may name: a manifest line that runs, and each level-2 and harness-level run, by label or
+    by command."""
+    from .registry import fast_gates
+    out = {g["command"] for g in fast_gates(root, cfg) if "off" not in g}
+    for run in [*cfg["release"].get("level2", []), *cfg["release"].get("harness_runs", [])]:
+        out |= {str(run.get("label") or ""), str(run.get("cmd") or "")}
+    return out - {""}
+
+
+def _oracles(cfg: dict) -> set[str]:
+    from .oracles import ORACLES
+    return {fn.__name__ for fn in ORACLES} | {f"command:{c['name']}" for c in cfg["oracles"]["commands"]
+                                              if isinstance(c, dict) and c.get("name")}
+
+
+class Resolver:
+    """Asks whether each rule's enforcement names something that exists. Reads what it needs once."""
+
+    def __init__(self, root: Path, cfg: dict, comp: Compiler, known: dict[str, bool]):
+        self.root, self.cfg, self.comp, self.known = root, cfg, comp, known
+        self._guard: dict | None = None
+        self._gate: set[str] | None = None
+
+    def guard(self) -> dict:
+        if self._guard is None:
+            from . import guard
+            try:
+                self._guard = guard.entries(self.root)
+            except Exception:                                  # the guard lint names an unreadable registry
+                self._guard = {}
+        return self._guard
+
+    def gates(self) -> set[str]:
+        if self._gate is None:
+            self._gate = _gates(self.root, self.cfg)
+        return self._gate
+
+    def problems(self, slug: str, meta: dict, body: str) -> list[str]:
+        out = []
+        if not HOW_TO_APPLY.search(body or ""):
+            out.append(f"{slug}: the rule's text has no \"How to apply\" section: say how a reader applies it")
+        enf = meta.get("enforcement") if isinstance(meta.get("enforcement"), dict) else {}
+        kind, ref = enf.get("kind"), str(enf.get("ref") or "").strip()
+        if kind == "test":
+            path, _, rest = ref.partition("::")
+            names = [n for n in rest.split("::") if n]
+            if not names:
+                out.append(f"{slug}: enforcement.ref of a test is <path>::<name>, got `{ref}`")
+            elif not (self.root / path).is_file():
+                out.append(f"{slug}: enforcement.ref names the test file {path}, which does not exist")
+            elif not _defined(self.root / path, names):
+                out.append(f"{slug}: enforcement.ref names {'::'.join(names)} in {path}, which defines no such "
+                           "function or class")
+        elif kind == "hook":
+            gid = ref.removeprefix("guard:")
+            if gid not in self.guard():
+                out.append(f"{slug}: enforcement.ref names guard entry `{gid}`, which is not in force here")
+        elif kind == "gate":
+            if ref not in self.gates():
+                out.append(f"{slug}: enforcement.ref names the gate `{ref}`, which is no gates-manifest line that "
+                           "runs and no level-2 or harness-level run")
+        elif kind == "oracle":
+            if ref not in _oracles(self.cfg):
+                out.append(f"{slug}: enforcement.ref names the oracle `{ref}`, which is no built-in oracle and no "
+                           "command:<name> of the project's")
+        elif kind == "prose" and len(self.comp.strikes(meta)) >= self.comp.threshold:
+            planned = str(enf.get("planned") or "").strip()
+            decided = self.comp._decided.match(str(enf.get("decided") or ""))
+            if planned and not decided and not self.known.get(planned):
+                state = "resolved" if planned in self.known else "declared nowhere"
+                out.append(f"{slug}: enforcement.planned names {planned}, which is {state}: build the check, plan "
+                           f"it on an open deferral, or record the {self.comp.owner}'s decision to keep it prose")
+        return out
+
+
 def check(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     """(failures, notes) for the commit gate."""
     comp = Compiler(cfg)
@@ -155,13 +254,23 @@ def check(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     lint = rig_rules.lint(folders)                  # overlays name an imported seed; seeds hold no project's strikes
     if lint:
         return lint, []
-    files = rig_rules.load_all(folders)
+    rules_in_force = rig_rules.load(folders)
+    files = {slug: r["meta"] for slug, r in rules_in_force.items()}
     triage = load_triage(root / cfg["paths"]["promotion_triage"])
+    resolve = bool(cfg["compiler"].get("resolve_refs"))
+    known = deferrals(root, cfg) if resolve else {}
+    open_ious = {k for k, is_open in known.items() if is_open} if resolve else None
     failures = [p for slug, meta in sorted(files.items()) for p in rig_rules.check(slug, meta)]
     failures += comp.triage_problems(triage, files)
-    failures += comp.ruling_problems(triage, files)
+    failures += comp.ruling_problems(triage, files, open_ious)
     notes = []
-    for slug, meta in comp.due_rules(files):
+    if resolve:
+        resolver = Resolver(root, cfg, comp, known)
+        for slug, r in sorted(rules_in_force.items()):
+            found = resolver.problems(slug, r["meta"], r["body"])
+            # A seed rule is the seed source's to change: the project hears of it and is not stopped by it.
+            (notes if r["source"] == "seed" else failures).extend(found)
+    for slug, meta in comp.due_rules(files, open_ious):
         n = len(comp.strikes(meta))
         line = (f"{slug}: {n} strikes and still prose with no decision: promote it to a check, "
                 f"plan the check on a deferral, or record the {comp.owner}'s decision to keep it prose")

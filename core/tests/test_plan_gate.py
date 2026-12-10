@@ -278,7 +278,16 @@ LOG = """# Change log
 """
 
 
-def with_debt(project, taken="## Deferrals taken: NONE\n", path="## Deferrals on the path: NONE\n", log=LOG):
+RULING_ROW = "| D-1-4 | decision | leave (owner) | a ruling, which is not this unit's |\n"
+
+
+def with_debt(project, taken="## Deferrals taken: NONE\n", path=None, log=LOG, ruling_row=True):
+    """Every open deferral on the path has a row (H-18, decision 5): the ruling D-1-4 is left by the owner."""
+    row = RULING_ROW if ruling_row else ""
+    if path is None:
+        path = "## Deferrals on the path\n| id | cat | take / leave | reason |\n|---|---|---|---|\n" + row
+    elif "D-1-4" not in path:
+        path += row
     (project / "docs" / "history").mkdir(parents=True, exist_ok=True)
     (project / "docs" / "history" / "change-log.md").write_text(log)
     (project / "src" / "other.py").write_text("y = 1\n")
@@ -325,7 +334,9 @@ def test_a_deferral_is_taken_by_the_plan_or_left_by_the_owner_never_by_the_agent
 def test_the_duty_is_capped_and_a_plan_deferral_owes_nothing(project):
     many = "".join(f"  [D-2-{i} blocked_by:owner cat:close files:src/app.py] item {i};\n" for i in range(1, 6))
     with_debt(project, log=LOG.replace("  **Deferred:** ", "  **Deferred:** " + many.strip() + "\n  "),
-              taken="## Deferrals taken: 3\nD-2-1, D-2-2, D-2-3\n")
+              taken="## Deferrals taken: 3\nD-2-1, D-2-2, D-2-3\n",
+              path="## Deferrals on the path\n" + "".join(f"| {i} | close | propose (owner) | a unit of its own |\n"
+                                                         for i in ("D-2-4", "D-2-5", "D-1-1", "D-1-2")))
     failures, notes = decide(project)
     assert failures == [] and "pickup: owed 3, took 3" in notes[-1]               # seven are open; three are owed
     project.write_plan(plan_text(extra="  kind: plan_deferral\n  iou: D-1-1\n"))
@@ -342,6 +353,8 @@ def test_what_a_plan_took_must_be_resolved_by_the_entry_that_closes_it(project):
     failures, _ = decide(project)
     assert failures and "took D-1-2, and the change-log entry that closes the plan does not resolve it" in failures[0]
     log.write_text(log.read_text().replace("resolves:D-1-1 ", "resolves:D-1-1,D-1-2 "))
+    (project / "tests").mkdir()
+    (project / "tests" / "test_app.py").write_text("def test_parser():\n    pass\n")   # D-1-1's evidence
     project.git("add", "-A")
     assert decide(project)[0] == []
 
@@ -485,3 +498,104 @@ def test_the_new_kind_is_a_kind_of_the_table():
     doc = TABLE.format(m1="PASS", ev="x").replace("| A1 | auto | PASS |", "| A1 | auto-post-release | OPEN |")
     assert at.unsettled_except(doc, ("auto-post-release",)) == []
     assert at.unsettled_except(doc, ()) == [("A1", "auto-post-release", "OPEN")]
+
+
+# --------------------------------------- H-18: every deferral on the path has a row, and settles on evidence
+
+
+def test_an_open_deferral_on_the_path_with_no_row_is_refused_whatever_its_category(project):
+    """A7: D-1-4 is a ruling, never eligible for pickup, and still the plan says what becomes of it."""
+    with_debt(project, taken="## Deferrals taken: 2\nD-1-1, D-1-2\n", ruling_row=False)
+    (failure,) = decide(project)[0]
+    assert "open deferrals the plan has no row for: D-1-4" in failure
+    with_debt(project, taken="## Deferrals taken: 2\nD-1-1, D-1-2\n")
+    assert decide(project)[0] == []
+
+
+def test_the_entry_that_closes_the_plan_resolves_only_what_the_plan_took(project):
+    """A9."""
+    with_debt(project, taken="## Deferrals taken: 2\nD-1-1, D-1-2\n")
+    closing = ("- **2026-03-05** Unit 7\n  **Trigger:** [cause:planned resolves:D-1-1,D-1-2,D-1-3 "
+               "plan:docs/records/plans/unit-7-plan.md files:src/app.py] done\n\n")
+    log = project / "docs" / "history" / "change-log.md"
+    log.write_text(LOG.replace("# Change log\n\n", "# Change log\n\n" + closing))
+    project.git("add", "-A")
+    (failure,) = decide(project)[0]
+    assert "resolves D-1-3, which the plan does not take" in failure
+
+
+EVIDENCE_LOG = """# Change log
+
+- **2026-02-01** Earlier work
+  **Trigger:** [cause:planned files:src/app.py] shipped
+  **Deferred:** [D-5-1 blocked_by:owner cat:fix_tested files:src/app.py] a test;
+  [D-5-2 blocked_by:owner cat:harness files:src/hooks.py] a hook;
+  [D-5-3 blocked_by:owner cat:fix_visual files:src/app.py] a screen;
+  [D-5-4 blocked_by:owner cat:dependency files:src/app.py] a library
+"""
+
+
+def _release_resolving(project, ids, m1="PASS", work=None):
+    """A unit that took `ids`: the last release, then the unit's work (`work`) committed after it, then its own
+    release, which stages the entry and src/app.py."""
+    taken = "## Deferrals taken\n" + ", ".join(ids) + "\n"
+    path = "## Deferrals on the path\n" + "".join(f"| {i} | x | leave (owner) | not this unit |\n"
+                                                  for i in ("D-5-1", "D-5-2", "D-5-3", "D-5-4") if i not in ids)
+    with_debt(project, taken=taken, path=path, log=EVIDENCE_LOG, ruling_row=False)
+    project.write_plan((project / "docs/records/plans/unit-7-plan.md").read_text().replace(
+        "| M1 | manual | PASS |", f"| M1 | manual | {m1} |"))
+    project.git("add", "-A")
+    project.git("commit", "-qm", "the last release")
+    if work:
+        work()
+        project.git("add", "-A")
+        project.git("commit", "-qm", "unit 7: the work")
+    closing = (f"- **2026-03-05** Unit 7\n  **Trigger:** [cause:planned resolves:{','.join(ids)} "
+               "plan:docs/records/plans/unit-7-plan.md files:src/app.py] done\n\n")
+    log = project / "docs" / "history" / "change-log.md"
+    log.write_text(EVIDENCE_LOG.replace("# Change log\n\n", "# Change log\n\n" + closing))
+    (project / "src" / "app.py").write_text("x = 2\n")
+    project.git("add", "-A")
+    return decide(project)[0]
+
+
+@pytest.mark.parametrize("did,sought", [
+    ("D-5-1", "a changed test file"),
+    ("D-5-2", "a change to a file it names (src/hooks.py) or to a harness file"),
+    ("D-5-3", "a `manual` acceptance row of the plan reading PASS"),
+    ("D-5-4", "a changed dependency manifest or lockfile"),
+])
+def test_a_deferral_resolved_without_its_evidence_is_refused(project, did, sought):
+    """A5. The unit's work is committed; the release itself changes only the log and src/app.py."""
+    (failure,) = _release_resolving(project, [did], m1="WAIVED" if did == "D-5-3" else "PASS")
+    assert f"{did} (cat:" in failure and "is closed without evidence" in failure and sought in failure
+
+
+def test_a_fix_tested_deferral_with_a_changed_test_passes(project):
+    """A5. The unit changed a test in a commit after the last log entry: that is the unit's work."""
+    def work():
+        (project / "tests").mkdir()
+        (project / "tests" / "test_app.py").write_text("def test_it():\n    pass\n")
+    assert _release_resolving(project, ["D-5-1"], work=work) == []
+
+
+def test_a_ruled_check_rides_along_with_the_unit_that_strikes_its_rule(project):
+    """A6: the rule's planned deferral names another file, and the entry strikes the rule."""
+    (project / "rig" / "rules" / "keeps-striking.md").write_text(
+        "---\nname: keeps-striking\ndescription: \"d\"\ntransfer: practice\norigin: induced\n"
+        "enforcement: {kind: prose, ref: \"a check is planned\", planned: D-6-1}\noccurrences: []\n---\nbody\n")
+    log_text = ("# Change log\n\n- **2026-02-01** Earlier work\n  **Trigger:** [cause:planned files:src/app.py] shipped\n"
+                "  **Deferred:** [D-6-1 blocked_by:owner cat:harness files:src/elsewhere.py] build the check\n")
+    with_debt(project, log=log_text, ruling_row=False)
+    (project / "src" / "elsewhere.py").write_text("z = 1\n")
+    project.git("add", "-A")
+    project.git("commit", "-qm", "base")
+    log = project / "docs" / "history" / "change-log.md"
+    log.write_text(log_text.replace("# Change log\n\n", "# Change log\n\n- **2026-03-05** A strike\n  **Trigger:** "
+                                    "[cause:incident pattern:keeps-striking files:src/new.py] it happened again\n\n"))
+    project.git("add", "-A")
+    (failure,) = decide(project, files=("src/new.py",))[0]
+    assert "no row for: D-6-1" in failure and "D-6-1 rides along with rule keeps-striking" in failure
+    with_debt(project, log=log.read_text(), ruling_row=False,
+              path="## Deferrals on the path\n| D-6-1 | harness | leave (owner) | its own unit |\n")
+    assert decide(project, files=("src/new.py",))[0] == []

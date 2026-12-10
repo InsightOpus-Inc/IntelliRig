@@ -55,7 +55,7 @@ RIG = {
 }
 
 SERIES_NAME = "adherence.jsonl"
-DUTY_ORDER = ("grammar", "two_strike", "plan", "gates", "generated", "librarian")
+DUTY_ORDER = ("grammar", "two_strike", "plan", "gates", "generated", "librarian", "record")
 OBSERVED_HERE = ("gates",)                     # duties read from the local run log
 _DEFERRED = re.compile(r"\*\*Deferred[^:\n]{0,50}:\*\*\s*(.*)", re.S)
 
@@ -426,9 +426,51 @@ class Scorer:
             bits.append(bit("broken_links_not_up", None, "no catalogue at the parent commit"))
         return bits
 
+    def a_record(self, e: dict, ctx: dict) -> list[dict]:
+        """The documentary duties (H-18, decision 7): the audit record exists at the commit, its lookup covers
+        every file the entry names, and every rule the lookup surfaced is answered. Null before `lookup_from`,
+        or with `audit:waived`."""
+        names = ("audit_present", "lookup_complete", "rules_read_answered")
+        since = self.cfg["grammar"].get("lookup_from")
+        if not since or e["date"] < since:
+            return [bit(n, None, "before grammar.lookup_from" if since else "grammar.lookup_from is not set")
+                    for n in names]
+        from . import lookup
+        from .release_artifacts import token
+        audit = token(e, "audit")
+        if audit == "waived":
+            return [bit(n, None, "audit:waived") for n in names]
+        text = at_commit(self.root, e["sha"], audit) if audit else None
+        if text is None:
+            why = f"{audit} is not in the commit" if audit else "the entry cites no audit: record"
+            return [bit("audit_present", False, why)] + [bit(n, None, "no audit record to read") for n in names[1:]]
+        files = [f.replace("\\", "/") for f in (e["ann"] or {}).get("files") or []]
+        found = lookup.problems(text, files)
+        unanswered = [p for p in found if p.startswith("rule ")]
+        gaps = [p for p in found if not p.startswith("rule ")]
+        return [bit("audit_present", True, audit),
+                bit("lookup_complete", not gaps, "; ".join(gaps[:3]) or f"covers the {len(files)} file(s) it names"),
+                bit("rules_read_answered", None if gaps and not lookup.covered(text) else not unanswered,
+                    "; ".join(unanswered[:3]) or "every rule surfaced is answered")]
+
+    def compiled_on(self, slug: str) -> str | None:
+        """The date of the commit that added the rule's file, renames followed (H-18, decision 8)."""
+        cache = self.__dict__.setdefault("_compiled", {})
+        if slug not in cache:
+            path = rig_rules.find(rig_config.rule_folders(self.root, self.cfg), slug)
+            when = None
+            if path is not None:
+                rel = Path(path).resolve().relative_to(self.root.resolve()).as_posix() if Path(path).is_absolute() \
+                    else Path(path).as_posix()
+                dates = _git(self.root, "log", "--follow", "--diff-filter=A", "--format=%as", "--", rel).split()
+                when = dates[-1] if dates else None
+            cache[slug] = when
+        return cache[slug]
+
     def card_a(self, e: dict, ctx: dict) -> tuple[dict, dict]:
         duties = {"grammar": self.a_grammar, "two_strike": self.a_two_strike, "plan": self.a_plan,
-                  "gates": self.a_gates, "generated": self.a_generated, "librarian": self.a_librarian}
+                  "gates": self.a_gates, "generated": self.a_generated, "librarian": self.a_librarian,
+                  "record": self.a_record}
         out, K, N = {}, 0, 0
         for duty in DUTY_ORDER:
             bits = duties[duty](e, ctx)
@@ -483,9 +525,13 @@ class Scorer:
         for slug in (e["ann"] or {}).get("pattern") or []:
             n = nodes.get(f"rule:{slug}")
             if n:
+                compiled = self.compiled_on(slug)
                 struck.append({"rule": slug, "origin": n["origin"], "transfer": n["transfer"],
                                "enforcement": n["enforcement"], "strikes": len(n["strikes"]),
-                               "recurrences_after_first": max(len(n["strikes"]) - 1, 0)})
+                               "recurrences_after_first": max(len(n["strikes"]) - 1, 0),
+                               "compiled": compiled,
+                               "recurrences_after_compile": None if compiled is None else
+                               sum(1 for s in n["strikes"] if str(s)[:10] > compiled)})
         out["rules_struck"] = struck
         deferrals = {k: n for k, n in nodes.items() if n["type"] == "deferral"}
         costly = [n for n in nodes.values() if n["type"] == "entry" and n["cause"] in sc["costly_causes"]]
@@ -653,7 +699,9 @@ def render_record(row: dict) -> str:
            + ". A trend line only; read the duties.", f"- fingerprint: `{row['fingerprint']}`", "",
            "## A. Adherence", "", "| Duty | Bit | Held | Evidence |", "|---|---|---|---|"]
     for duty in DUTY_ORDER:
-        d = row["A"][duty]
+        d = row["A"].get(duty)
+        if d is None:
+            continue                    # a row scored before this duty existed is rendered as it was scored
         for b in d["bits"]:
             out.append(f"| {duty} ({d['k']}/{d['n']}) | {_cell(b['bit'])} | {_MARK[b['value']]} | {_cell(b['evidence'])} |")
     out += ["", "The `gates` duty is read from the run log of the machine that scored this unit.", ""]
@@ -702,7 +750,8 @@ def trend(rows: list[dict]) -> str:
     lines = []
     for r in sorted(latest_rows(rows).values(), key=lambda r: (r["date"], r["unit"])):
         a = r["adherence"]
-        duties = " ".join(f"{d}={r['A'][d]['k']}/{r['A'][d]['n']}" for d in DUTY_ORDER if r["A"][d]["n"])
+        duties = " ".join(f"{d}={r['A'][d]['k']}/{r['A'][d]['n']}" for d in DUTY_ORDER
+                          if d in r["A"] and r["A"][d]["n"])
         lines.append(f"{r['date']}  {a['k']:>2}/{a['n']:<2} {a['ratio'] if a['ratio'] is not None else '  -  '}  "
                      f"{duties}  {r['title'][:50]}")
     return "\n".join(lines) or "no scored units"
@@ -713,7 +762,9 @@ def print_row(row: dict) -> str:
     out = [f"{row['date']} {row['title']}  [{row['unit']}]  commit {str(row['commit'])[:7]}",
            f"adherence {a['k']}/{a['n']}" + (f" = {a['ratio']}" if a["ratio"] is not None else "")]
     for duty in DUTY_ORDER:
-        d = row["A"][duty]
+        d = row["A"].get(duty)
+        if d is None:
+            continue
         out.append(f"  {duty:<11} {d['k']}/{d['n']}")
         out += [f"    {_MARK[b['value']]:<3} {b['bit']}: {b['evidence']}" for b in d["bits"]]
     return "\n".join(out)

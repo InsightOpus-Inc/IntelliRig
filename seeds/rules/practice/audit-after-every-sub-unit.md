@@ -27,3 +27,9 @@ index: {section: "Rulings, approvals and plans", order: 111}
 8. **Data migration.** A required new field, a rename or a removal needs a migration for existing data.
 
 **Why.** These failures are silent: a mismatched name returns nothing instead of raising.
+
+**How to apply.**
+
+- At the end of each sub-unit, before starting the next, go down the eight checks against what the sub-unit changed, and write each finding into the unit's audit record as it is found.
+- A finding is fixed in the sub-unit that made it. One that cannot be fixed there is put to the owner, never carried silently into the next.
+- A check that does not apply is noted as such; it is not skipped.

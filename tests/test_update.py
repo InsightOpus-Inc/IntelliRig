@@ -62,7 +62,7 @@ def age(target):
     (target / "rig.config.json").write_text(json.dumps(cfg, indent=2))
     (target / "rig/rules/local/ours.md").write_text(
         "---\ndescription: ours\ntransfer: craft\norigin: induced\nenforcement: {kind: prose, ref: judgment}\n"
-        "occurrences: [\"2026-05-02\"]\n---\nbody\n")
+        "occurrences: [\"2026-05-02\"]\n---\nbody\n\n**How to apply.** Ours.\n")
     (target / "CLAUDE.md").write_text("# Our project\n\nOur own notes.\n\n" + (target / "CLAUDE.md").read_text()
                                       .replace("## Harness", "## Harness\n\nAN OLD LINE"))
 
@@ -349,7 +349,7 @@ def planted_project(tmp_path) -> Path:
     a line in its constitution and a rule of its own."""
     target = old_project(tmp_path)
     old_rule = "---\nname: an-old-rule\ndescription: a rule 0.12.0 no longer ships\ntransfer: practice\norigin: adopted\n" \
-               "evidence: \"from the old practice\"\nenforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\n\nold body\n"
+               "evidence: \"from the old practice\"\nenforcement: {kind: prose, ref: judgment}\noccurrences: []\n---\n\nold body\n\n**How to apply.** As the old practice did.\n"
     (target / "rig/rules/practice/an-old-rule.md").write_text(old_rule)
     from intellirig import seeds as rig_seeds                       # 0.11.0 planted the rules of the project's stack
     chosen = {rel.rsplit("/", 1)[-1] for rel in rig_seeds.selected(SOURCE / "seeds", ["rules/practice", "rules/craft"],
@@ -379,7 +379,7 @@ def planted_project(tmp_path) -> Path:
     plan.write_text(plan.read_text() + "\nOur own template line.\n")
     (target / "rig/rules/local/ours.md").write_text(
         "---\ndescription: ours\ntransfer: craft\norigin: induced\nenforcement: {kind: prose, ref: judgment}\n"
-        "occurrences: [\"2026-05-02\"]\n---\nbody\n")
+        "occurrences: [\"2026-05-02\"]\n---\nbody\n\n**How to apply.** Ours.\n")
     git(target, "add", "-A")
     assert git(target, "commit", "-qm", "The project's own changes under 0.11.0").returncode == 0
     return target

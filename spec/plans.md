@@ -170,6 +170,36 @@ every plan pays some of it down.
   `left:` has its rows read as they stand.
 - A deferral the plan took is settled by the change-log entry that closes the
   plan: the entry's `resolves:` must name it.
+- Or it is **proposed by the owner** for a unit of its own, in a row reading
+  `propose (<owner role>)`, which counts as left does. `rig approve` records
+  it as `proposed:` beside `left:` (H-18).
+
+What H-18 adds around the duty:
+
+- **Every open deferral on the path has a row**, whatever its category: one
+  id per row, reading `take`, `leave` or `propose (<owner role>)`. A leave or
+  propose row counts once a ruling records it. A deferral the staged entry's
+  strikes carry along (the `enforcement.planned` deferral of a rule the entry
+  strikes) needs a row too, whatever files it names.
+- **One taken set.** The entry that closes the plan resolves exactly the
+  plan's `## Deferrals taken`, with deferrals the entry itself declares left
+  out; another id fails, named.
+- **A deferral settles on evidence.** At a release, each deferral the closing
+  entry resolves has evidence for its category among the files the unit
+  changed: `fix_tested` a changed test file (`settlement.evidence.tests`),
+  `harness` a file the deferral names or a harness file, `fix_visual` a
+  `manual` acceptance row reading PASS, `dependency` a changed dependency
+  manifest. Without it the release fails, "closed without evidence", with
+  what was looked for.
+- **A deferred amendment stays owed.** At a release, an amendment ruled
+  `kind: deferred` has its deferral declared and still open after the commit,
+  and none of its `(Amendment N)` acceptance rows reads PASS.
+- **`rig approve` refuses what the gate cannot read**: a path row naming more
+  than one deferral, a row reading none of the three dispositions, and text
+  naming an acceptance id the table lacks. Nothing is written.
+
+These checks are made at commit time, never by the session guard's question
+of whether code may be edited at all, so no new check can lock a session.
 
 The commit gate refuses a commit that falls short, and names the deferrals.
 The scorecard scores the same duty for every unit (`plan.deferrals_picked_up`),

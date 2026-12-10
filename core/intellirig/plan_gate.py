@@ -297,6 +297,166 @@ def recorded_left(plan_text: str) -> set[str] | None:
     return out
 
 
+DISPOSITIONS = ("take", "leave", "propose")
+
+
+def path_rows(plan_text: str, cfg: dict) -> list[tuple[list[str], str | None, str]]:
+    """(ids in its first cell, its disposition or None, the line) for each data row of the table under
+    `## Deferrals on the path`. A disposition is a cell reading `take`, `leave` or `propose (<owner role>)`."""
+    owner = cfg["owner_role"].lower()
+    out = []
+    for line in section(plan_text, "Deferrals on the path").splitlines():
+        t = line.strip()
+        if not t.startswith("|"):
+            continue
+        cells = [c.strip().strip("`").strip() for c in t.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c) or cells[0].lower() == "id":
+            continue
+        ids = re.findall(_ID, cells[0])
+        disp = next((d for d in DISPOSITIONS for c in cells[1:] if c.lower() == f"{d} ({owner})"), None)
+        out.append((ids, disp, t))
+    return out
+
+
+def path_row_problems(plan_text: str, cfg: dict) -> list[str]:
+    """A path row names one deferral and one of the three dispositions (H-18, decision 5)."""
+    owner = cfg["owner_role"]
+    out = []
+    for ids, disp, line in path_rows(plan_text, cfg):
+        if len(ids) != 1:
+            out.append(f"a row under `## Deferrals on the path` names {len(ids)} deferrals; one id per row: {line}")
+        elif disp is None:
+            out.append(f"the row for {ids[0]} under `## Deferrals on the path` reads none of `take ({owner})`, "
+                       f"`leave ({owner})`, `propose ({owner})`: {line}")
+    return out
+
+
+def disposed(plan_text: str, cfg: dict, disposition: str) -> set[str]:
+    return {ids[0] for ids, d, _ in path_rows(plan_text, cfg) if len(ids) == 1 and d == disposition}
+
+
+def proposed_ids(plan_text: str, cfg: dict) -> set[str]:
+    """The deferrals the owner proposes for a unit of their own: rows reading `propose (<owner role>)`."""
+    return disposed(plan_text, cfg, "propose")
+
+
+def recorded_proposed(plan_text: str) -> set[str] | None:
+    """The deferrals the owner's rulings record as proposed (`proposed:`, beside `left:`). None when the approval
+    carries no `left` list, as `recorded_left` reads it."""
+    m = _FRONT.match(plan_text)
+    try:
+        front = (yaml.safe_load(m.group(1)) or {}) if m else {}
+    except yaml.YAMLError:
+        return None
+    rec = front.get("approved") if isinstance(front, dict) else None
+    if not isinstance(rec, dict) or not isinstance(rec.get("left"), list):
+        return None
+    out = {str(i) for i in rec.get("proposed") or []}
+    for a in (front.get("amendments") or {}).values() if isinstance(front.get("amendments"), dict) else []:
+        if isinstance(a, dict):
+            out |= {str(i) for i in a.get("proposed") or []}
+    return out
+
+
+def acceptance_ref_problems(text: str, scope: str) -> list[str]:
+    """Acceptance ids `scope` names that no table in the plan defines (D-H-12-3). An id is read only in the
+    letters the acceptance table uses, so a reference of another kind (R10, P2 in a runbook) is not one."""
+    defined = {r["id"].strip("* ").strip() for r in at.rows(text)}
+    letters = {i[0] for i in defined if i}
+    tables = {ln.strip().strip("|").split("|")[0].strip().strip("`* ") for ln in text.splitlines()
+              if ln.strip().startswith("|")}
+    named = re.findall(r"(?<![\w-])([A-Z]\d+[a-z]?)(?![\w-])", scope)
+    missing = sorted({n for n in named if n[0] in letters and n not in defined and n not in tables},
+                     key=lambda s: (s[0], int(re.sub(r"\D", "", s))))
+    return [f"the text names acceptance row {n}, which the table under `## Acceptance` lacks" for n in missing]
+
+
+def on_path(graph: dict, code_files: list[str]) -> list[str]:
+    """Every open deferral, of any category, whose files the change touches (H-18, decision 5)."""
+    files = {norm(f) for f in code_files}
+    return sorted(k for k, n in graph["nodes"].items()
+                  if n["type"] == "deferral" and n["open"] and files & set(n.get("files") or []))
+
+
+def riding_along(root: Path, cfg: dict, graph: dict, entries: list[dict]) -> dict[str, str]:
+    """{deferral: rule} for each rule the staged entries strike whose `enforcement.planned` deferral is open:
+    the ruled, unbuilt check rides along with the unit that strikes it (H-18, decision 4)."""
+    from . import rules as rig_rules
+    grammar = Grammar(cfg["grammar"])
+    struck = {p for e in entries for p in (grammar.parse_annotation(e["text"]) or {}).get("pattern", [])}
+    if not struck:
+        return {}
+    rules = rig_rules.load_all(rig_config.rule_folders(root, cfg))
+    out = {}
+    for slug in sorted(struck):
+        planned = str(((rules.get(slug) or {}).get("enforcement") or {}).get("planned") or "")
+        if graph["nodes"].get(planned, {}).get("open"):
+            out[planned] = slug
+    return out
+
+
+def _matches(path: str, globs: list[str]) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return any(fnmatch.fnmatch(path, g) or fnmatch.fnmatch(name, g) for g in globs)
+
+
+def evidence_problems(plan_text: str, cfg: dict, graph: dict, resolved: list[str], changed: list[str]) -> list[str]:
+    """Each resolved deferral has the evidence its category asks for, from the files the unit changed
+    (H-18, decision 3). A deferral this graph does not know is the grammar's to name."""
+    from . import separation
+    tests = cfg["settlement"]["evidence"]["tests"]
+    manual_pass = [r for r in at.rows(plan_text) if r["kind"].strip() == "manual" and at.is_settled(r["status"])
+                   and r["status"].strip().upper().startswith("PASS")]
+    out = []
+    for did in resolved:
+        n = graph["nodes"].get(did)
+        if not n or n["type"] != "deferral":
+            continue
+        cat, files = n.get("cat"), set(n.get("files") or [])
+        if cat == "fix_tested":
+            ok, sought = any(_matches(p, tests) for p in changed), f"a changed test file ({', '.join(tests)})"
+        elif cat == "harness":
+            ok = any(p in files or separation.is_machinery(p, cfg) for p in changed)
+            sought = "a change to a file it names" + (f" ({', '.join(sorted(files))})" if files else "") + \
+                     " or to a harness file"
+        elif cat == "fix_visual":
+            ok, sought = bool(manual_pass), "a `manual` acceptance row of the plan reading PASS"
+        elif cat == "dependency":
+            ok, sought = any(separation.is_requirement_file(p) for p in changed), \
+                "a changed dependency manifest or lockfile"
+        else:
+            continue
+        if not ok:
+            out.append(f"{did} (cat:{cat}) is closed without evidence: looked for {sought} among the "
+                       f"{len(changed)} files the unit changed, and found none")
+    return out
+
+
+def deferred_amendment_problems(plan_text: str, graph: dict, resolved: set[str]) -> list[str]:
+    """An amendment ruled deferred stays owed (D-H-4-6): its deferral is declared and stays open after this
+    commit, and none of its `(Amendment N)` acceptance rows reads PASS."""
+    front, _ = approve.split(plan_text)
+    out = []
+    for aid, a in approve.amendment_records(front).items():
+        if not isinstance(a, dict) or a.get("kind") != "deferred":
+            continue
+        iou = str(a.get("iou") or "")
+        node = graph["nodes"].get(iou)
+        if not node or node["type"] != "deferral":
+            out.append(f"Amendment {aid} was deferred under {iou or 'no deferral'}, which no log declares: declare it "
+                       "in the entry, so what the amendment owes is on the record")
+        elif iou in resolved or not node.get("open"):
+            out.append(f"Amendment {aid} was deferred under {iou}, and this commit resolves it: a deferred amendment "
+                       "is still owed; build it under an amendment the owner approves before closing its deferral")
+        passed = [r["id"].strip("* ").strip() for r in at.rows(plan_text)
+                  if f"(amendment {aid})" in " ".join(str(v) for v in r.values()).lower()
+                  and r["status"].strip().upper().startswith("PASS")]
+        if passed:
+            out.append(f"Amendment {aid} was deferred, and its acceptance row(s) {', '.join(passed)} read PASS: a "
+                       "deferred amendment is not built, so nothing of it can have passed")
+    return out
+
+
 def pickup(plan_text: str, eligible: list[str], cfg: dict) -> dict:
     """The pickup duty for one plan. `eligible` are the open deferrals of an
     eligible category on the files the change touches.
@@ -309,6 +469,11 @@ def pickup(plan_text: str, eligible: list[str], cfg: dict) -> dict:
     marked = left_ids(plan_text, cfg) & set(eligible) - taken
     recorded = recorded_left(plan_text)
     left = marked if recorded is None else marked & recorded       # a row no ruling records is not the owner's
+    # A deferral the owner proposes for a unit of its own counts as one left (H-18, decision 5).
+    proposing = proposed_ids(plan_text, cfg) & set(eligible) - taken - marked
+    held = recorded_proposed(plan_text)
+    proposed = proposing if held is None else proposing & held
+    marked, left = marked | proposing, left | proposed
     owed = min(len(eligible), cfg["plan"]["pickup_max"])
     return {"eligible": sorted(eligible), "owed": owed, "taken": sorted(taken), "left": sorted(left),
             "unrecorded": sorted(marked - left), "met": len(taken) + len(left) >= owed}
@@ -437,19 +602,60 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
                 + f": {', '.join(open_ones)}"], notes
     if duty["eligible"]:
         notes.append(f"pickup: owed {duty['owed']}, took {len(duty['taken'])}, left by the {cfg['owner_role']} {len(duty['left'])}")
-    # A deferral the plan took is settled by the entry that closes the plan.
     staged_log = _git(root, "show", f":{cfg['paths']['change_log']}")
     from .causal_grammar import Grammar
     from . import changelog
     grammar = Grammar(cfg["grammar"])
+    before = {e["text"].split("\n", 1)[0] for e in changelog.entries(_git(root, "show", f"HEAD:{cfg['paths']['change_log']}"))}
+    new_entries = [e for e in changelog.entries(staged_log) if e["text"].split("\n", 1)[0] not in before]
+    # Every open deferral on the path has a row, and so does a ruled check the staged entries' strikes carry along
+    # (H-18, decisions 4 and 5): what the unit passes over is passed over by the owner, by name.
+    rides = riding_along(root, cfg, graph, new_entries)
+    # A leave or propose row is the owner's only when a ruling records it; a take needs no ruling.
+    by_owner = {"leave": recorded_left(text), "propose": recorded_proposed(text)}
+    rowed = taken_ids(text) | {ids[0] for ids, d, _ in path_rows(text, cfg) if len(ids) == 1 and d and
+                               (d == "take" or by_owner[d] is None or ids[0] in by_owner[d])}
+    missing = [i for i in on_path(graph, code_files) if i not in own and i not in rowed]
+    missing += [i for i in rides if i not in rowed and i not in missing]
+    if missing:
+        why = "; ".join(f"{i} rides along with rule {rides[i]}, which the entry strikes" for i in missing if i in rides)
+        return [f"{rel}: the change touches files with open deferrals the plan has no row for: {', '.join(missing)}. "
+                f"Give each a row under `## Deferrals on the path` reading `take ({cfg['owner_role']})`, "
+                f"`leave ({cfg['owner_role']})` or `propose ({cfg['owner_role']})`, in an amendment the "
+                f"{cfg['owner_role']} rules on" + (f" ({why})" if why else "")], notes
+    resolved_now = {r for e in new_entries for r in (grammar.parse_annotation(e["text"]) or {}).get("resolves", [])}
+    release = is_release(root, cfg, env)
+    if release:
+        deferred = deferred_amendment_problems(text, graph, resolved_now)
+        if deferred:
+            return [f"{rel}: {p}" for p in deferred], notes
+    # A deferral the plan took is settled by the entry that closes the plan, and that entry resolves nothing else
+    # (H-18, decision 6), on evidence of the kind its category asks for (decision 3).
     for e in changelog.entries(staged_log):
         ann = grammar.parse_annotation(e["text"]) or {}
-        if norm(str(ann.get("plan") or "")) == rel:
-            named = taken_ids(text)
-            unresolved = sorted(i for i in named if graph["nodes"].get(i, {}).get("open"))
-            if unresolved:
-                return [f"{rel} took {', '.join(unresolved)}, and the change-log entry that closes the plan does "
-                        "not resolve it. Add it to the entry's `resolves:`, or move it out of `## Deferrals taken`"], notes
+        if norm(str(ann.get("plan") or "")) != rel:
+            continue
+        named = taken_ids(text)
+        unresolved = sorted(i for i in named if graph["nodes"].get(i, {}).get("open"))
+        if unresolved:
+            return [f"{rel} took {', '.join(unresolved)}, and the change-log entry that closes the plan does "
+                    "not resolve it. Add it to the entry's `resolves:`, or move it out of `## Deferrals taken`"], notes
+        resolves = list(dict.fromkeys(ann.get("resolves") or []))
+        declared = {d["id"] for d in grammar.parse_deferrals(e["text"])}
+        extra = [i for i in resolves if i not in named and i not in declared]
+        if extra:
+            return [f"{rel}: the entry that closes the plan resolves {', '.join(extra)}, which the plan does not take. "
+                    "The plan and the entry hold one taken set: take it in an amendment the "
+                    f"{cfg['owner_role']} rules on, or leave it out of `resolves:`"], notes
+        if release:
+            from . import lookup
+            try:
+                changed = [p for p, _ in lookup.changed_paths(root, cfg)]
+            except RuntimeError as err:
+                return [f"{rel}: {err}"], notes
+            evidence = evidence_problems(text, cfg, graph, resolves, changed)
+            if evidence:
+                return [f"{rel}: {p}" for p in evidence], notes
     return [], notes
 
 
