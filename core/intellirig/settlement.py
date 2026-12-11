@@ -269,6 +269,10 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         root, cfg = rig_config.load()
+        if rig_config.personal(cfg):
+            from . import personal
+            print(personal.history_note("settlement"))
+            return 0
         rows = due(root, cfg, scope=a.scope)
     except (rig_config.ConfigError, ValueError, json.JSONDecodeError) as e:
         print(f"intellirig.settlement: {e}")

@@ -68,6 +68,22 @@ Use the project's own list. For each pass: the command, its output, the verdict.
 | Deletion and erasure paths cover the new data | | |
 | Lint and type checks | | |
 
+## Documentation sweep
+
+Recorded every unit, also when no document needed a change. Read each living
+document the change touches, and each document `release.docs_describe` maps to
+a file the change touches, against what now ships. Bring what it says about
+the present up to date; never rewrite what it says about an earlier time. One
+row per document read: `current`, `updated`, or `deferred D-<id>`.
+
+| document | result |
+|---|---|
+| \<path> | current |
+
+Result: no document needed a change
+
+(Or `Result: <n> updated, <m> deferred`, matching the rows.)
+
 ## Findings
 
 | # | finding | severity | disposition |

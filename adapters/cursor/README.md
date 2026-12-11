@@ -13,12 +13,17 @@ package as `rig guard cursor`. The project receives data only:
 
 ```
 .cursor/hooks.json                from hooks.example.json: the command line rig guard cursor
-rig/guard-rules.json              from adapters/claude-code/: what the guard checks, shared by every agent
+rig/seeds/intellirig/guard/       the seed's guard entries, imported by rig seeds import: what the guard checks
+rig/guard-rules.json              the project's own entries, on top of the seed's
 .cursor/mcp.json                  the graph and documentation servers, written by rig join for this machine
 ```
 
 `rig init` with `"agents": ["cursor"]` does all of it, and merges
 `surface.fragment.json`. The harness section is written to `AGENTS.md`.
+
+Personal mode is not supported for Cursor: `rig init` refuses it, because
+Cursor has no per-person settings file the guard's hook can go in without
+touching the team's files (D-H-20-1).
 
 ## What is checked, and how the verdict arrives
 
@@ -29,7 +34,10 @@ rig/guard-rules.json              from adapters/claude-code/: what the guard che
 | `preToolUse`, matcher `Write` | An edit to the file | Goes to the agent as a message; the write proceeds |
 
 A refusal is `permission: "deny"`, with the reason shown to the person and
-given to the agent.
+given to the agent. An `ask` entry (H-20) pauses a shell command or an MCP
+call for the person with Cursor's own `ask`; where Cursor cannot ask, the call
+is refused and the reason says that the person makes it or confirms it in
+words first.
 
 The hooks are registered with `failClosed: true`, so a guard that crashes,
 times out or cannot start blocks the action. Of the three agents, this is the
@@ -43,10 +51,22 @@ only one whose hook contract lets a failed hook block in general.
   so a wrong guess appears at the first edit. Fix it by adding the name to
   `PATH_KEYS` in `cursor_guard.py`.
 - **How the hook command is run on Windows.** The command is a POSIX shell
-  line that tries `python3`, `python`, then `py`.
+  line: `rig guard cursor`, and when `rig` cannot start, a message saying how
+  to install it and exit 2.
 - **Plan approval is not proven in the session.** That proof reads an agent's
   session transcripts, and Cursor's are not handled. The check is skipped and
   a write under an enforced plan carries a note. The commit gate still holds.
+- **File reads do not reach the guard.** The hooks send no reads and the
+  translator handles no read event, so `secret_file_read_by_tool` cannot fire
+  in Cursor; `rig guard lint` reports it (D-H-13-2). The shell forms of
+  reading a secret are still refused.
+- **An allowed call may skip Cursor's own permissions.** The guard answers
+  `{"permission": "allow"}` for a call it lets through, which may skip the
+  person's own Cursor permission settings, as Claude Code's `allow` did before
+  0.12.1 (D-H-13-2).
+- **A publish tool cannot be allowed when asked for.** Cursor passes the guard
+  no transcript, so `agent_publish_unasked` cannot read the person's last
+  message and refuses every MCP tool named for publishing (D-H-17-1).
 
 ## Check it in the first session
 

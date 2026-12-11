@@ -36,6 +36,8 @@ def _lines(root: Path, spec: str) -> int | None:
 
 
 def problems(root: Path, cfg: dict) -> list[str]:
+    if rig_config.personal(cfg):
+        return []                       # H-20: the team's instruction files are the team's; nothing logs them here
     staged = set(rig_gates.staged_files(root))
     out = []
     for rel in instruction_files():

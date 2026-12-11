@@ -23,7 +23,7 @@ RIG = {
 TOOLS = Path(__file__).resolve().parents[1]
 # Short names for the two things done most often.
 ALIASES = {"rule": ("rulings", []), "classify": ("classification", []), "regen": ("join", ["--regen"]),
-           "leave": ("join", ["--leave"]), "status": ("status", ["--open"])}
+           "leave": ("join", ["--leave"]), "status": ("status", ["--open"]), "test-runs": ("test_runs", [])}
 ALIAS_HELP = {"rule": "record the owner's ruling in their own words; open questions; --list",
               "classify": "classify what the project stores: --adopt the template, --check the commit gate",
               "regen": "rebuild every generated store; run before a commit",
@@ -31,7 +31,7 @@ ALIAS_HELP = {"rule": "record the owner's ruling in their own words; open questi
 
 
 # Shown first by `rig help`: what a person runs by hand.
-COMMON = ("status", "story", "constitution", "join", "regen", "leave", "units", "approve", "rule", "bench", "enforcers", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command")
+COMMON = ("status", "story", "constitution", "join", "regen", "leave", "units", "approve", "rule", "bench", "enforcers", "verify", "contribute", "settlement", "scorecard", "oracles", "memory", "command", "promote", "remove")
 
 
 def _summary(path: Path) -> str:
@@ -119,7 +119,7 @@ def _run(module: str, tool: str) -> int:
             root = rig_config.find_root()
         except rig_config.ConfigError:
             root = None                                   # no project here: the tool says what it needs
-        if root is not None:
+        if root is not None and (root / rig_config.CONFIG_NAME).is_file():   # deleted, HEAD's is in force (H-20)
             try:
                 rig_config.working(root)
             except rig_config.ConfigError as e:

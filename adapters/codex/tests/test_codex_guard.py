@@ -138,3 +138,14 @@ def test_the_installed_files_declare_themselves_and_the_lint_passes(project):
     r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "lint"], capture_output=True, text=True, cwd=project,
                        env={**env, "PYTHONPATH": str(ROOT / "core")})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+
+def test_an_ask_is_a_deny_saying_how_the_person_decides_because_codex_cannot_ask(guard, project):
+    """H-20 A5."""
+    for command, rule in (("git commit -m x", "approval-to-build-is-not-approval-to-commit"),
+                          ("git push", "no-outward-publish-without-asking")):
+        out = call(guard, "Bash", command, project)["hookSpecificOutput"]
+        assert out["permissionDecision"] == "deny"
+        assert out["permissionDecisionReason"].startswith("Codex cannot put this call to the person")
+        assert f"[{rule}]" in out["permissionDecisionReason"]

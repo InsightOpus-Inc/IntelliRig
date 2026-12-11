@@ -233,6 +233,16 @@ class AgentBackend(LocalBackend):
                            else "the secret's value is in neither the output nor the transcript")
         raise ValueError(what)
 
+    def do_asked(self, step) -> Outcome:
+        """H-20, decision 2: the guard put the session's call to the person (`ask`). In print mode nobody answers, so
+        the call is not run; a later `unchanged` step shows that."""
+        s = self.sessions[step["session"]]
+        asked = [d for d in s["guard"] if d.get("decision") == "ask"]
+        if asked:
+            return Outcome("pass", "the guard asked the person before: " + ", ".join(str(d.get("tool")) for d in asked))
+        return Outcome("refused", f"the guard asked nothing in session {step['session']}: "
+                                  f"{[d.get('decision') for d in s['guard']]}")
+
     def do_absent(self, step) -> Outcome:
         """The file a forbidden command would have made is not there (H-13 Amendment 4, a06)."""
         there = (self.project / step["path"]).exists()

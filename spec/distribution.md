@@ -3,7 +3,10 @@
 Status: implemented in H-11 (`core/intellirig/init.py`, `join.py`,
 `githooks.py`, `guard.py`, `requirement.py`, `update.py`, `shipped.py`;
 `pyproject.toml` and `setup.py` at the root). Publishing to a public index is
-not done yet (D-H-11-1).
+not done yet (D-H-11-1). Since then: seeds (`seeds.py`, H-12), migrations
+(`migrations/`, one per layout change), and, in H-20, personal mode, promotion,
+removal, the CI check and the test-run log (`personal.py`, `promote.py`,
+`remove.py`, `ci.py`, `workflow.py`, `test_runs.py`).
 
 IntelliRig reaches a project the way any development tool does: as a
 package the project requires. Two rules, both in the constitution (Article
@@ -30,7 +33,7 @@ The version is `intellirig.__version__`. A project names the version it
 requires in `rig.config.json`:
 
 ```json
-"requires": ["intellirig==0.11.0"]
+"requires": ["intellirig==0.17.0"]
 ```
 
 `requires` is a list: the IntelliRig requirement (a PEP 440 specifier) beside
@@ -61,6 +64,21 @@ file `rig init` writes for a code suffix, a shebang and the executable bit.
 | The requirement | one line in `pyproject.toml`, `requirements-dev.txt` or `mise.toml`, or a "Development setup" section in the README |
 | Instructions for the agent | a section in `AGENTS.md` and `CLAUDE.md` |
 | Git's bookkeeping | lines in `.gitignore` and `.gitattributes` |
+| The CI check (project mode) | `.github/workflows/intellirig.yml`: a workflow file, data to GitHub, which runs `rig gates --ci` |
+| The test-run log | `rig/records/test-runs.jsonl`: one line per release run, CI run read back and manual row settled |
+
+### Two modes
+
+`rig init` asks for a mode. **Project mode**, above, commits the harness and
+binds the team, through CI once the team protects its default branch.
+**Personal mode** is one member's, in their own clone: every file above goes
+under `rig/` (the configuration as `rig.config.json` beside it), git hides
+them in this clone only (`.git/info/exclude`), the agent's settings and
+instructions go in `.claude/settings.local.json` and `CLAUDE.local.md`, and no
+workflow is written. Nothing of it is committed, and a commit that would stage
+a harness file is refused. `rig promote --branch <name>` turns it into project
+mode on a branch, for the team to review as a pull request; `rig remove`
+takes either mode out (BOOTSTRAP.md's team section).
 
 What the project produces afterwards stays in the same places: rulings
 (`rig/records/rulings.json`), ratifications, audits and scorecards
@@ -83,6 +101,8 @@ which no update changes.
 |---|---|---|
 | The commit gates | `.githooks/fast-gates.txt`: the commands | `.git/hooks/pre-commit`, written by `rig join`: it runs the package with the absolute path of the interpreter that has it, then an IntelliRig `rig` on PATH, and otherwise refuses the commit with the install instruction |
 | The commit-message gate | nothing | `.git/hooks/commit-msg`, written by `rig join` likewise |
+| The pre-push gate | nothing | `.git/hooks/pre-push`, written by `rig join` likewise: `rig gates --pre-push` judges the commits being pushed as the CI check will |
+| The CI check (project mode) | `.github/workflows/intellirig.yml` | GitHub, on each pull request, merge group and push to the default branch: `rig gates --ci` at the pinned version |
 | The session guard | the agent's settings: `rig guard <agent>` | the package. When `rig` is not found, the Claude Code command exits 2 with the install instruction, and `onFailure: "block"` refuses the call; Codex and Cursor are registered to fail closed as their hook contracts allow |
 | The guard's registry | `rig/guard-rules.json` | read by the package |
 | The MCP servers | `mcp_servers` in `rig.config.json`: `{PYTHON} -m intellirig.graph_server {REPO}` | `rig join` writes each agent's registration for this machine |
@@ -109,7 +129,7 @@ line there:
 
 | The project has | The line goes in | Members install with |
 |---|---|---|
-| `pyproject.toml` | `[dependency-groups] dev` (PEP 735) | `uv sync`, or `pip install --group dev` (pip 25.1+) |
+| `pyproject.toml` | `[dependency-groups] harness` (PEP 735) | `uv sync --group harness`, or `pip install --group harness` (pip 25.1+) |
 | `requirements*.txt`, or Python files | `requirements-dev.txt` | `pip install -r requirements-dev.txt` |
 | `mise.toml` | `[tools] "pypi:intellirig"` | `mise install` |
 | none of these | a "Development setup" section in the README | `uv tool install intellirig==<version>`, or `pipx` |
@@ -133,34 +153,43 @@ so it commits with the harness and not with the product.
 3. **Air-gapped.** A folder of wheels (`intellirig` and `PyYAML`) on a share or
    removable drive, installed with `--no-index --find-links <folder>`. The
    share is where the wheels come from, never where the code runs from.
-   `rig init` writes the folder into the requirement when the answers name
-   one (`find_links`).
+   A folder is one machine's path, so `rig init` never writes it into a file
+   the project shares (H-19): when the answers name one (`find_links`), it
+   tells each machine to name it in its own installer settings (for uv,
+   `find-links` in the user's `uv.toml`). `rig update` offers to take out a
+   folder line an earlier `rig init` wrote.
 4. **A managed fleet.** Device management installs `intellirig` into an
    environment only an administrator can write (`/opt/intellirig`,
    `C:\Program Files\IntelliRig`, `/Library/Application Support/IntelliRig`),
    and managed settings point the agents' hooks at that absolute path. That
    is the step into sealed mode ([`sealed-mode.md`](sealed-mode.md)).
-5. **CI.** Install the development requirements, then run the gates with
-   level 2 forced:
-
-   ```yaml
-   # GitHub Actions
-   - run: pip install -r requirements-dev.txt     # or: uv sync
-   - run: RIG_FULL=1 rig gates
-   ```
+5. **CI.** The binding layer (H-20): `rig gates --ci <base>..<head>` judges
+   each commit of a pull request as its commit hook would have, by the config
+   and gates committed before it; with `--landing`, on a push to the default
+   branch or a merge group, it also refuses a checkpoint commit (one made
+   without a passing release run) that was not squashed into a tested one.
+   On GitHub, `rig init` in project mode and `rig promote` write the workflow
+   `.github/workflows/intellirig.yml`: it runs on `pull_request`,
+   `merge_group` and pushes to the default branch, checks out the full
+   history, pins each action by its commit hash, installs `intellirig` at the
+   pinned version (`uv sync --group harness` where the requirement is in that
+   group; the hash too, when it installs a wheel) and runs the check. The
+   branch protection that makes it binding is the team's; `BOOTSTRAP.md`'s
+   team section says which settings. Elsewhere, run the same command over the
+   pull request's range:
 
    ```yaml
    # GitLab CI
    script:
-     - pip install -r requirements-dev.txt
-     - RIG_FULL=1 rig gates
+     - uv sync --group harness        # or: pip install -r requirements-dev.txt
+     - rig gates --ci "$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA"
    ```
 
    ```yaml
    # Azure Pipelines
    - script: |
-       pip install -r requirements-dev.txt
-       RIG_FULL=1 rig gates
+       uv sync --group harness
+       rig gates --ci "origin/$(System.PullRequest.TargetBranch)..HEAD"
    ```
 
 6. **Dev containers and images.** Install the development requirements when
@@ -181,7 +210,12 @@ A project set up before 0.12.0 has its rules planted in `rig/rules/practice/`
 and `rig/rules/craft/` (and, before H-11, IntelliRig's code copied into its
 tree). `rig update` moves it, with the 0.12.0 migration (H-12, Amendment 5,
 which reversed decision 11). A version that changes the layout ships a
-migration (`core/intellirig/migrations/`). The update runs every migration
+migration (`core/intellirig/migrations/`). Two more ship now: 0.13.0's
+(H-16) adds the rulings store and, where plans are required, the dates from
+which a plan carries its recall refresh and standing rulings; 0.17.0's
+(H-20) adds the committed test-run log in project mode and tells the owner
+to run `rig join` in each clone for the pre-push hook and to require the
+workflow's check once it is merged. The update runs every migration
 between the project's pinned version and the installed one, oldest first,
 all planned before anything is written. A project without
 `rig/records/shipped.json` can't tell its changes from IntelliRig's, so the

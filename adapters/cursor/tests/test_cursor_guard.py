@@ -133,3 +133,12 @@ def test_the_installed_files_declare_themselves_and_the_lint_passes(project):
     r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "lint"], capture_output=True, text=True, cwd=project,
                        env={**env, "PYTHONPATH": str(ROOT / "core")})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+
+def test_an_ask_is_put_to_the_person_where_cursor_can_ask(guard, project):
+    """H-20 A5."""
+    for command, rule in (("git commit -m x", "approval-to-build-is-not-approval-to-commit"),
+                          ("git push", "no-outward-publish-without-asking")):
+        out = shell(guard, command, project)
+        assert out["permission"] == "ask" and out["user_message"].startswith(f"[{rule}]"), out

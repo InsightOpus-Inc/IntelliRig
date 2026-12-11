@@ -14,7 +14,8 @@ package as `rig guard codex`. The project receives data only:
 
 ```
 .codex/hooks.json                 from hooks.example.json: the command line rig guard codex
-rig/guard-rules.json              from adapters/claude-code/: what the guard checks, shared by every agent
+rig/seeds/intellirig/guard/       the seed's guard entries, imported by rig seeds import: what the guard checks
+rig/guard-rules.json              the project's own entries, on top of the seed's
 ```
 
 `rig init` with `"agents": ["codex"]` writes both, merges
@@ -31,8 +32,14 @@ gates manifest. Then:
    `rig-docs` with `intellirig.docs_server` if the librarian is used. The
    install prints the exact line.
 
-A project that uses several agents has one registry, `rig/guard-rules.json`,
-for all of them.
+A project that uses several agents has one set of guard entries, the seed's
+and `rig/guard-rules.json`, for all of them. The memory index reaches Codex as
+a copy between markers in `AGENTS.md`, rewritten by `rig regen`, since Codex
+cannot import a file (H-16).
+
+Personal mode is not supported for Codex: `rig init` refuses it, because Codex
+has no per-person settings file the guard's hook can go in without touching
+the team's files (D-H-20-1).
 
 ## What the translator does
 
@@ -47,6 +54,7 @@ for all of them.
 |---|---|
 | deny | `hookSpecificOutput.permissionDecision: "deny"` with the reason |
 | warn | `hookSpecificOutput.additionalContext`; the call proceeds |
+| ask | `permissionDecision: "deny"`, the reason saying that the person runs the command or confirms it in words first |
 | allow | Nothing. Exit 0 with no output |
 
 ## What Codex's contract cannot enforce
@@ -56,14 +64,18 @@ These are limits of the hook contract as documented, not of the guard.
 - **A warning cannot pause the call.** Codex does not support
   `permissionDecision: "ask"`, and an unsupported output lets the call run.
   A `warn` entry reaches the model as context and does not stop for the
-  person. In Claude Code the same entry does.
+  person; in Claude Code too, since 0.12.1, a warning is context only. An
+  `ask` entry (the agent's `git commit`, `git push` and writes to a remote
+  repository, H-20) is refused, with
+  a reason saying that the person runs the command or confirms it in words
+  first.
 - **The guard does not run until the person trusts the hook,** and stops
   running when the hook file changes until it is trusted again. Nothing in
   the repository can detect that from inside. After any update to
   `.codex/hooks.json`, re-trust it.
 - **A hook that errors or times out can let the call run.** The guard answers
   `deny` whenever it cannot decide, and the hook command exits 2, which
-  blocks, when Python cannot start. There is no setting that makes a failed
+  blocks, when `rig` cannot start. There is no setting that makes a failed
   hook block in general.
 - **Plan approval is not proven in the session.** The proof reads an agent's
   session transcripts, and Codex's are not handled. The `plan_approved` entry
@@ -74,6 +86,15 @@ These are limits of the hook contract as documented, not of the guard.
   hooks in `hooks.json` and register servers at user level.
 - **Hosted tools do not pass through hooks,** so a rule cannot see a web
   search.
+- **A publish tool cannot be allowed when asked for.** Codex passes the guard
+  no transcript, so `agent_publish_unasked` cannot read the person's last
+  message and refuses every MCP tool named for publishing (D-H-17-1).
+- **Reads of secret files are not refused by tool.** The translator maps no
+  read tool onto the guard, so `secret_file_read_by_tool` covers Claude Code
+  only (D-H-10-10); the shell forms are still refused.
+- **There is no turn-end check.** The `Stop` hook that refuses a final message
+  calling a settled decision open (`settled_ruling_called_open`) is
+  registered for Claude Code only.
 
 ## Verify before relying on it
 

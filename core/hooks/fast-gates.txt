@@ -45,3 +45,6 @@ python -m intellirig.ratchet
 python -m intellirig.guard lint
 # Inert until rig.config.json sets plan.enforce to true.
 python -m intellirig.plan_gate
+# In personal mode, a commit that stages a file of the harness is refused, so
+# nothing of it reaches the team's repository. Passes in project mode.
+python -m intellirig.personal --check

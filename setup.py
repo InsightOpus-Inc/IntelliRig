@@ -26,7 +26,7 @@ def shipped() -> list[str]:
     out = []
     for p in paths:
         if p == "core":                                  # from core/, only the data beside the package
-            out += ["core/hooks", "core/surface.example.json"]
+            out += ["core/hooks", "core/surface.example.json", "core/surface.personal.json"]
         elif p not in NOT_DATA:
             out.append(p)
     return out

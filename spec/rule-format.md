@@ -22,6 +22,8 @@ applies_to: []                      # optional: languages or platforms; empty = 
 relates:
   - {to: another-rule, kind: see-also}    # sibling | supersedes | specializes | see-also
 occurrences: []                     # one date per strike
+index: {section: "Gates and commits", order: 201, hook: "One line for the memory index"}
+                                    # optional: where the rule sits in rig/memory.md; hook defaults to description
 ---
 
 **The rule.** ...
@@ -46,6 +48,9 @@ occurrences: []                     # one date per strike
    for agent runtimes that own the top-level keys.
 8. **A rule may declare how it is recalled** with an optional `recall:` field.
    A rule that declares nothing is resident. See [memory.md](memory.md).
+9. **A rule may declare its line in the memory index** with an optional
+   `index:` field (H-16): `section` (a heading of the index), `order` (an
+   integer) and `hook` (the line shown; without it, the description).
 
 ## In a bootstrapped project
 
@@ -57,7 +62,7 @@ rig/rules/local/              compiled by this project; never overwritten by an 
 
 An overlay holds `extends: intellirig/<name>@<version>` and only the
 project's fields: `occurrences`, `enforcement` (with `decided`), added
-`trigger` and `relates`, and `retired`, with an optional body of its own
+`trigger` and `relates`, `retired` and `index`, with an optional body of its own
 additions. The rules tools read one rule: the seed's fields with the
 overlay's on top, lists joined, and the overlay's body under "In this
 project". A strike on a seed rule is written to its overlay; the seed file is

@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -149,12 +150,44 @@ def expand(runs: list[dict]) -> list[dict]:
     return out
 
 
+def own_gate(label: str) -> bool:
+    """Is this manifest line one of IntelliRig's own gates, rather than a line the project added?"""
+    return bool(re.match(r"^(?:python3?\s+-m\s+intellirig\.|rig\s)", label.strip()))
+
+
+def default_branch_manifest(root: Path, rel: str) -> str | None:
+    """The gates manifest on the remote's default branch, as this clone last fetched it; None when there is none."""
+    for ref in ("refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"):
+        r = _run(["git", "show", f"{ref}:{rel}"], root)
+        if r.returncode == 0:
+            return r.stdout
+    return None
+
+
+def on_the_default_branch(root: Path, rel: str, gates: list) -> tuple[list, list[str]]:
+    """(the gates to run here, the project's own lines skipped). A line a project adds runs on a reviewer's machine
+    only after it is on the default branch (H-20, decision 15.8): a branch cannot have a checkout run a command its
+    author wrote. IntelliRig's own gates always run. With no default branch to compare with, every line runs."""
+    there = default_branch_manifest(root, rel)
+    if there is None:
+        return gates, []
+    merged = {label for label, _ in parse_manifest(there)}
+    keep = [(label, cmd) for label, cmd in gates if own_gate(label) or label in merged]
+    return keep, [label for label, _ in gates if not own_gate(label) and label not in merged]
+
+
 class Runner:
     def __init__(self, root: Path, cfg: dict):
         self.root = root
         self.cfg = cfg
         self.report = root / cfg["paths"]["run_log"]
         self.lock = threading.Lock()          # runs in parallel share the terminal and the run log
+        self.results: list[dict] = []         # every check this run, for the test-run log (H-20, decision 17)
+        try:                                  # quarantined checks are named as such when they run (decision 19)
+            from . import test_runs
+            self.quarantined = {q["test"]: q for q in test_runs.quarantine(root, cfg)}
+        except (OSError, ValueError, KeyError):
+            self.quarantined = {}
 
     def record(self, check: str, status: str, seconds: float, detail: str,
                environment: str, runtime: str) -> None:
@@ -167,23 +200,44 @@ class Runner:
                 "runtime": runtime,
             }) + "\n")
 
-    def gate(self, label: str, cmd: list[str], environment: str = "host",
-             runtime: str = "", detached: bool = False, extra: dict | None = None) -> bool:
-        runtime = runtime or host_runtime()
-        t0 = time.time()
+    def _execute(self, cmd: list[str], detached: bool, extra: dict | None) -> tuple[bool, str]:
         try:
             r = _run(cmd, self.root, detached, extra)
-            ok, tail = r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()
+            return r.returncode == 0, (r.stdout + r.stderr).strip()
         except OSError as e:
             # A missing binary is a named failure, not a traceback.
-            ok, tail = False, [f"could not start: {e}"]
+            return False, f"could not start: {e}"
+
+    def gate(self, label: str, cmd: list[str], environment: str = "host",
+             runtime: str = "", detached: bool = False, extra: dict | None = None, retry: int = 0) -> bool:
+        runtime = runtime or host_runtime()
+        t0 = time.time()
+        ok, out = self._execute(cmd, detached, extra)
+        first = None
+        if not ok and retry:
+            # H-20, decision 19: a run its entry allows to retry runs once more; a fail then a pass is flaky.
+            first = out
+            ok, out = self._execute(cmd, detached, extra)
         dt = time.time() - t0
-        self.record(label, "pass" if ok else "fail", dt,
-                    tail[-1] if tail else "", environment, runtime)
+        tail = out.splitlines()
+        status = ("flaky" if first is not None else "pass") if ok else "fail"
+        detail = (f"failed, then passed on the retry: {(first.splitlines() or [''])[-1]}" if status == "flaky"
+                  else tail[-1] if tail else "")
+        self.record(label, status, dt, detail, environment, runtime)
         with self.lock:
-            print(f"  {'ok  ' if ok else 'FAIL'} {label}  ({runtime})  {dt:.1f}s")
-            if not ok:
+            self.results.append({"check": label, "status": status, "seconds": dt,
+                                 "output": (first + "\n--- retry ---\n" + out) if first is not None else out})
+            print(f"  {'ok  ' if status == 'pass' else 'FLAKY' if status == 'flaky' else 'FAIL'} {label}  ({runtime})  {dt:.1f}s")
+            if status == "flaky":
+                print("       failed, then passed on the retry its entry allows: recorded as flaky, not as a pass\n"
+                      + "\n".join("       " + ln for ln in first.splitlines()[-15:]))
+            elif not ok:
                 print("\n".join("       " + ln for ln in tail[-15:]))
+            q = self.quarantined.get(label)
+            if q:
+                print(f"       quarantined: {q['reason']} (decided by {q['by'] or 'no one named'}"
+                      + ("" if q["decided"] else "; no ruling holds their words") + "); its result is shown under "
+                      "the quarantine on the status page, never as a plain pass")
         return ok
 
     def blocked(self, run: dict) -> str | None:
@@ -212,13 +266,30 @@ class Runner:
             except OSError:
                 out = ""
             runtime = f"{env}: {out.splitlines()[0][:80] if out else 'unknown'}"
-        ok = self.gate(label, as_argv(run["cmd"]), env, runtime, detached=not run.get("_judged"), extra=run.get("set"))
+        ok = self.gate(label, as_argv(run["cmd"]), env, runtime, detached=not run.get("_judged"), extra=run.get("set"),
+                       retry=int(run.get("retry") or 0))
         if not ok and run.get("waiver"):
             with self.lock:     # H-17, decision 3: the run names its own waiver, which needs the owner's words
                 print(f"       waived only by the owner: {run['waiver']}=1, with their words in the commit message")
         return ok
 
+    def log_release(self, started: str, seconds: float) -> None:
+        """One line in the test-run log for this release run (H-20, decision 17). CI's runs are read back from
+        GitHub instead (`rig test-runs read`): a run there writes into a worktree that is thrown away."""
+        from . import test_runs
+        try:
+            line = test_runs.append(self.root, self.cfg,
+                                    test_runs.release_line(self.root, self.cfg, self.results, started, seconds))
+        except (OSError, ValueError) as e:
+            print(f"rig gates: the run was not recorded in {self.cfg['paths']['test_runs']}: {e}")
+            return
+        staged = test_runs.stage(self.root, self.cfg)
+        print(f"rig gates: recorded in {self.cfg['paths']['test_runs']}"
+              f"{', staged into this commit' if staged else ''}: {test_runs.describe(line)}")
+
     def main(self) -> int:
+        started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        t0 = time.time()
         rel = self.cfg["release"]
         staged = staged_files(self.root)
         full = (any(p in staged for p in rel["trigger_paths"])
@@ -238,8 +309,14 @@ class Runner:
                 self.record("manifest change", "fail", 0.0, why, "host", host_runtime())
                 print(f"  FAIL manifest change\n       {why}")
                 ok = False
+        gates = parse_manifest(text)
+        if os.environ.get("RIG_CI") != "1":
+            gates, waiting = on_the_default_branch(self.root, man, gates)
+            for label in waiting:
+                print(f"  skip {label}  (a project's own gate not yet on the default branch's manifest: it runs here "
+                      "once it is merged there; CI runs it on the pull request)")
         # Run every gate and report every failure; stopping at the first hides the rest.
-        ok = all([self.gate(label, cmd) for label, cmd in parse_manifest(text)]) and ok
+        ok = all([self.gate(label, cmd) for label, cmd in gates]) and ok
         if full or harness:
             runs = expand(rel["level2"]) if full else []
             have = {r["label"] for r in runs}
@@ -255,17 +332,40 @@ class Runner:
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     results = list(pool.map(self.level2, runs))       # every run finishes; none is cancelled by a failure
             ok = all(results) and ok
+        if full and os.environ.get("RIG_CI") != "1":
+            self.log_release(started, time.time() - t0)
         if not ok:
             print("\ncommit blocked: fix the failing gate (do not --no-verify past it)")
             return 1
         return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
+    argv = [] if argv is None else argv            # called as a function: no arguments; the command passes its own
+    if argv[:1] in (["--ci"], ["--pre-push"]):
+        # H-20, decisions 12 and 15.5: a range of commits, each judged as its commit hook would have judged it.
+        from . import ci
+        # The range's tip may be the commit that removes rig.config.json: each commit is judged by its parent's.
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL)
+        if top.returncode:
+            print("rig gates --ci: not inside a git repository")
+            return 1
+        root = Path(top.stdout.strip())
+        if argv[0] == "--pre-push":
+            return ci.pre_push(root, sys.stdin.read().splitlines())
+        rest = [a for a in argv[1:] if a != "--landing"]
+        if len(rest) != 1:
+            print("usage: rig gates --ci [--landing] <base>..<head>   (--landing: the commits reach the shared branch)")
+            return 2
+        return ci.judge_range(root, rest[0], landing="--landing" in argv[1:])
+    if argv:
+        print("usage: rig gates   (run by the commit hook)   or   rig gates --ci <base>..<head>")
+        return 2
     # A commit is judged by the rules in force before it: this runner and every gate
     # it starts read the config committed at HEAD (the working copy when none is).
     os.environ[rig_config.JUDGE_ENV] = "1"
@@ -287,8 +387,29 @@ def main() -> int:
                 print("rig gates: judged by the committed config; rig.config.json changes with this commit")
         except (OSError, rig_config.ConfigError):
             print("rig gates: judged by the committed config; the working copy's rig.config.json cannot be read")
+    removal = removal_verdict(root, cfg)
+    if removal is not None:
+        return removal
     return Runner(root, cfg).main()
 
 
+def removal_verdict(root: Path, cfg: dict) -> int | None:
+    """A commit that deletes the committed rig.config.json removes the harness (H-20, decision 13). It is judged by
+    the removal check alone: whether it is the complete removal `rig remove` makes, with its harness-log entry. The
+    other gates check a harness this commit takes away, and stand aside. None when the commit removes nothing."""
+    from .remove import removal_problems, staged_removal
+    if not staged_removal(root):
+        return None
+    problems = removal_problems(root, cfg)
+    print("rig gates: this commit removes IntelliRig (rig.config.json is deleted); it is judged by the removal check")
+    for p in problems:
+        print(f"  FAIL removal: {p}")
+    if problems:
+        print("\ncommit blocked: fix the failing gate (do not --no-verify past it)")
+        return 1
+    print("  ok   the complete removal rig remove makes, with its harness-log entry")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

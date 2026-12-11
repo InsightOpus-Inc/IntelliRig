@@ -86,7 +86,14 @@ def committer(root: Path) -> tuple[str, str]:
 
 def unit_problem(message: str, cfg: dict, root: Path | None = None, escaped: bool = False) -> str | None:
     subj = subject(message)
-    if not cfg["commit_msg"]["unit"] or escaped or exempt(subj, root) or units.subject_unit(subj, cfg):
+    # H-20, decision 16: in personal mode a member's commits keep the subjects the team writes.
+    if not cfg["commit_msg"]["unit"] or rig_config.personal(cfg) or escaped or exempt(subj, root) \
+            or units.subject_unit(subj, cfg):
+        return None
+    # H-20, decision 15.3: a dependency bot writes its own subjects; its change to manifests is judged by the
+    # supply-chain checks, and anything else it changes is refused by the plan gate.
+    from .plan_gate import dependency_bot_change
+    if root is not None and dependency_bot_change(root):
         return None
     return (f"the subject does not start with its unit: `{subj[:60]}`. Every commit names the unit of work it "
             f"belongs to, `H-<n>: ...` or `{units.label(cfg, (1, 2))}: ...`, records-only commits included "
@@ -166,6 +173,41 @@ def _today() -> tuple[str, ...]:
     return (local,) if local == utc else (local, utc)
 
 
+def add_trailer(root: Path, message_file: Path, trailer: str) -> None:
+    """Add `trailer` to the message's trailer block, beside the trailers already there (`Signed-off-by` from
+    `git commit -s`, `Unit-waived`): git reads trailers only from a message's last paragraph, so a line appended as
+    a paragraph of its own pushes them out of it. Appended as a paragraph only if git cannot do it."""
+    added = subprocess.run(["git", "-C", str(root), "interpret-trailers", "--in-place", "--if-exists", "doNothing",
+                            "--trailer", trailer, str(message_file)], capture_output=True, stdin=subprocess.DEVNULL)
+    text = message_file.read_text(encoding="utf-8", errors="replace")
+    if added.returncode or trailer not in text:
+        message_file.write_text(text.rstrip("\n") + "\n\n" + trailer + "\n", encoding="utf-8")
+
+
+def mark_checkpoint(root: Path, cfg: dict, message_file: Path, say=print) -> bool:
+    """H-20, decision 18: a commit made without a passing release run over what it stages is a checkpoint, and its
+    message says so (`Rig-Tested: no (checkpoint)`), so `rig gates --ci --landing` can refuse it on the shared branch
+    unless it was squashed into a tested commit. Personal mode leaves the team's messages as they are; a merge is
+    judged by its parents; CI judges commits already made."""
+    from . import test_runs
+    if rig_config.personal(cfg) or os.environ.get("RIG_CI") == "1":
+        return False
+    merge_head = subprocess.run(["git", "-C", str(root), "rev-parse", "--git-path", "MERGE_HEAD"], capture_output=True,
+                                text=True, stdin=subprocess.DEVNULL).stdout.strip()
+    if merge_head and (root / merge_head).exists():
+        return False
+    try:
+        message = message_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    if test_runs.CHECKPOINT in message or test_runs.staged_change_tested(root, cfg):
+        return False
+    add_trailer(root, message_file, test_runs.CHECKPOINT)
+    say(f"rig commit-msg: no release run passed over this change, so it is a checkpoint: `{test_runs.CHECKPOINT}` "
+        "is in the message. Squash it into a tested commit before it reaches the shared branch")
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -201,8 +243,10 @@ def main(argv: list[str] | None = None) -> int:
             found.append(f"the annotation in the message cannot be checked: {e}")
         if not found and escaped and cfg["commit_msg"]["unit"] and unit_problem(message, cfg, root) \
                 and UNIT_WAIVED not in message:
-            Path(argv[0]).write_text(message.rstrip("\n") + f"\n\n{UNIT_WAIVED}\n", encoding="utf-8")
+            add_trailer(root, Path(argv[0]), UNIT_WAIVED)
             print(f"rig commit-msg: {NO_UNIT_ENV}=1: the subject names no unit; `{UNIT_WAIVED}` is in the message")
+        if not found:
+            mark_checkpoint(root, cfg, Path(argv[0]))
         # H-17, decision 5: with several plans open, the plan gate judges the change against the plan the subject
         # names, which only this gate can read. With one, pre-commit has judged it and this returns at once.
         from . import plan_gate

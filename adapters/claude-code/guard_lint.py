@@ -107,6 +107,16 @@ CURSOR_EVENTS = {"beforeShellExecution": ("Bash", "PowerShell")}
 READ_TOOLS = ("Read", "Grep", "Glob")
 
 
+def _sample_names(name: str) -> tuple[str, ...]:
+    """A tool name as the guard reads it. One starting with ^ is a pattern over MCP names (H-20): each word of its
+    alternation, under a sample server, stands for it; a pattern with no such words stands for itself."""
+    if not name.startswith("^"):
+        return (name,)
+    words = [w for group in re.findall(r"\(\?:([\w|]+)\)", name) for w in group.split("|")]
+    found = tuple(n for n in (f"mcp__any__{w}" for w in words) if re.search(name, n))
+    return found or (name,)
+
+
 def entry_tools(entry: dict) -> tuple[str, ...]:
     """The tools an entry checks, as rig_guard.check reads them."""
     kind = entry["kind"]
@@ -116,7 +126,7 @@ def entry_tools(entry: dict) -> tuple[str, ...]:
         found = tuple(n for n in names if any(re.search(rx, n) for rx in entry.get("tools") or []))
         return found + (rig_guard.SHELL_TOOLS if entry.get("commands") else ())
     if entry.get("tools"):
-        return tuple(entry["tools"])
+        return tuple(n for t in entry["tools"] for n in _sample_names(str(t)))
     if kind in ("command", "hooks_path", "heredoc_escape"):
         return rig_guard.SHELL_TOOLS
     if kind in ("path", "surface", "plan_approved"):

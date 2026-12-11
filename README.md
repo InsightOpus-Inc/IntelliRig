@@ -73,11 +73,11 @@ also has a sequence to try the whole path on a throwaway project.
 | Causal graph: generated from the change log and rules, with a per-file lookup of past entries, open deferrals and rules | Implemented |
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
-| The `intellirig` package: `rig init` writes only data into a project, declares the requirement where the project keeps its development tools, and `rig join` writes each clone's git hooks; a project that requires another version is stopped with the command that installs it | Implemented; built and installed from a wheel, offline and by hash, in the test suite on Windows; not yet published to an index |
-| Adoptable rules | 74: 49 practice, 25 craft |
+| The `intellirig` package: `rig init` writes only data into a project, declares the requirement where the project keeps its development tools, and `rig join` writes each clone's git hooks; a project that requires another version is stopped with the command that installs it | Implemented; built and installed from a wheel, offline and by hash, in the test suite on Linux and Windows, and on macOS for pull requests to `main` and nightly; not yet published to an index |
+| Adoptable rules | 106: 61 practice, 45 craft |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
-| Claude Code adapter: a session guard that refuses or warns on tool calls, with its registry and lint | Implemented; run in live sessions on Windows, in this repository and in a Next.js test project, failing closed when `rig` is missing. Tested in real `claude -p` sessions before each release. Since 0.12.1, file reads and searches reach the guard, and a call it allows is left to the person's own permission settings |
+| Claude Code adapter: a session guard that refuses, warns on or asks the person about tool calls, with its registry and lint. It asks before the agent's `git commit`, `git push` and writes to a remote repository through GitHub's tools or `gh` | Implemented; run in live sessions on Windows, in this repository and in a Next.js test project, failing closed when `rig` is missing. Tested in real `claude -p` sessions before each release. Since 0.12.1, file reads and searches reach the guard, and a call it allows is left to the person's own permission settings |
 | Plans: templates, an acceptance table with exact verdicts, and a gate that holds code without an approved plan or with unverified acceptance | Implemented; off until a project turns it on |
 | Deferral settlement schedule: each open deferral's constraint evaluated against the calendar, probe snapshots, rulings and later entries | Implemented |
 | Harness surface and tool registry: the harness checks its own hooks, settings and server registrations, and catalogues its own tools | Implemented |
@@ -88,11 +88,14 @@ also has a sequence to try the whole path on a throwaway project.
 | Naming gate: terms a project never names are kept as hashes, and a commit that names one is refused, naming the line, never the term | Implemented (0.13.0); off until a project lists a term |
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
 | Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session. File reads do not yet reach the guard (D-H-13-2); `rig guard lint` says so |
-| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; seven rules of its own so far, in `rules/local/` |
-| Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), and a gate that keeps harness changes and product changes in separate commits and separate logs | Implemented |
+| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; three rules of its own so far, in `rules/local/`, and ten overlays holding its own strikes on rules it ships, in `rules/local/overlays/` |
+| Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), a gate that keeps harness changes and product changes in separate commits and separate logs, and a commit-message check that every subject names its unit of work | Implemented |
+| Personal mode: one member uses IntelliRig in their own clone, with nothing of it committed and the team's files untouched; `rig promote` turns it into the project's on a branch, for a pull request; `rig remove` takes IntelliRig out again, in either mode, and is the only way a removal passes | Implemented (0.17.0); personal mode for Claude Code only |
+| CI binding: `rig gates --ci <base>..<head>` judges each commit of a pull request as its commit hook would have. The install writes `.github/workflows/intellirig.yml` to run it on every pull request, merge group and push to the default branch, and `rig join` writes a `pre-push` hook that runs the same check | Implemented (0.17.0); binding once the team's branch protection requires the check (`BOOTSTRAP.md`, the team section) |
+| Test runs for every project: each release run is a line in the committed `rig/records/test-runs.jsonl`, keyed to its commit; CI runs are read back with `rig test-runs read`; a manual acceptance row is settled only by the person's words, proven against the transcript (`rig acceptance_table --settle`). A commit made without a passing release run carries `Rig-Tested: no (checkpoint)`, and `rig gates --ci --landing` refuses one that reaches the default branch unsquashed. A run whose entry says `retry: 1` and passes only on the retry is recorded as flaky; `rig/records/quarantine.json` names the tests a person quarantined | Implemented (0.17.0) |
 | The deferral ledger's pickup duty: every plan takes, or the owner leaves, the open deferrals on the files it changes | Implemented |
-| Memory is never kept only where an agent can purge it: bootstrap sets the agent to keep its session records, and a health check fails if that is undone | Implemented |
-| The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig help`, `rig --version`. Installed with the package; it runs against the project you are standing in | Implemented |
+| Memory is never kept only where an agent can purge it: bootstrap asks how many days the agent keeps its session records (offering 3650) and sets it, a health check fails if that is undone, and `rig harvest` brings into the repository the memory an agent kept for the project outside it | Implemented |
+| The `rig` command on Windows, macOS and Linux: `rig status`, `rig join`, `rig regen`, `rig leave`, `rig rule`, `rig promote`, `rig remove`, `rig harvest`, `rig classify`, `rig test-runs`, `rig help` (every tool), `rig --version`. Installed with the package; it runs against the project you are standing in | Implemented |
 | The constitution: a short, ratified file that ranks above every rule. Bootstrap writes a draft and the agent presents it; a person ratifies it; an unsigned amendment fails the commit (`rig constitution`) | Implemented |
 | Data classification, if a project takes it: every store in one bin (institution, shared by consent, personal, never transferable), a store nobody classified refused until the owner decides, a bin changed only by ruling (`rig classify`) | Implemented; offered, never imposed |
 | Leased enforcers: a gate supplied by an outside authority plugs in with one command, under a recorded delegation. The engine is pinned, the policy is the project's, and it is revocable (`rig enforcers`) | Implemented; signed engines pending |
@@ -101,7 +104,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Status page: `rig status` writes one HTML page showing every component, the stage it fires at, and its state | Implemented |
 | Contributing a rule back: `rig contribute <rule>` drafts the adopted form and lists what may identify the project | Implemented |
 | Templates: plan, acceptance table, test cases by kind, release runbook, audit record, log entry, rule | Implemented |
-| Test automation for IntelliRig itself, in three tiers: the suite in CI on Linux, Windows and macOS; IntelliRig on live GitHub in a test organization; and real Claude Code sessions under the guard. Every run is logged with its commit in `rig/records/test-runs.jsonl`, and a manual test records who passed it | Implemented; the agent tier passes 6 of 6 scenarios; the CI and live GitHub tiers have not run yet. The same run log for every project's own tests is planned (D-H-13-4) |
+| Test automation for IntelliRig itself, in three tiers: the suite in CI on Linux, Windows and macOS; IntelliRig on live GitHub in a test organization; and real Claude Code sessions under the guard. Every run is logged with its commit in `rig/records/test-runs.jsonl`, and a manual test records who passed it | Implemented; the CI tier runs on GitHub on every push, and the agent tier holds 9 scenarios and last ran 6 of them, all passing, on 2026-12-08 (the three added since, for personal mode, the commit question and promote, have not run in a live session yet); the live GitHub tier has not run yet, and waits on the owner's setup of the test organization. Every project now logs its own runs the same way (the test-run row above) |
 | Bootstrap skill (`skills/intellirig-bootstrap`) for Claude Code, Codex and Cursor | Implemented; run once in Claude Code, on a Next.js test project; not yet in Codex or Cursor |
 
 The full component map, with each item's status, is in
@@ -137,16 +140,22 @@ or later, and [uv](https://docs.astral.sh/uv/) or pipx.
    > `BOOTSTRAP.md` in `<this repository's URL or folder>`. Show me the plan
    > before you change anything.
 
-3. Answer its questions. There are a few: who approves changes, which coding
-   agents you use, what your project is written in, where the project
-   declares its development tools.
+3. Answer its questions. There are a few: whether the harness is the
+   project's or only yours (**personal mode**, for trying it on a team that
+   has not adopted it: nothing is committed, and `rig promote` proposes it
+   later), who approves changes, which coding agents you use, what your
+   project is written in, where the project declares its development tools,
+   and how long the agent's transcripts are kept.
 4. Read the plan it shows you and say yes, or say what to change.
 5. When it finishes, start a new session. The hooks and tools it set up are
    loaded when a session starts.
 
 A teammate who clones the project runs the same `uv tool install`
 line, at the version the project's Development setup section names, then
-`rig join` once in the clone.
+`rig join` once in the clone. On GitHub, the install also writes a CI
+workflow that runs `rig gates --ci` on every pull request: required by the
+branch protection, it is the check no member can skip. `BOOTSTRAP.md`'s team
+section has the settings, and how to remove IntelliRig again (`rig remove`).
 
 Whichever way it starts, `rig init` does the work: it inspects the project,
 lists the questions, prints the plan and sets up. The agent relays; it does

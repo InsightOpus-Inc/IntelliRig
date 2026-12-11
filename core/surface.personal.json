@@ -1,0 +1,17 @@
+{
+  "_about": "A personal setup's surface (H-20): what the files one member owns may consist of. The team's shared settings, folders and editor tasks are the team's and are not checked here. git_hooks \"rig join\": git's own hooks, each written by rig join, and core.hooksPath unset.",
+  "directories": {},
+  "git_hooks": "rig join",
+  "settings_files": {},
+  "mcp_files": {},
+  "folder_open_tasks": true,
+  "record_required_for": [
+    "rig/guard-rules.json",
+    "rig/surface.json"
+  ],
+  "forbidden_keys": {
+    ".claude/settings.json": [
+      "disableAllHooks"
+    ]
+  }
+}

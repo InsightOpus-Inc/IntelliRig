@@ -89,7 +89,7 @@ TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim",
          "unasked_publish", "heredoc_escape")
-DECISIONS = ("deny", "warn")
+DECISIONS = ("deny", "warn", "ask")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 DISABLE_ENV = "RIG_DISABLE_GUARD"
@@ -169,7 +169,7 @@ def load_registry(path: Path = REGISTRY) -> dict:
         if e.get("kind") not in KINDS:
             problems.append(f"{rid}: kind must be one of {', '.join(KINDS)}")
         if e.get("decision") not in DECISIONS:
-            problems.append(f"{rid}: decision must be deny or warn")
+            problems.append(f"{rid}: decision must be deny, warn or ask")
         if not e.get("rule") or not e.get("why"):
             problems.append(f"{rid}: needs the `rule` it enforces and a `why`")
         for key in ("pattern", "content"):
@@ -615,7 +615,9 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
             return f"{rel}: the new text matches `{m.group(0)[:60]}`" if m else None
         return f"{rel} is covered by this rule"
     if kind == "tool":
-        return f"a call to {tool}" if tool in entry["tools"] else None
+        # A name starting with ^ is a pattern (H-20): an MCP server's name is the person's choice.
+        hit = any(re.search(n, tool) if str(n).startswith("^") else tool == n for n in entry["tools"])
+        return f"a call to {tool}" if hit else None
     if kind == "unasked_publish":
         named = any(re.search(rx, tool) for rx in entry.get("tools") or [])
         cmd = str(ti.get("command") or "") if tool in SHELL_TOOLS else ""
@@ -662,7 +664,7 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
     fixed = seed_write(tool, ti)
     if fixed:
         return _out("deny", fixed)
-    warnings = []
+    warnings, asks = [], []
     for rid, entry in registry.items():
         if entry["kind"] in skip_kinds:
             continue
@@ -676,7 +678,11 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
             continue
         if entry["decision"] == "deny":
             return _out("deny", message(rid, entry, detail))
-        warnings.append(message(rid, entry, detail))
+        (asks if entry["decision"] == "ask" else warnings).append(message(rid, entry, detail))
+    # H-20 decision 1: an ask puts the call to the person in the agent's own interface; a deny still wins, and the
+    # warnings on the same call travel with the question.
+    if asks:
+        return _out("ask", "\n".join(asks), context="\n".join(warnings))
     return _out("allow", context="\n".join(warnings)) if warnings else allow()
 
 

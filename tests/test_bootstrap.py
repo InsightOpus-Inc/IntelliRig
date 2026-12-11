@@ -154,7 +154,7 @@ def test_every_agent_and_the_pack_install_together_and_commit(target):
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
     py = Path(sys.executable).as_posix()
-    assert "recorded hook enforcement for 12 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
+    assert "recorded hook enforcement for 13 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "{PYTHON}"
     assert cfg["packs"] == ["supply-chain"]
@@ -356,7 +356,8 @@ def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(targe
     s = res["suggested_answers"]
     assert s["agents"] == ["claude-code", "cursor"] and s["packs"] == ["supply-chain"]
     assert s["stack"] == ["api", "async", "pandas", "python", "react", "testing", "web"]
-    assert [q["key"] for q in res["questions"]] == ["owner_role", "work_unit", "agents", "stack", "seeds", "packs", "requirement",
+    assert [q["key"] for q in res["questions"]] == ["mode", "retention_days",                     # H-20
+                                                    "owner_role", "work_unit", "agents", "stack", "seeds", "packs", "requirement",
                                                     "find_links", "plan_enforce", "classify_documents", "classify_data",
                                                     "dependency_scan"]
     assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
@@ -527,9 +528,9 @@ def test_a_project_with_history_bootstraps_in_one_commit(target):
 def test_bootstrap_stops_the_agent_from_deleting_its_session_records(target):
     """Claude Code deletes transcripts after 30 days by default; a plan's approval is proven from them."""
     assert install(target, {"agents": ["claude-code"]}).returncode == 0
-    assert json.loads((target / ".claude/settings.json").read_text())["cleanupPeriodDays"] == 36500
+    assert json.loads((target / ".claude/settings.json").read_text())["cleanupPeriodDays"] == 3650   # H-20: asked, 3650 offered
     health = tool(target, "memory", "--health")
-    assert "[PASS] 6 outside the repository" in health.stdout and "kept 36500 days" in health.stdout, health.stdout
+    assert "[PASS] 6 outside the repository" in health.stdout and "kept 3650 days" in health.stdout, health.stdout
 
 
 def test_bootstrap_keeps_a_retention_the_owner_already_set(target):
@@ -590,7 +591,8 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     """Not left to be discovered on a status page after the install."""
     out = inspect(target)
     choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
-    assert set(choices) == {"requirement", "plan_enforce", "classify_documents", "classify_data", "seeds"}   # no dependencies: no scan question
+    assert set(choices) == {"mode", "requirement", "plan_enforce", "classify_documents", "classify_data",
+                            "seeds"}                       # no dependencies: no scan question; the mode (H-20)
     for key in ("plan_enforce", "classify_documents", "classify_data"):
         q = choices[key]
         assert [o["value"] for o in q["options"]] == [True, False]
@@ -726,7 +728,8 @@ def test_nothing_the_install_writes_is_code_and_a_template_carries_no_license(ta
                      if p.is_file() and not p.relative_to(target).as_posix().startswith(".git/"))
     allowed = ("rig.config.json", "rig/", "docs/", ".githooks/fast-gates.txt", ".gitignore", ".gitattributes",
                ".claude/settings.json", ".codex/hooks.json", ".cursor/hooks.json", ".mcp.json", ".cursor/mcp.json",
-               "CLAUDE.md", "AGENTS.md", "requirements-dev.txt", "src/app.py")
+               "CLAUDE.md", "AGENTS.md", "requirements-dev.txt", "src/app.py",
+               ".github/workflows/intellirig.yml")     # H-20, decision 12: the CI check, configuration and not code
     assert [p for p in written if not p.startswith(allowed)] == []
     assert not (target / "rig/tools").exists() and not (target / ".claude/hooks").exists()
     templates = sorted((target / "rig/seeds/intellirig/templates").glob("*.md"))
@@ -744,3 +747,22 @@ def test_the_commit_msg_hook_is_written_by_join_and_off_until_the_project_choose
     r = git(target, "commit", "-q", "-m", "H-1: Bootstrap the harness")                  # no sign-off: the project has not chosen one
     assert r.returncode == 0, r.stdout + r.stderr
     assert '"check": "commit-msg", "status": "pass"' in (target / "rig/reports/checks.jsonl").read_text(encoding="utf-8")
+
+
+def test_the_install_stops_before_the_first_commit_and_never_stages_everything(target):
+    """A8 (H-20 decision 3): the skill, BOOTSTRAP.md and rig init's closing steps never say `git add -A`; the
+    project-mode steps show the person what was added, wait for their word and name `H-1: Bootstrap the harness`."""
+    skill = (SOURCE / "skills/intellirig-bootstrap/SKILL.md").read_text(encoding="utf-8")
+    guide = (SOURCE / "BOOTSTRAP.md").read_text(encoding="utf-8")
+    out = install(target, {"agents": ["claude-code"], "stack": ["python"]})
+    assert out.returncode == 0, out.stdout + out.stderr
+    steps = out.stdout
+    for name, text in (("SKILL.md", skill), ("BOOTSTRAP.md", guide), ("rig init", steps)):
+        flat = " ".join(text.split())
+        assert "git add -A" not in flat.replace("never with `git add -A`", "").replace("never with git add -A", ""), name
+    for name, text in (("SKILL.md", skill), ("rig init", steps)):
+        flat = " ".join(text.split())
+        assert "H-1: Bootstrap the harness" in flat, name
+        assert "git status" in flat and "ask" in flat, name
+        assert "word" in flat, name                                       # commits only on the person's word
+    assert "asks before it commits" in " ".join(guide.split())

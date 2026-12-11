@@ -12,7 +12,7 @@ same name, replaces the seed's.
 | Before any code | The implementation plan, with its approval record | [`plan.md`](plan.md) | the plan gate, at commit |
 | With the plan | The acceptance table: every test case, one row each | [`acceptance-table.md`](acceptance-table.md) | the plan gate, at commit |
 | With the plan | How to choose and write each kind of test case | [`test-cases.md`](test-cases.md) | review |
-| Before commit | The audit record: what was checked and what it found | [`audit-record.md`](audit-record.md) | the `audit:` token, when the project requires it |
+| Before commit | The audit record: what was checked and what it found, with the do-not-repeat lookup block `rig lookup --write` writes | [`audit-record.md`](audit-record.md) | the `audit:` token, when the project requires it; from `grammar.lookup_from`, the causal lint requires the lookup block, every rule it surfaces answered; its `Documentation sweep` section is recorded every unit, also when no document needed a change, and from `release.docs_sweep_from` the release check requires it |
 | At code complete | The release runbook | [`runbook.md`](runbook.md) | the person who runs it |
 | At commit | The log entry, in the change log or the harness log | [`log-entry.md`](log-entry.md) | the causal lint, at commit |
 | When something went wrong | A rule | [`rule.md`](rule.md) | the compiler and the memory gate, at commit |
@@ -35,7 +35,14 @@ code ──────────── commit (gates) ─────── l
   who runs each case: the suite (`auto`), CI or a live run after the push
   (`auto-post-release`), the agent (`local`, `probe`), or a person (`manual`,
   `manual-post-release`, `prod`). A release is not committed while any case is
-  open, except the ones that can only run after it.
+  open, except the ones that can only run after it. A manual case is settled
+  only by the person, in their own words: `rig acceptance_table <plan>
+  --settle <row> --message "<their words>" --at <time>` proves the words
+  against the session transcript and records them as a line in the test-run
+  log, which the row's evidence cites. A commit made without a passing
+  release run carries `Rig-Tested: no (checkpoint)` in its message, and
+  `rig gates --ci --landing` refuses one that would reach the shared branch
+  without being squashed into a tested commit.
 - The **runbook** is how the unit is released and rolled back. It carries the
   cases that can only run after release.
 - The **log entry** records what changed and why, and declares anything

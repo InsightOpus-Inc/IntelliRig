@@ -20,7 +20,9 @@ What Codex's contract does not allow, and what this does about it
 
   * `permissionDecision: "ask"` is not supported, and an unsupported output
     lets the call run. A `warn` entry is therefore delivered as
-    `additionalContext`: the call proceeds and the model sees the reason.
+    `additionalContext`: the call proceeds and the model sees the reason. An
+    `ask` entry is delivered as a deny whose reason says that the person runs
+    the command, or confirms it in words first (H-20, decision 1).
   * An allowed call prints nothing. An explicit "allow" is never sent, so the
     guard cannot wave a call past Codex's own approval prompts.
   * A hook that errors or times out can let the call run. The guard itself
@@ -55,6 +57,8 @@ RIG = {
 }
 
 SKIPPED = ("plan_approved",)
+ASK_IN_WORDS = ("Codex cannot put this call to the person, so it is refused: ask the person to run it themselves, "
+                "or to confirm it in their own words before it is tried again. ")
 _FILE_OP = re.compile(r"^\*\*\* (Add|Update|Delete) File: (.+?)\s*$")
 _MOVE = re.compile(r"^\*\*\* Move to: (.+?)\s*$")
 
@@ -119,6 +123,11 @@ def evaluate(payload: dict, registry_path: Path = rig_guard.REGISTRY) -> dict | 
         if spec["permissionDecision"] == "deny":
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                            "permissionDecisionReason": spec.get("permissionDecisionReason", "")}}
+        if spec["permissionDecision"] == "ask":
+            # H-20 decision 1: Codex has no ask, and lets an unsupported answer run, so an ask is a deny that says
+            # how the person decides it.
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                           "permissionDecisionReason": ASK_IN_WORDS + spec.get("permissionDecisionReason", "")}}
         if spec.get("additionalContext"):
             notes.append(spec["additionalContext"])
     if str(payload.get("tool_name")) == "apply_patch":

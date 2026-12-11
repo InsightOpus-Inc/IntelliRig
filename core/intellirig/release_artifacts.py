@@ -20,12 +20,22 @@ unit's plan and audit, and this run reads them:
   * parallel paths     when the commit adds or moves a shared helper (a path
                        config `release.shared_helpers` lists): a row in the
                        audit's "Parallel paths" table
+  * the docs sweep     for an entry dated on or after `release.docs_sweep_from`
+                       (H-20, Amendment 1): the audit's "Documentation sweep"
+                       section, recorded every unit, also when no document
+                       needed a change: a row per document read (`current`,
+                       `updated` or `deferred D-<id>`) and a `Result:` line that
+                       agrees with them; every `living` document the change
+                       touches, and every document `release.docs_describe` maps
+                       to a file it touches, listed. The scorecard's `docs_swept`
+                       is judged by the same function
 
     python -m intellirig.release_artifacts          # exit 1, naming each missing artifact
 """
 from __future__ import annotations
 
 import fnmatch
+import json
 import re
 import subprocess
 import sys
@@ -35,8 +45,9 @@ from . import changelog, config as rig_config, separation
 
 RIG = {
     "scope": "harness", "block": "gates", "role": "gate", "fires": ["commit-l2"],
-    "reads": ["change-log", "plans", "audits", "supply-chain-records", "config"],
-    "summary": "a release carries its artifacts: the scan record, the audit's tools table, a probe row, a parallel-paths row",
+    "reads": ["change-log", "plans", "audits", "supply-chain-records", "config", "doc-catalog"],
+    "summary": "a release carries its artifacts: the scan record, the audit's tools table, a probe row, a parallel-paths "
+               "row, the documentation sweep",
 }
 
 SETTINGS_GLOBS = (".claude/settings*.json", ".codex/*", ".cursor/*", ".gemini/settings*.json", "rig.config.json")
@@ -181,6 +192,91 @@ def parallel_problems(cfg: dict, changes: list[tuple[str, str]], audit_text: str
     return []
 
 
+SWEEP = "Documentation sweep"
+SWEEP_RESULTS = ("current", "updated", "deferred")
+NONE_NEEDED = "no document needed a change"
+
+
+def sweep_due(cfg: dict, entry: dict) -> bool:
+    """Is this entry's audit owed a documentation sweep (H-20, Amendment 1, item 7)?"""
+    since = cfg["release"].get("docs_sweep_from")
+    return bool(since) and entry.get("date", "") >= since
+
+
+def living(catalog: dict | None) -> set[str]:
+    """The documents a catalogue classes `living`."""
+    return {c["path"] for c in (catalog or {}).get("cards", []) if c.get("class") == "living"}
+
+
+def described(cfg: dict, changed: list[str]) -> list[tuple[str, str]]:
+    """(document, changed file) for each document `release.docs_describe` maps to a file this change touches."""
+    out = []
+    for doc, globs in sorted((cfg["release"].get("docs_describe") or {}).items()):
+        hit = next((p for p in changed for g in globs if fnmatch.fnmatch(p, g)), None)
+        if hit and hit != doc:
+            out.append((doc, hit))
+    return out
+
+
+def sweep_problems(audit_text: str, audit_rel: str, cfg: dict, changed: list[str],
+                   catalog: dict | None) -> list[str]:
+    """What the audit's documentation sweep lacks. One function for the release check and the scorecard's
+    `docs_swept`, so the two never disagree. A sweep is recorded every unit, also when nothing changed."""
+    body = section(audit_text, SWEEP)
+    if body is None:
+        return [f"{audit_rel} has no \"{SWEEP}\" section: read each living document the change touches or describes, "
+                f"and record each one read (`current`, `updated` or `deferred D-<id>`) and a `Result:` line, also "
+                f"when {NONE_NEEDED}"]
+    table = rows(body)
+    if not table:
+        return [f"{audit_rel}: the \"{SWEEP}\" table has no row. A sweep that read nothing is not a sweep: list each "
+                f"document read"]
+    out, listed, counts = [], set(), {r: 0 for r in SWEEP_RESULTS}
+    for cells in table:
+        doc = cells[0].strip("` ")
+        result = (cells[1] if len(cells) > 1 else "").strip("` ")
+        listed.add(doc)
+        kind = result.split()[0].lower() if result else ""
+        if kind not in SWEEP_RESULTS:
+            out.append(f"{audit_rel}: the sweep row for `{doc}` reads {result!r}; its result is `current`, "
+                       f"`updated` or `deferred D-<id>`")
+            continue
+        counts[kind] += 1
+        if kind == "deferred" and not re.search(r"\bD-[A-Za-z0-9-]+-\d+\b", result):
+            out.append(f"{audit_rel}: the sweep row for `{doc}` is deferred and names no deferral id")
+    m = re.search(r"^\s*Result:\s*(.+?)\s*$", body, re.M)
+    if not m:
+        out.append(f"{audit_rel}: the \"{SWEEP}\" section has no `Result:` line (`Result: {NONE_NEEDED}`, or "
+                   f"`Result: <n> updated, <m> deferred`)")
+    else:
+        said = m.group(1).rstrip(".").lower()
+        nothing = counts["updated"] == 0 and counts["deferred"] == 0
+        if said == NONE_NEEDED:
+            if not nothing:
+                out.append(f"{audit_rel}: `Result: {NONE_NEEDED}` beside {counts['updated']} updated and "
+                           f"{counts['deferred']} deferred row(s)")
+        else:
+            n = re.fullmatch(r"(\d+) updated, (\d+) deferred", said)
+            if not n or (int(n.group(1)), int(n.group(2))) != (counts["updated"], counts["deferred"]):
+                out.append(f"{audit_rel}: `Result: {m.group(1)}` does not match the rows ({counts['updated']} "
+                           f"updated, {counts['deferred']} deferred)")
+    for doc in sorted(p for p in changed if p in living(catalog) and p not in listed):
+        out.append(f"{audit_rel}: the change touches the living document `{doc}`, and the sweep does not list it")
+    for doc, hit in described(cfg, changed):
+        if doc not in listed:
+            out.append(f"{audit_rel}: `{doc}` describes `{hit}`, which this change touches (release.docs_describe), "
+                       f"and the sweep does not list it")
+    return out
+
+
+def _catalog(root: Path, cfg: dict) -> dict | None:
+    path = root / cfg["paths"]["doc_catalog"]
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
 def problems(root: Path, cfg: dict) -> list[str]:
     entries = release_entries(root, cfg)
     if not entries:
@@ -206,6 +302,8 @@ def problems(root: Path, cfg: dict) -> list[str]:
     out += probe_problems(root, cfg, [p for _, p in changes], plan_text, entry)
     if audit_text:
         out += parallel_problems(cfg, changes, audit_text, audit_rel)
+        if sweep_due(cfg, entry):
+            out += sweep_problems(audit_text, audit_rel, cfg, [p for _, p in changes], _catalog(root, cfg))
     return out
 
 

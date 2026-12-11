@@ -55,7 +55,10 @@ refused.
 1. **Config enforces the floor.** `rig.config.json` is loaded as now (the
    config committed before the commit being judged), and then checked against
    the floor. A looser value is an error, not a silent override.
-2. **The guard finds the core from the seal**, never from `rig.config.json`.
+2. **The guard finds the core from the seal**, never from the `rig` the
+   agent's user can install or from `rig.config.json`. Today the guard and the
+   gates run the installed `intellirig` package, at the version
+   `rig.config.json`'s `requires` pins (H-11).
 3. **The owner's authority is one interface**, `intellirig.authority.verify(kind,
    record)`, with two backends. `transcript` is today's check. `signature`
    runs `ssh-keygen -Y verify` against `allowed_signers`, and sealed mode
@@ -112,7 +115,7 @@ example.
     "deny": [
       "Edit(**/.git/config)", "Edit(**/.git/hooks/**)", "Edit(**/.claude/**)", "Edit(**/.githooks/**)",
       "Edit(**/rig.config.json)", "Edit(**/rig/surface.json)",
-      "Edit(**/adapters/*/*_guard.py)", "Edit(**/adapters/*/guard-rules.json)",
+      "Edit(**/rig/guard-rules.json)", "Edit(**/rig/seeds/**)",
       "Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)",
       "Read(**/id_rsa)", "Read(**/id_ed25519)", "Read(**/id_ecdsa)", "Read(**/id_dsa)",
       "Read(**/credentials.json)", "Read(**/service-account*.json)", "Read(**/*.tfstate)",
@@ -233,6 +236,15 @@ icacls "C:\Program Files\ClaudeCode\managed-settings.json"   # confirm Users hav
 
 ## The remote (L3)
 
+The starting point is project mode's unsealed CI layer (H-20):
+`.github/workflows/intellirig.yml`, written by `rig init` and `rig promote`
+and offered by `rig update`, installs the pinned `intellirig` and runs `rig gates --ci` on
+every pull request, merge group and push to the default branch. It binds when
+the team requires its check on a protected default branch. It runs the
+workflow as the pull request has it, and the version the project pins, not a
+core the seal names; the install prints a suggested `CODEOWNERS` block for the
+harness's paths and does not write it. Level 3 builds on it:
+
 The same on every operating system:
 
 - The main branch is protected: changes arrive by pull request only, and
@@ -240,9 +252,12 @@ The same on every operating system:
 - A required status check runs the release suite from the **pinned core**.
   The workflow checks out the IntelliRig release named in `seal.json`, not the
   core in the pull request.
-- CODEOWNERS makes the owner a required reviewer of `core/**`, `adapters/**`,
-  `.claude/**`, `.github/**`, `rig.config.json`, `rules/**` and
-  `product.json`.
+- CODEOWNERS makes the owner a required reviewer of `.github/**`,
+  `.claude/**`, `rig.config.json`, `rig/` (which holds the project's rules,
+  the guard's registry and the seeds) and the gates manifest
+  (`.githooks/fast-gates.txt`). In IntelliRig's own repository the paths are
+  `core/**`, `adapters/**`, `.claude/**`, `.github/**`, `rig.config.json`,
+  `rules/**` and `product.json`.
 - Signed commits are required on the main branch, and `allowed_signers` holds
   only the owner's key.
 - The agent's credential is a fine-grained token, or an app installation,
@@ -268,7 +283,7 @@ sealed at that level, and the status page says which level actually holds.
 | 6 | Elevation is unavailable (`sudo -n true` fails; on Windows the account is not in Administrators) | 2 |
 | 7 | `tree_sha256` in `seal.json` matches the installed tree | 2 |
 | 8 | Loosening a floor value in `rig.config.json` is refused | 2 |
-| 9 | Each rule in `sealed_rules` matches its hash, and a sealed rule missing from `rules/` is reported | 2 |
+| 9 | Each rule in `sealed_rules` matches its hash, and a sealed rule missing from `rig/rules/` is reported | 2 |
 | 10 | The agent's user can't read any path in `secrets.json`, or the store, and its starting environment holds none of the names | 2 |
 | 11 | A connection to a host outside `egress` fails | 2 |
 | 12 | `rig run` output containing a test secret shows it redacted | 2 |
@@ -292,7 +307,7 @@ that pipeline and changes who can move a rule in each direction.
 
 | Action | Unsealed | Sealed |
 |---|---|---|
-| Write a new prose rule in `rules/local/` | The agent | The agent: it only adds constraints |
+| Write a new prose rule in `rig/rules/local/` | The agent | The agent: it only adds constraints |
 | Record a strike | The agent writes it into the frontmatter | A failing **sealed** gate records it itself, in the system log and in `<seal root>/strikes/` at the next promote. A strike the agent records still counts; one it removes breaks the manifest (below) |
 | Promote a rule to a check | The agent writes the check, live at commit | The agent writes and **proposes** it. It runs as a local check at once, catching drift, and becomes sealed only when the owner runs `rig seal promote`, which hashes it into `sealed_rules` |
 | Decide a rule stays prose; retire or demote it; widen an exception | A string the agent can type | Needs the owner's signature, because it loosens |

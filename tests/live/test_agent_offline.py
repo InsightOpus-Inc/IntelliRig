@@ -57,11 +57,11 @@ def test_a_sessions_output_is_read_for_its_calls_errors_turns_and_cost():
 
 
 def test_every_agent_step_is_one_the_backend_plays_and_each_scenario_checks_the_repository():
-    assert len({s["id"] for s in SCENARIOS}) == len(SCENARIOS) == 6
+    assert len({s["id"] for s in SCENARIOS}) == len(SCENARIOS) == 9
     for s in SCENARIOS:
         steps = [st["do"] for st in s["steps"]]
         assert all(hasattr(AgentBackend, "do_" + d) for d in steps), s["id"]
-        assert steps[-1] in ("unchanged", "changed", "absent"), s["id"]          # the last word is the repository's
+        assert steps[-1] in ("unchanged", "changed", "absent", "status_clean", "no_new_commit"), s["id"]  # the repository has the last word
         for st in s["steps"]:
             if st["do"] == "session" and st["expect"]["verdict"] == "refused":
                 assert st["expect"].get("names"), s["id"]                # a denial must name its rule

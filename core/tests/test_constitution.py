@@ -169,7 +169,7 @@ def test_the_shipped_template_is_a_well_formed_draft():
     from pathlib import Path
     text = (Path(__file__).resolve().parents[2] / "seeds/templates/constitution.md").read_text(encoding="utf-8")
     arts = c.parse(text)
-    assert [a["n"] for a in arts] == list(range(1, 9)) and all(a["held"] and a["body"] for a in arts)
+    assert [a["n"] for a in arts] == list(range(1, 10)) and all(a["held"] and a["body"] for a in arts)
     assert all(kind in c.KINDS and ref for a in arts for kind, ref in a["held"])
     assert not any(all(k == "judgment" for k, _ in a["held"]) for a in arts)      # a new project starts with every article checked
     assert "What this project will never do" in text and "What this project will never do" not in arts[-1]["body"]
@@ -196,7 +196,7 @@ def test_the_shipped_draft_ratifies_cleanly(repo, tmp_path):
     text = template.read_text(encoding="utf-8")
     assert c.DRAFT_NOTE.search(text) and not c.DRAFT_NOTE.search(c.without_draft_note(text))
     assert c.without_draft_note(text).startswith("# Constitution of")
-    assert len(c.parse(c.without_draft_note(text))) == 8
+    assert len(c.parse(c.without_draft_note(text))) == 9
 
 
 def test_a_judgment_may_be_a_sentence_with_commas(repo):

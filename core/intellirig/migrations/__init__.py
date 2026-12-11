@@ -32,7 +32,7 @@ RIG = {
     "summary": "the migrations rig update runs, in version order, on a project an earlier version laid out",
 }
 
-REGISTRY = ("m0_12_0_seeds", "m0_13_0_recall")              # in version order; tests/test_migrations.py holds every module to it
+REGISTRY = ("m0_12_0_seeds", "m0_13_0_recall", "m0_17_0_ci")            # in version order; tests/test_migrations.py holds every module to it
 
 
 class MigrationError(Exception):

@@ -175,6 +175,23 @@ def test_the_0_13_0_update_adds_the_store_index_and_hook_and_switches_nothing_on
     assert overlay.read_bytes() == overlay_before
 
 
+MIGRATION_TESTED = '0.17.0-ci'
+
+
+def test_the_0_17_0_update_adds_the_test_run_log_and_offers_the_workflow_and_the_article(project, capsys):
+    """H-20 decision 10 and A21's update part: a project set up by 0.16.0 gets the empty test-run log, and is offered,
+    never given unasked, the CI workflow and the tested-commit article."""
+    (project / "rig/records/test-runs.jsonl").unlink(missing_ok=True)
+    (project / ".github/workflows/intellirig.yml").unlink(missing_ok=True)
+    at(project, "0.16.0")
+    assert update.main(["--target", str(project)], say=print) == 0
+    out = capsys.readouterr().out
+    assert (project / "rig/records/test-runs.jsonl").read_text() == ""
+    assert "rig join" in out and "pre-push" in out
+    assert "offered, not added" in out and "Write the CI workflow .github/workflows/intellirig.yml" in out
+    assert not (project / ".github/workflows/intellirig.yml").exists()
+
+
 def test_the_tree_reads_what_was_planned_and_writes_only_when_asked(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "a/x.txt").write_text("x")

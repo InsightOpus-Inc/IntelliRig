@@ -44,7 +44,7 @@ SCOPES = ("harness", "product")
 BLOCKS = ("gates", "session", "causality", "memory", "librarian", "self-eval", "artifacts",
           "supply-chain", "integrity", "compiler")
 ROLES = ("gate", "hook", "oracle", "mcp-server", "library", "tool", "report", "viewer", "test")
-FIRES = ("plan", "edit", "tool-call", "turn-end", "commit-msg", "commit-l1", "commit-l2", "release", "learn", "on-demand")
+FIRES = ("plan", "edit", "tool-call", "turn-end", "commit-msg", "commit-l1", "commit-l2", "push", "release", "learn", "on-demand")
 HARNESS_KEYS = {"scope", "block", "role", "fires", "reads", "writes", "requires", "summary", "network"}
 # Modules that open a connection. A harness tool that imports one must say, in its
 # declaration's `network` key, what it reaches and that the project's record is not sent.

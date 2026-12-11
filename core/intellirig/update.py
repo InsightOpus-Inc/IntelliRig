@@ -162,7 +162,7 @@ def plan_update(target: Path, add_pack: str | None = None) -> dict:
         answers["packs"] = sorted(set(answers["packs"]) | {add_pack})
     raw = json.loads((target / "rig.config.json").read_text(encoding="utf-8"))
     version = migrations.project_version(raw.get("requires")) or version      # the pin says what the project is at
-    cfg = config._merge(config.DEFAULTS, raw)
+    cfg = config.merged(raw)
     lock = rig_seeds.lock_of(raw)
     seeds = None
     if lock and not lock.get("dev"):
@@ -182,7 +182,8 @@ def offers(cfg: dict, target: Path | None = None, answers: dict | None = None) -
 
     H-17, decision 3 (D-H-4-3): the unit check of decision 1 and each default release run the project lacks."""
     out = []
-    if not cfg["commit_msg"].get("unit"):
+    mine = config.personal(cfg)                 # H-20: no unit check, and no file the team shares to change
+    if not cfg["commit_msg"].get("unit") and not mine:
         out.append({"id": "unit", "question": "Refuse a commit whose subject does not begin with its unit "
                                               "(commit_msg.unit; merges and reverts are exempt)?"})
     # H-18, decision 14.
@@ -201,13 +202,24 @@ def offers(cfg: dict, target: Path | None = None, answers: dict | None = None) -
                                                         "project keeps in one bin, a store nobody classified refused "
                                                         "until the owner decides (rig classify --adopt)?"})
     # H-19, Amendment 1, decision 7: what an earlier install wrote into shared files that one machine's path breaks.
-    if target is not None:
+    if target is not None and not mine:
         edits = inst.without_shared_wheel_folder(target, (answers or {}).get("find_links"))
         if edits:
             out.append({"id": "shared_wheel_folder", "edits": edits,
                         "question": f"Take out of {' and '.join(r for r, _ in edits)} what the install wrote there "
                                     "that only works on one machine (the wheel folder line), and declare IntelliRig in "
                                     "the `harness` dependency group, so CI and container builds install without it?"})
+    # H-20, decision 18: the tested-commit article, offered to a project whose constitution lacks it; written into a
+    # draft, shown for a person to ratify when the constitution is ratified, never written into it.
+    article = tested_article_offer(target, cfg) if target is not None else None
+    if article:
+        out.append(article)
+    # H-20, decisions 10 and 12: the check on the server, offered to a project set up before it existed.
+    from . import workflow
+    if target is not None and not mine and not (target / workflow.PATH).exists():
+        out.append({"id": "workflow", "question": f"Write the CI workflow {workflow.PATH}, which runs rig gates --ci on "
+                                                  "every pull request, merge group and push to the default branch "
+                                                  "(the check the branch protection can require)?"})
     have = {r.get("label") for r in cfg["release"]["level2"] if isinstance(r, dict)}
     for run in inst.default_release_runs(cfg):
         if run["label"] not in have:
@@ -223,6 +235,49 @@ def offers(cfg: dict, target: Path | None = None, answers: dict | None = None) -
     return out
 
 
+TESTED_TITLE = "Every commit that reaches the shared branch is a tested commit"
+
+
+def tested_article(cfg: dict, n: int) -> str:
+    """The article as the shipped constitution template carries it, numbered `n`."""
+    text = shipped.path("seeds/templates/constitution.md").read_text(encoding="utf-8")
+    m = re.search(r"^## Article \d+: " + re.escape(TESTED_TITLE) + r"\n.*?(?=^## )", text, re.M | re.S)
+    if not m:
+        raise ValueError("the constitution template has no tested-commit article")
+    return re.sub(r"^## Article \d+:", f"## Article {n}:", m.group(0).strip(), count=1, flags=re.M)
+
+
+def tested_article_offer(target: Path, cfg: dict) -> dict | None:
+    from . import constitution
+    try:
+        st = constitution.state(target, cfg)
+    except (OSError, ValueError):
+        return None
+    if st["state"] == constitution.NONE or any(TESTED_TITLE.lower() in (a.get("title") or "").lower()
+                                               for a in st["articles"]):
+        return None
+    ratified = st["state"] != constitution.DRAFT
+    return {"id": "tested_article", "ratified": ratified,
+            "question": "Add the article 'every commit that reaches the shared branch is a tested commit' "
+                        + ("(the constitution is ratified: it is shown for a person to amend and ratify, never "
+                           "written into it)?" if ratified else "to the draft constitution?")}
+
+
+def apply_tested_article(target: Path, cfg: dict, say=print) -> None:
+    from . import constitution
+    st = constitution.state(target, cfg)
+    article = tested_article(cfg, len(st["articles"]) + 1)
+    if st["state"] == constitution.DRAFT:
+        path = constitution.path_of(target, cfg)
+        path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + article + "\n", encoding="utf-8",
+                        newline="\n")
+        say(f"update: added the tested-commit article to the draft constitution ({cfg['paths']['constitution']}); "
+            "it binds nothing until a person ratifies it")
+        return
+    say("update: the constitution is ratified, so only a person changes it. The article to add, for the person who "
+        "owns the project to read, change and ratify:\n\n" + article)
+
+
 def take_offers(raw: dict, accepted: list[dict]) -> dict:
     """The config with each accepted offer applied, and nothing else changed."""
     new = json.loads(json.dumps(raw))
@@ -233,11 +288,21 @@ def take_offers(raw: dict, accepted: list[dict]) -> dict:
             new.setdefault("grammar", {})["lookup_from"] = inst.utc_today()
         elif o["id"] == "resolve_refs":
             new.setdefault("compiler", {})["resolve_refs"] = True
-        elif o["id"] in ("classification", "shared_wheel_folder"):
+        elif o["id"] in ("classification", "shared_wheel_folder", "workflow", "tested_article"):
             pass                                           # applied to the project's files in apply
         else:
             new.setdefault("release", {}).setdefault(o["list"], []).append(o["run"])
     return new
+
+
+def sweep_keys(raw: dict) -> dict:
+    """H-20, Amendment 1, items 7 and 10: the documentation sweep is owed from the update day, so no unit already in
+    progress is refused for a section its audit could not have had; the map of which document describes which code
+    is added empty where none is, and an existing one is kept."""
+    release = raw.setdefault("release", {})
+    release.setdefault("docs_sweep_from", inst.utc_today())
+    release.setdefault("docs_describe", {})
+    return raw
 
 
 def ask_offers(u: dict, ask, say=print) -> list[dict]:
@@ -286,7 +351,7 @@ def render(u: dict) -> str:
     if u.get("offers"):
         out += ["", f"offered, each asked yes or no ({len(u['offers'])}):"] + [f"  {o['question']}" for o in u["offers"]]
     out += ["", f"the requirement: {inst.requirement()}, in rig.config.json's requires and the project's manifest",
-            "never touched: rig/constitution.md, both logs, the plans, the project's rules and overlays, "
+            "never touched: rig/constitution.md (but for an offered article added to a draft), both logs, the plans, the project's rules and overlays, "
             "rig/guard-rules.json, rig/seed-choices.json but for new seeds, recorded strikes, and every "
             "rig.config.json key but requires, packs, the seed lock and what an offer was answered yes to",
             "also refreshed: the declared surface, each agent's hook settings, the harness section of the instruction file"]
@@ -399,7 +464,7 @@ def apply(u: dict, say=print) -> int:
             "(git checkout -- . and delete its drafted plan), then update again")
         return 1
     inst.write(target, u["manifest_rel"], u["manifest"])
-    new_raw = take_offers(raise_requirement(raw, answers), u.get("accepted") or [])
+    new_raw = sweep_keys(take_offers(raise_requirement(raw, answers), u.get("accepted") or []))
     if "supply-chain" in answers["packs"]:
         sep = new_raw.setdefault("separation", {})
         sep["harness"] = sorted(set(sep.get("harness") or []) | {"rig/supply-chain.json", "rig/scanner-pins.json",
@@ -410,14 +475,25 @@ def apply(u: dict, say=print) -> int:
         inst.write(target, "rig.config.json", json.dumps(new_raw, indent=2) + "\n")
     if u["seeds"]:
         rig_seeds.apply_plan(target, u["seeds"], u["new"])
-    cfg = config._merge(config.DEFAULTS, json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+    cfg = config.merged(json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
     if any(o["id"] == "classification" for o in u.get("accepted") or []):
         from . import classification
         classification.adopt(target, cfg, say)
-        cfg = config._merge(config.DEFAULTS, json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+        cfg = config.merged(json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+    if any(o["id"] == "tested_article" for o in u.get("accepted") or []):
+        apply_tested_article(target, cfg, say)
 
+    mine = answers.get("mode") == "personal"
+    from . import personal
     existing = inst.read_json(target / paths["surface"])
-    merged = rig_surface.merge(existing, inst.surface_for(answers))
+    merged = (personal.surface(answers["agents"], ours_mcp=not personal.tracked(target, personal.MCP_FILE)) if mine
+              else rig_surface.merge(existing, inst.surface_for(answers)))
+
+    from . import workflow
+    wants_workflow = not mine and ((target / workflow.PATH).is_file()
+                                   or any(o["id"] == "workflow" for o in u.get("accepted") or []))
+    if wants_workflow:
+        merged = workflow.declare(merged)
 
     def canon(x):                                          # the order of a list in the surface file carries no meaning
         return {k: canon(v) for k, v in x.items()} if isinstance(x, dict) else sorted(map(str, x)) if isinstance(x, list) else x
@@ -425,7 +501,9 @@ def apply(u: dict, say=print) -> int:
     if surface_changed:
         inst.write(target, paths["surface"], json.dumps(merged, indent=2) + "\n")
 
-    if "claude-code" in answers["agents"]:
+    if "claude-code" in answers["agents"] and mine:
+        personal.merge_settings(target, inst.guard_settings(), cfg["memory"]["retention_days"])
+    elif "claude-code" in answers["agents"]:
         inst.merge_claude_settings(target)
     for agent, rel in (("codex", ".codex/hooks.json"), ("cursor", ".cursor/hooks.json")):
         if agent in answers["agents"]:
@@ -433,24 +511,29 @@ def apply(u: dict, say=print) -> int:
     if answers["agents"] and not (target / inst.GUARD_RULES).is_file():
         inst.write(target, inst.GUARD_RULES, json.dumps(inst.OWN_GUARD, indent=2) + "\n")
 
-    how = inst.resolved_how(target, answers)
-    for name in sorted({inst.INSTRUCTION_FILE[x] for x in answers["agents"]} or {"AGENTS.md"}):
+    how = "none" if mine else inst.resolved_how(target, answers)
+    workflow_changed = wants_workflow and workflow.write(target, inst.resolved_how(target, answers))
+    if workflow_changed:
+        say(f"wrote {workflow.PATH} for {u['to']}: rig gates --ci, IntelliRig pinned")
+    for name in inst.instruction_files(answers):
         _replace_section(target / name, inst.instruction_section(cfg, find_links=answers["find_links"],
-                                                                 imports=name in inst.IMPORTING))
+                                                                 imports=name in inst.IMPORTING, personal=mine))
         if name not in inst.IMPORTING:                     # the memory index is copied in between its markers
             path = target / name
             text = path.read_text(encoding="utf-8")
             if inst.index_block().splitlines()[0] not in text:
                 path.write_text(text.rstrip("\n") + "\n\n" + inst.index_block(), encoding="utf-8", newline="\n")
-        if how != "readme":
+        if not mine and how != "readme":
             _replace_setup(target / name, inst.setup_block(how, answers["find_links"]))
-    if how == "readme":                    # the section is replaced when present, added when not; the rest is kept
+    if mine:
+        pass                               # H-20: personal mode changes no file the team shares
+    elif how == "readme":                    # the section is replaced when present, added when not; the rest is kept
         rel = "CONTRIBUTING.md" if (target / "CONTRIBUTING.md").is_file() else "README.md"
         _replace_setup(target / rel, inst.setup_block("readme", answers["find_links"]))
     else:
         for rel, text in inst.requirement_edits(target, answers["requirement"], answers["find_links"]):
             inst.write_keeping_endings(target, rel, text)
-    if any(o["id"] == "shared_wheel_folder" for o in u.get("accepted") or []):
+    if not mine and any(o["id"] == "shared_wheel_folder" for o in u.get("accepted") or []):
         for rel, text in inst.without_shared_wheel_folder(target, answers.get("find_links")):
             inst.write_keeping_endings(target, rel, text)
             say(f"took the one-machine wheel folder line out of {rel}, and declared IntelliRig in its `harness` group")
@@ -486,6 +569,7 @@ def apply(u: dict, say=print) -> int:
              + (f". What the harness's own files may consist of changed in `{paths['surface']}`" if surface_changed else "")
              + (f". The migrations changed {', '.join(f'`{p}`' for p in named)}" if named else "")
              + (f". Changed with it: {', '.join(f'`{p}`' for p in harness_files)}" if harness_files else "")
+             + (f". The CI workflow `{workflow.PATH}` runs {new}" if workflow_changed else "")
              + "\n")
     inst.write_log(target / paths["harness_log"], "# Harness log\n\n", entry)
 
@@ -535,6 +619,14 @@ def apply(u: dict, say=print) -> int:
         say("verify reports something missing: fix what it names before committing")
         return 1
     say("Updated. Next:")
+    if mine:
+        # H-20, decision 7: nothing of a personal setup is committed, so git holds no earlier copy to go back to.
+        steps = ["Nothing to commit: this is a personal setup, and its files are excluded in this clone. That also "
+                 "means git cannot undo this update: git status does not see the files it changed",
+                 "Start a new agent session NOW: the servers in this one still run the code from before the update"]
+        for i, step in enumerate(steps, 1):
+            say(f"  {i}. {step}")
+        return 0
     steps = ["Look at what changed:  git status  and  git diff --stat"]
     if s and s["new_rules"]:
         steps.append(f"Read {rig_seeds.REPORT}: judge each new seed against the project's rules for meaning, not words, "
@@ -550,8 +642,10 @@ def apply(u: dict, say=print) -> int:
     if cfg["plan"]["enforce"]:
         steps.append(f"Plans are required here, and this is a change to the harness. A plan was drafted at {plan_rel}: "
                      f"present it to the {cfg['owner_role']}, and record their approval in it in their own words")
-    steps += [f"Commit it on its own, as a harness change:  git add -A  then  git commit -m \"{number}: Update the harness\"",
-              f"Tell each teammate: install the development requirements again (they now name {inst.requirement()}), "
+    steps += [f"Commit it on its own, as a harness change: stage the files it changed by name (git status lists them; "
+              f"not git add -A, which would stage your own work too), then  git commit -m \"{number}: Update the harness\"",
+              f"Tell each teammate: install rig for their user again at {inst.requirement()} "
+              "(uv tool install --force, with the line in the Development setup section), "
               "then run  rig join",
               "Tell the person to start a new agent session NOW, before any more work. The rig's servers in this "
               "session are still running the code from before the update: they will report themselves broken "
@@ -610,7 +704,7 @@ def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
                     "or set them aside (git stash), so the update's changes are the update alone and git can undo "
                     "them. Nothing was written. Uncommitted:\n" + "\n".join(f"  {p}" for p in dirty))
                 return 1
-            pending = unfinished_update(target, config._merge(config.DEFAULTS, json.loads(
+            pending = unfinished_update(target, config.merged(json.loads(
                 (target / "rig.config.json").read_text(encoding="utf-8")))["paths"])
             if pending:
                 say(f"update: an earlier update is applied here and not committed ({pending}). Nothing was written")

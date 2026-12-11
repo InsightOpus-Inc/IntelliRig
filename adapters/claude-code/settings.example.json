@@ -1,5 +1,5 @@
 {
-  "cleanupPeriodDays": 36500,
+  "cleanupPeriodDays": 3650,
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "rig guard claude-code || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every tool call is blocked until then\" >&2; exit 2; }",
+            "command": "rig guard claude-code || { d=\"${CLAUDE_PROJECT_DIR:-.}\"; if git -C \"$d\" cat-file -e HEAD:rig.config.json 2>/dev/null || [ -f \"$d/rig.config.json\" ]; then if grep -q '\"mode\": *\"personal\"' \"$d/rig.config.json\" 2>/dev/null; then echo \"rig guard could not start: IntelliRig is not installed, and your personal setup is here. Reinstall it (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. Every tool call is blocked until then\" >&2; else echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. If the team removed IntelliRig, pull the default branch instead. Every tool call is blocked until then\" >&2; fi; exit 2; fi; echo \"rig guard: IntelliRig is not set up here, so the call was let through. To take out what is left of it in this clone: rig leave\" >&2; exit 0; }",
             "timeout": 10,
             "onFailure": "block",
             "statusMessage": "checking house rules"
@@ -15,11 +15,11 @@
         ]
       },
       {
-        "matcher": "mcp__rig-(graph|docs)__.*|mcp__.+__(publish|upload|share|post|deploy|send)\\w*",
+        "matcher": "mcp__rig-(graph|docs)__.*|mcp__.+__(publish|upload|share|post|deploy|send)\\w*|mcp__.+__(push_files|create_or_update_file|delete_file|merge_pull_request|create_commit|update_ref)",
         "hooks": [
           {
             "type": "command",
-            "command": "rig guard claude-code || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every tool call is blocked until then\" >&2; exit 2; }",
+            "command": "rig guard claude-code || { d=\"${CLAUDE_PROJECT_DIR:-.}\"; if git -C \"$d\" cat-file -e HEAD:rig.config.json 2>/dev/null || [ -f \"$d/rig.config.json\" ]; then if grep -q '\"mode\": *\"personal\"' \"$d/rig.config.json\" 2>/dev/null; then echo \"rig guard could not start: IntelliRig is not installed, and your personal setup is here. Reinstall it (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. Every tool call is blocked until then\" >&2; else echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. If the team removed IntelliRig, pull the default branch instead. Every tool call is blocked until then\" >&2; fi; exit 2; fi; echo \"rig guard: IntelliRig is not set up here, so the call was let through. To take out what is left of it in this clone: rig leave\" >&2; exit 0; }",
             "timeout": 10,
             "onFailure": "block",
             "statusMessage": "checking store freshness"
@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "rig guard claude-code || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every tool call is blocked until then\" >&2; exit 2; }",
+            "command": "rig guard claude-code || { d=\"${CLAUDE_PROJECT_DIR:-.}\"; if git -C \"$d\" cat-file -e HEAD:rig.config.json 2>/dev/null || [ -f \"$d/rig.config.json\" ]; then if grep -q '\"mode\": *\"personal\"' \"$d/rig.config.json\" 2>/dev/null; then echo \"rig guard could not start: IntelliRig is not installed, and your personal setup is here. Reinstall it (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. Every tool call is blocked until then\" >&2; else echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. If the team removed IntelliRig, pull the default branch instead. Every tool call is blocked until then\" >&2; fi; exit 2; fi; echo \"rig guard: IntelliRig is not set up here, so the call was let through. To take out what is left of it in this clone: rig leave\" >&2; exit 0; }",
             "timeout": 10
           }
         ]

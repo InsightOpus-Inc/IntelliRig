@@ -347,7 +347,7 @@ class Scorer:
         else:
             try:
                 raw = json.loads(text)
-                got = (rig_config._merge(rig_config.DEFAULTS, raw if isinstance(raw, dict) else {}), "")
+                got = (rig_config.merged(raw if isinstance(raw, dict) else {}), "")
             except (ValueError, KeyError, TypeError, rig_config.ConfigError):
                 got = (None, "the config at the commit cannot be read")
         self._config_at[sha] = got
@@ -365,7 +365,7 @@ class Scorer:
             return bool(c[0]["plan"]["enforce"]) if c[0] else c[1] != "no config at the commit"
         own, before = self.config_at(sha), self.config_at(self.parent(sha))
         if own[0] is None and own[1] == "no config at the commit":
-            own = (rig_config._merge(rig_config.DEFAULTS, {}), "")
+            own = (rig_config.merged({}), "")
         return on(own) and (before[1] == "no config at the commit" or on(before))
 
     def level2_at(self, sha: str | None) -> tuple[list[dict] | None, str]:
@@ -429,29 +429,53 @@ class Scorer:
     def a_record(self, e: dict, ctx: dict) -> list[dict]:
         """The documentary duties (H-18, decision 7): the audit record exists at the commit, its lookup covers
         every file the entry names, and every rule the lookup surfaced is answered. Null before `lookup_from`,
-        or with `audit:waived`."""
+        or with `audit:waived`. A fourth, `docs_swept` (H-20, Amendment 1, item 9): the audit's documentation
+        sweep, judged by the function the release check uses; null before `release.docs_sweep_from`."""
         names = ("audit_present", "lookup_complete", "rules_read_answered")
-        since = self.cfg["grammar"].get("lookup_from")
-        if not since or e["date"] < since:
-            return [bit(n, None, "before grammar.lookup_from" if since else "grammar.lookup_from is not set")
-                    for n in names]
-        from . import lookup
         from .release_artifacts import token
         audit = token(e, "audit")
-        if audit == "waived":
-            return [bit(n, None, "audit:waived") for n in names]
-        text = at_commit(self.root, e["sha"], audit) if audit else None
-        if text is None:
+        text = at_commit(self.root, e["sha"], audit) if audit and audit != "waived" else None
+        since = self.cfg["grammar"].get("lookup_from")
+        if not since or e["date"] < since:
+            bits = [bit(n, None, "before grammar.lookup_from" if since else "grammar.lookup_from is not set")
+                    for n in names]
+        elif audit == "waived":
+            bits = [bit(n, None, "audit:waived") for n in names]
+        elif text is None:
             why = f"{audit} is not in the commit" if audit else "the entry cites no audit: record"
-            return [bit("audit_present", False, why)] + [bit(n, None, "no audit record to read") for n in names[1:]]
+            bits = [bit("audit_present", False, why)] + [bit(n, None, "no audit record to read") for n in names[1:]]
+        else:
+            from . import lookup
+            files = [f.replace("\\", "/") for f in (e["ann"] or {}).get("files") or []]
+            found = lookup.problems(text, files)
+            unanswered = [p for p in found if p.startswith("rule ")]
+            gaps = [p for p in found if not p.startswith("rule ")]
+            bits = [bit("audit_present", True, audit),
+                    bit("lookup_complete", not gaps, "; ".join(gaps[:3]) or f"covers the {len(files)} file(s) it names"),
+                    bit("rules_read_answered", None if gaps and not lookup.covered(text) else not unanswered,
+                        "; ".join(unanswered[:3]) or "every rule surfaced is answered")]
+        return bits + [self.docs_swept(e, audit, text)]
+
+    def docs_swept(self, e: dict, audit: str | None, text: str | None) -> dict:
+        """H-20, Amendment 1, item 9: the documentation sweep recorded in the audit at the commit, every unit."""
+        from . import release_artifacts as ra
+        if not ra.sweep_due(self.cfg, e):
+            since = self.cfg["release"].get("docs_sweep_from")
+            return bit("docs_swept", None, "before release.docs_sweep_from" if since
+                       else "release.docs_sweep_from is not set")
+        if audit == "waived":
+            return bit("docs_swept", None, "audit:waived")
+        if text is None:
+            return bit("docs_swept", False, f"{audit} is not in the commit" if audit
+                       else "the entry cites no audit: record")
         files = [f.replace("\\", "/") for f in (e["ann"] or {}).get("files") or []]
-        found = lookup.problems(text, files)
-        unanswered = [p for p in found if p.startswith("rule ")]
-        gaps = [p for p in found if not p.startswith("rule ")]
-        return [bit("audit_present", True, audit),
-                bit("lookup_complete", not gaps, "; ".join(gaps[:3]) or f"covers the {len(files)} file(s) it names"),
-                bit("rules_read_answered", None if gaps and not lookup.covered(text) else not unanswered,
-                    "; ".join(unanswered[:3]) or "every rule surfaced is answered")]
+        raw = at_commit(self.root, e["sha"], self.cfg["paths"]["doc_catalog"])
+        try:
+            catalog = json.loads(raw) if raw else None
+        except ValueError:
+            catalog = None
+        found = ra.sweep_problems(text, audit, self.cfg, files, catalog)
+        return bit("docs_swept", not found, "; ".join(found[:2]) or "the sweep is recorded")
 
     def compiled_on(self, slug: str) -> str | None:
         """The date of the commit that added the rule's file, renames followed (H-18, decision 8)."""
@@ -788,6 +812,10 @@ def main(argv: list[str] | None = None) -> int:
     except rig_config.ConfigError as e:
         print(f"intellirig.scorecard: {e}")
         return 1
+    if rig_config.personal(cfg) and (a.trend or a.unit or a.all):
+        from . import personal
+        print(personal.history_note("scorecard"))
+        return 0
     if a.trend:
         print(trend(load_series(root, cfg)))
         return 0

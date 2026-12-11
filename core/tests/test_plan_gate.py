@@ -294,10 +294,18 @@ def with_debt(project, taken="## Deferrals taken: NONE\n", path=None, log=LOG, r
     project.write_plan(plan_text().replace("## Context", taken + path + "## Context"))
 
 
+def only(failures, needle):
+    """The one failure holding `needle`; every other one is a path-row failure (H-20, decision 21: the gate now
+    reports each duty a plan misses, not only the first)."""
+    (hit,) = [f for f in failures if needle in f]
+    assert all("has no row for" in f for f in failures if f is not hit), failures
+    return hit
+
+
 def test_a_plan_owes_the_eligible_deferrals_on_the_files_it_changes(project):
     with_debt(project)
     failures, _ = decide(project)
-    assert len(failures) == 1 and "carry 2 open deferral(s) it could settle, and the plan owes 2" in failures[0]
+    only(failures, "carry 2 open deferral(s) it could settle, and the plan owes 2")
     assert failures[0].endswith("D-1-1, D-1-2")                    # not the one on another file, not the ruling
     assert decide(project, files=("src/other.py",))[0][0].endswith("D-1-3")
     assert decide(project, files=("src/new.py",))[0] == []         # a file no deferral names owes nothing
@@ -312,7 +320,7 @@ def test_a_unit_owes_nothing_on_the_deferrals_its_own_commit_declares(project):
     log.write_text(log.read_text() + "  [D-7-1 blocked_by:owner cat:harness files:src/app.py] this unit's own\n")
     project.git("add", str(log))
     failures, _ = decide(project)
-    assert len(failures) == 1 and "the plan owes 1" in failures[0] and failures[0].endswith("D-1-1")
+    assert only(failures, "the plan owes 1").endswith("D-1-1")
     log.write_text(log.read_text().replace("[D-1-1 ", "[X-1-1 "))   # only the unit's own is open
     project.git("add", str(log))
     assert decide(project)[0] == []
@@ -363,7 +371,7 @@ def test_a_deferral_mentioned_in_a_sentence_is_not_taken(project):
     """Seen drafting H-7: a sentence saying D-H-4-19 would be left met the duty, as if it were taken."""
     said = "## Deferrals taken: 0\n\nD-1-1 is on these files; the owner will leave it, and D-1-2 too.\n"
     with_debt(project, taken=said)
-    (failure,) = decide(project)[0]
+    failure = only(decide(project)[0], "It takes 0 and the owner left 0")
     assert "It takes 0 and the owner left 0" in failure and failure.endswith("D-1-1, D-1-2")
     root, cfg = config.load(project)
     assert plan_gate.taken_ids(said) == set()
@@ -512,6 +520,18 @@ def test_an_open_deferral_on_the_path_with_no_row_is_refused_whatever_its_catego
     assert decide(project)[0] == []
 
 
+def test_every_failure_of_a_plan_is_reported_in_one_run(project):
+    """H-20 A56 (decision 21): open acceptance rows no longer hide a deferral on the path with no row."""
+    with_debt(project, taken="## Deferrals taken: 2\nD-1-1, D-1-2\n", ruling_row=False)
+    project.write_plan(with_row("auto", "OPEN").replace(
+        "## Context", "## Deferrals taken: 2\nD-1-1, D-1-2\n## Deferrals on the path\n"
+        "| id | cat | take / leave | reason |\n|---|---|---|---|\n## Context"))
+    failures, _ = decide(project, env=RELEASE)
+    assert len(failures) == 2, failures
+    assert "this is a release, and acceptance is still open for A2" in failures[0]
+    assert "open deferrals the plan has no row for: D-1-4" in failures[1]
+
+
 def test_the_entry_that_closes_the_plan_resolves_only_what_the_plan_took(project):
     """A9."""
     with_debt(project, taken="## Deferrals taken: 2\nD-1-1, D-1-2\n")
@@ -520,7 +540,8 @@ def test_the_entry_that_closes_the_plan_resolves_only_what_the_plan_took(project
     log = project / "docs" / "history" / "change-log.md"
     log.write_text(LOG.replace("# Change log\n\n", "# Change log\n\n" + closing))
     project.git("add", "-A")
-    (failure,) = decide(project)[0]
+    # The gate also reports that D-1-1, a fix_tested deferral, is resolved with no test changed (decision 21).
+    (failure,) = [f for f in decide(project)[0] if "which the plan does not take" in f]
     assert "resolves D-1-3, which the plan does not take" in failure
 
 

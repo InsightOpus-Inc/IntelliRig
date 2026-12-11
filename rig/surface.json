@@ -4,7 +4,8 @@
     "core/hooks": [
       "commit-msg",
       "fast-gates.txt",
-      "pre-commit"
+      "pre-commit",
+      "pre-push"
     ],
     ".claude": [
       "settings.json",

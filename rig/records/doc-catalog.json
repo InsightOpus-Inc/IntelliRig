@@ -20,9 +20,9 @@
     "Rules that hold for every task",
     "Map of the repository"
    ],
-   "links_total": 5,
+   "links_total": 6,
    "links_broken": 0,
-   "digest": "96712e56731b",
+   "digest": "1eeadf870452",
    "inbound": 0
   },
   {
@@ -48,14 +48,18 @@
     "Step 6. Verify",
     "Step 7. Record and report",
     "Joining: every other member, once per clone",
+    "A member of a team: trying it, proposing it, removing it",
+    "Making it binding: the repository's settings",
+    "Removing it from the project",
+    "What the agent's transcripts keep, and for how long",
     "Try it on a test project",
     "Updating",
     "Contributing back"
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "1ed4c62aa7b9",
-   "inbound": 3
+   "digest": "ff54ae846b76",
+   "inbound": 4
   },
   {
    "path": "CLAUDE.md",
@@ -132,7 +136,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "6378bf71ad98",
+   "digest": "4a16fbd1786a",
    "inbound": 3
   },
   {
@@ -159,7 +163,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "b711c901968b",
+   "digest": "cd20cf8eab8e",
    "inbound": 0
   },
   {
@@ -220,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "51164e44e7b7",
+   "digest": "3ba2b1d4a3cc",
    "inbound": 0
   },
   {
@@ -563,6 +567,36 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "82cd82fdd486",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-20-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-20: One member can use IntelliRig in their own clone, an agent never commits or pushes on its own, the harness binds through CI until the team removes it, and every test run is traced",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-11",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-20: One member can use IntelliRig in their own clone, an agent never commits or pushes on its own, the harness binds through CI until the team removes it, and every test run is traced",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "bc68b62968fa",
    "inbound": 0
   },
   {
@@ -1153,6 +1187,55 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-20-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-20: One member can use IntelliRig in their own clone without touching the team's repository, an adopted rig binds every member through CI, and an agent never commits or pushes on its own",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-11",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-20: One member can use IntelliRig in their own clone without touching the team's repository, an adopted rig binds every member through CI, and an agent never commits or pushes on its own",
+    "Deferrals taken: 5 (5 owner)",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The guard asks",
+    "B: The install stops before the first commit",
+    "C: Personal mode",
+    "D: Promote",
+    "E: The documents",
+    "F: Binding once adopted",
+    "G: Removal",
+    "H: GitHub as teams use it",
+    "I: Test runs, verdicts and flaky tests",
+    "J: The plan gate and the heredoc",
+    "K: The scenario tiers",
+    "L: Version and record",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout",
+    "Deliberately not built",
+    "Deferred",
+    "Amendment 1: the documentation says what IntelliRig does as of 0.17.0",
+    "Amendment 2: four deferrals on files this unit changed get rows",
+    "Amendment 3: Article 19 says what holds it now",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "654257ec73b6",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -1366,50 +1449,6 @@
    "inbound": 0
   },
   {
-   "path": "docs/records/plans/drafts/H-20-plan.md",
-   "class": "record",
-   "declared_by": "harness",
-   "title": "H-20: One member can use IntelliRig in their own clone without touching the team's repository, and an agent never commits or pushes on its own",
-   "topics": [],
-   "authority": [],
-   "as_of": null,
-   "supersedes": null,
-   "superseded_by": null,
-   "unknown_keys": [],
-   "headings": [
-    "H-20: One member can use IntelliRig in their own clone without touching the team's repository, and an agent never commits or pushes on its own",
-    "Deferrals taken: NONE",
-    "Context",
-    "Locked decisions",
-    "Do-not-repeat lookup",
-    "Deferrals on the path",
-    "Forbidden actions",
-    "A: The guard asks",
-    "B: The install stops before the first commit",
-    "C: Personal mode",
-    "D: Promote",
-    "E: The documents",
-    "F: Binding once adopted",
-    "G: Removal",
-    "H: GitHub as teams use it",
-    "I: Version and record",
-    "Acceptance",
-    "Post-implementation audit",
-    "Release runbook",
-    "Rollout",
-    "Deliberately not built",
-    "Deferred",
-    "From H-13: this unit's tests are scenarios",
-    "From H-13: every project can trace its test runs (D-H-13-4)",
-    "From H-13: a commit's testing is recorded against it, and flaky passes are named (D-H-13-5, D-H-13-7)",
-    "Appendix: decision history"
-   ],
-   "links_total": 0,
-   "links_broken": 0,
-   "digest": "7d35658d56f7",
-   "inbound": 0
-  },
-  {
    "path": "docs/records/runbooks/H-17-runbook.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -1432,6 +1471,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "92f9f032746e",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-20-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-20",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-11",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-20",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "56f3b2b5b206",
    "inbound": 0
   },
   {
@@ -2588,11 +2652,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 95,
+  "documents": 97,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 36
+   "record": 38
   },
   "broken_links": 0
  }

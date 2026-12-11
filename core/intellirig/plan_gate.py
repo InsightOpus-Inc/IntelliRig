@@ -126,18 +126,26 @@ def staged_code(root: Path, cfg: dict) -> list[str]:
 
 # ------------------------------------------------------------------ open plans
 
+def log_text(root: Path, cfg: dict, log: str, rev: str = "HEAD") -> str:
+    """A log as of `rev` ("" is the staged copy). A personal setup commits no log (H-20, decision 7): its working
+    copy is the only one, and is read whatever `rev` asks."""
+    if rig_config.personal(cfg):
+        path = root / log
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    r = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{log}"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    return r.stdout if r.returncode == 0 else ""
+
+
 def cited_plans(root: Path, cfg: dict, rev: str = "HEAD") -> set[str]:
     """Plans cited by either log AS COMMITTED. The entry that closes a plan
     is often staged together with the plan's last code, and that commit must
     still count as being under the plan. A plan for a change to the harness
-    is closed by its entry in the harness log."""
+    is closed by its entry in the harness log. In personal mode, the working logs."""
     grammar = Grammar(cfg["grammar"])
     out = set()
     for log in (cfg["paths"]["change_log"], cfg["paths"]["harness_log"]):
-        r = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{log}"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           stdin=subprocess.DEVNULL)
-        for e in changelog.entries(r.stdout if r.returncode == 0 else ""):
+        for e in changelog.entries(log_text(root, cfg, log, rev)):
             ann = grammar.parse_annotation(e["text"]) or {}
             if ann.get("plan"):
                 out.add(norm(ann["plan"]))
@@ -486,14 +494,28 @@ def eligible_deferrals(graph: dict, code_files: list[str], cfg: dict) -> list[st
                   and files & set(n["files"]))
 
 
-def declared_here(root: Path, cfg: dict) -> set[str]:
-    """The deferral ids the change log declares as staged and not at HEAD: those this commit writes."""
+def declared_here(root: Path, cfg: dict, plan_rel: str | None = None) -> set[str]:
+    """The deferral ids the change log declares as staged and not at HEAD: those this commit writes. In personal
+    mode, where no log is committed, those of the entries that cite the plan being judged."""
     from .causal_grammar import DEFER_ID
     log = cfg["paths"]["change_log"]
 
     def ids(text: str) -> set[str]:
         return {f"D-{slug}-{n}" for slug, n, _ in DEFER_ID.findall(text)}
+    if rig_config.personal(cfg):
+        return ids("\n".join(e["text"] for e in unit_entries(root, cfg, plan_rel)))
     return ids(_git(root, "show", f":{log}")) - ids(_git(root, "show", f"HEAD:{log}"))
+
+
+def unit_entries(root: Path, cfg: dict, plan_rel: str | None) -> list[dict]:
+    """In personal mode, the change-log entries of the unit being judged: those citing its plan."""
+    grammar = Grammar(cfg["grammar"])
+    out = []
+    for e in changelog.entries(log_text(root, cfg, cfg["paths"]["change_log"])):
+        ann = grammar.parse_annotation(e["text"]) or {}
+        if plan_rel and ann.get("plan") and norm(ann["plan"]) == norm(plan_rel):
+            out.append(e)
+    return out
 
 
 def choose(plans: list[Path], subject: str | None, cfg: dict) -> tuple[Path, str]:
@@ -540,7 +562,9 @@ def approval(root: Path, cfg: dict, code_files: list[str],
 
 def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None,
            subject: str | None = None) -> tuple[list[str], list[str]]:
-    """(failures, notes) for a COMMIT that stages `code_files`, whose subject is `subject` when it is known."""
+    """(failures, notes) for a COMMIT that stages `code_files`, whose subject is `subject` when it is known.
+    Once the plan allows code at all, every check runs and every failure is reported in one run (H-20,
+    decision 21), so a missing path row shows while the acceptance rows are still open."""
     env = os.environ if env is None else env
     failures, notes, plan, _ = approval(root, cfg, code_files, subject)
     if failures or plan is None:
@@ -556,9 +580,9 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
         rec = approval_record(text)
         if rec and not record_problems(rec) and not at.unsettled(text, cfg["plan"]["blocking_kinds"]):
             o = other.relative_to(root).as_posix()
-            return [f"{o} is finished and not closed: it is approved, its acceptance is settled, and no log entry cites it. "
-                    f"Write the entry for that work with plan:{o} in its annotation. Commit it first, or stage it with this "
-                    "commit"], notes
+            failures.append(f"{o} is finished and not closed: it is approved, its acceptance is settled, and no log "
+                            f"entry cites it. Write the entry for that work with plan:{o} in its annotation. Commit it "
+                            "first, or stage it with this commit")
     plan_text = plan.read_text(encoding="utf-8", errors="replace")
     pending = at.unsettled(plan_text, cfg["plan"]["blocking_kinds"])
     line = ""
@@ -578,20 +602,20 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
         if env.get(cfg["plan"]["allow_unverified_env"]) == "1":
             notes.append(f"WAIVED by {cfg['plan']['allow_unverified_env']}=1: {line}")
         else:
-            return [line], notes
+            failures.append(line)
     text = plan.read_text(encoding="utf-8", errors="replace")
     rec = approval_record(text) or {}
     if rec.get("kind") == "plan_deferral":
-        return [], notes
+        return failures, notes
     from . import causal_graph as cg
     graph = cg.build(root, cfg)
     # Debt is what was open before this commit: a deferral the staged log declares and HEAD's log does not is
     # the unit's own, written in this very commit, and it owes nothing on it. The scorecard judges the same way.
-    own = declared_here(root, cfg)
+    own = declared_here(root, cfg, rel)
     duty = pickup(text, [i for i in eligible_deferrals(graph, code_files, cfg) if i not in own], cfg)
     if not duty["met"]:
         open_ones = [i for i in duty["eligible"] if i not in duty["taken"] and i not in duty["left"]]
-        return [f"{rel}: this change touches files that carry {len(duty['eligible'])} open deferral(s) it could "
+        failures.append(f"{rel}: this change touches files that carry {len(duty['eligible'])} open deferral(s) it could "
                 f"settle, and the plan owes {duty['owed']}. It takes {len(duty['taken'])} and the "
                 f"{cfg['owner_role']} left {len(duty['left'])}. Take one in a row of the table under `## Deferrals taken`, "
                 f"or a line listing its id, or have the "
@@ -599,7 +623,7 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
                 + (f". {', '.join(duty['unrecorded'])} is marked leave ({cfg['owner_role']}), but no approval of the "
                    f"plan records it: the {cfg['owner_role']} leaves a deferral by approving the plan, or an amendment, "
                    "while the row is there. Still owed" if duty["unrecorded"] else "")
-                + f": {', '.join(open_ones)}"], notes
+                + f": {', '.join(open_ones)}")
     if duty["eligible"]:
         notes.append(f"pickup: owed {duty['owed']}, took {len(duty['taken'])}, left by the {cfg['owner_role']} {len(duty['left'])}")
     staged_log = _git(root, "show", f":{cfg['paths']['change_log']}")
@@ -607,7 +631,8 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
     from . import changelog
     grammar = Grammar(cfg["grammar"])
     before = {e["text"].split("\n", 1)[0] for e in changelog.entries(_git(root, "show", f"HEAD:{cfg['paths']['change_log']}"))}
-    new_entries = [e for e in changelog.entries(staged_log) if e["text"].split("\n", 1)[0] not in before]
+    new_entries = ([e for e in changelog.entries(staged_log) if e["text"].split("\n", 1)[0] not in before]
+                   if not rig_config.personal(cfg) else unit_entries(root, cfg, rel))
     # Every open deferral on the path has a row, and so does a ruled check the staged entries' strikes carry along
     # (H-18, decisions 4 and 5): what the unit passes over is passed over by the owner, by name.
     rides = riding_along(root, cfg, graph, new_entries)
@@ -619,16 +644,16 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
     missing += [i for i in rides if i not in rowed and i not in missing]
     if missing:
         why = "; ".join(f"{i} rides along with rule {rides[i]}, which the entry strikes" for i in missing if i in rides)
-        return [f"{rel}: the change touches files with open deferrals the plan has no row for: {', '.join(missing)}. "
-                f"Give each a row under `## Deferrals on the path` reading `take ({cfg['owner_role']})`, "
-                f"`leave ({cfg['owner_role']})` or `propose ({cfg['owner_role']})`, in an amendment the "
-                f"{cfg['owner_role']} rules on" + (f" ({why})" if why else "")], notes
+        failures.append(f"{rel}: the change touches files with open deferrals the plan has no row for: "
+                        f"{', '.join(missing)}. Give each a row under `## Deferrals on the path` reading "
+                        f"`take ({cfg['owner_role']})`, `leave ({cfg['owner_role']})` or "
+                        f"`propose ({cfg['owner_role']})`, in an amendment the {cfg['owner_role']} rules on"
+                        + (f" ({why})" if why else ""))
     resolved_now = {r for e in new_entries for r in (grammar.parse_annotation(e["text"]) or {}).get("resolves", [])}
     release = is_release(root, cfg, env)
     if release:
         deferred = deferred_amendment_problems(text, graph, resolved_now)
-        if deferred:
-            return [f"{rel}: {p}" for p in deferred], notes
+        failures += [f"{rel}: {p}" for p in deferred]
     # A deferral the plan took is settled by the entry that closes the plan, and that entry resolves nothing else
     # (H-18, decision 6), on evidence of the kind its category asks for (decision 3).
     for e in changelog.entries(staged_log):
@@ -638,25 +663,24 @@ def decide(root: Path, cfg: dict, code_files: list[str], env: dict | None = None
         named = taken_ids(text)
         unresolved = sorted(i for i in named if graph["nodes"].get(i, {}).get("open"))
         if unresolved:
-            return [f"{rel} took {', '.join(unresolved)}, and the change-log entry that closes the plan does "
-                    "not resolve it. Add it to the entry's `resolves:`, or move it out of `## Deferrals taken`"], notes
+            failures.append(f"{rel} took {', '.join(unresolved)}, and the change-log entry that closes the plan does "
+                            "not resolve it. Add it to the entry's `resolves:`, or move it out of `## Deferrals taken`")
         resolves = list(dict.fromkeys(ann.get("resolves") or []))
         declared = {d["id"] for d in grammar.parse_deferrals(e["text"])}
         extra = [i for i in resolves if i not in named and i not in declared]
         if extra:
-            return [f"{rel}: the entry that closes the plan resolves {', '.join(extra)}, which the plan does not take. "
-                    "The plan and the entry hold one taken set: take it in an amendment the "
-                    f"{cfg['owner_role']} rules on, or leave it out of `resolves:`"], notes
+            failures.append(f"{rel}: the entry that closes the plan resolves {', '.join(extra)}, which the plan does "
+                            "not take. The plan and the entry hold one taken set: take it in an amendment the "
+                            f"{cfg['owner_role']} rules on, or leave it out of `resolves:`")
         if release:
             from . import lookup
             try:
                 changed = [p for p, _ in lookup.changed_paths(root, cfg)]
             except RuntimeError as err:
-                return [f"{rel}: {err}"], notes
-            evidence = evidence_problems(text, cfg, graph, resolves, changed)
-            if evidence:
-                return [f"{rel}: {p}" for p in evidence], notes
-    return [], notes
+                failures.append(f"{rel}: {err}")
+                continue
+            failures += [f"{rel}: {p}" for p in evidence_problems(text, cfg, graph, resolves, changed)]
+    return failures, notes
 
 
 def enforced(root: Path, cfg: dict) -> tuple[bool, bool]:
@@ -678,6 +702,32 @@ def _working_enforce(root: Path, cfg: dict) -> bool:
         return bool(rig_config.working(root)["plan"]["enforce"])
     except (OSError, rig_config.ConfigError):
         return bool(cfg["plan"]["enforce"])
+
+
+# The manifests and lock files a dependency bot changes (H-20, decision 15.3).
+DEPENDENCY_FILES = ("package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
+                    "Pipfile", "Pipfile.lock", "poetry.lock", "uv.lock", "pyproject.toml", "go.mod", "go.sum",
+                    "Cargo.toml", "Cargo.lock", "Gemfile", "Gemfile.lock", "composer.json", "composer.lock")
+DEPENDENCY_BOT = re.compile(r"^(?:\d+\+)?(?:dependabot|renovate)(?:\[bot\])?@", re.I)
+
+
+def is_dependency_file(path: str) -> bool:
+    name = norm(path).rsplit("/", 1)[-1]
+    return name in DEPENDENCY_FILES or bool(re.fullmatch(r"requirements[\w.-]*\.(?:txt|in)", name))
+
+
+def dependency_bot_change(root: Path) -> str | None:
+    """Why this commit is exempt from the plan gate: a dependency bot's, changing only manifests and lock files.
+    The author is the one `rig gates --ci` names for the commit it judges; a local commit is the committer's own."""
+    author = os.environ.get("RIG_JUDGED_AUTHOR", "")
+    if not DEPENDENCY_BOT.match(author):
+        return None
+    staged = subprocess.run(["git", "-C", str(root), "diff", "--cached", "--name-only"], capture_output=True,
+                            text=True, stdin=subprocess.DEVNULL).stdout.split()
+    if staged and all(is_dependency_file(p) for p in staged):
+        return (f"a dependency bot's change ({author}) to manifests and lock files only: no plan is required; the "
+                "supply-chain checks judge it")
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -723,6 +773,10 @@ def main(argv: list[str] | None = None) -> int:
     added = subprocess.run(["git", "-C", str(root), "diff", "--cached", "--name-only", "--diff-filter=A"],
                            capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.split()
     code = staged_code(root, cfg)
+    bot = dependency_bot_change(root)
+    if bot:
+        print(f"intellirig.plan_gate: {bot}")
+        return 0
     if not committed and "rig.config.json" in added:
         # The harness cannot be planned under itself: this commit is what brings the plan gate into being.
         # It is exempt only while it adds files and changes no code that was already there.

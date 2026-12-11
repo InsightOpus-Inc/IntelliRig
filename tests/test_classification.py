@@ -260,6 +260,9 @@ def test_a10_the_dry_run_lists_the_new_seeds_with_the_shipped_local_rules(older,
     for name in new:
         for p in folder.glob(f"rules/*/{name}.md"):
             p.unlink()
+        # A project from before the seed has no overlay extending it either (init writes one for a hook-held seed).
+        for p in (older / "rig/rules").glob(f"{name}.md"):
+            p.unlink()
     raw = json.loads((older / "rig.config.json").read_text())
     for s in raw["seeds"]:
         if s.get("source") == "intellirig":

@@ -1,12 +1,11 @@
 ---
 name: the-path-table-is-checked-against-what-changed
-description: "Here, at code complete and before the release run, the do-not-repeat lookup runs on the staged change and every open deferral on a changed file has a row in the plan, because the plan gate stops at its first failure and a file the plan did not list hides its deferrals until the acceptance rows are settled"
+description: "Here, at code complete and before the release run, the do-not-repeat lookup runs on the staged change and every open deferral on a changed file has a row in the plan, because a file the plan did not list hides its deferrals from the plan-time lookup; since H-20 the plan gate reports a missing row with every other failure, so the release run shows it"
 transfer: codebase
 origin: induced
 enforcement:
-  kind: prose
-  ref: judgment
-  planned: D-H-19-13
+  kind: gate
+  ref: "python -m intellirig.plan_gate"
 trigger:
   - "the build of a plan is code complete"
   - "about to run a plan's release run (L1)"
@@ -27,7 +26,7 @@ path`. Every open deferral on a file the change touches has a row. A file the
 plan did not list is a finding in the audit, and a missing row is written as
 an amendment and put to the owner then.
 
-**Why.** The plan gate stops at its first failure. While the acceptance rows
+**Why.** Until H-20, the plan gate stopped at its first failure. While the acceptance rows
 L1 to L3 are open, the release run fails on them and never reaches the
 check of the path table. On 2026-12-10 (H-18) a ruled check that rode
 along with a struck rule had no row, and the commit waited on Amendment 1.

@@ -81,6 +81,20 @@ kept. No article is changed by editing this file alone.
 
 **Held by:** gate:rig.constitution --check, rule:a-person-makes-the-ruling
 
+## Article 9: Every commit that reaches the shared branch is a tested commit
+
+A commit is tested when the tests the project requires for the shared branch
+ran on it as it will land, combined with the shared branch it joins, and
+passed, and every acceptance case of its plan is settled, except a case that
+can only be checked after the commit leaves the machine. A commit on a
+person's own branch may be a checkpoint, untested; it says so in its message,
+and it is squashed into a tested commit before it reaches the shared branch.
+Whether a commit was tested is recorded by the harness against the commit,
+never by hand. A test that passes only on a retry is recorded as flaky, never
+as a plain pass.
+
+**Held by:** gate:rig.plan_gate, judgment: the release run records each commit's result in the test-run log (`rig test-runs show`), and `rig gates --ci --landing` refuses a checkpoint on the shared branch where the project runs IntelliRig's CI workflow
+
 ## What this project will never do
 
 > Write this section yourself, as articles numbered on from the last one. It

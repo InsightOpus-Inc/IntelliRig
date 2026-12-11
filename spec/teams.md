@@ -1,6 +1,9 @@
 # Teams: sharing the harness, and keeping it apart from the product
 
 Status: implemented in `core/intellirig/separation.py` and `core/intellirig/join.py`.
+Personal mode, promotion, removal and the CI check (H-20) are in
+`core/intellirig/personal.py`, `promote.py`, `remove.py`, `ci.py` and
+`workflow.py`.
 
 ## What is shared, and how
 
@@ -12,8 +15,10 @@ compiles is in force for everyone on their next pull.
 IntelliRig's code is not in the repository either. It is the `intellirig`
 package, which the project declares as a development requirement at the
 version it requires (`requires` in `rig.config.json`, and the project's own
-manifest). Each member installs the project's development requirements, and
-with them the `rig` command, then sets up the clone once:
+manifest). Each member installs the `rig` command for their user, once per
+machine, at the version the project requires (`uv tool install
+intellirig==<version>`; an install only in the project's environment is not
+found by an agent started from an editor), then sets up the clone once:
 
 ```
 rig join
@@ -21,7 +26,7 @@ rig join
 
 | Not in a clone | Why | What `join` does |
 |---|---|---|
-| The git hooks | Git never copies hooks | Writes `.git/hooks/pre-commit` and `commit-msg`, a few lines each that run the installed package, with the path of the interpreter that has it. Until then the gates do not run in that clone. |
+| The git hooks | Git never copies hooks | Writes `.git/hooks/pre-commit`, `commit-msg` and `pre-push`, a few lines each that run the installed package, with the path of the interpreter that has it. Until then the gates do not run in that clone. |
 | The files that tell an agent how to start the harness's servers | They hold absolute paths | Writes them for this machine. They are gitignored. |
 
 Then it runs the verifier and reports anything missing. A member running a
@@ -37,12 +42,42 @@ same through the interpreter that has the package.
 `rig leave` undoes `join` in one clone: the hooks `join` wrote are removed
 from `.git/hooks/`, and the harness's servers are removed from this machine's
 registration files (anything else in those files is kept). Nothing committed
-is touched, and `rig join` comes back.
+is touched, and `rig join` comes back. It also runs where no
+`rig.config.json` is left, as in a clone that pulled the team's removal, and
+then removes the hooks and the server entries that remain.
 
 It removes only the hooks that carry `join`'s mark, and unsets a hooks setting
 only when it is the one an older `join` made. A
 session guard refuses `rig leave` from an agent: switching the gates off for
 a clone is a person's decision, made in a terminal.
+
+The hooks decide whether IntelliRig is set up here before they look for the
+package: `rig.config.json` committed at `HEAD`, or present in the working
+tree. Where neither holds, they let the commit through with a note naming
+`rig leave`. Where the harness is in force and the package is missing, they
+refuse the commit and say what to install.
+
+### Trying it, proposing it, removing it (H-20)
+
+- **Personal mode** is one member's harness in their own clone, nothing of
+  it committed: its files are under `rig/` and `rig.config.json`, hidden in
+  this clone by `.git/info/exclude`, and the agent's settings and
+  instructions go in `.claude/settings.local.json` and `CLAUDE.local.md`. A
+  commit that stages a harness file is refused, and the unit check is off. It
+  supports Claude Code only, and is refused in a repository already in
+  project mode.
+- **`rig promote --branch <name>`** turns a personal setup into a project one
+  on a new branch, for the team to review as a pull request. It commits
+  nothing.
+- **`rig remove`** takes IntelliRig out, in either mode, and is the only way a
+  removal passes: a commit that deletes `rig.config.json` passes only as the
+  complete removal `rig remove` makes, with the harness-log entry it writes.
+  In project mode it works on a branch and keeps what the project produced;
+  it commits nothing. The session guard refuses it from an agent.
+- **Once adopted, the server binds every member.** A member can skip the
+  local hooks, so the binding layer is the CI check: `rig gates --ci` run by
+  `.github/workflows/intellirig.yml`, made required on the default branch by
+  the team's branch protection (`spec/gates.md`, BOOTSTRAP's team section).
 
 ## Generated files and merges
 
@@ -55,8 +90,9 @@ both have regenerated them, and a merge can conflict there.
 rig regen
 ```
 
-`regen` rebuilds the rule manifest, the registry and the causal graph, in
-that order, from the files that did merge. The same command is run before
+`regen` rebuilds the rule manifest and the memory index (`rig/memory.md`),
+the registry, the record of moves and the causal graph, in that order, from
+the files that did merge. The same command is run before
 every commit. For the rule manifest, which is append-only, taking the other
 side and regenerating re-appends your own versions after theirs.
 
@@ -86,14 +122,16 @@ a deferral or a strike recorded in either is seen everywhere.
    empty project is one commit.
 
 What counts as machinery: the registry's scope, the tools folder, the gates
-manifest and its folder, `rig.config.json`, the surface file, the agents' own
+manifest and its folder, `rig.config.json`, the surface file, the guard's
+registry, the enforcers' folder, the constitution, the imported seeds and the
+project's choices about them, the CI workflow
+(`.github/workflows/intellirig.yml`), a pack's settings, the agents' own
 folders (`.claude/`, `.codex/`, `.cursor/`, `.agents/`), and any globs a
 project adds in `separation.harness`. A project whose product is itself a
 harness turns the gate off (`separation.enforce`), as this repository does.
 
 ## Pending
 
-- A commit-message check that a code commit names its unit of work.
 - A merge driver that regenerates the stores during the merge.
 
 

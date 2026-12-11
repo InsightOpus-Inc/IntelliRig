@@ -103,13 +103,21 @@ setting says otherwise.
    their manifest, the logs, the plans. A clone carries all of it.
 2. **An approval is recorded in the plan**, in the repository. The session
    transcript is the proof that a person typed it, so the transcripts are
-   kept: bootstrap sets the agent's retention to 100 years, and never lowers
-   a value the owner already set.
+   kept. How long is the person's choice, made knowingly (H-20): `rig init`
+   says what is kept, where, why, and what a shorter time costs, and asks
+   how many days, offering 3650. The answer goes in `memory.retention_days`
+   and in the agent's `cleanupPeriodDays` (the shared
+   `.claude/settings.json` in project mode, `.claude/settings.local.json` in
+   personal mode). Where no answer is given, a value already set is kept.
 3. **Check 6 reads the setting on every run.** A retention shorter than
    `memory.retention_days` (default ten years) fails.
 4. **Agent memory outside the repository is reported**, with where it is.
    What matters in it is compiled into a rule; the harness never reads it as
-   a source.
+   a source. `rig harvest` (H-19) moves it in with the person deciding each
+   step: it lists the files, `--land` records where in the repository each
+   one's lessons now are (or `--dropped`), and `--delete` removes only a file
+   recorded as landed or dropped, asking at a terminal. Claude Code's folder
+   is read today.
 5. **When the agent's folder for the project cannot be found, the check says
    it was not measured.**
 
@@ -152,7 +160,8 @@ edited by hand:
   project's own rule left unfiled, saying to run `rig regen`.
 
 Claude Code's instruction file imports it with an `@rig/memory.md` line in the
-harness section. An agent that cannot import gets a copy between the markers
+harness section; in personal mode that file is `CLAUDE.local.md`, which the
+team does not see (H-20). An agent that cannot import gets a copy between the markers
 `<!-- intellirig: memory index start -->` and `... end -->`, which `rig regen`
 keeps current. `rig verify` says for each instruction file how the index
 reaches it.

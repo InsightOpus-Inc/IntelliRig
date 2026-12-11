@@ -30,7 +30,7 @@
     "heredoc_escape": {
       "rule": "write-escapes-with-the-file-tool-not-a-heredoc",
       "kind": "heredoc_escape",
-      "decision": "warn",
+      "decision": "deny",
       "content": "\\\\[ntrb0\\\\\"'xu]",
       "why": "a shell layer between the agent and the file can turn an escape in a heredoc into the character it stands for; write the text with the file tool, or write a script file with it and run that"
     },
@@ -89,6 +89,9 @@
       ],
       "why": "an agent's own publish or upload tool puts work outside the machine; it runs only when the owner asked for that in this turn, and is refused otherwise"
     },
+    "commit_needs_the_owner": {"rule": "approval-to-build-is-not-approval-to-commit", "kind": "command", "decision": "ask", "pattern": "(?:^|[;&|(]\\s*)git(?:\\s+-[cC]\\s+\\S+|\\s+--[\\w-]+(?:=\\S+)?)*\\s+commit(?=\\s|$|[;&|)])", "why": "approval to build is not approval to commit: the person confirms each commit the agent makes"},
+    "push_needs_the_owner": {"rule": "no-outward-publish-without-asking", "kind": "command", "decision": "ask", "pattern": "(?:^|[;&|(]\\s*)git(?:\\s+-[cC]\\s+\\S+|\\s+--[\\w-]+(?:=\\S+)?)*\\s+push(?=\\s|$|[;&|)])|(?:^|[;&|(]\\s*)gh\\s+pr\\s+merge\\b|(?:^|[;&|(]\\s*)gh\\s+api\\b[^|;&]*(?:-X|--method)[=\\s]*[\\\"']?(?i:PUT|POST|PATCH|DELETE)\\b", "why": "a push, a merge or a write through the GitHub API puts work outside the machine: the person confirms each one"},
+    "repository_write_needs_the_owner": {"rule": "no-outward-publish-without-asking", "kind": "tool", "decision": "ask", "tools": ["^mcp__.+__(?:push_files|create_or_update_file|delete_file|merge_pull_request|create_commit|update_ref)$"], "why": "an agent's tool that commits to or merges in a remote repository puts work outside the machine, and no local hook sees that commit: the person confirms each one"},
     "plan_narration": {
       "rule": "plan-states-the-settled-end-state",
       "kind": "path",
@@ -121,8 +124,8 @@
       "rule": "a-person-makes-the-ruling",
       "kind": "command",
       "decision": "deny",
-      "pattern": "(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?(?:intelli)?rig(?:\\.cmd)?\\s+(?:constitution\\b[^|;&]*--ratify\\b|enforcers\\b[^|;&]*--(?:delegate|revoke)\\b)",
-      "why": "ratifying the constitution, and delegating or revoking an enforcer's authority, are a person's rulings. State the command and the reason, and let the person run it"
+      "pattern": "(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+(?:-m\\s+)?|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?(?:intelli)?rig(?:\\.cmd)?\\s+(?:constitution\\b[^|;&]*--ratify\\b|enforcers\\b[^|;&]*--(?:delegate|revoke)\\b|remove\\b)",
+      "why": "ratifying the constitution, delegating or revoking an enforcer's authority, and removing IntelliRig from the project, are a person's rulings. State the command and the reason, and let the person run it"
     },
     "agent_memory_outside_repository": {
       "rule": "what-is-worth-remembering-goes-in-the-repository",
@@ -168,7 +171,7 @@
       "rule": "harness-surface-is-declared",
       "kind": "command",
       "decision": "deny",
-      "pattern": "(?:(?<![<>=-])[0-9&]?>{1,2}\\|?\\s*|\\btee\\b(?:\\s+-{1,2}[\\w-]+)*\\s+|(?i:\\b(?:Set-Content|Add-Content|Out-File|Clear-Content|New-Item|sc|ac)\\b)[^|;&]*?\\s|(?i:-Destination)\\s+|(?:^|[;&|(]\\s*)(?:sed|perl)\\s+(?:[^|;&]*\\s)?-[a-zA-Z]*i[^|;&]*\\s|(?:^|[;&|(]\\s*)(?i:rm|rmdir|unlink|del|erase|rd|Remove-Item|ri|chmod|chown|chgrp|icacls|attrib|takeown|truncate)\\b[^|;&]*\\s)[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\](?:surface|guard-rules)\\.json|\\.git[/\\\\](?:config|hooks[/\\\\][^\\s\\\"'|;&]*))|(?:^|[;&|(]\\s*)(?i:cp|mv|install|ln|rsync|Copy-Item|Move-Item|copy|move|xcopy|robocopy)\\b[^|;&]*\\s[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\](?:surface|guard-rules)\\.json|\\.git[/\\\\](?:config|hooks[/\\\\][^\\s\\\"'|;&]*))[\\\"']?\\s*(?=$|[;&|)])",
+      "pattern": "(?:(?<![<>=-])[0-9&]?>{1,2}\\|?\\s*|\\btee\\b(?:\\s+-{1,2}[\\w-]+)*\\s+|(?i:\\b(?:Set-Content|Add-Content|Out-File|Clear-Content|New-Item|sc|ac)\\b)[^|;&]*?\\s|(?i:-Destination)\\s+|(?:^|[;&|(]\\s*)(?:sed|perl)\\s+(?:[^|;&]*\\s)?-[a-zA-Z]*i[^|;&]*\\s|(?:^|[;&|(]\\s*)git\\s+rm\\b(?![^|;&]*\\s--cached\\b)[^|;&]*\\s|(?:^|[;&|(]\\s*)(?i:rm|rmdir|unlink|del|erase|rd|Remove-Item|ri|chmod|chown|chgrp|icacls|attrib|takeown|truncate)\\b[^|;&]*\\s)[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\](?:surface|guard-rules)\\.json|\\.git[/\\\\](?:config|info[/\\\\](?:exclude|attributes)|hooks[/\\\\][^\\s\\\"'|;&]*)|rig(?![\\w.-])(?:[/\\\\][^\\s\\\"'|;&]*)?)|(?:^|[;&|(]\\s*)(?i:cp|mv|install|ln|rsync|Copy-Item|Move-Item|copy|move|xcopy|robocopy)\\b[^|;&]*\\s[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\](?:surface|guard-rules)\\.json|\\.git[/\\\\](?:config|info[/\\\\](?:exclude|attributes)|hooks[/\\\\][^\\s\\\"'|;&]*)|rig(?![\\w.-])(?:[/\\\\][^\\s\\\"'|;&]*)?)[\\\"']?\\s*(?=$|[;&|)])",
       "why": "a harness file is changed through the editor, where the surface check sees it, or by the owner in a terminal; a shell write bypasses the session check and is caught only at commit. The guard refuses the plain forms; it cannot refuse every form"
     }
   }

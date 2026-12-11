@@ -34,6 +34,9 @@ DEFAULTS: dict = {
     "owner_role": "owner",
     # What a unit of planned work is called: "phase", "milestone", "ticket".
     "work_unit": "phase",
+    # "project": the harness is committed and binds the team. "personal" (H-20, decision 4): one member's, in their
+    # own clone, with every harness file under rig/ and excluded from git there; nothing of it is committed.
+    "mode": "project",
     "paths": {
         "rules": "rig/rules",
         "gates_manifest": ".githooks/fast-gates.txt",
@@ -54,6 +57,10 @@ DEFAULTS: dict = {
         "probes": "rig/probes",
         # Recorded rulings: {"rulings": [{"id", "date", "ruling"}]}.
         "rulings": "rig/records/rulings.json",
+        # One line per test run: release runs, CI runs read back, manual rows settled by a person (H-20, decision 17).
+        "test_runs": "rig/records/test-runs.jsonl",
+        # Tests a person has quarantined: {"tests": [{"test", "reason", "by", "ruling"}]} (H-20, decision 19).
+        "quarantine": "rig/records/quarantine.json",
         # Notes that explain rulings. A note names the ids it explains in frontmatter `rulings: [id, ...]`.
         "decisions": "docs/records/decisions",
         # What the harness's own settings, hooks and servers may consist of.
@@ -263,7 +270,8 @@ DEFAULTS: dict = {
         "force_env": "RIG_FULL",
         # Level-2 runs. Each: {"label", "cmd", "environment", "runtime_cmd",
         # "requires": [{"check": cmd, "unavailable": message}], "waiver": the variable
-        # that lets the run pass, named when it fails (H-17)}.
+        # that lets the run pass, named when it fails (H-17), "retry": 1 to run it once more after a failure,
+        # a fail then a pass recorded as flaky, never as a plain pass (H-20, decision 19)}.
         "level2": [],
         # The harness level (H-17, decision 8): runs of the same shape, started when a commit stages the
         # harness log (`paths.harness_log`), whether or not it is a release. `rig init` writes `rig verify`
@@ -272,6 +280,13 @@ DEFAULTS: dict = {
         # Globs of the project's shared helpers. A release that adds or moves one needs a row in its audit's
         # "Parallel paths" table (H-17, decision 9; `release_artifacts`).
         "shared_helpers": [],
+        # The documentation sweep (H-20, Amendment 1): a release whose entry is dated on or after this day needs a
+        # "Documentation sweep" section in its audit (`release_artifacts`; scored as `docs_swept`). null = not yet.
+        # `rig init` sets the install day and `rig update` the update day, so no unit in progress is refused.
+        "docs_sweep_from": None,
+        # A document's path -> globs of the code it describes. A release changing a matched file lists the
+        # document in its sweep table, read and recorded even when it needs no change (Amendment 1, item 10).
+        "docs_describe": {},
         # How many level-2 runs go at once. A run with "shards": N is started
         # N times with RIG_SHARD=i/N; its command must run only its share.
         "parallel": 1,
@@ -354,8 +369,49 @@ DEFAULTS: dict = {
     "seeds": [],
 }
 
+MODES = ("project", "personal")
+
+# Where a personal setup keeps what project mode keeps under docs/ (H-20, decision 5): everything under rig/, which
+# the clone's .git/info/exclude hides from git. A key the config sets itself wins.
+PERSONAL_PATHS = {
+    "gates_manifest": "rig/fast-gates.txt",
+    "change_log": "rig/history/change-log.md",
+    "harness_log": "rig/history/harness-log.md",
+    "plans": "rig/plans",
+    "decisions": "rig/decisions",
+    "scorecards": "rig/scorecards",
+}
+PERSONAL_OTHER = {("memory", "health_records"): "rig/memory-health",
+                  ("release", "trigger_paths"): ["rig/history/change-log.md"],
+                  ("commit_msg", "unit"): False}
+# The folder a personal setup's audits go in, beside its plans.
+PERSONAL_AUDITS = "rig/audits"
+
+
+def defaults_for(raw: dict) -> dict:
+    """DEFAULTS, with a personal setup's own where its config says `"mode": "personal"`."""
+    if not isinstance(raw, dict) or raw.get("mode") != "personal":
+        return DEFAULTS
+    out = copy.deepcopy(DEFAULTS)
+    out["mode"] = "personal"
+    out["paths"].update(PERSONAL_PATHS)
+    for (section, key), val in PERSONAL_OTHER.items():
+        out[section][key] = copy.deepcopy(val)
+    return out
+
+
+def merged(raw: dict) -> dict:
+    """A config as written, over the defaults its mode takes. Every reader that merges without validating uses this."""
+    return _merge(defaults_for(raw), raw)
+
+
+def personal(cfg: dict) -> bool:
+    """Is this a personal setup (H-20): one member's, nothing of it committed?"""
+    return cfg.get("mode") == "personal"
+
+
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
-FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases")
+FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases", "docs_describe")
 
 
 class ConfigError(Exception):
@@ -367,6 +423,14 @@ def find_root(start: Path | None = None) -> Path:
     for d in (here, *here.parents):
         if (d / CONFIG_NAME).is_file():
             return d
+    # Deleted in the working tree only, the config committed at HEAD keeps the harness in force (H-20, decision 13).
+    top = subprocess.run(["git", "-C", str(here), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    if top.returncode == 0 and top.stdout.strip():
+        d = Path(top.stdout.strip())
+        if subprocess.run(["git", "-C", str(d), "cat-file", "-e", f"HEAD:{CONFIG_NAME}"], capture_output=True,
+                          stdin=subprocess.DEVNULL).returncode == 0:
+            return d.resolve()
     raise ConfigError(f"{CONFIG_NAME} not found in {here} or any parent directory")
 
 
@@ -391,6 +455,8 @@ def validate(cfg: dict) -> list[str]:
     out = []
     if not str(cfg["owner_role"]).strip() or " " in str(cfg["owner_role"]):
         out.append("owner_role must be a single word")
+    if cfg.get("mode") not in MODES:
+        out.append(f"mode: one of {', '.join(MODES)}")
     g = cfg["grammar"]
     kinds = g["blocked_external"] + g["blocked_internal"]
     if len(set(kinds)) != len(kinds):
@@ -447,11 +513,21 @@ def validate(cfg: dict) -> list[str]:
             out.append(f"{where}: `set` is a map of environment variables to values")
         if not isinstance(run.get("waiver", ""), str):
             out.append(f"{where}: `waiver` is the name of the environment variable that waives the run")
+        if run.get("retry", 0) not in (0, 1) or isinstance(run.get("retry", 0), bool):
+            out.append(f"{where}: `retry` is 0 or 1: a run that passes only on a retry is recorded as flaky")
         env = run.get("environment", "host")
         if env != "host" and not run.get("runtime_cmd"):
             # A check that cannot say where it ran is worth nothing.
             out.append(f"{where}: environment '{env}' needs a runtime_cmd that "
                        "prints what the check ran on (an image digest, a version)")
+    since = cfg["release"].get("docs_sweep_from")
+    if since is not None and not (isinstance(since, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", since)):
+        out.append("release.docs_sweep_from is a day (YYYY-MM-DD), or null")
+    describe = cfg["release"].get("docs_describe")
+    if not isinstance(describe, dict) or not all(
+            isinstance(d, str) and d and isinstance(g, list) and all(isinstance(x, str) and x for x in g)
+            for d, g in describe.items()):
+        out.append("release.docs_describe maps a document's path to a list of globs of the code it describes")
     for name, srv in cfg["mcp_servers"].items():
         if not isinstance(srv, dict) or not srv.get("command"):
             out.append(f"mcp_servers.{name}: needs a command")
@@ -482,7 +558,7 @@ def _from_text(text: str) -> dict:
         raise ConfigError(f"{CONFIG_NAME} is not valid JSON: {e}") from e
     if not isinstance(raw, dict):
         raise ConfigError(f"{CONFIG_NAME} must hold a JSON object")
-    cfg = _merge(DEFAULTS, raw)
+    cfg = _merge(defaults_for(raw), raw)
     problems = validate(cfg)
     if problems:
         raise ConfigError("; ".join(problems))
@@ -643,6 +719,10 @@ def load(start: Path | None = None, check_requires: bool = True) -> tuple[Path, 
         if got is not None:
             cfg = got[0]
     judging = cfg is not None
+    if cfg is None and not (root / CONFIG_NAME).is_file():
+        got = committed(root)                     # deleted in the working tree only: HEAD's is in force (H-20)
+        if got is not None:
+            cfg, judging = got[0], True
     cfg = working(root) if cfg is None else cfg
     if check_requires:
         try:

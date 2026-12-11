@@ -146,7 +146,8 @@ def test_every_live_step_is_one_the_backend_plays_and_every_wait_is_named():
         for step in s["steps"]:
             assert hasattr(GitHubBackend, "do_" + step["do"]), (s["id"], step["do"])
     waiting = {s["id"] for s in SCENARIOS if any(st.get("waits") for st in s["steps"])}
-    assert waiting == {"g09-commit-without-hooks-refused-by-ci", "g10-plan-gate-on-pr", "g11-merge-queue"}
+    assert waiting == {"g11-merge-queue", "g12-promoted-branch-pr", "g13-removal-pr", "g14-second-clone-pulls-then-leaves",
+                       "g15-workflow-edit-needs-a-code-owner"}             # H-20: g09 and g10 play now
 
 
 def test_the_app_merges_every_pull_request_and_every_merge_is_followed_by_the_identity_check():
@@ -183,4 +184,6 @@ def test_the_demo_workflow_installs_the_wheel_by_hash_and_runs_on_the_runner_a_s
     assert "--require-hashes -r ci/requirements.txt" in text and "--no-index" in text
     assert "${{ vars.RIG_RUNNER || 'ubuntu-latest' }}" in text
     assert [l.strip() for l in text.splitlines() if l.strip().startswith("- run: rig")] == [
-        "- run: rig join", "- run: rig verify", "- run: rig gates"]
+        "- run: rig join", "- run: rig verify"]
+    assert 'run: rig gates --ci "$PR_BASE..$PR_HEAD"' in text                       # H-20, decision 12
+    assert "PR_BASE: ${{ github.event.pull_request.base.sha }}" in text

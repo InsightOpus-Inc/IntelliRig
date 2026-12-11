@@ -279,7 +279,7 @@
   {
    "from": "rules/local/a-test-never-imports-from-conftest.md",
    "to": "seeds/rules/craft/a-test-never-imports-from-conftest.md",
-   "commit": "staged"
+   "commit": "e35b0a502b"
   }
  ]
 }

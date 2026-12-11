@@ -25,7 +25,8 @@ kept apart, and `product.json` is the record of which is which.
 | Guides | Read by agents and people; never copied. | `README.md`, `AGENTS.md`, `BOOTSTRAP.md`, this file, `principles/`, `spec/`, `layouts/`, `paper/` |
 | Own | This repository's own harness: settings, records, change log, the rules it compiled from its own failures, its tests. | `rig.config.json`, `rig/`, `docs/`, `rules/local/`, `tests/`, `CLAUDE.md` |
 
-Every top-level path is in exactly one of those lists. A test fails when a
+The table names the main paths of each kind; `product.json` lists every one,
+and every top-level path is in exactly one of its lists. A test fails when a
 path is in none, and when `rig init` would write a file that is not shipped,
 or one that is code. A new top-level file or folder therefore needs a line in
 `product.json`, which is the moment to decide which kind it is.
@@ -43,11 +44,14 @@ hooks `rig join` writes into `.git/hooks/`.
 Once per clone:
 
 ```
-python -m pip install -r core/requirements.txt pytest
+python -m pip install -r requirements-harness.txt
 python core/intellirig join
 ```
 
-`join` points git at `core/hooks`. Here a tool runs as `python
+`requirements-harness.txt` pins the PyYAML and pytest that run this
+repository's gates, the same pins CI installs. `join` points git at
+`core/hooks`, where `pre-commit`, `commit-msg` and `pre-push` run the source.
+Here a tool runs as `python
 core/intellirig <tool>`. `rig` is the installed package's command, and a
 `rig` on your PATH runs that version, not this source. `join` also removes the
 personal `rig` launcher that joining a clone installed before H-11, which
@@ -61,13 +65,19 @@ To commit:
 2. If the change ships, add an entry at the top of
    `docs/history/change-log.md`, with a `[cause:...]` annotation
    (`spec/causal-grammar.md`).
-3. Regenerate what the change made stale, and stage it:
-   - always: `python core/intellirig causal_graph --write`
-   - after changing any rule: `python core/intellirig memory --write`
-   - after adding or changing a file in `core/intellirig/`: `python core/intellirig registry --write`
-4. Commit. The gates run. A commit that stages the change log is a release
-   and also runs the whole test suite, which takes several minutes: it builds
-   the wheel and installs it into temporary virtual environments.
+3. Regenerate what the change made stale: `python core/intellirig regen`.
+   Stage what it wrote under `rig/records/` and `rig/memory.md`.
+4. Commit, with a subject that starts with the unit of work, `H-<n>: `. The
+   commit-msg gate refuses a subject that names no unit. An agent's
+   `git commit` and `git push` wait for the person to confirm them. The gates
+   run. A commit that stages the change log is a release and also runs the
+   whole test suite, which takes several minutes: it builds the wheel and
+   installs it into temporary virtual environments. The release run writes
+   its line in `rig/records/test-runs.jsonl` and stages it into the commit it
+   tests. A commit made without a passing release run is a checkpoint: the
+   commit-msg hook writes `Rig-Tested: no (checkpoint)` into its message.
+5. On `git push`, the `pre-push` hook runs `rig gates --pre-push` over the
+   commits being pushed, as CI will judge them.
 
 To build the package: `python -m pip wheel --no-deps -w dist .` The wheel holds
 `core/intellirig` and, under `intellirig/_shipped/`, every shipped path of
@@ -138,16 +148,35 @@ Tier 3 writes its own line. Record a GitHub run with
 read the run through your `gh` login. List what is on record with
 `python tests/live/run_log.py show [<commit>]`. A line is never rewritten.
 
+The release run (`python core/intellirig gates`, run by the commit hook)
+writes its own line too: the commit, whether the tree was clean, each check's
+result and duration, and a hash of its output, staged into the commit it
+tests. `python core/intellirig test-runs show [<commit>]` lists the log,
+`test-runs verdict <commit>` gives a commit's verdict, and `test-runs read
+<run id>` records a GitHub run of `rig gates --ci`. `run_log.py` writes its
+lines through the same product module, `core/intellirig/test_runs.py`.
+
+A release-run entry in `release.level2` that says `retry: 1` runs once more
+after a failure; a fail then a pass is recorded as `flaky`, never as a pass.
+A test a person has quarantined is listed in `rig/records/quarantine.json`,
+with the reason and who decided, and its result is shown under the
+quarantine. A test joins it only by a person's words, recorded with
+`rig rule`.
+
 **A manual test records who passed it.** A manual acceptance row is settled
 only by the tester's own words. Record them with:
 
 ```
-python tests/live/run_log.py manual <plan> <row> --message "<their words>" --at <UTC time of their message>
+python core/intellirig acceptance_table <plan> --settle <row> --message "<their words>" --at <UTC time of their message>
 ```
 
-The line holds the plan and the row, the tester's name and email as git
-has them, their words, the time and the commit. Nobody records a manual
-pass for someone else. The row's evidence cites the line.
+It proves the words against the session transcript, as `rig approve` does
+(on a machine that keeps no transcripts the line says they are unproven),
+and refuses a message queued while the agent was working, which the
+transcript does not keep as the person's turn. The line holds the plan and
+the row, the tester's name and email as git has them, their words, the time
+and the commit. Nobody records a manual pass for someone else. The row's
+evidence cites the line.
 
 **Costs.** This repository is private, so tier 1's minutes count against the
 owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
@@ -189,7 +218,10 @@ leaves the machine: `auto-post-release` (a CI or live run on the pushed
 code), `manual-post-release` and `prod`. Choose those kinds only for what
 really cannot be checked before the push; the owner approves each in the
 plan. A commit that is not a release, such as a checkpoint on your own
-branch, is judged as before.
+branch, is not held for open rows; the commit-msg hook marks it
+`Rig-Tested: no (checkpoint)`, and `rig gates --ci --landing` refuses a
+checkpoint that would reach the default branch without being squashed into
+a tested commit.
 
 This check becomes part of the release run in the commit after tiers 2 and
 3 first pass.
@@ -239,7 +271,9 @@ def plan(tree, ctx) -> list[str]:
 every migration above it and up to the installed version, oldest first, and
 then does the ordinary update. A project several versions behind runs each
 migration in turn. There are no down-migrations: the update refuses while
-the harness's own files have uncommitted changes, so `git` undoes it.
+the harness's own files have uncommitted changes, so `git` undoes it. In
+personal mode git does not see the harness's files, so it cannot undo an
+update there, and `rig update` says so.
 
 Every migration needs a test that runs it on a project as the previous
 version left one, committed, and then commits the result through the gates.
@@ -286,17 +320,23 @@ in other projects, the team can ship it:
 
 1. **Check that it qualifies.** Its transfer scope is `practice` or `craft`,
    and it has either a second strike or the owner's ruling that it ships.
-2. **Write the shipped rule as a new file** in `seeds/rules/practice/` or
-   `seeds/rules/craft/`, under a different name, to the bar in "Rules" below:
+2. **Move it to the seeds under its own name**, in `seeds/rules/practice/`
+   or `seeds/rules/craft/`, and rewrite it to the bar in "Rules" below:
    generic, `origin: adopted`, `occurrences: []`, and an `evidence` line
    saying what kept happening and in what kind of system.
-3. **Keep the local rule.** It holds this repository's strikes, and strikes
-   stay with the project that took them. Add
-   `relates: [{to: <the shipped rule>, kind: specializes}]` to it.
-4. **Record it**: a change-log entry with `[cause:owner]` naming both rules,
-   then `python core/intellirig memory --write` and `causal_graph --write`.
+3. **Keep this repository's judgment in an overlay** with the same name in
+   `rules/local/overlays/` (`extends: intellirig/<name>@<version>`). It holds
+   this repository's strikes, its decided enforcement and why it holds the
+   rule here, because strikes stay with the project that took them and a
+   seed carries none. `rules/local/overlays/README.md` says what an overlay
+   may set.
+4. **Record it**: a change-log entry with `[cause:owner]` naming the rule,
+   then `python core/intellirig regen`.
 
-The local rule and the shipped rule never share a name; a test checks that.
+A rule in `rules/local/` and a shipped rule never share a name, and no seed
+holds this repository's strikes; tests in `tests/test_self_hosted.py` check
+both, and `rig compiler --check` refuses an overlay on a seed that is not
+there.
 
 ## Rules
 

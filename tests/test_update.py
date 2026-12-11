@@ -247,6 +247,8 @@ def old_project(tmp_path) -> Path:
     assert rig(tmp_path, "init", "--target", str(target), "--answers", str(answers)).returncode == 0
     shutil.rmtree(target / "rig/seeds")
     (target / "rig/seed-choices.json").unlink(missing_ok=True)
+    shutil.rmtree(target / ".github", ignore_errors=True)               # the CI workflow and test-run log are 0.17.0's
+    (target / "rig/records/test-runs.jsonl").unlink(missing_ok=True)
     for overlay in (target / "rig/rules").glob("*.md"):
         overlay.unlink()
     for group in ("practice", "craft"):

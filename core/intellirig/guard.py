@@ -55,9 +55,17 @@ def project_root() -> Path:
 def _plain_config(root: Path) -> dict:
     """rig.config.json as plain JSON: read before the guard runs, so a config the core refuses still has a guard."""
     try:
-        doc = json.loads((root / "rig.config.json").read_text(encoding="utf-8"))
+        path = root / "rig.config.json"
+        if path.is_file():
+            text = path.read_text(encoding="utf-8")
+        else:                                     # deleted in the working tree only: HEAD's is in force (H-20)
+            import subprocess
+            r = subprocess.run(["git", "-C", str(root), "show", "HEAD:rig.config.json"], capture_output=True,
+                               timeout=5, stdin=subprocess.DEVNULL)
+            text = r.stdout.decode("utf-8", "replace") if r.returncode == 0 else "{}"
+        doc = json.loads(text)
         return doc if isinstance(doc, dict) else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError, Exception):
         return {}
 
 
@@ -145,6 +153,12 @@ def update_call(agent: str, mod, payload: dict) -> bool:
 
 def run(agent: str) -> int:
     root = project_root()
+    from . import personal
+    if not personal.present(root):                       # H-20, decision 13: nothing here to guard
+        if agent == "cursor":
+            print(json.dumps({"permission": "allow"}))
+        print(f"rig guard: {personal.NOT_SET_UP}", file=sys.stderr)
+        return 0
     prepare(root)
     mod = __import__(AGENTS[agent])
     why = version_problem(root)

@@ -97,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--only", action="append", help="probe only this server (repeatable)")
     a = ap.parse_args(argv)
+    if os.environ.get("RIG_CI") == "1":                   # H-20, decision 12: no agent runs the servers in CI
+        print("mcp health: not applicable in CI, where no agent session starts the servers")
+        return 0
     try:
         root, cfg = rig_config.load()
     except rig_config.ConfigError as e:

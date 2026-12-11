@@ -46,22 +46,21 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _product():
+    """The product's test-run module (H-20, decision 17): this tool writes its lines through it."""
+    core = str(SOURCE / "core")
+    if core not in sys.path:
+        sys.path.insert(0, core)
+    from intellirig import test_runs
+    return test_runs
+
+
 def read(root: Path | None = None) -> list[dict]:
-    path = (root or SOURCE) / LOG
-    if not path.is_file():
-        return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return _product().read_file((root or SOURCE) / LOG)
 
 
 def append(line: dict, root: Path | None = None) -> dict:
-    root = root or SOURCE
-    if any(r["run"] == line["run"] for r in read(root)):
-        raise ValueError(f"run {line['run']} is already in {LOG.as_posix()}; a line is never recorded twice")
-    path = root / LOG
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(line, sort_keys=True) + "\n")
-    return line
+    return _product().append_file((root or SOURCE) / LOG, line, LOG.as_posix())
 
 
 def git(root: Path, *args: str) -> str:
@@ -123,26 +122,9 @@ def from_tier1(run: dict, jobs: list[dict]) -> dict:
 
 
 def manual(root: Path, plan: str, row: str, message: str, at: str) -> dict:
-    """A manual result, from the person's own message. The person is who git says is working in this clone."""
-    if not message.strip():
-        raise ValueError("a manual result needs the person's own words (--message); it is never recorded for them")
-    if not UTC.match(at or ""):
-        raise ValueError("--at is the UTC time of the person's message, YYYY-MM-DDTHH:MM:SSZ, as for rig approve")
-    if not (root / plan).is_file():
-        raise ValueError(f"no plan at {plan}")
-    rows = re.findall(r"^\| ([A-Z]\d+) \| ([a-z-]+) \|", (root / plan).read_text(encoding="utf-8"), re.M)
-    kinds = dict(rows)
-    if row not in kinds:
-        raise ValueError(f"{plan} has no acceptance row {row}")
-    if not kinds[row].startswith("manual"):
-        raise ValueError(f"{row} is a {kinds[row]} row; only a manual row is settled by a person's words")
-    return {
-        "run": f"manual-{Path(plan).stem}-{row}-{stamp(at)}", "tier": "manual", "plan": plan, "row": row,
-        "commit": git(root, "rev-parse", "HEAD"), "clean": not git(root, "status", "--porcelain"),
-        "started": at, "status": "recorded",
-        "by": {"name": git(root, "config", "user.name"), "email": git(root, "config", "user.email")},
-        "words": message,
-    }
+    """A manual result, from the person's own message, built by the product (H-20, decision 17). The person is who
+    git says is working in this clone."""
+    return _product().manual_line(root, plan, row, message, at)
 
 
 def gh(*args: str) -> str:

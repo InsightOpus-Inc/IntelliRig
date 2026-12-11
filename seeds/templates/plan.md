@@ -127,7 +127,10 @@ the gesture, confirmed in code to be rendered there.
 
 The passes to run before commit, which apply, and where the record goes (from
 `audit-record.md`). Cite the record from the change-log entry as
-`audit:<path>` when the project requires that token.
+`audit:<path>` when the project requires that token. The documentation sweep
+is one of the passes in every unit: the living documents the change touches or
+describes are read against what ships, and the audit records each one and the
+result, also when no document needed a change.
 
 ## Release runbook
 

@@ -97,11 +97,21 @@ class LocalBackend:
         agent = step["agent"]
         answers = {"requirement": "none", "agents": [] if agent == "none" else [agent],
                    "stack": ["python"] if self.stack == "python" else [], "plan_enforce": True}
+        if step.get("mode") == "personal":
+            answers["mode"] = "personal"
+            # The team's project exists before one member installs the harness for themselves.
+            self.git("add", "-A")
+            r = self.git("commit", "-q", "-m", "Start the project")
+            if r.returncode:
+                return self.outcome(r)
+            r = self.git("push", "-q", "origin", "HEAD:main")
+            if r.returncode:
+                return self.outcome(r)
         path = self.where / "answers.json"
         path.write_text(json.dumps(answers), encoding="utf-8")
         r = self.rig("init", "--target", self.project, "--answers", path, cwd=self.where)
-        if r.returncode:
-            return self.outcome(r)
+        if r.returncode or step.get("mode") == "personal":
+            return self.outcome(r)                  # personal mode commits nothing
         self.git("add", "-A")
         r = self.git("commit", "-q", "-m", "H-1: Bootstrap the harness")
         if r.returncode:
@@ -147,6 +157,38 @@ class LocalBackend:
 
     def do_leave(self, step) -> Outcome:
         return self.outcome(self.rig("leave"))
+
+    # H-20: personal mode proposed to the team, the harness removed, and the check CI runs.
+
+    def do_promote(self, step) -> Outcome:
+        """`rig promote --branch`: personal mode becomes project mode on a branch; nothing is committed."""
+        return self.outcome(self.rig("promote", "--branch", step.get("branch", "adopt-intellirig")))
+
+    def do_remove(self, step) -> Outcome:
+        """`rig remove --branch` in project mode; the removal is committed by a later commit step."""
+        return self.outcome(self.rig("remove", "--branch", step.get("branch", "drop-intellirig")))
+
+    def do_status_clean(self, step) -> Outcome:
+        """Is `git status` clean (nothing the harness wrote shows to the team)?"""
+        r = self.git("status", "--porcelain")
+        return Outcome("pass" if r.returncode == 0 and not r.stdout.strip() else "refused", r.stdout + r.stderr)
+
+    def do_no_new_commit(self, step) -> Outcome:
+        """HEAD is still the commit the remote's main holds: nothing was committed."""
+        self.git("fetch", "-q", "origin")
+        here, there = (self.git("rev-parse", ref).stdout.strip() for ref in ("HEAD", "origin/main"))
+        return Outcome("pass" if here and here == there else "refused", f"HEAD {here[:12]}, origin/main {there[:12]}")
+
+    def do_commit_as(self, step) -> Outcome:
+        """A commit with the subject the step gives, through the hooks or around them."""
+        return self.commit(step["message"], verify=step.get("how", "hooks") == "hooks")
+
+    def do_ci(self, step) -> Outcome:
+        """`rig gates --ci` over what this clone has that the remote's main does not, as the workflow runs it on a
+        pull request (or with --landing, on a push to the default branch)."""
+        self.git("fetch", "-q", "origin")
+        return self.outcome(self.rig("gates", "--ci", *(("--landing",) if step.get("landing") else ()),
+                                     "origin/main..HEAD"))
 
     def do_guard(self, step) -> Outcome:
         agent, tool = step["agent"], step.get("tool", "Bash")

@@ -138,6 +138,12 @@ def surface_problems(root: Path, cfg: dict, surface: dict | None = None,
     for rel, rules in sorted((surface.get("settings_files") or {}).items()):
         out += _settings_problems(rel, _json(root / rel), rules, servers)
 
+    # A file the surface does not own (the team's shared settings, in personal mode) may still not switch the
+    # harness off: Claude Code's `disableAllHooks` in the shared settings stops the person's own hooks too (H-20).
+    for rel, keys in sorted((surface.get("forbidden_keys") or {}).items()):
+        doc = _json(root / rel)
+        if doc and "__unreadable__" not in doc:
+            out += [f"{rel}: key '{k}' switches the harness's hooks off" for k in keys if k in doc]
     want = surface.get("git_hooks_path")
     got = hooks_path if hooks_path is not None else git_hooks_path(root)
     live = root / ".git" / "hooks"
@@ -200,7 +206,8 @@ def surface_paths(cfg: dict, surface: dict | None) -> list[str]:
     what a session hook watches for change."""
     s = surface if surface and "__unreadable__" not in surface else {}
     return sorted({cfg["paths"]["surface"], "rig.config.json", ".git/config", ".git/hooks", ".vscode/tasks.json",
-                   *(s.get("directories") or {}), *(s.get("settings_files") or {}), *(s.get("mcp_files") or {})})
+                   *(s.get("directories") or {}), *(s.get("settings_files") or {}), *(s.get("mcp_files") or {}),
+                   *(s.get("forbidden_keys") or {})})
 
 
 def fingerprint(root: Path, cfg: dict) -> str:

@@ -34,8 +34,8 @@ from runner import Outcome, Unplayable, Waiting  # noqa: E402
 
 DEMO_WORKFLOW = """\
 # The demo repository's check (H-13 Amendment 1): rig installed from the wheel
-# under test by its hash, then join, verify and the gates. Until H-20 builds
-# `rig gates --ci`, the gates judge the checked-out tree.
+# under test by its hash, then join, verify, and `rig gates --ci` judging each
+# commit of the pull request as its commit hook would have (H-20, decision 12).
 name: rig
 on:
   pull_request:
@@ -59,7 +59,11 @@ jobs:
           python -m pip install -q "PyYAML=={pyyaml}"
       - run: rig join
       - run: rig verify
-      - run: rig gates
+      - name: Judge each commit as its commit hook would have
+        env:
+          PR_BASE: ${{{{ github.event.pull_request.base.sha }}}}
+          PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
+        run: rig gates --ci "$PR_BASE..$PR_HEAD"
 """
 
 

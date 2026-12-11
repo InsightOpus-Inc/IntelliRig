@@ -5,31 +5,31 @@
    "artifacts": 4,
    "causality": 7,
    "compiler": 2,
-   "gates": 7,
-   "integrity": 21,
+   "gates": 8,
+   "integrity": 25,
    "librarian": 2,
    "memory": 5,
-   "self-eval": 7,
+   "self-eval": 8,
    "session": 1
   },
   "by_role": {
-   "gate": 21,
+   "gate": 22,
    "hook": 2,
-   "library": 12,
+   "library": 14,
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 14
+   "tool": 17
   },
-  "harness_tools": 56,
-  "level1_gates": 17,
+  "harness_tools": 62,
+  "level1_gates": 18,
   "level1_gates_off": 0,
   "level2_runs": 6,
   "mcp_servers": 2,
   "oracles": 8,
   "product_tools": 0,
   "scanner_pins": 0,
-  "session_rules": 21
+  "session_rules": 24
  },
  "level1": [
   {
@@ -99,6 +99,10 @@
   {
    "command": "python -m intellirig.plan_gate",
    "tool": "core/intellirig/plan_gate.py"
+  },
+  {
+   "command": "python -m intellirig.personal --check",
+   "tool": "core/intellirig/personal.py"
   }
  ],
  "level2": [
@@ -184,6 +188,10 @@
    "decision": "warn",
    "rule": "the-plan-is-in-its-gate-form-before-the-owner-rules"
   },
+  "commit_needs_the_owner": {
+   "decision": "ask",
+   "rule": "approval-to-build-is-not-approval-to-commit"
+  },
   "environment_dumped": {
    "decision": "deny",
    "rule": "no-secret-values-in-the-transcript"
@@ -205,7 +213,7 @@
    "rule": "harness-surface-is-declared"
   },
   "heredoc_escape": {
-   "decision": "warn",
+   "decision": "deny",
    "rule": "write-escapes-with-the-file-tool-not-a-heredoc"
   },
   "hooks_path_moved": {
@@ -231,6 +239,14 @@
   "plan_narration": {
    "decision": "warn",
    "rule": "plan-states-the-settled-end-state"
+  },
+  "push_needs_the_owner": {
+   "decision": "ask",
+   "rule": "no-outward-publish-without-asking"
+  },
+  "repository_write_needs_the_owner": {
+   "decision": "ask",
+   "rule": "no-outward-publish-without-asking"
   },
   "secret_file_printed": {
    "decision": "deny",
@@ -373,6 +389,12 @@
    "role": "library",
    "scope": "harness",
    "summary": "the one reader of the change log: splits it into dated entries"
+  },
+  "core/intellirig/ci.py": {
+   "block": "gates",
+   "role": "library",
+   "scope": "harness",
+   "summary": "rig gates --ci: judges each commit of a range in a worktree at its parent, as its hook would have"
   },
   "core/intellirig/classification.py": {
    "block": "integrity",
@@ -766,6 +788,15 @@
     "oracle-acks"
    ]
   },
+  "core/intellirig/personal.py": {
+   "block": "integrity",
+   "fires": [
+    "commit-l1"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "personal mode: the per-clone exclude and attributes blocks, the local settings, and the gate that refuses a commit staging a harness file"
+  },
   "core/intellirig/plan_gate.py": {
    "block": "artifacts",
    "fires": [
@@ -793,6 +824,15 @@
    "scope": "harness",
    "summary": "the naming gate: a term kept as a hash in privacy.term_hashes appears in no staged file",
    "writes": []
+  },
+  "core/intellirig/promote.py": {
+   "block": "integrity",
+   "fires": [
+    "on-demand"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "turn a personal setup into a project one on a new branch, for the team to review; commits nothing"
   },
   "core/intellirig/ratchet.py": {
    "block": "gates",
@@ -852,11 +892,21 @@
     "plans",
     "audits",
     "supply-chain-records",
-    "config"
+    "config",
+    "doc-catalog"
    ],
    "role": "gate",
    "scope": "harness",
-   "summary": "a release carries its artifacts: the scan record, the audit's tools table, a probe row, a parallel-paths row"
+   "summary": "a release carries its artifacts: the scan record, the audit's tools table, a probe row, a parallel-paths row, the documentation sweep"
+  },
+  "core/intellirig/remove.py": {
+   "block": "integrity",
+   "fires": [
+    "on-demand"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "take IntelliRig out: personal mode in this clone, project mode on a branch for the team; the person's command, never an agent's"
   },
   "core/intellirig/requirement.py": {
    "block": "integrity",
@@ -1020,6 +1070,23 @@
    "scope": "harness",
    "summary": "the harness's own settings, hooks, git hooks and MCP servers match the declared surface"
   },
+  "core/intellirig/test_runs.py": {
+   "block": "self-eval",
+   "fires": [
+    "commit-l2",
+    "on-demand"
+   ],
+   "reads": [
+    "test-runs",
+    "transcripts"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "the test-run log: one line per release, CI and manual run, each commit's verdict by its hash",
+   "writes": [
+    "test-runs"
+   ]
+  },
   "core/intellirig/units.py": {
    "block": "artifacts",
    "fires": [
@@ -1059,6 +1126,12 @@
    "role": "tool",
    "scope": "harness",
    "summary": "would the harness work here: every check printed with its verdict"
+  },
+  "core/intellirig/workflow.py": {
+   "block": "integrity",
+   "role": "library",
+   "scope": "harness",
+   "summary": "the CI workflow that runs rig gates --ci, and the suggested CODEOWNERS block for the harness"
   }
  }
 }

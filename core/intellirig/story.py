@@ -263,6 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", help="where to write the page (default: the reports folder)")
     a = ap.parse_args(argv)
     root, cfg = rig_config.load()
+    if rig_config.personal(cfg) and not a.example:
+        from . import personal
+        print(personal.history_note("story"))
+        return 0
     data = example() if a.example else collect(root, cfg)
     if a.json:
         print(json.dumps(data, indent=2))

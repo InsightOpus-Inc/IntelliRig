@@ -62,7 +62,7 @@ def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
     local = {k: v for k, v in local.items() if v.get("source") == "own"}
     assert len(local) >= 2 and all(m["origin"] != "adopted" and m["occurrences"] for m in local.values())
     shipped = {p.stem for p in rules.files(SOURCE / "seeds" / "rules")}
-    assert not shipped & set(local) and len(shipped) == 105
+    assert not shipped & set(local) and len(shipped) == 106
     log = (SOURCE / "docs/history/change-log.md").read_text()
     assert all(slug in log for slug in local)                           # each was compiled from a recorded entry
 
@@ -136,7 +136,7 @@ def test_every_command_an_agent_template_registers_is_on_its_declared_surface():
 def test_a_rule_this_repository_ships_is_in_the_adopted_form():
     """A21: a shipped rule carries no strikes of this repository's own; a project's strikes are its own."""
     practice = rules.load_all(SOURCE / "seeds" / "rules" / "practice")
-    assert len(practice) == 60
+    assert len(practice) == 61
     m = practice["state-the-precondition-with-the-instruction"]
     assert m["origin"] == "adopted" and m["occurrences"] == [] and m.get("evidence")
     shipped = set(practice) | set(rules.load_all(SOURCE / "seeds" / "rules" / "craft"))
@@ -285,3 +285,15 @@ def test_the_code_of_conduct_is_the_contributor_covenant_with_only_its_contact_f
     assert hashlib.sha256(restored.encode("utf-8")).hexdigest() == COVENANT_2_1_SHA256
     security = (SOURCE / "SECURITY.md").read_text(encoding="utf-8")
     assert "Report a vulnerability" in security and "public issue" in security
+
+
+def test_a63_article_19_says_what_holds_it_now():
+    """H-20 Amendment 3: the test-run log and the flaky record are built, so Article 19 no longer calls them pending."""
+    from intellirig import constitution
+    root, cfg = config.load(SOURCE)
+    articles = constitution.parse(constitution.path_of(root, cfg).read_text(encoding="utf-8"))
+    held = {a["n"]: a for a in articles}[19]["held"]
+    assert ("test", "tests/test_test_runs.py") in held
+    assert constitution.article_problems(articles, root, cfg) == []
+    judgment = " ".join(ref for kind, ref in held if kind == "judgment")
+    assert "D-H-13-5" not in judgment and "D-H-13-7" not in judgment

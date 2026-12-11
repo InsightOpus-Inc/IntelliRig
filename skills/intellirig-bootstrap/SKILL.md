@@ -37,6 +37,15 @@ project before step 6.
    `agents` question asks about: include yourself. If you see something in
    the project that bears on the install and is not under `facts`, say so.
 
+   Ask the `mode` question first, as given: **project** (the harness is
+   committed and binds the team) or **personal** (one member's, in their own
+   clone, nothing committed, the team's repository untouched). On a team that
+   has not adopted IntelliRig, personal is the way to try it; `rig promote`
+   proposes it to the team later. In personal mode the install commits
+   nothing, so steps 7 and 8 below have no commit: show `git status`, which
+   stays clean. Ask the `retention_days` question as given too: it says what
+   the agent's transcripts keep, where, and what a shorter time costs.
+
    **Then walk through each `choice` question, one at a time.** These are
    policy decisions, and the person should not have to discover them later.
    For each: show the question, then every option with its `label` and its
@@ -78,12 +87,16 @@ project before step 6.
    It writes the project's files, declares the requirement, and runs
    `rig join`, which writes this clone's git hooks into `.git/hooks`.
 
-7. **Commit**, so the gates run for the first time:
-   `git add -A` then `git commit -m "Bootstrap the harness"`
+7. **Stop before the first commit.** Show the person what the install
+   added (`git status`) and what `rig verify` said, and ask whether to
+   commit it. Do not commit until they say so in their own words. Then stage
+   those files by name, never with `git add -A`, which would stage their own
+   work too, and commit with `git commit -m "H-1: Bootstrap the harness"`.
    If a gate fails, fix what it names. Never pass `--no-verify`.
 
 8. **Finish the record.** Add what you found and each question with its
-   answer to `rig/BOOTSTRAP-RECORD.md`, and commit it.
+   answer to `rig/BOOTSTRAP-RECORD.md`. Commit it only on the person's word,
+   staging it by name.
 
 9. **Present the constitution.** The install wrote a draft to
    `rig/constitution.md`. Show the person its articles (`rig constitution`)
@@ -103,18 +116,30 @@ project before step 6.
    `rig harvest --delete` in a terminal.
 
 10. **Tell the person** the next steps the installer printed: each teammate
-   installs the project's dev requirements and runs `rig join` once per
-   clone, and they must start a new session, because hooks and tools load
-   when a session starts.
+   installs `rig` for their user, once per machine, at the version the
+   project requires (the "Development setup" section gives the line), and
+   runs `rig join` once per clone; and they must start a new session,
+   because hooks and tools load when a session starts. In project mode, also
+   tell them that the install wrote the CI workflow
+   `.github/workflows/intellirig.yml`, which runs `rig gates --ci` on every
+   pull request; that it binds only once a repository administrator requires
+   its check in the default branch's protection; and show them the
+   suggested `CODEOWNERS` block the installer printed, which it did not
+   write. The team section of `BOOTSTRAP.md` has the settings.
 
 **If the project already has a harness** (step 2 says `rig.config.json`
 exists), do not install. Offer an update instead: `rig update --dry-run`,
 show the person what it prints, and on their yes run `rig update`. It keeps
 everything the project decided. An update from an older version first runs
 the migrations that version needs (for 0.12.0, moving the rules a project
-set up before it planted into seeds and overlays). The dry run lists every
-change they make. Commit the harness's own files first: the update refuses
-while they have uncommitted changes. If the guard refuses every call because
+set up before it planted into seeds and overlays; for 0.13.0, an empty
+rulings store; for 0.17.0, the empty test-run log in project mode, and
+notes to run `rig join` in each clone for the new `pre-push` hook and to
+require the CI workflow's check). The dry run lists every change they make.
+Commit the harness's own files first: the update refuses while they have
+uncommitted changes. In personal mode git does not see the harness's files,
+so there is nothing to commit and git cannot undo the update; `rig update`
+says so. If the guard refuses every call because
 the installed IntelliRig is newer than the project requires, the update
 calls are still allowed. Run the dry run, show the person, then update.
 
@@ -131,5 +156,5 @@ way.
 If step 2 lists `blockers`, or the dry run ends with `IN THE WAY`, the project
 has hooks or files of its own that the installer will not touch. Stop and
 follow "Applying by hand" in the IntelliRig BOOTSTRAP.md
-(https://github.com/InsightOpus-Inc/IntelliRig/blob/main/BOOTSTRAP.md, also in the
-package as `intellirig/_shipped/BOOTSTRAP.md`).
+(https://github.com/InsightOpus-Inc/IntelliRig/blob/main/BOOTSTRAP.md). It is a
+guide, not shipped in the package.

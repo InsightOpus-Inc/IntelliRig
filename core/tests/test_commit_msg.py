@@ -130,10 +130,26 @@ def test_every_commit_names_its_unit_at_the_start_of_its_subject(naming, monkeyp
 def test_the_escape_lets_one_commit_through_and_says_so_in_its_message(naming, monkeypatch, capsys):
     monkeypatch.setenv("RIG_NO_UNIT", "1")
     assert judge(naming, monkeypatch, "Fix the gate\n") == 0
-    assert (naming / "MSG").read_text(encoding="utf-8").endswith("\n\nUnit-waived: yes\n")
+    assert "Unit-waived: yes" in trailers(naming)                    # read by git as a trailer, not only present
     assert "Unit-waived: yes" in capsys.readouterr().out
     assert judge(naming, monkeypatch, "H-17: fix the gate\n") == 0            # a named unit needs no escape
     assert "Unit-waived" not in (naming / "MSG").read_text(encoding="utf-8")
+
+
+def trailers(repo) -> str:
+    """The trailers git reads from the message the gate left: only those in its last paragraph."""
+    return subprocess.run(["git", "interpret-trailers", "--parse", str(repo / "MSG")], cwd=repo,
+                          capture_output=True, text=True, check=True).stdout
+
+
+def test_a_trailer_the_hooks_add_joins_the_sign_off_and_never_pushes_it_out(naming, monkeypatch):
+    """H-20 audit: the waiver and the checkpoint used to be appended as paragraphs of their own, which left
+    `Signed-off-by` (written by `git commit -s` before the hook runs) out of the block git reads trailers from."""
+    monkeypatch.setenv("RIG_NO_UNIT", "1")
+    assert judge(naming, monkeypatch, f"Fix the gate\n\nSigned-off-by: {WHO}\n") == 0
+    found = trailers(naming)
+    assert f"Signed-off-by: {WHO}" in found and "Unit-waived: yes" in found
+    assert "Rig-Tested: no (checkpoint)" in found                     # no release run passed over this change
 
 
 def test_a_commit_under_way_in_a_merge_is_exempt(naming, monkeypatch):

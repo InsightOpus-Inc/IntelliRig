@@ -70,6 +70,8 @@ def test_ordinary_commands_pass(command):
         # A guard that matches a string also matches prose that quotes it. This
         # entry errs on the side of refusing; the commit can be reworded.
         assert decision == "deny"
+    elif command.startswith("git commit"):
+        assert decision == "ask"                          # H-20 decision 2: the person confirms each commit
     else:
         assert decision == "allow"
 
@@ -119,7 +121,9 @@ def test_the_plain_forms_of_a_bypass_are_refused(command):
     "git config --get core.hooksPath",
 ])
 def test_n_means_skip_the_hooks_only_for_commit(command):
-    assert bash(command) == ("allow", ""), command
+    # A commit or a push is put to the person (H-20 decision 2); none of these is refused as a bypass.
+    expected = "ask" if command.startswith(("git push", "git commit")) else "allow"
+    assert bash(command)[0] == expected, command
 
 
 def test_setting_the_hooks_to_where_they_are_configured_is_allowed(project):
@@ -265,12 +269,12 @@ def test_truncating_a_gate_warns_and_the_call_proceeds():
     assert bash("python -m pytest | tail -3") == ("allow", "")       # not a gate of this harness
 
 
-def test_a_heredoc_carrying_an_escape_warns_unless_it_writes_outside_the_repository(tmp_path):
-    # H-19 A3 (D-H-11-4): the case of write-escapes-with-the-file-tool-not-a-heredoc.
+def test_a_heredoc_carrying_an_escape_is_refused_unless_it_writes_outside_the_repository(tmp_path):
+    # H-19 A3 (D-H-11-4): the case of write-escapes-with-the-file-tool-not-a-heredoc; H-20 A55 (D-H-19-12): refused.
     script = "python - <<'EOF'\nopen('core/x.py', 'w').write('a\\nb')\nEOF"
     decision, why = bash(script)
-    assert decision == "allow" and "[write-escapes-with-the-file-tool-not-a-heredoc]" in why
-    assert "\\n" in why
+    assert decision == "deny" and "[write-escapes-with-the-file-tool-not-a-heredoc]" in why
+    assert "\\n" in why and "file tool" in why
     to_file = "cat > core/x.py <<EOF\nprint('a\\tb')\nEOF"
     assert "[write-escapes-with-the-file-tool-not-a-heredoc]" in bash(to_file)[1]
     # The same heredoc with no escape in it.
@@ -280,6 +284,17 @@ def test_a_heredoc_carrying_an_escape_warns_unless_it_writes_outside_the_reposit
     assert bash(f"cat > {outside} <<'EOF'\nprint('a\\nb')\nEOF") == ("allow", "")
     # An escape after the heredoc ends is not in its body.
     assert bash("cat <<EOF\nplain\nEOF\necho 'a\\nb'") == ("allow", "")
+
+
+def test_a_project_may_have_the_heredoc_entry_warn_instead(project, monkeypatch):
+    """H-20 A55: a project that wants the warning gives the entry `warn` in its own registry, which replaces the
+    seed's entry by id."""
+    seed = json.loads((ROOT / "seeds" / "guard" / "rules.json").read_text(encoding="utf-8"))["rules"]
+    own = project / "rig" / "own-guard-rules.json"
+    own.write_text(json.dumps({"rules": {"heredoc_escape": {**seed["heredoc_escape"], "decision": "warn"}}}))
+    monkeypatch.setenv("RIG_GUARD_OWN", str(own))
+    decision, why = bash("cat > core/x.py <<EOF\nprint('a\\tb')\nEOF")
+    assert decision == "allow" and "[write-escapes-with-the-file-tool-not-a-heredoc]" in why
 
 
 def test_publishing_warns():
@@ -523,3 +538,109 @@ def test_a_path_entry_needs_somewhere_to_look(tmp_path):
     reg.write_text(json.dumps({"rules": {"x": {"rule": "r", "kind": "path", "decision": "deny", "why": "w"}}}))
     with pytest.raises(rig_guard.RegistryError, match="needs paths .* or outside"):
         rig_guard.load_registry(reg)
+
+
+
+# ------------------------------------------------- H-20: the guard asks (decisions 1, 2, 13, 15.4)
+
+
+def test_the_lint_accepts_ask_and_names_the_three_decisions(tmp_path):
+    """A1."""
+    reg = tmp_path / "guard-rules.json"
+    reg.write_text(json.dumps({"rules": {"a": {"kind": "command", "decision": "ask", "rule": "r", "why": "w",
+                                               "pattern": "x"}}}))
+    assert rig_guard.load_registry(reg)["a"]["decision"] == "ask"
+    reg.write_text(json.dumps({"rules": {"a": {"kind": "command", "decision": "maybe", "rule": "r", "why": "w",
+                                               "pattern": "x"}}}))
+    with pytest.raises(rig_guard.RegistryError) as e:
+        rig_guard.load_registry(reg)
+    assert "decision must be deny, warn or ask" in str(e.value)
+
+
+@pytest.mark.parametrize("tool,command,rule", [
+    ("Bash", "git commit -m x", "approval-to-build-is-not-approval-to-commit"),
+    ("Bash", "git -C sub commit -m x", "approval-to-build-is-not-approval-to-commit"),
+    ("Bash", "git -c user.name=x commit", "approval-to-build-is-not-approval-to-commit"),
+    ("Bash", "cd sub && git commit", "approval-to-build-is-not-approval-to-commit"),
+    ("PowerShell", "Set-Location sub; git commit -m x", "approval-to-build-is-not-approval-to-commit"),
+    ("Bash", "git push origin main", "no-outward-publish-without-asking"),
+    ("PowerShell", "git push origin main", "no-outward-publish-without-asking"),
+])
+def test_a_commit_or_a_push_by_the_agent_asks_the_person(tool, command, rule):
+    """A2."""
+    decision, why = decide(tool, {"command": command})
+    assert decision == "ask" and why.startswith(f"[{rule}]"), (decision, why)
+
+
+@pytest.mark.parametrize("command", ["git status", "git log --grep commit", 'echo "git commit"',
+                                     "git commit-graph write", "git config push.default simple"])
+def test_text_that_only_mentions_a_commit_or_a_push_is_not_asked_about(command):
+    """A3."""
+    assert bash(command) == ("allow", "")
+
+
+def test_a_deny_wins_over_an_ask_and_a_warning_travels_with_the_question():
+    """A4."""
+    decision, why = bash("git commit --no-verify -m x")
+    assert decision == "deny" and why.startswith("[never-bypass-a-gate]")
+    out = rig_guard.evaluate({"tool_name": "Bash", "session_id": "s1",
+                              "tool_input": {"command": "rig gates | tail -1; git commit -m x"}})["hookSpecificOutput"]
+    assert out["permissionDecision"] == "ask"
+    assert out["permissionDecisionReason"].startswith("[approval-to-build-is-not-approval-to-commit]")
+    assert "[never-truncate-a-gate]" in out["additionalContext"]
+    assert rig_guard.for_the_hook({"hookSpecificOutput": out}) == {"hookSpecificOutput": out}   # printed as it is
+
+
+def test_a_project_may_switch_the_commit_question_off_and_still_be_asked_about_a_push(project, monkeypatch):
+    """A6."""
+    own = project / "rig" / "own-guard-rules.json"
+    own.write_text(json.dumps({"rules": {"commit_needs_the_owner": {"off": True, "reason": "the team commits by hand"}}}))
+    monkeypatch.setenv("RIG_GUARD_OWN", str(own))
+    assert bash("git commit -m x") == ("allow", "")
+    assert bash("git push")[0] == "ask"
+
+
+def test_removing_intellirig_is_the_persons_to_do():
+    """A31."""
+    for tool, command in (("Bash", "rig remove"), ("Bash", "python -m intellirig remove --discard-records"),
+                          ("PowerShell", "rig remove --branch drop-intellirig")):
+        decision, why = decide(tool, {"command": command})
+        assert decision == "deny" and why.startswith("[a-person-makes-the-ruling]"), (command, why)
+    assert bash("rig removed-things")[0] == "allow"
+
+
+@pytest.mark.parametrize("tool,command", [
+    ("Bash", "rm rig.config.json"), ("Bash", "git rm -r rig"), ("Bash", "git rm rig/plans/x.md"),
+    ("PowerShell", "Remove-Item rig.config.json"), ("PowerShell", "del .claude\\settings.json"),
+    ("Bash", "rm .git/info/exclude"), ("Bash", "echo x >> .git/info/attributes"),
+])
+def test_an_agent_deleting_a_harness_file_by_shell_is_refused(tool, command):
+    """A33."""
+    decision, why = decide(tool, {"command": command})
+    assert decision == "deny" and why.startswith("[harness-surface-is-declared]"), (command, why)
+
+
+@pytest.mark.parametrize("command", ["rm -rf rigging", "git rm src/old.py", "rm build/rig.log"])
+def test_deleting_files_that_are_not_the_harness_is_not_refused(command):
+    assert bash(command)[0] != "deny"
+
+
+def test_writing_to_a_remote_repository_through_a_tool_or_the_api_asks():
+    """A41."""
+    for tool in ("mcp__github__push_files", "mcp__github__create_or_update_file", "mcp__gh__merge_pull_request"):
+        decision, why = decide(tool, {})
+        assert decision == "ask" and why.startswith("[no-outward-publish-without-asking]"), tool
+    for command in ("gh api -X PUT repos/o/r/contents/x", "gh api --method POST repos/o/r/git/commits",
+                    "gh pr merge 3"):
+        assert bash(command)[0] == "ask", command
+    assert bash("gh api repos/o/r") == ("allow", "") and bash("gh pr view 3") == ("allow", "")
+    assert decide("mcp__github__get_file_contents", {}) == ("allow", "")
+
+
+def test_the_claude_code_hooks_send_the_github_write_tools_to_the_guard():
+    """A41: the matcher reaches them, so the entry can fire."""
+    import re as _re
+    settings = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
+    matchers = [g["matcher"] for g in settings["hooks"]["PreToolUse"]]
+    assert any(_re.fullmatch(m, "mcp__github__push_files") for m in matchers)
+    assert not any(_re.fullmatch(m, "mcp__github__get_file_contents") for m in matchers)

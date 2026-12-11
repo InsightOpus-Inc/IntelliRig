@@ -1,0 +1,126 @@
+"""The documentation says what IntelliRig does now, and every unit sweeps it (H-20, Amendment 1: rows A57, A58, A60
+and the setup part of A62). The check itself and the scorecard bit are tested in core/tests/test_release_artifacts.py
+(A59, A62) and core/tests/test_self_eval.py (A61)."""
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1]
+CORE = str(SOURCE / "core")
+sys.path.insert(0, CORE)
+
+from intellirig import config, init, release_artifacts, rules                  # noqa: E402
+
+BASE = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "RIG_COMMAND_DIR": "-"}
+BASE.pop("PYTHONPATH", None)
+ENV = {**BASE, "PYTHONPATH": CORE}
+RULE = "the-documents-are-swept-at-the-end-of-every-unit"
+
+
+def rig(target, *args):
+    return subprocess.run([sys.executable, "-m", "intellirig", *args], cwd=target, capture_output=True, text=True,
+                          env=ENV)
+
+
+def git(target, *args):
+    return subprocess.run(["git", *args], cwd=target, capture_output=True, text=True, env=ENV)
+
+
+def tracked() -> set[str]:
+    out = subprocess.run(["git", "-C", str(SOURCE), "ls-files"], capture_output=True, text=True).stdout.split()
+    new = subprocess.run(["git", "-C", str(SOURCE), "ls-files", "--others", "--exclude-standard"],
+                         capture_output=True, text=True).stdout.split()
+    return set(out) | set(new)
+
+
+def shipped(folder: str) -> int:
+    return len(rules.files(SOURCE / "seeds" / "rules" / folder))
+
+
+def test_a57_the_readme_counts_the_rules_that_ship_and_the_ones_kept_here():
+    text = (SOURCE / "README.md").read_text(encoding="utf-8")
+    practice, craft = shipped("practice"), shipped("craft")
+    assert f"| Adoptable rules | {practice + craft}: {practice} practice, {craft} craft |" in text
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine",
+             10: "ten", 11: "eleven", 12: "twelve"}
+    local = len([p for p in (SOURCE / "rules/local").glob("*.md") if p.name != "README.md"])
+    overlays = len([p for p in (SOURCE / "rules/local/overlays").glob("*.md") if p.name != "README.md"])
+    assert f"{words[local]} rules of its own so far" in text, local
+    assert f"{words[overlays]} overlays holding its own strikes" in text, overlays
+
+
+def test_a58_the_adapter_readme_names_every_shipped_guard_entry_and_its_decision():
+    entries = json.loads((SOURCE / "seeds/guard/rules.json").read_text(encoding="utf-8"))["rules"]
+    text = (SOURCE / "adapters/claude-code/README.md").read_text(encoding="utf-8")
+    rows = {m.group(1): (m.group(2), m.group(3)) for m in
+            re.finditer(r"^\| `([a-z_]+)` \| `([a-z0-9-]+)` \| (\w+)", text, re.M)}
+    missing = sorted(set(entries) - set(rows))
+    assert not missing, missing
+    for name, entry in entries.items():
+        rule, decision = rows[name]
+        assert rule == entry["rule"], name
+        assert decision.lower() == entry["decision"], (name, decision, entry["decision"])
+
+
+def test_a60_the_rule_ships_with_its_check_and_the_templates_carry_the_sweep():
+    got = rules.load_all(SOURCE / "seeds/rules/practice")
+    m = got[RULE]
+    assert m["origin"] == "adopted" and m["occurrences"] == [] and m.get("evidence")
+    assert m["enforcement"] == {"kind": "gate", "ref": "python -m intellirig.release_artifacts"}
+    assert m["index"]["section"] == "Rulings, approvals and plans"
+    audit = (SOURCE / "seeds/templates/audit-record.md").read_text(encoding="utf-8")
+    body = release_artifacts.section(audit, release_artifacts.SWEEP)
+    assert body is not None and f"Result: {release_artifacts.NONE_NEEDED}" in body
+    assert all(r in body for r in release_artifacts.SWEEP_RESULTS)
+    plan = (SOURCE / "seeds/templates/plan.md").read_text(encoding="utf-8")
+    assert "documentation sweep" in plan.lower()
+
+
+def test_a60_a_new_project_owes_the_sweep_from_its_install_day_with_an_empty_map(tmp_path):
+    target = tmp_path / "project"
+    target.mkdir()
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({"agents": ["claude-code"], "stack": ["python"]}))
+    r = rig(tmp_path, "init", "--target", str(target), "--answers", str(answers))
+    assert r.returncode == 0, r.stdout + r.stderr
+    release = json.loads((target / "rig.config.json").read_text())["release"]
+    assert release["docs_sweep_from"] == init.utc_today() and release["docs_describe"] == {}
+
+    # An update to a project without the keys adds them, dated the update day; an existing map is kept.
+    cfg = json.loads((target / "rig.config.json").read_text())
+    del cfg["release"]["docs_sweep_from"], cfg["release"]["docs_describe"]
+    (target / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
+    r = rig(target, "update", "--target", str(target))
+    assert r.returncode == 0, r.stdout + r.stderr
+    release = json.loads((target / "rig.config.json").read_text())["release"]
+    assert release["docs_sweep_from"] == init.utc_today() and release["docs_describe"] == {}
+
+    cfg = json.loads((target / "rig.config.json").read_text())
+    cfg["release"]["docs_sweep_from"] = "2026-01-01"
+    cfg["release"]["docs_describe"] = {"README.md": ["src/*.py"]}
+    (target / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "H-2: Map the README").returncode == 0
+    r = rig(target, "update", "--target", str(target))
+    assert r.returncode == 0, r.stdout + r.stderr
+    release = json.loads((target / "rig.config.json").read_text())["release"]
+    assert release["docs_sweep_from"] == "2026-01-01" and release["docs_describe"] == {"README.md": ["src/*.py"]}
+
+
+def test_a62_every_document_and_glob_in_this_repositorys_map_names_a_real_file():
+    _, cfg = config.load(SOURCE, check_requires=False)
+    assert config.validate(cfg) == []
+    files = tracked()
+    mapping = cfg["release"]["docs_describe"]
+    assert {"README.md", "BOOTSTRAP.md", "CONTRIBUTING.md", "AGENTS.md"} <= set(mapping)
+    for doc, globs in mapping.items():
+        assert doc in files, doc
+        for g in globs:
+            assert any(fnmatch.fnmatch(f, g) for f in files), (doc, g)

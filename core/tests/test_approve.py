@@ -200,7 +200,10 @@ def test_a_leave_row_added_after_approval_is_not_the_owners_ruling(owed):
     owed.rule()
     owed.edit("| D-1-1 | fix_tested | leave (owner) | not now |\n",
               "| D-1-1 | fix_tested | leave (owner) | not now |\n| D-1-2 | close | leave (owner) | later |\n")
-    (found,) = decide(owed)[0]
+    failures = decide(owed)[0]
+    (found,) = [f for f in failures if "the owner left 1" in f]
+    # H-20 decision 21: the gate also reports that D-1-2 has no row the owner's ruling records.
+    assert all(f is found or "has no row for: D-1-2" in f for f in failures), failures
     assert "the owner left 1" in found and found.endswith("D-1-2")
     assert "D-1-2 is marked leave (owner), but no approval of the plan records it" in found
     owed.edit("## Acceptance", "## Amendment 1: leave D-1-2\nThe owner leaves the old flag.\n\n## Acceptance")

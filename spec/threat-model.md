@@ -6,7 +6,13 @@ described as stopping the level above it.
 
 **Where IntelliRig stands today: L0, and part of L1.** Sealed mode, which
 reaches L2 and L3, is designed in [sealed-mode.md](sealed-mode.md) and not yet
-built.
+built. Since H-20 a project in project mode also has an off-machine check,
+unsealed: `.github/workflows/intellirig.yml` runs `rig gates --ci` at the
+pinned version on every pull request, merge group and push to the default
+branch. It binds only where the team requires that check on a protected
+default branch, and a pull request can edit the workflow that judges it
+unless the branch protection requires a code owner's review of the harness's
+paths, which IntelliRig suggests and does not set.
 
 ## What is protected
 
@@ -76,15 +82,15 @@ that need secrets".
 
 | Asset | Now (development mode) | Sealed mode |
 |---|---|---|
-| Session guard code | `adapters/<agent>/` in the working tree | A sealed copy in an admin-owned directory, at an absolute path |
+| Session guard code | The installed `intellirig` package (`rig guard <agent>`), which the agent's user can write; in IntelliRig's own repository, `adapters/<agent>/` in the working tree | A sealed copy in an admin-owned directory, at an absolute path |
 | Guard registration | The project's agent settings, which the agent can write | Managed settings, admin-owned; project hooks disabled |
-| Gate code and manifest | The core in the working tree | A sealed copy, pinned by version and tree hash |
-| Where the core is | `rig.config.json` | The seal file only |
+| Gate code and manifest | The installed package, and the gates manifest in the working tree; in IntelliRig's own repository, the core in the working tree | A sealed copy, pinned by version and tree hash |
+| Where the core is | Whichever `rig` the person's machine runs; `requires` in `rig.config.json` pins its version, and every tool that reads the config refuses a version that does not meet it | The seal file only |
 | Project policy | `rig.config.json`, as committed before the commit it judges | The same, but it can only tighten above the seal's floor |
 | The owner's approval | Plan frontmatter, checked against the session transcript | Plan frontmatter plus an owner signature, checked against public keys in the seal |
 | A gate waiver | Words in the commit message | A signed commit or signed waiver record |
 | A change to the harness | Takes effect when committed | A proposal, until the owner promotes a signed release into the seal |
-| Off-machine check | None | Protected branch; CI runs the release suite from the pinned core |
+| Off-machine check | Project mode: the workflow runs `rig gates --ci` at the pinned version, binding where the team requires it on a protected default branch; personal mode: none | Protected branch; CI runs the release suite from the pinned core |
 
 In development mode, everything in the middle column can be written by the
 agent's operating system user, so none of it holds at L2.

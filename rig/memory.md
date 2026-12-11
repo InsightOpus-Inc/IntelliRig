@@ -39,6 +39,7 @@ None.
 - `feature-ships-with-its-support-content`: A user-visible feature ships with its help content in the same unit of work, because that content is the support surface, not documentation
 - `manual-step-names-a-real-gesture`: A manual acceptance step names a screen and a gesture only after confirming in code that the element is mounted on that screen; an endpoint or an unplaced component is not a gesture
 - `state-the-precondition-with-the-instruction`: Before giving a person a command or step, list what must already be true for it to work; if any of it is not yet true, have the person complete that first and confirm, and only then give the instruction. Never give an instruction whose preconditions are known not to be met
+- `the-documents-are-swept-at-the-end-of-every-unit`: At the end of every unit, sweep the living documents the change touches or describes, and record the sweep even when nothing needed a change
 - `the-owners-dev-loop-is-handed-to-them`: Steps of the owner's own dev loop (rebuild, recreate a local service) are handed to them; wait for their word
 
 ### Gates and commits

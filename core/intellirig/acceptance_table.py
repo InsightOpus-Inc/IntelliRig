@@ -213,6 +213,25 @@ def _ruled(doc: str) -> bool:
     return approve.held_to(approve.split(doc)[0]) is not None
 
 
+def settle_row(plan: Path, rid: str, words: str, at: str) -> int:
+    """A manual row settled by its person: their words proven, a line in the test-run log, the row citing it."""
+    from . import config as rig_config, test_runs
+    try:
+        root, cfg = rig_config.load()
+        rel = plan.resolve().relative_to(root.resolve()).as_posix()
+        line = test_runs.settle(root, cfg, rel, rid, words, at)
+        doc = set_status(plan.read_text(encoding="utf-8"), rid, "PASS",
+                         f"{line['by']['name']}, {at}: \"{' '.join(words.split())}\" (test-runs: {line['run']})")
+    except (OSError, ValueError, rig_config.ConfigError) as e:
+        print(f"refused: {e}")
+        return 2
+    plan.write_text(doc, encoding="utf-8", newline="\n")
+    proof = line.get("proof", "")
+    print(f"{rid} settled by {line['by']['name']}: recorded in {cfg['paths']['test_runs']} as {line['run']}"
+          + (f" ({proof})" if proof.startswith("unproven") else f", proven by the {proof}"))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Check or edit a plan's acceptance table.")
     ap.add_argument("path")
@@ -220,6 +239,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--check", action="store_true")
     g.add_argument("--set", nargs=2, metavar=("ID", "STATUS"))
     g.add_argument("--add", nargs=2, metavar=("ID", "KIND"))
+    g.add_argument("--settle", metavar="ID", help="settle a manual row by the person's own words, proven against "
+                   "the session transcript and recorded in the test-run log (H-20, decision 17)")
+    ap.add_argument("--message", help="with --settle: the person's words, verbatim")
+    ap.add_argument("--at", help="with --settle: the UTC time of their message, YYYY-MM-DDTHH:MM:SSZ")
     ap.add_argument("--evidence")
     ap.add_argument("--workspace", default="")
     ap.add_argument("--steps", default="")
@@ -227,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     p = Path(a.path)
     doc = p.read_text(encoding="utf-8")
+    if a.settle:
+        return settle_row(p, a.settle, a.message or "", a.at or "")
     if not a.check:
         try:
             doc = (set_status(doc, a.set[0], a.set[1], a.evidence) if a.set

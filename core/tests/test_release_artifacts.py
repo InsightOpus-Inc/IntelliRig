@@ -121,6 +121,69 @@ def test_a_settings_change_needs_a_probe_row(release):
     assert "services/api/Dockerfile.prod" in found
 
 
+SWEEP = """
+## Documentation sweep
+
+| document | result |
+|---|---|
+{rows}
+{result}
+"""
+
+
+def sweep(release, since="2026-12-01", describe=None, living=()):
+    """Turn the documentation sweep on for this project (H-20, Amendment 1), with a catalogue naming `living`."""
+    release.configure(packs=["supply-chain"], release={"shared_helpers": ["src/shared/*.py"], "docs_sweep_from": since,
+                                                       "docs_describe": describe or {}})
+    put(release, "rig/records/doc-catalog.json", json.dumps(
+        {"cards": [{"path": p, "class": "living"} for p in living] + [{"path": "docs/old.md", "class": "record"}]}))
+    release.git("add", "rig.config.json", "rig/records/doc-catalog.json")      # in force before the release
+    release.git("-c", "core.hooksPath=no-hooks", "commit", "-qm", "H-1: the sweep's settings", "--allow-empty")
+
+
+def table(*rows, result="Result: no document needed a change"):
+    return SWEEP.format(rows="\n".join(f"| `{d}` | {r} |" for d, r in rows), result=result)
+
+
+@pytest.mark.parametrize("sweep_text,files,must", [
+    ("", (), 'has no "Documentation sweep" section'),
+    ("\n## Documentation sweep\n\n| document | result |\n|---|---|\n\nResult: no document needed a change\n", (),
+     "has no row"),
+    (table(("README.md", "current"), result=""), (), "no `Result:` line"),
+    (table(("README.md", "updated")), (), "beside 1 updated"),
+    (table(("README.md", "maybe")), (), "reads 'maybe'"),
+    (table(("README.md", "deferred"), result="Result: 0 updated, 1 deferred"), (), "names no deferral id"),
+    (table(("README.md", "current")), (("docs/guide.md", "changed\n"),),
+     "touches the living document `docs/guide.md`"),
+])
+def test_a59_a_release_without_a_whole_sweep_is_refused(release, sweep_text, files, must):
+    """A59, the seven refusals: each names what is missing."""
+    sweep(release, living=["docs/guide.md", "README.md"])
+    found = release.stage(parallel=sweep_text, files=files)
+    assert any(must in f for f in found), found
+
+
+def test_a59_a_whole_sweep_passes_also_when_nothing_needed_a_change(release):
+    """A59, the three passes: all current with "no document needed a change"; updated rows with a matching
+    `Result:`; an entry dated before `release.docs_sweep_from`, which owes no section."""
+    sweep(release, living=["docs/guide.md"])
+    assert release.stage(parallel=table(("README.md", "current"), ("docs/guide.md", "current"))) == []
+    assert release.stage(parallel=table(("docs/guide.md", "updated"), ("README.md", "deferred D-H-2-1"),
+                                         result="Result: 1 updated, 1 deferred"),
+                         files=[("docs/guide.md", "changed\n")]) == []
+    sweep(release, since="2026-12-10")
+    assert release.stage() == []
+
+
+def test_a62_a_document_mapped_to_changed_code_must_be_read(release):
+    """A62: `release.docs_describe` maps README.md to the install code; a change to it lists README.md."""
+    sweep(release, describe={"README.md": ["src/install.py"]})
+    assert release.stage(parallel=table(("docs/other.md", "current")), files=[("src/unmapped.py", "x = 1\n")]) == []
+    found = release.stage(parallel=table(("docs/other.md", "current")), files=[("src/install.py", "x = 1\n")])
+    assert any("`README.md` describes `src/install.py`" in f for f in found), found
+    assert release.stage(parallel=table(("README.md", "current")), files=[("src/install.py", "x = 2\n")]) == []
+
+
 def test_a_moved_shared_helper_needs_a_parallel_paths_row(release):
     release.git("mv", "src/shared/helper.py", "src/shared/helpers.py")
     (found,) = release.stage()

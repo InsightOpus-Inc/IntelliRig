@@ -568,8 +568,40 @@ def test_a_changed_guard_entry_is_held_until_the_owner_accepts_it(project, tmp_p
     assert again["keep"] == __version__ and again["offered"] == "0.14.0"                # offered again
 
     assert rig(project, "seeds", "accept", "guard:gate_bypass").returncode == 0
-    assert guard(project, "Bash", command=push) == "allow"                             # the new entry, a warning
+    # The new entry, a warning: no longer refused. A commit the agent makes is asked (H-20, decision 2).
+    assert guard(project, "Bash", command=push) == "ask"
     assert not (project / "rig/seeds/intellirig/guard/held").exists() and rig(project, "seeds", "--check").returncode == 0
+
+
+def test_the_commit_and_push_questions_are_in_force_on_install_and_proposed_on_update(project, tmp_path, monkeypatch):
+    """H-20 A7: a project set up now asks before the agent's commit and push; a project whose seeds came before the
+    two entries is offered them through `rig seeds review`, never given them unasked."""
+    commit_cmd, push_cmd = "git commit -m x", "git push"
+    assert guard(project, "Bash", command=commit_cmd) == "ask" and guard(project, "Bash", command=push_cmd) == "ask"
+
+    older = tmp_path / "older-seeds"                              # a version published before the two entries
+    shutil.copytree(SOURCE / "seeds", older)
+    (older / "seed.json").write_text(json.dumps({"source": "intellirig", "version": NEXT, "license": "CC0-1.0"}))
+    reg = json.loads((older / "guard/rules.json").read_text())
+    for gid in ("commit_needs_the_owner", "push_needs_the_owner"):
+        del reg["rules"][gid]
+    (older / "guard/rules.json").write_text(json.dumps(reg, indent=2))
+    assert seeds_update(project, older, monkeypatch)[0] == 0
+    for p in (project / "rig/rules").glob("*.md"):                 # the hook enforcement an install gave the rule
+        if "commit_needs_the_owner" in p.read_text() or "push_needs_the_owner" in p.read_text():
+            p.unlink()
+    c = commit(project, "H-2: Seeds before the commit question")
+    assert c.returncode == 0, c.stdout + c.stderr
+    assert guard(project, "Bash", command=commit_cmd) != "ask"
+
+    later = next_version(tmp_path / "later")
+    (later / "seed.json").write_text(json.dumps({"source": "intellirig", "version": "0.14.0", "license": "CC0-1.0"}))
+    assert seeds_update(project, later, monkeypatch)[0] == 0
+    proposed = seeds.load_choices(project)["proposed"]
+    assert {"guard:commit_needs_the_owner", "guard:push_needs_the_owner"} <= set(proposed)
+    assert guard(project, "Bash", command=commit_cmd) != "ask"                   # proposed, not in force
+    assert rig(project, "seeds", "accept", "guard:commit_needs_the_owner").returncode == 0
+    assert guard(project, "Bash", command=commit_cmd) == "ask"
 
 
 # ------------------------------------------------------------- A9: the project's own guard entries

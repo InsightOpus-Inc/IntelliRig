@@ -28,6 +28,18 @@ before the person accountable has verified it. Reference:
 8. **Approval to build is not approval to commit.** A commit that stages code
    is held while an acceptance row of a blocking kind is unsettled. The escape
    is an environment variable, and the gate prints that it was used.
+9. **A manual row is settled by its person, never for them** (H-20). `rig
+   acceptance_table <plan> --settle <row> --message "<their words>" --at
+   <time>` proves the words against the session transcript, as `rig approve`
+   does, records who, when, their words and the commit tested as a line in
+   the test-run log (`spec/gates.md`), and the row's evidence cites it. A
+   message queued while the agent was working cannot be proven, and the tool
+   says so.
+10. **Every failing check is reported in one run** (H-20). Once the plan
+    allows code at all, the commit gate runs every check (acceptance, path
+    rows, ride-along, pickup, standing rulings, amendments) and prints every
+    failure before it exits non-zero, so a missing path row shows while the
+    acceptance rows are still open.
 
 ## Two tiers
 
@@ -50,8 +62,11 @@ the kinds in `plan.post_release_kinds` (by default `auto-post-release`,
 `manual-post-release` and `prod`): the checks that can only run once the
 commit leaves the machine. A commit that is not a release is judged by
 `plan.blocking_kinds` alone, so a person can still make a checkpoint on their
-own branch. This holds constitution Article 19: every commit that reaches the
-shared branch is a tested commit.
+own branch. This holds the constitution's tested-commit article (Article 9 of the template a project receives; Article 19 of this repository's own): every commit that reaches the
+shared branch is a tested commit. Such a checkpoint carries `Rig-Tested: no
+(checkpoint)` in its message, written by the commit-msg hook, and `rig gates
+--ci --landing` refuses one that reaches the default branch without being
+squashed into a tested commit (H-20; `spec/gates.md`).
 
 The gate reads `plan.enforce`, the not-code globs and the rest of its config
 from the config committed at HEAD, not from the working copy: a commit is
@@ -120,7 +135,9 @@ are legacy: checked only if they carry a seal.
 
 A unit of work is closed by its log entry: the entry cites the plan inside
 its annotation (`plan:<path>`), in the change log for the product or the
-harness log for a change to the harness. Until then the plan is open.
+harness log for a change to the harness. Until then the plan is open. In
+personal mode nothing of the harness is committed, so the gate reads which
+plans are closed from the logs in the working tree (H-20).
 
 1. **Naming the plan in the sentence does not close it.** The lint refuses an
    entry that names a plan file without citing it.
@@ -212,7 +229,4 @@ fails the change-log lint.
 
 ## Pending
 
-A lint that every released unit has all of its artifacts, a commit-message
-check that a code commit names its unit, the tool that writes the do-not-repeat
-lookup into the audit record, and writing what the plan's scope recalls into
-the plan after approval.
+A lint that every released unit has all of its artifacts.

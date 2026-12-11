@@ -14,7 +14,10 @@ enforces. Reference: `core/intellirig/compiler.py`.
 | contained | A failure found by deliberately probing the gates in a training range |
 
 Only `practice` and `craft` rules can be adopted. Every rule shipped in
-`rules/` is adopted by the project that takes it.
+`seeds/rules/` is adopted by the project that takes it (H-12). A project never
+edits a seed rule: a strike on one, and any enforcement or decision the
+project records for it, go in its overlay, a file of the same name in the
+project's own rules folder that `extends` the seed (`core/intellirig/rules.py`).
 
 ## Contract
 
@@ -79,5 +82,7 @@ project's own rule for the harness it was bootstrapped from.
 
 ## Pending
 
-Checks that a rule surfaced to the agent before work began was answered in the
-work's record, and that a rule declaring an evidence marker left one.
+A check that a rule declaring an evidence marker left one. (The check that a
+rule surfaced before work began was answered in the work's record shipped in
+H-18: the causal lint's lookup block and the scorecard's
+`rules_read_answered`.)

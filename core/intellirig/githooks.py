@@ -3,7 +3,7 @@
 """Git's own hooks for this clone, written by `rig join` and never committed.
 
 A project that takes IntelliRig as a package commits no hook script. `rig
-join` writes `.git/hooks/pre-commit` and `.git/hooks/commit-msg` the way
+join` writes `.git/hooks/pre-commit`, `commit-msg` and `pre-push` the way
 pre-commit does: each holds the absolute path of the interpreter that has
 `intellirig` installed, falls back to a `rig` command on PATH, and otherwise
 refuses the commit with the instruction that fixes it. A hook it wrote
@@ -23,7 +23,9 @@ RIG = {
 
 MARK = "intellirig-hook: written by rig join"
 HOOKS = {"pre-commit": ("intellirig.gates", "gates", ""),
-         "commit-msg": ("intellirig.commit_msg", "commit_msg", ' "$1"')}
+         "commit-msg": ("intellirig.commit_msg", "commit_msg", ' "$1"'),
+         # H-20, decision 15.5: the commits being pushed, judged as the check on the server will judge them.
+         "pre-push": ("intellirig.gates", "gates", " --pre-push")}
 
 
 def hooks_dir(root: Path) -> Path:
@@ -40,6 +42,15 @@ def render(name: str, python: str | None = None) -> str:
     return f"""#!/bin/sh
 # {MARK}. Not committed: each clone writes its own.
 # Rewrite it with `rig join`; remove it with `rig leave`. Add a gate in the gates manifest, never here.
+# Is IntelliRig set up here? rig.config.json committed at HEAD, or present in the working tree (H-20,
+# decision 13). Decided before the package is looked for, so a removed harness lets commits through even with
+# the package uninstalled; a committed one is not switched off by deleting the file in the working tree.
+top="$(git rev-parse --show-toplevel 2>/dev/null)"
+if ! git cat-file -e HEAD:rig.config.json 2>/dev/null && [ ! -f "$top/rig.config.json" ]; then
+  echo "rig: IntelliRig is not set up here (no rig.config.json committed or present); the commit goes through." >&2
+  echo "rig: to remove this hook and what else is left of it in this clone, run: rig leave" >&2
+  exit 0
+fi
 INSTALL_PYTHON='{py}'
 if [ -f "$INSTALL_PYTHON" ] && "$INSTALL_PYTHON" -c 'import intellirig' >/dev/null 2>&1; then
   exec "$INSTALL_PYTHON" -m {module}{arg}
@@ -48,8 +59,12 @@ fi
 case "$(rig --version 2>/dev/null)" in
   intellirig\\ *) exec rig {tool}{arg} ;;
 esac
-echo "rig: IntelliRig is not installed for this clone (looked for $INSTALL_PYTHON, then an IntelliRig rig on PATH)." >&2
-echo "rig: install the project's dev requirements, then run: rig join. The commit was not made." >&2
+echo "rig: IntelliRig is set up here but not installed for this clone (looked for $INSTALL_PYTHON, then an IntelliRig rig on PATH)." >&2
+if grep -q '"mode": *"personal"' "$top/rig.config.json" 2>/dev/null; then
+  echo "rig: this is your personal setup: reinstall IntelliRig (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. The commit was not made." >&2
+else
+  echo "rig: install the project's dev requirements, then run: rig join. If the team removed IntelliRig, pull the default branch instead. The commit was not made." >&2
+fi
 exit 1
 """
 

@@ -93,7 +93,7 @@ def test_rule_tools(installed):
         assert "specializes <- verdict-cell-holds-only-the-verdict" in rule
         found = s.call("find_rules", {"transfer": "craft", "applies_to": "python"})
         assert "except-handler-reads-only-bound-names" in found and "plan-approved-before-code" not in found
-        assert s.call("find_rules", {"enforcement": "gate"}).strip().endswith(f"3 of {N_RULES} rules match")
+        assert s.call("find_rules", {"enforcement": "gate"}).strip().endswith(f"5 of {N_RULES} rules match")
         assert "never-truncate-a-gate" in s.call("find_rules", {"text": "exit code"})
         body = s.call("rule_content", {"name": "two-strike-compile"})
         assert "name: two-strike-compile" in body and "**The rule.**" in body

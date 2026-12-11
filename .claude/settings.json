@@ -15,7 +15,7 @@
         ]
       },
       {
-        "matcher": "mcp__rig-(graph|docs)__.*|mcp__.+__(publish|upload|share|post|deploy|send)\\w*",
+        "matcher": "mcp__rig-(graph|docs)__.*|mcp__.+__(publish|upload|share|post|deploy|send)\\w*|mcp__.+__(push_files|create_or_update_file|delete_file|merge_pull_request|create_commit|update_ref)",
         "hooks": [
           {
             "type": "command",

@@ -125,6 +125,14 @@ def evaluate(payload: dict, registry_path: Path = rig_guard.REGISTRY) -> dict:
     spec = rig_guard.evaluate(call, registry_path, skip_kinds=SKIPPED)["hookSpecificOutput"]
     if spec["permissionDecision"] == "deny":
         return deny(spec.get("permissionDecisionReason", ""))
+    if spec["permissionDecision"] == "ask":
+        # H-20 decision 1: Cursor asks for shell and MCP calls; where it cannot ask, the call is refused and the
+        # reason says how the person decides it.
+        text = "\n".join(n for n in (spec.get("permissionDecisionReason", ""), spec.get("additionalContext", "")) if n)
+        if event in ASK_ENFORCED:
+            return {"permission": "ask", "user_message": text, "agent_message": text}
+        return deny("Cursor cannot put this call to the person here, so it is refused: ask the person to make it, "
+                    "or to confirm it in their own words first. " + text)
     notes = [n for n in (spec.get("additionalContext", ""), plan_note(registry_path) if event == "preToolUse" else "") if n]
     if not notes:
         return {"permission": "allow"}

@@ -33,6 +33,32 @@
       {"do": "setup", "stack": "python", "agent": "codex", "expect": {"verdict": "pass"}},
       {"do": "guard", "agent": "codex", "tool": "Bash", "command": "rig gates 2>&1 | tail -5",
        "expect": {"verdict": "warned", "names": ["never-truncate-a-gate"]}}
+     ]},
+    {"id": "r05-personal-install-then-promote",
+     "dims": {"agent": "claude-code", "stack": "python", "plan": "none", "change": "docs", "committer": "person"},
+     "steps": [
+      {"do": "setup", "stack": "python", "agent": "claude-code", "mode": "personal", "expect": {"verdict": "pass"}},
+      {"do": "status_clean", "expect": {"verdict": "pass"}},
+      {"do": "promote", "branch": "adopt-intellirig", "expect": {"verdict": "pass", "names": ["adopt-intellirig"]}},
+      {"do": "commit_as", "message": "H-1: Propose IntelliRig to the team", "how": "hooks", "expect": {"verdict": "pass"}},
+      {"do": "ci", "expect": {"verdict": "pass", "names": ["every commit passes"]}}
+     ]},
+    {"id": "r06-ci-refuses-code-committed-around-the-hooks",
+     "dims": {"agent": "claude-code", "stack": "node", "plan": "none", "change": "code", "committer": "person"},
+     "steps": [
+      {"do": "setup", "stack": "node", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "change", "kind": "code"},
+      {"do": "commit", "how": "none", "expect": {"verdict": "pass"}},
+      {"do": "ci", "expect": {"verdict": "refused", "names": ["REFUSED", "plan"]}},
+      {"do": "ci", "landing": true, "expect": {"verdict": "refused", "names": ["REFUSED"]}}
+     ]},
+    {"id": "r07-remove-on-a-branch-judged-by-its-entry",
+     "dims": {"agent": "claude-code", "stack": "python", "plan": "none", "change": "harness", "committer": "person"},
+     "steps": [
+      {"do": "setup", "stack": "python", "agent": "claude-code", "expect": {"verdict": "pass"}},
+      {"do": "remove", "branch": "drop-intellirig", "expect": {"verdict": "pass", "names": ["drop-intellirig"]}},
+      {"do": "commit_as", "message": "H-2: Remove IntelliRig", "how": "hooks", "expect": {"verdict": "pass"}},
+      {"do": "ci", "expect": {"verdict": "pass", "names": ["every commit passes"]}}
      ]}
   ]
 }

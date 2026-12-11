@@ -38,6 +38,22 @@ def tools_path(root: Path) -> str:
     return os.pathsep.join(x for x in (str(here), os.environ.get("PYTHONPATH", "")) if x)
 
 
+# Where Claude Code reads the settings an administrator manages, per platform; RIG_MANAGED_SETTINGS names another.
+MANAGED_SETTINGS = {"win32": r"C:\Program Files\ClaudeCode\managed-settings.json",
+                    "darwin": "/Library/Application Support/ClaudeCode/managed-settings.json"}
+
+
+def managed_hooks_only() -> str | None:
+    """The managed settings file that locks out project hooks (`allowManagedHooksOnly`), or None (H-20, 15.6)."""
+    path = Path(os.environ.get("RIG_MANAGED_SETTINGS")
+                or MANAGED_SETTINGS.get(sys.platform, "/etc/claude-code/managed-settings.json"))
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return str(path) if isinstance(doc, dict) and doc.get("allowManagedHooksOnly") is True else None
+
+
 def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str, str]]:
     """(verdict, check, detail) rows; verdict is ok | MISSING | advisory. With `harness` (the harness level of a
     commit, H-17), what this machine lacks of the project's own requirements is advisory: the commit is judged on
@@ -51,18 +67,28 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
     manifest = root / cfg["paths"]["gates_manifest"]
     hooks_dir = manifest.parent
     hooks_path = _git(root, "config", "core.hooksPath")
-    if cfg["registry"]["tools_dir"]:                      # the harness code is in this tree: its hooks are too
+    if os.environ.get("RIG_CI") == "1":
+        # H-20, decision 12: judged on the server, commit by commit; a clone's hooks are not part of that.
+        rows.append(("ok", "judged by rig gates --ci: this clone's git hooks are not part of the judgement", ""))
+    elif cfg["registry"]["tools_dir"]:                      # the harness code is in this tree: its hooks are too
         row(bool(hooks_path) and (root / hooks_path).resolve() == hooks_dir.resolve(),
             "core.hooksPath points at the hooks directory",
             f"set it: git config core.hooksPath {hooks_dir.relative_to(root).as_posix()}")
         row((hooks_dir / "pre-commit").is_file(), "pre-commit hook present")
     else:                                                 # installed as a package: rig join writes git's own hooks
         from . import githooks
+        where = _git(root, "config", "--show-origin", "--get", "core.hooksPath").split("\t", 1)[0]
         row(not hooks_path, "core.hooksPath is not set, so git runs the hooks rig join wrote",
-            f"it is {hooks_path!r}: run rig join, which clears an old .githooks setting")
+            f"it is {hooks_path!r}, set in {where or 'git config'}: git runs those hooks, not rig join's. "
+            "Unset it there (rig join clears one in this clone's config)")
         d = githooks.hooks_dir(root)
         row(all(githooks.is_ours(d / n) for n in githooks.HOOKS), "the git hooks rig join writes are present",
             "run: rig join")
+    managed = managed_hooks_only()
+    if managed:
+        row(False, "the agent's managed settings let the project's hooks run",
+            f"{managed} sets allowManagedHooksOnly: Claude Code runs no project hook, so the session guard is off "
+            "here; the commit hooks and the check on the server still judge the work", advisory=True)
     row(manifest.is_file(), "gates manifest present", str(manifest.relative_to(root)))
 
     for label, cmd in rig_gates.read_manifest(manifest):
@@ -85,7 +111,9 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
     from .memory import INLINE_START
     idx = cfg["memory"]["index"]
     row((root / idx).is_file(), "memory index present", f"{idx}: run rig regen")
-    for name in ("CLAUDE.md", "AGENTS.md"):
+    from . import personal
+    mine = rig_config.personal(cfg)
+    for name in (personal.LOCAL_INSTRUCTIONS,) if mine else ("CLAUDE.md", "AGENTS.md"):
         path = root / name
         if not path.is_file():
             continue
@@ -95,10 +123,21 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
         row(how is not None, f"the memory index reaches the agent reading {name}" + (f": {name} {how}" if how else ""),
             f"{name} neither imports {idx} (an `@{idx}` line) nor carries its markers: run rig update", advisory=True)
 
-    lost = ignored_shared_files(root, cfg)
-    row(not lost, "the harness's shared files are not gitignored",
-        "; ".join(f"{path} is ignored by {rule}" for path, rule in lost[:3])
-        + ": a clone would not get it, and a teammate's gates or guard would be missing or fail")
+    if mine:
+        # H-20, decision 7: in personal mode the harness's files are excluded in this clone, and none is tracked.
+        shown = [rel for rel in ("rig.config.json", cfg["paths"]["gates_manifest"], cfg["paths"]["surface"],
+                                 personal.LOCAL_SETTINGS, personal.LOCAL_INSTRUCTIONS)
+                 if (root / rel).exists() and not _ignored(root, rel)]
+        held = [rel for rel in ("rig.config.json", "rig", personal.LOCAL_SETTINGS, personal.LOCAL_INSTRUCTIONS)
+                if personal.tracked(root, rel)]
+        row(not shown and not held, "the harness's files are excluded in this clone and none is tracked",
+            "; ".join([f"{r} is not excluded (rig init writes the block in .git/info/exclude)" for r in shown[:3]]
+                      + [f"{r} is tracked by git" for r in held[:3]]))
+    else:
+        lost = ignored_shared_files(root, cfg)
+        row(not lost, "the harness's shared files are not gitignored",
+            "; ".join(f"{path} is ignored by {rule}" for path, rule in lost[:3])
+            + ": a clone would not get it, and a teammate's gates or guard would be missing or fail")
 
     for need in rig_config.machine_checks(cfg):
         r = rig_gates._run(rig_gates.as_argv(need["check"]), root, detached=True,
@@ -123,6 +162,11 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
         "no code-graph server is declared (config code_graph): nothing checks a code index against the tree",
         advisory=True)
     return rows
+
+
+def _ignored(root: Path, rel: str) -> bool:
+    return subprocess.run(["git", "check-ignore", "-q", "--no-index", "--", rel], cwd=root, stderr=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL).returncode == 0
 
 
 def ignored_shared_files(root: Path, cfg: dict) -> list[tuple[str, str]]:

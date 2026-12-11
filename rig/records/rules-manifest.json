@@ -1900,6 +1900,49 @@
    "supersedes": null,
    "version": 1,
    "written_at": "2026-12-10T23:28:11Z"
+  },
+  {
+   "sha256": "bfcccb50f955b094862f4f7a84728124ddc4f81b84f7dcf834d4c12082a39ffe",
+   "slug": "the-path-table-is-checked-against-what-changed",
+   "supersedes": "ffdda9a841737b9ea95ab72904136c3ac61cb4210235eb8355e4a45e8d5ad537",
+   "version": 2,
+   "written_at": "2026-12-11T01:45:13Z"
+  },
+  {
+   "overlay": "rules/local/overlays/write-escapes-with-the-file-tool-not-a-heredoc.md",
+   "seed": "intellirig@0.16.0",
+   "sha256": "c5507883ced835ac93423bb9893bb5ea0b8ebf314a6e3f18aa009dd14b1db4f7",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "7ce557460093c03779353de00c81b0e006808d632eddfbdf9b3a00a2dcc17d05",
+   "version": 15,
+   "written_at": "2026-12-11T01:45:13Z"
+  },
+  {
+   "overlay": "rules/local/overlays/approval-to-build-is-not-approval-to-commit.md",
+   "seed": "intellirig@0.17.0",
+   "sha256": "680969394d59e9fab02ce52677d64a5a2b6b94e34c7c91fbd9f9df03d5731429",
+   "slug": "approval-to-build-is-not-approval-to-commit",
+   "supersedes": "ec97509b8fa50b66162785081dcfc12164d59c2689cfacfb0098465f07cb1b4c",
+   "version": 4,
+   "written_at": "2026-12-11T04:03:03Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.17.0",
+   "sha256": "6ce64f0877c0f97196b47ad8f09616e1e5b7e936e75ad6ff629a5b6a9c01ab23",
+   "slug": "the-documents-are-swept-at-the-end-of-every-unit",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-11T05:15:52Z"
+  },
+  {
+   "overlay": "rules/local/overlays/harness-surface-is-declared.md",
+   "seed": "intellirig@0.17.0",
+   "sha256": "0b6e89e866b689ec509b04d5c927f2da9d733a7ff0acdf9cf2782860a4707867",
+   "slug": "harness-surface-is-declared",
+   "supersedes": "bc73593d96a9944c9014a7082d4a6d97196b83f179f750a4314df92ebb54f466",
+   "version": 5,
+   "written_at": "2026-12-11T18:50:30Z"
   }
  ]
 }

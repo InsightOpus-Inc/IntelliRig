@@ -640,8 +640,8 @@ src/a.py:
 """
 
 
-def _documented_unit(repo, date, audit):
-    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-05"})
+def _documented_unit(repo, date, audit, release=None):
+    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-05"}, **({"release": release} if release else {}))
     put(repo, "src/a.py", "x = 1\n")
     put(repo, "src/b.py", "y = 1\n")
     put(repo, "rig/rules/guard-x.md", RULE.format(occ="", body="**The rule.** Match the call, not the text."))
@@ -665,8 +665,35 @@ def _documented_unit(repo, date, audit):
     ("2026-03-01", None, {"audit_present": None, "lookup_complete": None, "rules_read_answered": None}),
 ])
 def test_card_a_scores_the_audit_record_and_its_lookup(repo, date, audit, want):
-    """A11."""
-    assert _documented_unit(repo, date, audit) == want
+    """A11. With no `release.docs_sweep_from`, the sweep bit (H-20, Amendment 1) is not scored."""
+    assert _documented_unit(repo, date, audit) == {**want, "docs_swept": None}
+
+
+SWEPT = """
+## Documentation sweep
+
+| document | result |
+|---|---|
+| `README.md` | current |
+
+Result: no document needed a change
+"""
+
+
+@pytest.mark.parametrize("date,sweep,want", [
+    ("2026-03-10", SWEPT, True),
+    ("2026-03-10", "", False),
+    ("2026-03-10", SWEPT.replace("current |", "updated |"), False),          # "no change" beside an updated row
+    ("2026-03-01", "", None),
+])
+def test_a61_the_scorecard_scores_the_documentation_sweep(repo, date, sweep, want):
+    """A61 (H-20, Amendment 1, item 9): judged by the release check's own function; null before the start day."""
+    audit = AUDIT_BLOCK.format(more="src/b.py: none\n", answer="applied") + sweep
+    got = _documented_unit(repo, date, audit, release={"docs_sweep_from": "2026-03-05"})["docs_swept"]
+    assert got is want
+    if want is False:
+        why = next(b["evidence"] for b in row_for(repo, "Unit one")["A"]["record"]["bits"] if b["bit"] == "docs_swept")
+        assert "Documentation sweep" in why or "Result:" in why
 
 
 def test_card_c_counts_recurrence_after_the_rule_was_compiled(repo):

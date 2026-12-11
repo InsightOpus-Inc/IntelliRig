@@ -1,7 +1,7 @@
 {
   "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/intellirig/config.py. Unknown keys are refused.",
 
-  "requires": ["intellirig==0.16.0"],
+  "requires": ["intellirig==0.17.0"],
   "owner_role": "owner",
   "work_unit": "phase",
 
@@ -39,7 +39,12 @@
           }
         ]
       }
-    ]
+    ],
+    "docs_sweep_from": "2026-12-11",
+    "_docs_describe": "Which document describes which code: a change to a file a glob matches puts the document in the audit's documentation sweep",
+    "docs_describe": {
+      "README.md": ["src/cli/*.py", "pyproject.toml"]
+    }
   },
 
   "grammar": {

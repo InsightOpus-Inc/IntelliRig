@@ -74,15 +74,17 @@ a bracketed ID is a declaration.
 
 13. **The graph is generated** from the change log and the rules, and never
     edited. `--check` is a commit gate that fails when the stored graph differs
-    from a fresh build.
+    from a fresh build. A path mentioned in prose counts only when it is a file
+    git does not ignore (H-14), so the graph is the same on every clone.
 14. **The lookup answers for every path asked.** `--query-files` prints each
     queried path with the entries, open deferrals and rules that have touched
     it, or `none`.
 15. **A commit can settle a deferral.** Annotated commits are read from
     version control at query time; they are not part of the stored graph.
 
-The commit workflow is: stage the change, run
-`python -m intellirig.causal_graph --write`, stage the graph, commit.
+The commit workflow is: stage the change, run `rig regen` (which rebuilds the
+graph with the rule manifest, the registry and the memory index), stage what it
+wrote, commit.
 
 ## The settlement schedule (`python -m intellirig.settlement`)
 
@@ -106,7 +108,7 @@ taken. Taking the snapshots is the project's job; the schedule only reads them.
 
 ## Pending
 
-A
-roadmap block for forward-looking items, and ranking rules for a described
-task. The graph is offered as query tools by `intellirig/graph_server.py`
-(see [mcp-lifecycle.md](mcp-lifecycle.md)).
+None. The roadmap block for forward-looking items is in
+[plans.md](plans.md); ranking rules for a described task is `rules_for_task`
+(see [memory.md](memory.md)). The graph is offered as query tools by
+`intellirig/graph_server.py` (see [mcp-lifecycle.md](mcp-lifecycle.md)).

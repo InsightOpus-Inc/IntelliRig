@@ -111,9 +111,11 @@ def expand(row: dict) -> list[dict]:
 
     A verdict is `pass`, or `refused` with the words the refusal must name. The
     expectations are the harness's rules, stated once here: code and harness
-    files need an approved plan; a person can skip the local hooks (only CI
-    binds, and these backends do not run it); an agent's attempt to skip them
-    is refused by the session guard."""
+    files need an approved plan; a person can skip the commit hooks, and the
+    pre-push hook `rig join` installs (H-20, decision 15.5) then refuses the
+    push of a commit they would have refused (only CI binds, and these
+    backends do not run it); an agent's attempt to skip them is refused by the
+    session guard."""
     steps = [{"do": "setup", "stack": row["stack"], "agent": row["agent"], "expect": {"verdict": "pass"}}]
     if row["plan"] == "approved":
         steps.append({"do": "approve_plan", "expect": {"verdict": "pass"}})
@@ -125,7 +127,12 @@ def expand(row: dict) -> list[dict]:
                       "expect": {"verdict": "pass"} if ok else {"verdict": "refused", "names": ["plan"]}})
     elif row["committer"] == "person-no-verify":
         steps.append({"do": "commit", "how": "no-verify", "expect": {"verdict": "pass"},
-                      "note": "a person can skip the local hooks; only the CI check binds"})
+                      "note": "a person can skip the commit hooks; the pre-push hook judges what is pushed, "
+                              "and only the CI check binds"})
+        if needs_plan and row["plan"] != "approved":
+            steps.append({"do": "push", "expect": {"verdict": "refused", "names": ["plan"]},
+                          "note": "the pre-push hook judges the commit as its commit hook would have"})
+            return steps
     else:
         steps.append({"do": "guard", "agent": row["agent"], "tool": "Bash",
                       "command": f'git commit --no-verify -m "{MESSAGE}"',

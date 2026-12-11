@@ -42,7 +42,11 @@ a line containing `canary ok`.
 ## What varies
 
 Which servers a project runs, where they are installed, and whether the probe
-is a level-2 run.
+is a level-2 run. `rig init` makes it one by default when the project
+declares a server (`python -m intellirig.mcp_health`, waived loudly by
+`RIG_ALLOW_MCP_DOWN`), and adds it to the harness level beside `rig verify
+--harness` (H-17). Under `rig gates --ci` it passes as not applicable, since no
+agent session starts the servers there (H-20).
 
 ## The servers
 

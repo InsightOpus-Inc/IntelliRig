@@ -55,11 +55,12 @@ has written one.
 
 ## The template
 
-`seeds/templates/constitution.md` is a seed of eight articles that hold for any
+`seeds/templates/constitution.md` is a seed of nine articles that hold for any
 project worked on by agents: the judgment is owned here; allow, deny or ask;
 being able to is not being allowed to; no check is switched off by whoever it
 checks; the record is not rewritten; people own what is theirs; standing is
-earned; who may change the constitution. Its last section, **what this
+earned; who may change the constitution; every commit that reaches the shared
+branch is a tested commit. Its last section, **what this
 project will never do**, is left for the owner: it is the part no template
 can supply and the reason a project needs its own.
 

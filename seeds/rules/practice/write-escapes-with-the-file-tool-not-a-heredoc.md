@@ -6,7 +6,7 @@ origin: adopted
 evidence: 'Recorded thirteen times in IntelliRig''s own development: an edit script or replacement text sent through a shell heredoc wrote a file whose escape had become the character it stands for'
 enforcement:
   kind: prose
-  ref: "prose until an adapter's session guard warns on the heredoc; the Claude Code adapter ships that check (heredoc_escape)"
+  ref: "prose until an adapter's session guard refuses the heredoc; the Claude Code adapter ships that check (heredoc_escape), which a project may set to warn"
 trigger:
 - editing a source file with a script piped through a shell heredoc
 - a replacement string that holds a backslash escape

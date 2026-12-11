@@ -196,4 +196,4 @@ Whether a commit was tested is recorded by the harness against the commit,
 never by hand. A test that passes only on a retry is recorded as flaky, never
 as a plain pass.
 
-**Held by:** gate:intellirig.plan_gate, test:core/tests/test_plan_gate.py, judgment: the record against each commit and the check on the combined result are pending (D-H-13-5), as are the tests a commit requires (D-H-13-6) and the flaky-test record (D-H-13-7)
+**Held by:** gate:intellirig.plan_gate, test:core/tests/test_plan_gate.py, test:tests/test_test_runs.py, judgment: the CI judgment that checks a change combined with the shared branch and refuses an untested commit there is built (tests/test_ci.py) but this repository does not run it yet (D-H-20-9), and the tests a commit requires are pending (D-H-13-6)

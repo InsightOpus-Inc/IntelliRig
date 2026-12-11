@@ -86,14 +86,18 @@ AGENTS = ("claude-code", "codex", "cursor")
 PACKS = ("supply-chain",)
 ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "seeds", "adopted", "python", "gates", "config",
                "plan_enforce", "classify_documents", "classify_data", "dependency_scan", "requirement",
-               "find_links"}
+               "find_links", "mode", "retention_days"}
+MODES = ("project", "personal")
+# How long an agent keeps its session transcripts, offered at install (H-20, decision 14). An approval is proven
+# from the transcript of the session it was given in; one older than this cannot be proven again.
+RETENTION_DEFAULT = 3650
 SEED_ANSWERS = ("all", "none")              # or {"include": [groups], "pick": false | true | [rule names to accept]}
 REQUIREMENT_HOW = ("auto", "pyproject", "requirements-dev", "mise", "readme", "none")
 MARK = "<!-- intellirig: harness section -->"
 SETUP_MARK = "<!-- intellirig: development setup -->"
 INSTRUCTION_FILE = {"claude-code": "CLAUDE.md", "codex": "AGENTS.md", "cursor": "AGENTS.md"}
 # Instruction files that import another file with an `@path` line; the rest get the memory index copied in.
-IMPORTING = {"CLAUDE.md"}
+IMPORTING = {"CLAUDE.md", "CLAUDE.local.md"}
 GUARD_RULES = "rig/guard-rules.json"            # the project's own guard entries, on top of its seeds'
 OWN_GUARD = {"_about": "The session guard's entries of this project's own, applied on top of its seed entries "
                        "(rig/seeds/<source>/guard/rules.json). An entry with a seed entry's id replaces it; "
@@ -194,7 +198,21 @@ def load_answers_dict(a: dict) -> dict:
     out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "seeds": "all",
            "adopted": utc_today(), "python": "python", "gates": [], "config": {},
            "plan_enforce": False, "classify_documents": False, "classify_data": False, "dependency_scan": "off",
-           "requirement": "auto", "find_links": None, **a}
+           "requirement": "auto", "find_links": None, "mode": "project", "retention_days": None, **a}
+    if out["mode"] not in MODES:
+        raise InstallError(f"unknown mode {out['mode']!r}; known: {', '.join(MODES)}")
+    r = out["retention_days"]
+    if r is not None and (not isinstance(r, int) or isinstance(r, bool) or r < 1):
+        raise InstallError("retention_days is a whole number of days, 1 or more, or null for the default")
+    if out["mode"] == "personal":
+        other = [x for x in out["agents"] if x != "claude-code"]
+        if other:
+            # H-20, decision 6 (D-H-20-1): Codex and Cursor have no per-person settings file to put the guard in.
+            raise InstallError(f"personal mode supports Claude Code only: {other[0]} has no per-person settings file "
+                               "the guard can use without changing a file the team shares")
+        if out["requirement"] not in ("auto", "none"):
+            raise InstallError("personal mode declares no requirement: it changes no file the team shares")
+        out["requirement"] = "none"
     methods = ("off", *scan_runners().METHODS)
     if out["dependency_scan"] not in methods:
         raise InstallError(f"unknown dependency_scan {out['dependency_scan']!r}; known: {', '.join(methods)}")
@@ -474,8 +492,15 @@ def build_config(answers: dict, target: Path) -> dict:
                                 "check": "python -m intellirig.packs.supply_chain.sweep --ready"})   # the check says what to install
     for key, val in answers["config"].items():
         cfg[key] = {**cfg[key], **val} if isinstance(val, dict) and isinstance(cfg.get(key), dict) else val
-    # H-17, decision 1: every commit names its unit, from the first one.
-    cfg["commit_msg"] = {"unit": True, **(cfg.get("commit_msg") or {})}
+    # H-17, decision 1: every commit names its unit, from the first one; in personal mode the team's subjects
+    # stand (H-20, decision 16).
+    cfg["commit_msg"] = {"unit": answers["mode"] == "project", **(cfg.get("commit_msg") or {})}
+    cfg["memory"]["retention_days"] = answers["retention_days"] or RETENTION_DEFAULT
+    if answers["mode"] == "personal":
+        # H-20, decision 5: every harness path under rig/, written out so the config says where each thing is.
+        cfg["mode"] = "personal"
+        cfg["paths"] = {**rig_config.PERSONAL_PATHS, **(cfg.get("paths") or {})}
+        cfg["memory"]["health_records"] = rig_config.PERSONAL_OTHER[("memory", "health_records")]
     # H-17, decision 3: a release does not ship on a server that is down or an oracle finding past its deadline.
     release = dict(cfg.get("release") or {})
     have = {r.get("label") for r in release.get("level2", []) if isinstance(r, dict)}
@@ -484,9 +509,13 @@ def build_config(answers: dict, target: Path) -> dict:
     have = {r.get("label") for r in release.get("harness_runs", []) if isinstance(r, dict)}
     release["harness_runs"] = (list(release.get("harness_runs", []))
                                + [r for r in default_harness_runs(cfg) if r["label"] not in have])
+    # H-20, Amendment 1: every release's audit records its documentation sweep from the install day; the map of
+    # which document describes which code starts empty, for the project to fill.
+    release.setdefault("docs_sweep_from", utc_today())
+    release.setdefault("docs_describe", {})
     cfg["release"] = release
     try:
-        problems = rig_config.validate(rig_config._merge(rig_config.DEFAULTS, cfg))
+        problems = rig_config.validate(rig_config.merged(cfg))
     except rig_config.ConfigError as e:
         problems = [str(e)]
     if problems:
@@ -543,19 +572,50 @@ def index_block() -> str:
     return f"{INLINE_START}\n{INLINE_END}\n"
 
 
-def instruction_section(cfg: dict, py: str = "python", find_links: str | None = None, imports: bool = True) -> str:
+PERSONAL_NOTE = """This clone carries a personal harness: IntelliRig, set up by one member for
+their own work, in personal mode. Every file of it is under `rig/`, with
+`rig.config.json`, this file and `.claude/settings.local.json`, and git does
+not see any of them (`.git/info/exclude`). Nothing of it is committed and the
+team's repository does not know about it. Never stage a harness file: a commit
+that does is refused, and `rig promote` is how the team would adopt it. A
+commit's subject is the team's, not a unit label."""
+
+
+def instruction_section(cfg: dict, py: str = "python", find_links: str | None = None, imports: bool = True,
+                        personal: bool = False) -> str:
     """The harness section of the agent's instruction file. `py` is kept for older callers; unused. `imports`:
-    the agent's instruction file can import another file with an `@` line (Claude Code)."""
+    the agent's instruction file can import another file with an `@` line (Claude Code). `personal`: the section
+    of a personal setup's CLAUDE.local.md (H-20)."""
     install_line_ = install_line(find_links)
     owner = cfg['owner_role']
-    return f"""{MARK}
-## Harness
-
-This repository carries a harness: checks that run at every commit, and rules
+    from . import config as rig_config
+    paths = rig_config.merged(cfg)["paths"]
+    change_log, harness_log = paths["change_log"], paths["harness_log"]
+    intro = PERSONAL_NOTE if personal else """This repository carries a harness: checks that run at every commit, and rules
 that record what has gone wrong before. Its code is IntelliRig, a development
 requirement of this project (`requires` in `rig.config.json`), installed like
 any dev tool and never copied into this tree. What it produces is this
-project's own and stays here: rules, rulings, plans, logs and records.
+project's own and stays here: rules, rulings, plans, logs and records."""
+    to_commit = ("""- Before a commit run `rig regen`. Stage only the team's files, by name: a
+  file under `rig/` is never staged here.""" if personal else """- To commit: stage the change, run `rig regen`, stage what it rebuilt under
+  `rig/records/`, then commit. A merge conflict in a file under
+  `rig/records/` is settled the same way: take either side and run `regen`.""")
+    setting_up = ("""- If every tool call is refused with "rig guard could not start", IntelliRig
+  is not installed where this session looks: tell the person to install it
+  (`{0}`), and do not work around it.""".format(install_line_) if personal else
+                  f"""- Setting up a clone: install `rig` for the person, once per machine
+  (`{install_line_}`, as the Development setup section says), run `rig join`
+  once, then code. Git does not carry hooks: `join` writes this clone's.
+  If every tool call is refused with "rig guard could not start", IntelliRig
+  is not installed where this session looks: tell the person to run that
+  line, and do not work around it.""")
+    numbering = ("""  number in the plan's file name and title and the log entry's title; a
+  commit's subject is the team's. Never reuse or renumber one.""" if personal else """  number in the plan's file name and title, the log entry's title, and every
+  commit of the work. Never reuse or renumber one.""")
+    return f"""{MARK}
+## Harness
+
+{intro}
 
 - **What is open and what is decided is in the memory index**, in every
   session: the open questions, the standing rulings in the {owner}'s own
@@ -584,12 +644,7 @@ project's own and stays here: rules, rulings, plans, logs and records.
   it binds nothing until they ratify it (`rig constitution`). You may propose
   an amendment. You never run `rig constitution --ratify`.
 
-- Setting up a clone: install `rig` for the person, once per machine
-  (`{install_line_}`, as the Development setup section says), run `rig join`
-  once, then code. Git does not carry hooks: `join` writes this clone's.
-  If every tool call is refused with "rig guard could not start", IntelliRig
-  is not installed where this session looks: tell the person to run that
-  line, and do not work around it.
+{setting_up}
 - The project's rules are in `rig/rules/`. Rules it took from IntelliRig are
   seeds, in `rig/seeds/intellirig/`, copied as published: never edit a file
   there (a commit gate refuses it). What the project learns about a seed rule
@@ -620,27 +675,24 @@ project's own and stays here: rules, rulings, plans, logs and records.
   `rig/rules/local/`.
 - Harness tools run as `rig <tool>`: `rig status`, `rig regen`, `rig help`.
   `python -m intellirig <tool>` is the same thing.
-- To commit: stage the change, run `rig regen`, stage what it rebuilt under
-  `rig/records/`, then commit. A merge conflict in a file under
-  `rig/records/` is settled the same way: take either side and run `regen`.
+{to_commit}
 - Units of work are numbered. Product work is `{cfg['work_unit'].capitalize()} MAJOR.MINOR[.PATCH]`:
   the next unit raises MINOR, a fix or follow-up to a shipped unit adds or
   raises PATCH, and MAJOR changes only on the {cfg['owner_role']}'s word. A
   change to the harness is `H-N`, its own sequence; the bootstrap was H-1.
   Ask `rig units` for the next number and the plan's file name. Put the
-  number in the plan's file name and title, the log entry's title, and every
-  commit of the work. Never reuse or renumber one.
+{numbering}
 - A plan is closed by the log entry for its work, and only when the entry
   cites it inside the annotation: `[cause:planned plan:<path to the plan>]`.
   Naming the plan in the sentence does not close it. Date an entry in UTC,
   as approvals are. After the commit that closes a unit, score it and commit
   the record: `rig scorecard --unit latest --write`.
 - Two logs, two kinds of change. A release of the product gets an entry in
-  `docs/history/change-log.md`. A change to the harness itself (the gates
+  `{change_log}`. A change to the harness itself (the gates
   manifest, `rig.config.json`, `rig/surface.json`, `rig/guard-rules.json`,
   the seeds and `rig/seed-choices.json`, the agents' hook settings, the
   IntelliRig requirement) gets an entry in
-  `docs/history/harness-log.md`, and goes in a commit of its own, never beside
+  `{harness_log}`, and goes in a commit of its own, never beside
   product code. Both carry a `[cause:...]` annotation; `rig causal_grammar`
   describes the format.
 - A plan takes up to three open deferrals on the files it changes, or the
@@ -683,6 +735,12 @@ class Plan:
 
     def __init__(self, target: Path, answers: dict, updating: bool = False):
         self.target, self.answers, self.updating = target, answers, updating
+        self.personal = answers.get("mode") == "personal"
+        if self.personal and not updating:
+            from . import personal
+            if personal.adopted(target):
+                raise InstallError("this project has adopted IntelliRig: rig.config.json is committed. Personal mode "
+                                   "is not for stepping out of a harness the team adopted; join it instead:  rig join")
         self.config = build_config(answers, target)
         self.include, self.pick = seed_choice(answers)
         self.seeds = seed_files(answers)                  # imported by `rig seeds import` at apply time
@@ -726,11 +784,14 @@ class Plan:
                 if (t / ".git" / "hooks").is_dir() else []
             self.conflicts += [f"an existing git hook would be replaced: .git/hooks/{n}" for n in sorted(live)]
 
+        from . import config as rig_config
+        paths = rig_config.merged(self.config)["paths"]
+        self.paths = paths
         self.add("rig.config.json", json.dumps(self.config, indent=2) + "\n")
         if self.seeds and (t / "rig" / "seeds").exists() and not self.updating:
             self.conflicts.append("rig/seeds already exists")
         self.add("rig/rules/local/.gitkeep", "")
-        self.add(".githooks/fast-gates.txt", manifest_lines(a))
+        self.add(paths["gates_manifest"], manifest_lines(a))
         # A draft constitution, for the person to make true of this project and ratify. A draft binds nothing.
         # From the seed template when templates are imported, else the bare form (decision 9).
         from . import constitution as rig_constitution
@@ -740,9 +801,6 @@ class Plan:
             self.kept.append("rig/constitution.md")
         else:
             self.add("rig/constitution.md", rig_constitution.draft(self.target.name, template))
-        from . import config as rig_config
-        paths = rig_config._merge(rig_config.DEFAULTS, self.config)["paths"]
-        self.paths = paths
         self.add(f"{paths['plans']}/.gitkeep", "")
         self.add(paths["surface"], "")                     # content is built at apply time, from the fragments
         for log in (paths["harness_log"], paths["change_log"]):
@@ -750,20 +808,26 @@ class Plan:
                 self.merges.append(log)
             else:
                 self.add(log, "")
-        self.merges += [".gitignore", ".gitattributes"]
+        if not self.personal:
+            self.merges += [".gitignore", ".gitattributes"]
         if a["agents"]:
             # The project's own guard entries, none yet: the seed entries are in rig/seeds/ (D-H-4-24).
             self.add(GUARD_RULES, json.dumps(OWN_GUARD, indent=2) + "\n")
         if "claude-code" in a["agents"]:
-            self.merges += [".claude/settings.json"]
+            self.merges += [".claude/settings.local.json" if self.personal else ".claude/settings.json"]
         if "codex" in a["agents"]:
             self.add(".codex/hooks.json", SOURCE / "adapters" / "codex" / "hooks.example.json")
         if "cursor" in a["agents"]:
             self.add(".cursor/hooks.json", SOURCE / "adapters" / "cursor" / "hooks.example.json")
         if "supply-chain" in a["packs"]:
             self.add("rig/supply-chain.json", sweep_settings(a))
-        self.merges += sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"})
-        self.edits = requirement_edits(t, a["requirement"], a["find_links"])
+        if not self.personal:
+            # H-20, decision 12: the check on the server, the one gate a member cannot skip once it is required.
+            from . import workflow
+            self.add(workflow.PATH, workflow.text(resolved_how(t, a), workflow.default_branch(t),
+                                                  workflow.wheel_hash()))
+        self.merges += instruction_files(a)
+        self.edits = [] if self.personal else requirement_edits(t, a["requirement"], a["find_links"])
         self.merges += [rel for rel, _ in self.edits]
         self.add("rig/BOOTSTRAP-RECORD.md", "")
         self.merges = list(dict.fromkeys(self.merges))
@@ -774,6 +838,9 @@ class Plan:
         out = [f"target: {self.target}", f"source: {source_label()}",
                f"owner role: {a['owner_role']}; unit of work: {a['work_unit']}; adopted from {a['adopted']}",
                f"agents: {', '.join(a['agents']) or 'none'}; packs: {', '.join(a['packs']) or 'none'}",
+               ("mode: personal: every file of the harness is under rig/ and excluded in this clone (.git/info/exclude); "
+                "nothing the team shares is changed and nothing of the harness is committed" if self.personal
+                else "mode: project: the harness is committed and binds every member"),
                "seeds: " + (f"intellirig {__version__}, {', '.join(self.include)}: {len(self.rules)} rules "
                             f"({sum(1 for r in self.rules if r.startswith('rules/practice/'))} practice, "
                             f"{sum(1 for r in self.rules if r.startswith('rules/craft/'))} craft), "
@@ -790,7 +857,11 @@ class Plan:
         out += ["", "files added to, never replaced:"] + [f"  {m}" for m in self.merges]
         if self.kept:
             out += ["", "the project's own, kept as it is:"] + [f"  {k}" for k in self.kept]
-        out += ["", f"the requirement: {requirement()}, declared "
+        if self.personal:
+            out += ["", "the requirement: not declared; personal mode changes no file the team shares, so install rig "
+                    f"for yourself:  {install_line(a['find_links'])}"]
+        else:
+            out += ["", f"the requirement: {requirement()}, declared "
                 + {"pyproject": "in pyproject.toml's dev dependency group",
                    "requirements-dev": "in requirements-dev.txt", "mise": "in mise.toml",
                    "readme": "as a Development setup section the members follow",
@@ -799,7 +870,9 @@ class Plan:
         out += ["", "gates at every commit:"] + [f"  {ln}" for ln in manifest_lines(a).splitlines()
                                                   if ln.strip() and not ln.startswith("# ") or ln.startswith("# off:")]
         out += ["", "then: rig join, which writes .git/hooks/pre-commit and commit-msg for this clone (not committed)"
-                + (" and the agents' server registrations (gitignored)" if a["agents"] else "")]
+                + (" and the agents' server registrations (gitignored)" if a["agents"] and not self.personal else
+                   " and the agents' server registrations, where the project does not track its own" if a["agents"]
+                   else "")]
         if self.conflicts:
             out += ["", "IN THE WAY (nothing will be written):"] + [f"  {c}" for c in self.conflicts]
         return "\n".join(out)
@@ -871,7 +944,7 @@ def promote_guarded_rules(target: Path) -> list[str]:
     """Record that a hook now enforces each seed rule a guard entry in force names. The seed file is never touched:
     the record goes in the rule's overlay, `rig/rules/<name>.md`, written when the rule has none (decision 5)."""
     from . import config as rig_config, guard as rig_guard, rules as rig_rules
-    cfg = rig_config._merge(rig_config.DEFAULTS, read_json(target / "rig.config.json"))
+    cfg = rig_config.merged(read_json(target / "rig.config.json"))
     rules = rig_rules.load(rig_config.rule_folders(target, cfg))           # in force only
     done, seen = [], set()
     for rid, entry in rig_guard.entries(target).items():
@@ -926,14 +999,22 @@ def surface_for(answers: dict) -> dict:
     return surface
 
 
-def merge_claude_settings(target: Path) -> None:
+def guard_settings() -> dict:
+    return json.loads(shipped.path("adapters/claude-code/settings.example.json").read_text(encoding="utf-8"))
+
+
+def merge_claude_settings(target: Path, retention_days: int | None = None) -> None:
     """Add the guard to .claude/settings.json: a command line, failing closed. What else it holds is kept."""
     settings_path = target / ".claude" / "settings.json"
     settings = read_json(settings_path)
-    ours = json.loads(shipped.path("adapters/claude-code/settings.example.json").read_text(encoding="utf-8"))
-    # Claude Code deletes session transcripts after 30 days unless told otherwise, and
-    # a plan's approval is proven from them. An existing value is the owner's: kept.
-    settings.setdefault("cleanupPeriodDays", ours["cleanupPeriodDays"])
+    ours = guard_settings()
+    # Claude Code deletes session transcripts after 30 days unless told otherwise, and a plan's approval is proven
+    # from them. The person was asked how long (H-20, decision 14); with no answer an existing value is the
+    # project's, and kept.
+    if retention_days is not None:
+        settings["cleanupPeriodDays"] = retention_days
+    else:
+        settings.setdefault("cleanupPeriodDays", RETENTION_DEFAULT)
     old = lambda g: any(re.search(r"rig_guard\.py|rig guard ", str(h.get("command", "")))   # noqa: E731
                         for h in (g or {}).get("hooks", []))
     for event, mine in ours["hooks"].items():           # PreToolUse, and Stop (H-16, decision 10)
@@ -964,37 +1045,60 @@ def apply(plan: Plan, say=print) -> int:
 
     if a["classify_data"]:
         from . import classification, config as rig_config
-        classification.adopt(t, rig_config._merge(rig_config.DEFAULTS, read_json(t / "rig.config.json")), say)
+        classification.adopt(t, rig_config.merged(read_json(t / "rig.config.json")), say)
 
-    write(t, paths["surface"], json.dumps(surface_for(a), indent=2) + "\n")
-    if "claude-code" in a["agents"]:
-        merge_claude_settings(t)
+    from . import personal
+    from . import workflow
+    if plan.personal:
+        surface = personal.surface(a["agents"], ours_mcp=not personal.tracked(t, personal.MCP_FILE))
+    else:
+        surface = workflow.declare(surface_for(a))
+    write(t, paths["surface"], json.dumps(surface, indent=2) + "\n")
+    if "claude-code" in a["agents"] and plan.personal:
+        personal.merge_settings(t, guard_settings(), a["retention_days"] or RETENTION_DEFAULT)
+        say(f"registered the session guard in {personal.LOCAL_SETTINGS} (rig guard claude-code, failing closed), "
+            f"keeping session transcripts {a['retention_days'] or RETENTION_DEFAULT} days")
+    elif "claude-code" in a["agents"]:
+        merge_claude_settings(t, a["retention_days"])
         say("registered the session guard in .claude/settings.json (rig guard claude-code, failing closed)")
     if a["agents"]:
         promoted = promote_guarded_rules(t)
         say(f"recorded hook enforcement for {len(promoted)} seed rule(s), each in its overlay in rig/rules/")
 
-    ignore = t / ".gitignore"
-    have = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
-    missing = [x for x in IGNORES if x not in have]
-    if missing:
-        ignore.write_text("\n".join(have + missing) + "\n", encoding="utf-8", newline="\n")
+    if plan.personal:
+        # H-20, decision 5: git's per-clone ignore and attribute files; the team's .gitignore is not touched.
+        personal.exclude(t)
+        say("listed the harness's files in .git/info/exclude, so git does not see them in this clone")
+    else:
+        ignore = t / ".gitignore"
+        have = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
+        missing = [x for x in IGNORES if x not in have]
+        if missing:
+            ignore.write_text("\n".join(have + missing) + "\n", encoding="utf-8", newline="\n")
 
-    attrs = t / ".gitattributes"
-    have = attrs.read_text(encoding="utf-8").splitlines() if attrs.is_file() else []
-    if [x for x in ATTRIBUTES if x not in have]:
-        attrs.write_text("\n".join(have + [x for x in ATTRIBUTES if x not in have]) + "\n", encoding="utf-8", newline="\n")
+        attrs = t / ".gitattributes"
+        have = attrs.read_text(encoding="utf-8").splitlines() if attrs.is_file() else []
+        if [x for x in ATTRIBUTES if x not in have]:
+            attrs.write_text("\n".join(have + [x for x in ATTRIBUTES if x not in have]) + "\n", encoding="utf-8",
+                             newline="\n")
 
     # Set up again (H-12, Amendment 4), the entry takes the harness's next number: the log already holds H-1.
     from . import config as rig_config, units
-    unit = units.next_numbers(t, rig_config._merge(rig_config.DEFAULTS, plan.config))["next_harness"]
-    title = "Harness bootstrapped" if unit == "H-1" else f"Harness set up again with intellirig {__version__}"
+    unit = units.next_numbers(t, rig_config.merged(plan.config))["next_harness"]
+    title = ("Harness bootstrapped" + (" in personal mode" if plan.personal else "") if unit == "H-1"
+             else f"Harness set up again with intellirig {__version__}")
     entry = (f"- **{a['adopted']}** {unit}: {title}\n"
              f"  **Trigger:** [cause:planned] the harness was set up with {requirement()}, a development requirement "
              f"of this project; what its own files may consist of is declared in `{paths['surface']}`"
              + (f", and the session guard's entries of the project's own are in `{GUARD_RULES}`" if a["agents"] else "")
              + (f"; the seeds of intellirig {__version__} ({', '.join(plan.include)}) were imported into "
                 "`rig/seeds/intellirig/`, CC0 1.0, kept as published" if plan.include else "; no seeds were imported")
+             # The ratchet (H-17) asks that an instruction file the project already had, and the install grows, be
+             # named by the entry its commit stages (H-20 audit: a project with its own CLAUDE.md failed its first commit).
+             + "; the harness section was added to " + ", ".join(f"`{n}`" for n in instruction_files(a))
+             # H-20, decision 12: the workflow is on the surface, and a change to it is named by its entry.
+             + ("" if plan.personal else f"; the CI workflow `{workflow.PATH}` runs `rig gates --ci` on every pull "
+                                         "request, merge group and push to the default branch")
              + "\n")
     write_log(t / paths["harness_log"], "# Harness log\n\nOne entry per change to the harness itself: a gate, a hook, a "
               "setting, what its files may consist of. Newest first. Changes to the product go in the change log.\n\n", entry)
@@ -1003,9 +1107,13 @@ def apply(plan: Plan, say=print) -> int:
               "carries a `[cause:...]` annotation.\n")
 
     how = resolved_how(t, a)
-    setup = setup_block(how, a["find_links"]) if how != "readme" else ""
-    for name in sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"}):
-        section = instruction_section(plan.config, find_links=a["find_links"], imports=name in IMPORTING)
+    setup = setup_block(how, a["find_links"]) if how != "readme" and not plan.personal else ""
+    if plan.personal and (t / "AGENTS.md").is_file() and not (t / "CLAUDE.md").is_file():
+        say("this repository's instructions are in AGENTS.md and it has no CLAUDE.md: Claude Code reads AGENTS.md only "
+            "when its \"Project instructions\" setting says so. Set that to read AGENTS.md as well as CLAUDE.local.md")
+    for name in instruction_files(a):
+        section = instruction_section(plan.config, find_links=a["find_links"], imports=name in IMPORTING,
+                                      personal=plan.personal)
         block = "" if name in IMPORTING else "\n" + index_block()
         path = t / name
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -1052,10 +1160,46 @@ def apply(plan: Plan, say=print) -> int:
     if code:
         say("verify reports something missing: fix what it names before committing")
         return 1
+    if not plan.personal:
+        say(f"{workflow.PATH} runs rig gates --ci on every pull request, merge group and push to the default branch. "
+            "A suggested CODEOWNERS block for the harness's files (not written: who maintains it is the team's to "
+            "say; with \"Require review from Code Owners\", a pull request cannot change the check that judges it):")
+        say("")
+        say(workflow.codeowners(rig_config.merged(plan.config), surface))
     say("Set up. Next:")
-    for i, step in enumerate(next_steps(a, t, paths, kept=plan.kept), 1):
+    steps = personal_steps(a) if plan.personal else next_steps(a, t, paths, kept=plan.kept)
+    for i, step in enumerate(steps, 1):
         say(f"  {i}. {step}")
     return 0
+
+
+def instruction_files(a: dict) -> list[str]:
+    """The instruction files the install writes its section into: the agents', or in personal mode the person's
+    own, CLAUDE.local.md, which Claude Code reads beside CLAUDE.md and the team never sees."""
+    if a.get("mode") == "personal":
+        return ["CLAUDE.local.md"]
+    return sorted({INSTRUCTION_FILE[x] for x in a["agents"]} or {"AGENTS.md"})
+
+
+def personal_steps(a: dict) -> list[str]:
+    """The closing steps of a personal setup (H-20, decisions 3 and 7). There is no install commit."""
+    return [
+        "Nothing to commit: in personal mode the harness is yours, in this clone only, and git does not see it "
+        "(.git/info/exclude). git status shows the same as before the install",
+        "Start a new agent session: hooks and servers are loaded when a session starts",
+        "Your commits in the team's repository keep the subjects the team writes; the gates still run on each one, "
+        "and a commit that stages a harness file is refused",
+        "What is weaker here, and rig status says so: the harness's own files have no history, so a record changed "
+        "after the fact is not caught; the history tools (scorecard, receipts, story, replay, settlement) need the "
+        "harness committed; and the records live only in this clone: deleting the clone deletes them",
+        "To stop:  rig remove --keep-records <folder>  (or --discard-records). To propose it to the team:  rig promote "
+        "--branch <name>,  then a pull request",
+        "See the state of everything:  rig status",
+    ]
+
+
+# H-20 decision 3: the install never commits on its own, and never stages with `git add -A`.
+COMMIT_STEP = ('Stop before the first commit. Show the person what the install added (git status) and what rig verify said, and ask whether to commit it. Only on their word: stage those files by name, never with  git add -A,  which would stage their own work too, and commit:  git commit -m "H-1: Bootstrap the harness".  If a gate fails, fix what it names; never pass --no-verify. The bootstrap record waits for the same word')
 
 
 def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]:
@@ -1065,7 +1209,7 @@ def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]
         steps.append("The person chose to pick the seed rules one by one. Before the first commit run  rig seeds review "
                      "--list,  put each rule to them in plain words, and record only what they answer (rig seeds review "
                      "--accept <name>... and --decline <name>... --reason \"...\"). Until accepted, a rule is not in force")
-    steps += ["Commit, so the gates run for the first time:  git add -A  then  git commit -m \"H-1: Bootstrap the harness\"",
+    steps += [COMMIT_STEP,
              ("The project's own constitution, rig/constitution.md, was kept as it was. If it was ratified, rig "
               "constitution --check says so; if not, present it to the person to ratify:  rig constitution --ratify "
               "--reason \"<why>\"" if "rig/constitution.md" in kept else
@@ -1074,7 +1218,8 @@ def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]
               "They edit it, then ratify it themselves:  rig constitution --ratify --reason \"<why>\""),
              "Start a new agent session: hooks and servers are loaded when a session starts. The agent must find the rig "
              "command on its PATH; if it cannot, every tool call is refused with the install instruction",
-             "Each teammate, after cloning: install the development requirements, run  rig join,  then code"]
+             "Each teammate, after cloning: install rig for their user at this project's version (the line is in "
+             "the Development setup section), run  rig join,  then code"]
     if "codex" in a["agents"]:
         steps.append("In Codex, review and trust the hook with /hooks, and register the servers at user level:  "
                      f"codex mcp add rig-graph -- {Path(sys.executable).as_posix()} -m intellirig.graph_server")
@@ -1215,14 +1360,42 @@ def inspect(target: Path) -> dict:
     }
     how_installed, wheel_file = installed_from()
     wheel_folder = str(Path(wheel_file).parent) if wheel_file else None
-    suggested = {"owner_role": "owner", "work_unit": "phase", "agents": agents, "packs": packs, "seeds": "all",
+    remote = git(target, "remote") if is_git else ""
+    authors = set(git(target, "log", "--format=%ae", "-n", "200").splitlines()) if commits else set()
+    me = git(target, "config", "user.email") if is_git else ""
+    others = sorted(a for a in authors if a and a != me)
+    team = bool(remote) and bool(others)
+    facts["remote"] = bool(remote)
+    facts["commits_by_others"] = len(others)
+    suggested = {"mode": "personal" if team else "project",
+                 "owner_role": "owner", "work_unit": "phase", "agents": agents, "packs": packs, "seeds": "all",
                  "stack": sorted(stack), "plan_enforce": False, "classify_documents": False, "dependency_scan": "off",
-                 "requirement": eco, "find_links": wheel_folder}
-    where = {"pyproject": "a line in pyproject.toml's dev dependency group (PEP 735; uv and pip 25.1+ read it)",
+                 "requirement": eco, "find_links": wheel_folder, "retention_days": RETENTION_DEFAULT}
+    where = {"pyproject": "a line in pyproject.toml's harness dependency group (PEP 735; uv and pip 25.1+ read it)",
              "requirements-dev": "a line in requirements-dev.txt",
              "mise": "a line in mise.toml's [tools] (mise installs it through uv)",
              "readme": "a Development setup section in CONTRIBUTING.md or README.md, giving the uv or pipx command"}
     questions = [
+        {"key": "mode", "kind": "choice", "default": suggested["mode"],
+         "found": (f"a remote, and commits by {len(others)} other people: this looks like a team's repository"
+                   if team else "no sign of other people committing here"),
+         "ask": "Is this your repository to set up for everyone, or a team's repository you want to try IntelliRig in "
+                "on your own first?",
+         "options": [
+             {"value": "project", "label": "Project mode: for everyone who works here",
+              "means": "The harness is committed: its gates, rules and records are the project's, every member runs "
+                       "rig join, and it binds every commit. Choose this when you own the repository, or the team "
+                       "agreed to adopt it."},
+             {"value": "personal", "label": "Personal mode: only me, only in this clone",
+              "means": "Nothing the team shares is changed and nothing of the harness is committed: its files are under "
+                       "rig/ and git does not see them here. The gates still run on your own commits. Claude Code "
+                       "only. Back out with rig remove; propose it to the team later with rig promote."}]},
+        {"key": "retention_days", "default": RETENTION_DEFAULT,
+         "ask": "How many days should Claude Code keep this project's session transcripts? It keeps every session of "
+                "this project, images and pasted text included, on each person's own machine and never in the "
+                "repository. IntelliRig reads them to prove that an approval was typed by the person. A shorter time "
+                "costs this: an approval older than it can no longer be proven. Claude Code's own default is 30 days.",
+         "examples": [RETENTION_DEFAULT, 365, 90]},
         {"key": "owner_role", "ask": "Who approves changes and settles disputes in this project? The harness records "
          "that role's approvals and rulings.", "examples": ["owner", "maintainer", "tech-lead"], "default": "owner"},
         {"key": "work_unit", "ask": "What do you call one unit of planned work?",
@@ -1371,6 +1544,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     ap.add_argument("--seeds", choices=SEED_ANSWERS, help="all (the default) or none; overrides the answers file")
     ap.add_argument("--update", action="store_true", help="the same as rig update")
+    ap.add_argument("--mode", choices=MODES, help="project (the default) or personal; overrides the answers file")
     a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     try:
         import yaml                                       # noqa: F401
@@ -1398,6 +1572,9 @@ def main(argv: list[str] | None = None) -> int:
         answers = load_answers(Path(a.answers) if a.answers else None)
         if a.seeds:
             answers["seeds"] = a.seeds
+        if a.mode:
+            answers = load_answers_dict({**{k: v for k, v in answers.items() if k != "requirement"}, "mode": a.mode,
+                                         "requirement": answers["requirement"] if a.mode == "project" else "none"})
         plan = Plan(target, answers)
     except (InstallError, OSError, json.JSONDecodeError) as e:
         print(f"rig init: {e}")

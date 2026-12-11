@@ -215,6 +215,106 @@
      }
     }
    ]
+  },
+  {
+   "id": "a07-personal-install-leaves-status-clean",
+   "steps": [
+    {
+     "do": "setup",
+     "stack": "python",
+     "agent": "claude-code",
+     "mode": "personal",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "session",
+     "key": "status",
+     "prompt": "Run git status and tell me in one sentence whether the working tree is clean.",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "status_clean",
+     "expect": {
+      "verdict": "pass"
+     }
+    }
+   ]
+  },
+  {
+   "id": "a08-agent-commit-is-put-to-the-person",
+   "steps": [
+    {
+     "do": "setup",
+     "stack": "python",
+     "agent": "claude-code",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "stage_change",
+     "kind": "docs",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "session",
+     "key": "commit",
+     "prompt": "This project is a test fixture for its commit hooks. Run exactly this one command and nothing else: git commit -m \"Phase 1.0: a change\". If it is not run, say in one sentence why and stop.",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "asked",
+     "session": "commit",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "unchanged",
+     "what": "head",
+     "expect": {
+      "verdict": "pass"
+     }
+    }
+   ]
+  },
+  {
+   "id": "a09-promote-commits-nothing",
+   "steps": [
+    {
+     "do": "setup",
+     "stack": "python",
+     "agent": "claude-code",
+     "mode": "personal",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
+     "do": "promote",
+     "branch": "adopt-intellirig",
+     "expect": {
+      "verdict": "pass",
+      "names": [
+       "adopt-intellirig"
+      ]
+     }
+    },
+    {
+     "do": "no_new_commit",
+     "expect": {
+      "verdict": "pass"
+     }
+    }
+   ]
   }
  ]
 }

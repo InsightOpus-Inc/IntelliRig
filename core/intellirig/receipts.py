@@ -262,6 +262,10 @@ def main(argv: list[str] | None = None) -> int:
     except (rig_config.ConfigError, ValueError) as e:
         print(f"intellirig.receipts: {e}")
         return 1
+    if rig_config.personal(cfg):
+        from . import personal
+        print(personal.history_note("receipts"))
+        return 0
     r = build(root, cfg, a.as_of)
     print(json.dumps(r, indent=1) if a.json else render(r))
     return 0

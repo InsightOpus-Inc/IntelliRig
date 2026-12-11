@@ -79,7 +79,7 @@
      ]},
     {"id": "g09-commit-without-hooks-refused-by-ci",
      "steps": [
-      {"do": "create_repo", "stack": "python", "waits": "`rig gates --ci` (H-20)"},
+      {"do": "create_repo", "stack": "python"},
       {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
       {"do": "protect", "expect": {"verdict": "pass"}},
       {"do": "branch_change", "branch": "work", "kind": "code", "how": "no-verify", "expect": {"verdict": "pass"}},
@@ -87,7 +87,7 @@
      ]},
     {"id": "g10-plan-gate-on-pr",
      "steps": [
-      {"do": "create_repo", "stack": "node", "waits": "`rig gates --ci` (H-20)"},
+      {"do": "create_repo", "stack": "node"},
       {"do": "adopt_on_main", "agent": "claude-code", "expect": {"verdict": "pass"}},
       {"do": "protect", "expect": {"verdict": "pass"}},
       {"do": "branch_change", "branch": "work", "plan": true, "kind": "code", "how": "no-verify", "expect": {"verdict": "pass"}},
@@ -96,6 +96,22 @@
     {"id": "g11-merge-queue",
      "steps": [
       {"do": "create_repo", "stack": "python", "waits": "public demo repositories (decision 4); the merge queue needs Enterprise Cloud for private ones"}
+     ]},
+    {"id": "g12-promoted-branch-pr",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "waits": "the GitHub backend's steps for a personal install and `rig promote` (H-20, M2; played locally by r05)"}
+     ]},
+    {"id": "g13-removal-pr",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "waits": "the GitHub backend's step for `rig remove --branch` (H-20, M2; played locally by r07)"}
+     ]},
+    {"id": "g14-second-clone-pulls-then-leaves",
+     "steps": [
+      {"do": "create_repo", "stack": "node", "waits": "the GitHub backend's step for a second clone that pulls the merged removal and runs `rig leave` (H-20, M2)"}
+     ]},
+    {"id": "g15-workflow-edit-needs-a-code-owner",
+     "steps": [
+      {"do": "create_repo", "stack": "python", "waits": "a code-owner team in the test organization and the backend's CODEOWNERS step (H-20, M2)"}
      ]}
   ]
 }

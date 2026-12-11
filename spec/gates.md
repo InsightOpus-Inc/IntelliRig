@@ -1,7 +1,10 @@
 # Gates
 
-The commit hook is the harness's only enforcement trigger. Reference:
-`core/intellirig/gates.py`.
+The commit hooks are the harness's trigger on a member's machine. Since H-20
+two more run the same gates: the pre-push hook `rig join` writes, and
+`rig gates --ci <base>..<head>` on the server, which judges each commit of a
+range as its hooks would have. Reference: `core/intellirig/gates.py`,
+`core/intellirig/ci.py`.
 
 ## Contract
 
@@ -54,7 +57,8 @@ The commit hook is the harness's only enforcement trigger. Reference:
     commits included. Merges and reverts are exempt. `RIG_NO_UNIT=1` lets
     one commit through and writes `Unit-waived: yes` into its message. With
     several plans open, the commit-msg gate runs the plan gate against the
-    plan the subject names (`spec/plans.md`).
+    plan the subject names (`spec/plans.md`). In personal mode the check is
+    off: a member's commits keep the subjects the team writes (H-20).
 15. **An annotation in a commit message is linted** (H-18). A standalone
     `[cause:...]` line in the message is a record the causal graph reads, so
     the commit-msg gate checks it with the grammar the logs use, and a
@@ -69,6 +73,43 @@ The commit hook is the harness's only enforcement trigger. Reference:
     IntelliRig's own clone the source command. The key is still refused: a
     check an older reader skipped would be a check that never runs. `rig
     update` and `rig init` read the config themselves.
+17. **The server judges what a member could skip** (H-20). A member can
+    skip the local hooks; `rig gates --ci <base>..<head>` cannot be skipped
+    once it is a required check. It lays each commit over its parent in a
+    temporary worktree and runs the gates and the commit-msg gate there, so
+    each check reads that commit's own diff, by the config and manifest
+    committed before it. A merge that brings only its parents' commits, and a
+    commit GitHub made on the default branch from a pull request, are not
+    judged again. Checks that need this machine stand aside: `mcp_health`
+    reports itself not applicable, and the clone's hooks are not checked.
+    A project's own manifest line runs locally only once the default
+    branch's manifest holds it; CI runs it on the pull request. The pre-push
+    hook runs the same judgement over the commits being pushed.
+18. **Every release run is traced** (H-20). `rig gates` writes one line per
+    release run to the test-run log (`paths.test_runs`,
+    `rig/records/test-runs.jsonl`): whether the tree was clean, each check's
+    result, duration and a hash of its output. In a commit hook, in project
+    mode, it stages the line into the commit it tests; since that commit
+    does not exist yet, the line is keyed by the parent and a hash of the
+    staged change with the log left out. A commit's verdict is read the same
+    way. `rig/reports/checks.jsonl` stays the per-check detail. `rig
+    test-runs show [<commit>]`, `rig test-runs verdict <commit>` and `rig
+    test-runs read <GitHub run id>` (a CI run read back and recorded) read
+    and add to it.
+19. **A flaky pass is named** (H-20). A level-2 run whose entry says
+    `retry: 1` runs once more when it fails; a fail then a pass is recorded
+    as `flaky`, with both outputs, never as a plain pass. A test listed in
+    `rig/records/quarantine.json` (`paths.quarantine`), with the reason, who
+    decided and the ruling that holds their words, is shown under its
+    quarantine.
+20. **An untested commit says so** (H-20). A commit made without a release
+    run that passed over what it stages gets `Rig-Tested: no (checkpoint)`
+    in its message from the commit-msg hook (not in personal mode). `rig
+    gates --ci --landing`, run for a push to the default branch or a merge
+    group, refuses a checkpoint that was not squashed into a tested commit.
+21. **Personal mode keeps the harness out of the team's repository**
+    (H-20). Level 1 runs `personal --check`, which refuses a commit that
+    stages a file of the harness; it passes in project mode.
 
 ### The default runs
 
@@ -80,7 +121,7 @@ what it offered.
 |---|---|---|---|
 | `mcp_health` | level 2, harness level; only with an MCP server declared | a declared server that does not start, answer or deliver its canary | `RIG_ALLOW_MCP_DOWN` |
 | `oracles --due` | level 2 | an oracle finding past its deadline | `oracles.allow_stale_env` |
-| `release_artifacts` | level 2; not written by `rig init` nor offered by `rig update`: this repository runs it, and a project adds it when it keeps audit records | a release whose entry cites no audit, without its scan record (with images to scan), its audit's tools table, a probe row when settings, an image file or a dependency manifest change, or a parallel-paths row when a `release.shared_helpers` file is added or moved | none |
+| `release_artifacts` | level 2; not written by `rig init` nor offered by `rig update`: this repository runs it, and a project adds it when it keeps audit records | a release whose entry cites no audit, without its scan record (with images to scan), its audit's tools table, a probe row when settings, an image file or a dependency manifest change, or a parallel-paths row when a `release.shared_helpers` file is added or moved; from `release.docs_sweep_from`, an audit without a whole `Documentation sweep` section (a row per document read, `current`, `updated` or `deferred D-<id>`, and a `Result:` line that agrees with them, also when no document needed a change), or one that leaves out a catalogued living document the change touches or a document `release.docs_describe` maps to a changed file | none |
 | `code_graph_fresh` | level 2; only with `code_graph.files` declared | an index that disagrees with the files git tracks under `code_graph.include` | none |
 | `rig verify --harness` | harness level | a piece of the harness missing on this machine; a tool the project requires that this machine lacks is reported, not failed, since `rig join` said so and the gate that needs it refuses the work that does | none |
 

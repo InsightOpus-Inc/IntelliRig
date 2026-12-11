@@ -16,6 +16,7 @@ agent. It accompanies the Judgment Compiler paper in `paper/`.
 |---|---|
 | Bootstrap, install or set up a harness in **their** repository | [`BOOTSTRAP.md`](BOOTSTRAP.md), from the top, in order |
 | Update a harness that was bootstrapped earlier | [`BOOTSTRAP.md`](BOOTSTRAP.md), section "Updating" |
+| Try IntelliRig on a team's repository on their own, propose it to the team, or remove it | [`BOOTSTRAP.md`](BOOTSTRAP.md), section "A member of a team: trying it, proposing it, removing it" |
 | Contribute to **this** repository | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Explain what the harness does | [`principles/README.md`](principles/README.md), then [`spec/README.md`](spec/README.md) |
 
@@ -50,9 +51,9 @@ package carries only those; `rig init` writes only their data into a project.
 | `BOOTSTRAP.md` | The bootstrap protocol: inspect, ask, propose, approve, apply, verify |
 | `principles/` | The invariant core and what is expected to vary |
 | `spec/` | One normative file per harness component, with its status |
-| `core/` | The reference implementation every bootstrapped project gets (Python) |
+| `core/` | The source of the `intellirig` package (Python): a project installs the package and receives none of this code in its tree |
 | `seeds/` | What a project starts from, under CC0: rules (`rules/practice/`, `rules/craft/`), templates, guard entries |
-| `rules/local/` | This repository's own rules; not shipped |
+| `rules/local/` | This repository's own rules, and in `overlays/` its strikes on rules it ships; not shipped |
 | `layouts/` | Directory structure for a new project; reorganization guidance for an existing one |
 | `adapters/` | Wiring for a specific coding agent's session hooks |
 | `packs/` | Optional additions for a language, platform or toolchain |

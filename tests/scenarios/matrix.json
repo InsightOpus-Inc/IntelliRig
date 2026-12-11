@@ -121,7 +121,7 @@
      "expect": {
       "verdict": "pass"
      },
-     "note": "a person can skip the local hooks; only the CI check binds"
+     "note": "a person can skip the commit hooks; the pre-push hook judges what is pushed, and only the CI check binds"
     },
     {
      "do": "push",
@@ -202,13 +202,17 @@
      "expect": {
       "verdict": "pass"
      },
-     "note": "a person can skip the local hooks; only the CI check binds"
+     "note": "a person can skip the commit hooks; the pre-push hook judges what is pushed, and only the CI check binds"
     },
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
-     }
+      "verdict": "refused",
+      "names": [
+       "plan"
+      ]
+     },
+     "note": "the pre-push hook judges the commit as its commit hook would have"
     }
    ]
   },
@@ -328,7 +332,7 @@
      "expect": {
       "verdict": "pass"
      },
-     "note": "a person can skip the local hooks; only the CI check binds"
+     "note": "a person can skip the commit hooks; the pre-push hook judges what is pushed, and only the CI check binds"
     },
     {
      "do": "push",
@@ -497,7 +501,7 @@
      "expect": {
       "verdict": "pass"
      },
-     "note": "a person can skip the local hooks; only the CI check binds"
+     "note": "a person can skip the commit hooks; the pre-push hook judges what is pushed, and only the CI check binds"
     },
     {
      "do": "push",
@@ -541,7 +545,7 @@
      "expect": {
       "verdict": "pass"
      },
-     "note": "a person can skip the local hooks; only the CI check binds"
+     "note": "a person can skip the commit hooks; the pre-push hook judges what is pushed, and only the CI check binds"
     },
     {
      "do": "push",

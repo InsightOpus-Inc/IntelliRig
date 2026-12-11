@@ -73,11 +73,14 @@ series is `adherence.jsonl` in the scorecards folder (config
 | `gates` | `gates_ran_at_commit`, `release_checks_passed` | The local run log |
 | `generated` | `graph_regenerated`, `catalog_regenerated` | The files in the commit |
 | `librarian` | `docs_classified`, `records_have_as_of`, `broken_links_not_up` | The document catalogue at the commit and its parent |
+| `record` | `audit_present`, `lookup_complete`, `rules_read_answered` (H-18), `docs_swept` (H-20) | The audit record the entry cites, at the commit: its do-not-repeat lookup covers every file the entry names, and every rule it surfaced is answered. The first three are null before `grammar.lookup_from`, or with `audit:waived`. `docs_swept` is judged by the same function the release check uses: true for a whole documentation sweep, false for a missing or wrong one, null before `release.docs_sweep_from` or with `audit:waived`; it is scored whether or not the project runs `release_artifacts` |
 
-A unit's commits are those after the commit of the change-log entry before
-it, up to and including its own: a unit builds in several commits and closes
-with the one that adds its entry. The first entry in a history is its own
-commit only. The duties about what the unit changed (`plan_cited`'s code, the
+A unit's commits end with its own, the one that adds its entry: a unit
+builds in several commits. Since H-17 a commit belongs to the unit its
+subject names, wherever it falls in the history. A commit that names no unit
+belongs to the next entry when it falls after the commit of the entry before
+it, as every commit did before the unit check was on. The first entry in a
+history has no window, so only the commits that name its unit join it. The duties about what the unit changed (`plan_cited`'s code, the
 pickup duty, `pattern`) read all of them; the duties about what the closing
 commit did (`generated`, `librarian`) read that commit.
 
@@ -129,6 +132,7 @@ python -m intellirig.oracles --acks
 | `called_deferral_unsettled` | The settlement schedule with the open deferrals | PROPOSE |
 | `rule_due_for_promotion` | A rule's strikes with what its enforcement records | ASK |
 | `duty_vs_artifact` | Each scored unit's duties with the artifacts it left | PROPOSE |
+| `missed_pickup` | The deferrals open on a closed unit's files with the rows its plan gave them, for units closed on or after `grammar.lookup_from` (H-18); and an open deferral whose text names a file a unit changed without listing it | ASK; PROPOSE for the second |
 | `command:<name>` | Whatever a project's own command compares | As configured |
 
 A project adds its own comparisons in configuration. This is where a
@@ -205,15 +209,27 @@ servers and the agents.
    and a section that could not be read is shown as unreadable and counted as
    a failure.
 4. **It is never committed.** It describes one clone at one moment.
+5. **A flaky or quarantined check is not a plain pass** (H-20). A check that
+   passed only on its retry is shown as flaky, and a test in
+   `rig/records/quarantine.json` is shown under its quarantine, with the
+   reason and who decided.
+6. **It says when the local layer is not in force** (H-20), from `rig
+   verify`: a `core.hooksPath` that git uses and `rig join` did not set, with
+   where it is set; managed settings that lock out project hooks
+   (`allowManagedHooksOnly`); a clone where `rig join` has not run.
+7. **In personal mode it says what is weaker** (H-20): the harness's files
+   have no history, so a record changed after the fact is not caught, and the
+   records live only in this clone. `rig scorecard`, `receipts`, `story`,
+   `memory --replay` and `settlement` read the harness's history from git,
+   which holds none of it there, so they say they need the harness committed
+   rather than report an empty result.
 
 `--json` prints the same facts for a program.
 
 ## Pending
 
-- The duty-artifact bits tied to an audit record: the do-not-repeat lookup
-  ran, the rules it named were read, the surprise log was written.
-- The pickup audit: was a deferral that a unit could have settled, because it
-  touched the same files, picked up or explicitly passed over.
+- The duty-artifact bit tied to an audit record that the surprise log was
+  written.
 - Session telemetry in card B (typed turns, follow-ups, tool errors,
   interruptions) and the receipts' turns, hours and words. These read an
   agent's session transcripts and belong to an adapter.

@@ -1024,7 +1024,8 @@ def outside_the_repository(root: Path, cfg: dict, home: Path | None = None) -> R
             break
     if found is None:
         r.fail("Claude Code deletes session transcripts after 30 days by default, and no settings file sets "
-               f"cleanupPeriodDays. A plan's approval is proven from them. Set it to {want} or more in .claude/settings.json")
+               f"cleanupPeriodDays. A plan's approval is proven from them. Set it to {want} or more in "
+               + (".claude/settings.local.json" if rig_config.personal(cfg) else ".claude/settings.json"))
     elif not isinstance(found[1], int) or isinstance(found[1], bool) or found[1] < want:
         r.fail(f"{found[0].name} sets cleanupPeriodDays to {found[1]!r}: session transcripts, which prove a plan's "
                f"approval, are deleted after that many days. Set it to {want} or more")
@@ -1252,6 +1253,9 @@ def main(argv: list[str] | None = None) -> int:
                 path = write_record(root, cfg, results, corpus_now(root, cfg))
                 print(f"recorded in {path.relative_to(root).as_posix()}: stage it")
             return 1 if any(r.status == "FAIL" for r in results) else 0
+        elif a.replay and rig_config.personal(cfg):
+            from . import personal
+            print(personal.history_note("memory --replay"))
         elif a.replay:
             res = replay(root, cfg)
             print(json.dumps(res, indent=1) if a.json else render_replay(res))

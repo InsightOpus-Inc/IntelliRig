@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "rig guard codex || { echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. Every tool call is blocked until then\" >&2; exit 2; }",
+            "command": "rig guard codex || { d=\"$(git rev-parse --show-toplevel 2>/dev/null || echo .)\"; if git -C \"$d\" cat-file -e HEAD:rig.config.json 2>/dev/null || [ -f \"$d/rig.config.json\" ]; then echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. If the team removed IntelliRig, pull the default branch instead. Every tool call is blocked until then\" >&2; exit 2; fi; echo \"rig guard: IntelliRig is not set up here, so the call was let through. To take out what is left of it in this clone: rig leave\" >&2; exit 0; }",
             "timeout": 10,
             "statusMessage": "checking house rules"
           }

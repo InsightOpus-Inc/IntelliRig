@@ -97,8 +97,17 @@ def join(root: Path, cfg: dict, say=print) -> int:
             return 1
         githooks.write(root)
         say(f"wrote .git/hooks/pre-commit and commit-msg for this clone, running {Path(sys.executable).as_posix()}")
+    from . import personal
     for rel in agents_here(root) if cfg["mcp_servers"] else []:
         path = root / rel
+        if rig_config.personal(cfg) and personal.tracked(root, rel):
+            # H-20, decision 5: the project's own registration file is the team's; the person registers the
+            # servers for themselves, at Claude Code's local scope, which no file of the project holds.
+            say(f"{rel} is the project's own: not changed. Register the servers for yourself in this clone:")
+            for name, srv in cfg["mcp_servers"].items():
+                e = server_entry(root, srv)
+                say(f"  claude mcp add --scope local {name} -- {' '.join([e['command'], *e['args']])}")
+            continue
         doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         for name, srv in cfg["mcp_servers"].items():
             doc.setdefault("mcpServers", {})[name] = server_entry(root, srv)
@@ -118,8 +127,14 @@ def join(root: Path, cfg: dict, say=print) -> int:
     return 1 if missing else 0
 
 
-def leave(root: Path, cfg: dict, say=print, remove_command: bool = False) -> int:
-    """Undo join in this clone. Nothing committed is touched: the harness stays in the project."""
+def leave(root: Path, cfg: dict | None, say=print, remove_command: bool = False) -> int:
+    """Undo join in this clone. Nothing committed is touched: the harness stays in the project.
+
+    With no config (H-20, decision 13: the team removed IntelliRig and this clone pulled the removal), it removes
+    the hooks join wrote and the servers registered under the names IntelliRig uses."""
+    if cfg is None:
+        cfg = {"paths": {"gates_manifest": ".githooks/fast-gates.txt"},
+               "mcp_servers": {name: {} for name in default_servers()}}
     manifest = cfg["paths"]["gates_manifest"]
     hooks = manifest.rsplit("/", 1)[0] if "/" in manifest else "."
     current = _git_config(root, "--get", HOOKS_PATH)
@@ -161,6 +176,12 @@ def leave(root: Path, cfg: dict, say=print, remove_command: bool = False) -> int
     return 0
 
 
+def default_servers() -> list[str]:
+    """The names of the servers `rig init` registers."""
+    from . import init
+    return list(init.mcp_servers())
+
+
 def regen(root: Path, cfg: dict, say=print) -> int:
     filed = memory.file_own(root, cfg)                  # H-16 Amendment 1: before the manifest records them
     if filed:
@@ -186,6 +207,20 @@ def regen(root: Path, cfg: dict, say=print) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if "--leave" in argv:
+        try:
+            root, cfg = rig_config.load(check_requires=False)
+        except rig_config.ConfigError:
+            # No harness here any more (or one this version cannot read): leave what this clone holds of it.
+            root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                                       stdin=subprocess.DEVNULL).stdout.strip() or ".").resolve()
+            cfg = None
+            if (root / rig_config.CONFIG_NAME).is_file():
+                try:
+                    cfg = rig_config.working(root)
+                except (OSError, rig_config.ConfigError):
+                    cfg = None
+        return leave(root, cfg, remove_command="--command" in argv)
     try:
         root, cfg = rig_config.load()
     except rig_config.ConfigError as e:
@@ -193,6 +228,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if "--leave" in argv:
         return leave(root, cfg, remove_command="--command" in argv)
+    if not (root / rig_config.CONFIG_NAME).is_file():
+        # H-20, decision 13: `rig remove` took the harness out of this working tree; the committed config still
+        # names it until the removal is committed, and there is nothing left here to regenerate or join.
+        print(f"rig: {rig_config.CONFIG_NAME} is removed in this working tree (rig remove): there is nothing to "
+              f"{'regenerate' if '--regen' in argv else 'join'}. Commit the removal, then run `rig leave`")
+        return 0
     return regen(root, cfg) if "--regen" in argv else join(root, cfg)
 
 

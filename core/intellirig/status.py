@@ -94,7 +94,10 @@ def s_setup(root, cfg, _):
 
 
 def s_gates(root, cfg, ctx):
+    from . import test_runs
     runs = ctx["runs"]
+    quarantined = test_runs.quarantine(root, cfg)
+    held_by = {q["test"]: q for q in quarantined}
 
     def one(label, tool, off=None):
         if off is not None:
@@ -102,8 +105,20 @@ def s_gates(root, cfg, ctx):
         r = runs.get(label)
         if not r:
             return {"name": label, "tool": tool, "state": UNKNOWN, "detail": "has not run on this machine", "when": ""}
-        return {"name": label, "tool": tool, "state": OK if r.get("status") == "pass" else FAIL,
-                "detail": "" if r.get("status") == "pass" else str(r.get("detail", "")), "when": str(r.get("ts", ""))[:19].replace("T", " "),
+        status = r.get("status")
+        # H-20, decision 19: a pass on the retry is flaky, and a quarantined check is shown under its quarantine,
+        # never as a plain pass.
+        held = held_by.get(label)
+        state = OK if status == "pass" else ATTN if status == "flaky" else FAIL
+        detail = "" if status == "pass" else str(r.get("detail", ""))
+        if status == "flaky":
+            detail = f"flaky: {detail}"
+        if held:
+            state = ATTN
+            detail = (f"quarantined ({held['reason']}; decided by {held['by'] or 'no one named'}"
+                      + ("" if held["decided"] else ", and no ruling holds their words") + f"); last run: {status}")
+        return {"name": label, "tool": tool, "state": state, "detail": detail,
+                "when": str(r.get("ts", ""))[:19].replace("T", " "),
                 "seconds": r.get("seconds"), "runtime": r.get("runtime", "")}
 
     l1 = [one(g["command"], g.get("tool"), g.get("off")) for g in registry.fast_gates(root, cfg)]
@@ -116,16 +131,19 @@ def s_gates(root, cfg, ctx):
                 return {"name": label, "tool": None, "state": UNKNOWN, "when": "",
                         "detail": f"shard {i}/{len(shards)} has not run on this machine"}
         recs = [runs[s] for s in shards]
-        failed = [(s, r) for s, r in zip(shards, recs) if r.get("status") != "pass"]
-        return {"name": label, "tool": None, "state": FAIL if failed else OK,
-                "detail": f"{failed[0][0]}: {failed[0][1].get('detail', '')}" if failed else f"{len(shards)}/{len(shards)} shards",
+        failed = [(s, r) for s, r in zip(shards, recs) if r.get("status") not in ("pass", "flaky")]
+        flaky = [s for s, r in zip(shards, recs) if r.get("status") == "flaky"]
+        return {"name": label, "tool": None, "state": FAIL if failed else ATTN if flaky else OK,
+                "detail": (f"{failed[0][0]}: {failed[0][1].get('detail', '')}" if failed
+                           else f"flaky: {', '.join(flaky)} passed only on the retry" if flaky
+                           else f"{len(shards)}/{len(shards)} shards"),
                 "when": max(str(r.get("ts", "")) for r in recs)[:19].replace("T", " "),
                 "seconds": max(float(r.get("seconds") or 0) for r in recs),          # the shards run at once
                 "runtime": recs[0].get("runtime", "")}
 
     l2 = [sharded(g) if int(g.get("shards") or 1) > 1 and g.get("label")
           else one(g.get("label") or g.get("name") or str(g.get("cmd")), None) for g in cfg["release"]["level2"]]
-    return {"level1": l1, "level2": l2}
+    return {"level1": l1, "level2": l2, "quarantine": quarantined}
 
 
 def s_switches(root, cfg, _):
@@ -352,6 +370,10 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
              "branch": _git(root, "rev-parse", "--abbrev-ref", "HEAD"),
              "generated": now or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), "sections": out}
     state["attention"], state["failing"], state["optional"] = findings(out)
+    state["mode"] = cfg.get("mode", "project")
+    if rig_config.personal(cfg):
+        from . import personal
+        state["weaker"] = list(personal.WEAKER)
     state["verdict"] = FAIL if state["failing"] else ATTN if state["attention"] else OK
     return state
 
@@ -371,6 +393,10 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     gates = s["gates"].get("level1", []) + s["gates"].get("level2", [])
     fail += [f"gate failed on its last run: {g['name']}" for g in gates if g["state"] == FAIL]
     attn += [f"gate is switched off: {g['name']} ({g['detail']})" for g in gates if g["state"] == OFF]
+    attn += [f"{g['name']}: {g['detail']}" for g in gates if g["state"] == ATTN]
+    attn += [f"quarantined: {q['test']} ({q['reason']}; decided by {q['by'] or 'no one named'}"
+             + ("" if q["decided"] else ", and no ruling holds their words") + ")"
+             for q in s["gates"].get("quarantine", []) if q["test"] not in {g["name"] for g in gates}]
     never = [g for g in s["gates"].get("level1", []) if g["state"] == UNKNOWN]
     if never:
         opt.append(f"{plural(len(never), 'commit gate')} {'has' if len(never) == 1 else 'have'} not run on this machine yet, and will at the next commit")
@@ -509,6 +535,10 @@ def render(st: dict) -> str:
     if choices:
         issues += (f'</ul><div class="sub" style="margin-top:10px">Choices and next steps. None of these is a fault, and '
                    f'none has to be done:</div><ul>{choices}')
+    if st.get("mode") == "personal":
+        issues += ('</ul><div class="sub" style="margin-top:10px">Personal mode: this harness is yours, in this clone '
+                   'only, and nothing of it is committed. What that costs:</div><ul>'
+                   + "".join(f"<li>{chip(ATTN, 'Personal')} {E(x)}</li>" for x in st.get("weaker", [])))
     headline = {OK: "The rig is working.", ATTN: f"The rig is working. {plural(len(st['attention']), 'thing needs', 'things need')} a look.",
                 FAIL: f"The rig is not fully working: {plural(len(st['failing']), 'problem')}."}[st["verdict"]]
 
@@ -533,7 +563,13 @@ def render(st: dict) -> str:
                 + table(["Level 1 gate", "Last run", "When (UTC)", "Took", "Detail"], rows(sec["level1"]), "no gates in the manifest")
                 + ("<div class=\"sub\">Passed means the last run on this machine passed.</div>" if sec["level1"] else "")
                 + "<div style=\"height:10px\"></div>"
-                + table(["Level 2 run", "Last run", "When (UTC)", "Took", "Detail"], rows(sec["level2"]), "no release runs configured"))
+                + table(["Level 2 run", "Last run", "When (UTC)", "Took", "Detail"], rows(sec["level2"]), "no release runs configured")
+                + ("<div style=\"height:10px\"></div>" + table(
+                    ["Quarantined test", "Reason", "Decided by", "Ruling"],
+                    [[f"<code>{E(q['test'])}</code>", E(q["reason"]), E(q["by"]),
+                      E(q["ruling"]) if q["decided"] else chip(FAIL, "no ruling holds their words")]
+                     for q in sec.get("quarantine", [])], "")
+                   if sec.get("quarantine") else ""))
 
     def rules(sec):
         def whose(r):
@@ -671,6 +707,9 @@ def summary(st: dict) -> str:
     out = [f"rig status: {WORD[st['verdict']].lower()}"
            + (f" ({len(st['failing'])} failing, {plural(len(st['attention']), 'needs', 'need')} a look)" if st["verdict"] != OK else ""),
            f"  project     {st['project']}  {st['branch'] or 'no branch'} @ {st['commit'] or 'no commit'}"]
+    if st.get("mode") == "personal":
+        out.append("  mode        personal: in this clone only, nothing committed; "
+                   + "; ".join(st.get("weaker", [])))
     if "level1" in s["gates"]:
         out.append(f"  gates       {len(g1) - n(OFF)} on: {n(OK)} passed last run, {n(FAIL)} failed, {n(UNKNOWN)} not run here, {n(OFF)} off")
     if "total" in s["rules"]:

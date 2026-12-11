@@ -58,6 +58,12 @@ rule retired by adoption, `forgotten:<slug>`) keep the older form
 5. **Every session sees them.** Open questions and standing rulings are
    written into the memory index (`spec/memory.md`), which every session
    loads.
+6. **A test is quarantined only by a person's words** (H-20). An entry in
+   `rig/records/quarantine.json` (config `paths.quarantine`) names the test,
+   the reason, who decided and the ruling, recorded with `rig rule`, that
+   holds their words. The gates and the status page show a quarantined test
+   under its quarantine, never as a plain pass, and an entry whose ruling is
+   not in the store is shown as having none (`core/intellirig/test_runs.py`).
 
 ## Commands
 
