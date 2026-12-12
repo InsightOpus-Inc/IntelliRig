@@ -46,14 +46,29 @@ def test_every_gate_runs_even_after_a_failure(repo, capsys):
     assert run(repo) == 1
     recs = log(repo)
     assert [r["status"] for r in recs] == ["fail", "pass"]
-    assert recs[0]["detail"] == "reason: broken"
+    assert recs[0]["detail"] == "exit 3: reason: broken"
     assert "commit blocked" in capsys.readouterr().out
 
 
 def test_a_missing_binary_is_a_named_failure(repo):
     manifest(repo, "no-such-binary-xyz --check")
     assert run(repo) == 1
-    assert "could not start" in log(repo)[0]["detail"]
+    detail = log(repo)[0]["detail"]
+    assert detail.startswith("could not start") and "exit" not in detail.split(":", 1)[0]
+
+
+def test_a3_a_failing_gate_names_how_its_process_ended(repo, capsys):
+    """H-22, decision 3 (D-H-22-1): a gate whose only line reads like a pass, and which exits 3, is recorded and
+    printed with its exit code; a passing gate shows none."""
+    manifest(repo, 'python -c "print(\'all current\'); raise SystemExit(3)"', 'python -c "print(\'fine\')"')
+    assert run(repo) == 1
+    failed, passed = log(repo)
+    assert failed["status"] == "fail" and failed["detail"] == "exit 3: all current"
+    assert passed["status"] == "pass" and passed["detail"] == "fine"
+    out = capsys.readouterr().out
+    lines = [ln.strip() for ln in out.splitlines()]
+    assert lines[lines.index("all current") + 1] == "exit 3"
+    assert out.count("exit ") == 1
 
 
 LEVEL2 = {"label": "suite", "cmd": ["python", "-c", "print('3 passed')"],

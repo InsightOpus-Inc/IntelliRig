@@ -75,7 +75,7 @@ None.
 
 ### Tests and verification
 
-- `a-mode-variable-never-reaches-the-suite`: Here, a variable that tells IntelliRig's tools how they run (RIG_CI, RIG_FULL, ...) is removed before a test suite starts; its fixtures would inherit it
+- `a-mode-variable-never-reaches-the-suite`: Here, nothing from the machine that starts the suite reaches it: IntelliRig's mode variables (RIG_CI, RIG_FULL, ...) are removed, and git runs with a neutral global configuration
 - `read-back-what-a-tool-wrote`: A file produced through a tool is read back before it is handed to a person, because the tool can change what was written
 - `verify-at-the-destination`: A call site proves a value was computed and passed, not that the far side accepted it; verify at the destination, especially across an adapter, a template or another service
 - `tamper-test-changes-the-decoded-value`: A negative test that tampers with encoded data must change the decoded value; flipping a character whose bits are padding leaves the data identical and the test passes or fails at random

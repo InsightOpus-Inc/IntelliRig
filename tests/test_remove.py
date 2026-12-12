@@ -85,9 +85,10 @@ def personal(tmp_path):
     exclude.write_text(exclude.read_text() + "my-notes/\n")             # a line of the person's own
     local = me / ".claude/settings.local.json"
     local.write_text(json.dumps({"permissions": {"allow": ["Bash(pwd)"]}}) + "\n")
+    status = git(me, "status", "--porcelain", "--ignored=no").stdout     # the clone as the person had it
     r = install(me, {"agents": ["claude-code"], "mode": "personal"})
     assert r.returncode == 0, r.stdout + r.stderr
-    return me, before
+    return me, (before, status)
 
 
 def test_remove_in_personal_mode_asks_what_to_do_with_the_records_and_leaves_a_clean_clone(personal, tmp_path):
@@ -112,7 +113,10 @@ def test_remove_in_personal_mode_asks_what_to_do_with_the_records_and_leaves_a_c
 
 
 def _clean(me, before):
-    assert git(me, "status", "--porcelain", "--ignored=no").stdout.strip() == ""
+    """The clone is as the person had it before the install (H-22, decision 1): their own untracked settings
+    file shows in `git status` again, as it did before IntelliRig hid it."""
+    before, status = before
+    assert git(me, "status", "--porcelain", "--ignored=no").stdout == status
     assert tracked_bytes(me) == before
     assert not (me / "rig").exists() and not (me / "rig.config.json").exists()
     local = json.loads((me / ".claude/settings.local.json").read_text())

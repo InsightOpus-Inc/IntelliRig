@@ -108,6 +108,13 @@ passed, failed, skipped, or waiting, and only "passed" counts as passing.
 python -m pytest core adapters packs tests -q
 ```
 
+The suite starts without IntelliRig's own `RIG_` variables and runs git with
+a neutral global configuration (your git name and email, empty ignore and
+attributes files, nothing else), so a variable in your shell, the rest of your
+`~/.gitconfig` and your `~/.config/git/ignore` change nothing a test sees, as
+on CI. A test that
+needs either sets it itself.
+
 **Tier 2** needs the test organization and four repository secrets, which
 the owner sets: `E2E_ADMIN_TOKEN`, `E2E_FORK_TOKEN`, `E2E_APP_ID` and
 `E2E_APP_PRIVATE_KEY`. It writes only inside `intellirig-e2e` and deletes

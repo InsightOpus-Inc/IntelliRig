@@ -220,29 +220,37 @@ class Runner:
         from . import ci
         return (ci.CI_ENV, ci.JUDGED_AUTHOR_ENV, str((self.cfg.get("release") or {}).get("force_env") or "RIG_FULL"))
 
-    def _execute(self, cmd: list[str], detached: bool, extra: dict | None) -> tuple[bool, str]:
+    def _execute(self, cmd: list[str], detached: bool, extra: dict | None) -> tuple[bool, str, int | None]:
+        """Whether it passed, its output, and its exit code (None when it could not start)."""
         try:
             r = _run(cmd, self.root, detached, extra, mode=self.mode_variables())
-            return r.returncode == 0, (r.stdout + r.stderr).strip()
+            return r.returncode == 0, (r.stdout + r.stderr).strip(), r.returncode
         except OSError as e:
             # A missing binary is a named failure, not a traceback.
-            return False, f"could not start: {e}"
+            return False, f"could not start: {e}", None
 
     def gate(self, label: str, cmd: list[str], environment: str = "host",
              runtime: str = "", detached: bool = False, extra: dict | None = None, retry: int = 0) -> bool:
         runtime = runtime or host_runtime()
         t0 = time.time()
-        ok, out = self._execute(cmd, detached, extra)
+        ok, out, code = self._execute(cmd, detached, extra)
         first = None
         if not ok and retry:
             # H-20, decision 19: a run its entry allows to retry runs once more; a fail then a pass is flaky.
             first = out
-            ok, out = self._execute(cmd, detached, extra)
+            ok, out, code = self._execute(cmd, detached, extra)
         dt = time.time() - t0
         tail = out.splitlines()
         status = ("flaky" if first is not None else "pass") if ok else "fail"
-        detail = (f"failed, then passed on the retry: {(first.splitlines() or [''])[-1]}" if status == "flaky"
-                  else tail[-1] if tail else "")
+        if status == "flaky":
+            detail = f"failed, then passed on the retry: {(first.splitlines() or [''])[-1]}"
+        else:
+            detail = tail[-1] if tail else ""
+        if status == "fail" and code is not None:
+            # H-22, decision 3: a failure names how its process ended, so one whose output looks like a pass
+            # (D-H-22-1) can still be read from its record.
+            detail = f"exit {code}: {detail}" if detail else f"exit {code}"
+            tail.append(f"exit {code}")
         self.record(label, status, dt, detail, environment, runtime)
         with self.lock:
             self.results.append({"check": label, "status": status, "seconds": dt,

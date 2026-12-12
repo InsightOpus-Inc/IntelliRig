@@ -14,18 +14,70 @@ each `RIG_` variable but `RIG_SHARD` is removed from the environment before a
 test runs, so one set in a person's shell or by the process that started the
 suite (`RIG_FULL`, `RIG_CI`) never reaches the projects the tests build. A
 test that needs one sets it itself.
+
+Every session also runs git with a neutral global configuration (H-22,
+decision 2): `GIT_CONFIG_GLOBAL` names a file in a temporary folder holding
+only the person's git name and email (a neutral pair when they have none) and
+empty ignore and attributes files, so the rest of the person's own
+`~/.gitconfig` and their `~/.config/git/ignore` never change what a test sees,
+as they do not on CI. The system configuration is left alone. A test that
+needs its own global configuration sets `GIT_CONFIG_GLOBAL` itself.
 """
 import os
+import shutil
+import subprocess
+import tempfile
 import zlib
+from pathlib import Path
 
 pytest_plugins = ["rig_store_guard"]
 
 KEEP = ("RIG_SHARD",)
+GIT_GLOBAL = {"name": "intellirig-test", "email": "test@users.noreply.github.com"}
+_neutral: list[Path] = []
+
+
+def _own_identity() -> dict:
+    """The person's git name and email, when their global configuration has them. An identity hides no
+    failure, and `rig gates --ci` judges with the person's own configuration (it drops `GIT_CONFIG_*`), so
+    the suite and a judgment inside it must agree on who approved a plan."""
+    out = {}
+    for key in ("name", "email"):
+        r = subprocess.run(["git", "config", "--global", f"user.{key}"], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)
+        if r.returncode == 0 and r.stdout.strip():
+            out[key] = r.stdout.strip()
+    return out if len(out) == 2 else dict(GIT_GLOBAL)
+
+
+def neutral_git_config() -> Path:
+    """A global git configuration with nothing of the person's in it but their name and email: empty ignore
+    and attributes files in place of git's defaults under ~/.config/git, and no other setting."""
+    who = _own_identity()
+    home = Path(tempfile.mkdtemp(prefix="rig-git-"))
+    (home / "ignore").write_text("", encoding="utf-8")
+    (home / "attributes").write_text("", encoding="utf-8")
+    cfg = home / "gitconfig"
+    cfg.write_text("[user]\n"
+                   f"\tname = {who['name']}\n"
+                   f"\temail = {who['email']}\n"
+                   "[core]\n"
+                   f"\texcludesFile = {(home / 'ignore').as_posix()}\n"
+                   f"\tattributesFile = {(home / 'attributes').as_posix()}\n", encoding="utf-8")
+    return cfg
 
 
 def pytest_configure(config):
     for name in [k for k in os.environ if k.startswith("RIG_") and k not in KEEP]:
         del os.environ[name]
+    cfg = neutral_git_config()
+    _neutral.append(cfg.parent)
+    os.environ["GIT_CONFIG_GLOBAL"] = str(cfg)
+
+
+def pytest_unconfigure(config):
+    for folder in _neutral:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def shard_of(nodeid: str, n: int) -> int:

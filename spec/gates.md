@@ -22,7 +22,11 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
 4. **Every gate runs.** A failure does not stop the remaining gates, so one
    commit attempt reports every failure.
 5. **Every run is recorded** as one JSON line in the run log: timestamp, check,
-   status, seconds, detail (the last output line), environment, runtime.
+   status, seconds, detail (the last output line), environment, runtime. A
+   failing gate's detail starts with its exit code (`exit 3: ...`), and the
+   gate prints `exit <code>` after its output, so a failure whose output reads
+   like a pass can still be told apart; a command that cannot start says so
+   instead.
 6. **A run says where it ran.** A level-2 run outside the host must declare a
    `runtime_cmd`; the config is refused without it.
 7. **No fallback.** A level-2 run whose `requires` check fails is recorded as

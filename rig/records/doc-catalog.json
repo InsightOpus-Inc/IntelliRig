@@ -136,7 +136,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "4a16fbd1786a",
+   "digest": "3580f7276f63",
    "inbound": 3
   },
   {
@@ -224,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "fbee78630237",
+   "digest": "56ad292031a4",
    "inbound": 0
   },
   {
@@ -628,6 +628,37 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "f04bd43d0e08",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-22-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-22: The test suite runs git with a neutral global configuration",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-12",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-22: The test suite runs git with a neutral global configuration",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "The H-21 post-release check (decision 5)",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "cba10395cbcb",
    "inbound": 0
   },
   {
@@ -1298,7 +1329,42 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "b8a59b57f587",
+   "digest": "36b971211bbe",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/plans/H-22-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-22: The test suite runs git with a neutral global configuration, so a developer's own settings never hide a failure CI finds, and a failing gate names how its process ended (0.17.2)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-12",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-22: The test suite runs git with a neutral global configuration, so a developer's own settings never hide a failure CI finds, and a failing gate names how its process ended (0.17.2)",
+    "Deferrals taken: 0",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Deferred",
+    "Recall refresh",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "2acabbc983a5",
    "inbound": 0
   },
   {
@@ -1587,6 +1653,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "f3c4571dce9c",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-22-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-22",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-12",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-22",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "c09340b7bd73",
    "inbound": 0
   },
   {
@@ -2743,11 +2834,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 100,
+  "documents": 103,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 41
+   "record": 44
   },
   "broken_links": 0
  }
