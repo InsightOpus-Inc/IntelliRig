@@ -47,7 +47,8 @@ def test_a57_the_readme_counts_the_rules_that_ship_and_the_ones_kept_here():
     practice, craft = shipped("practice"), shipped("craft")
     assert f"| Adoptable rules | {practice + craft}: {practice} practice, {craft} craft |" in text
     words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine",
-             10: "ten", 11: "eleven", 12: "twelve"}
+             10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen", 16: "sixteen",
+             17: "seventeen", 18: "eighteen", 19: "nineteen", 20: "twenty"}
     local = len([p for p in (SOURCE / "rules/local").glob("*.md") if p.name != "README.md"])
     overlays = len([p for p in (SOURCE / "rules/local/overlays").glob("*.md") if p.name != "README.md"])
     assert f"{words[local]} rules of its own so far" in text, local

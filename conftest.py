@@ -8,11 +8,24 @@ variable unset, everything runs.
 
 Every session also runs the store guard (`rig_store_guard.py`, H-17, decision
 12): a session that changes a committed store fails, naming it.
+
+Every session starts without IntelliRig's own variables (H-21, decision 2):
+each `RIG_` variable but `RIG_SHARD` is removed from the environment before a
+test runs, so one set in a person's shell or by the process that started the
+suite (`RIG_FULL`, `RIG_CI`) never reaches the projects the tests build. A
+test that needs one sets it itself.
 """
 import os
 import zlib
 
 pytest_plugins = ["rig_store_guard"]
+
+KEEP = ("RIG_SHARD",)
+
+
+def pytest_configure(config):
+    for name in [k for k in os.environ if k.startswith("RIG_") and k not in KEEP]:
+        del os.environ[name]
 
 
 def shard_of(nodeid: str, n: int) -> int:

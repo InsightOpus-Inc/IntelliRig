@@ -163,7 +163,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "cd20cf8eab8e",
+   "digest": "c92aceeb3d31",
    "inbound": 0
   },
   {
@@ -224,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "3ba2b1d4a3cc",
+   "digest": "fbee78630237",
    "inbound": 0
   },
   {
@@ -597,6 +597,37 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "bc68b62968fa",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-21-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-21: IntelliRig's own mode variables never reach a test suite",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-11",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-21: IntelliRig's own mode variables never reach a test suite",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "The H-20 commit judged with this change (L4)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f04bd43d0e08",
    "inbound": 0
   },
   {
@@ -1236,6 +1267,41 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-21-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-21: IntelliRig's own mode variables never reach a test suite, so a commit judged by  or with  set is judged as its own release run judged it (0.17.1)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-11",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-21: IntelliRig's own mode variables never reach a test suite, so a commit judged by  or with  set is judged as its own release run judged it (0.17.1)",
+    "Deferrals taken: 1 (1 owner)",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Recall refresh",
+    "Deferred",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "b8a59b57f587",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -1496,6 +1562,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "56f3b2b5b206",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-21-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-21",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-11",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-21",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f3c4571dce9c",
    "inbound": 0
   },
   {
@@ -2652,11 +2743,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 97,
+  "documents": 100,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 38
+   "record": 41
   },
   "broken_links": 0
  }

@@ -48,6 +48,10 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     not it is a release. `rig init` writes `rig verify` and `mcp_health`
     there. Unlike a level-2 run, a harness-level run keeps the commit's
     bindings and is judged by the committed config, as a level-1 gate is.
+    A level-2 run that is not one of IntelliRig's own tools also starts
+    without IntelliRig's mode variables (`RIG_CI`, `RIG_JUDGED_AUTHOR`, the
+    release's force variable, `RIG_JUDGE_COMMITTED`), so a test suite judged
+    by `rig gates --ci` builds its projects as its own release run did (H-21).
 13. **A run names its waiver.** A level-2 run may carry `waiver`, the
     variable that lets it pass. When the run fails, the gate prints it, with
     the reminder that the owner's words go in the commit message. The run

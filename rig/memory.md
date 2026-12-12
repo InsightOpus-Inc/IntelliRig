@@ -56,6 +56,7 @@ None.
 - `backup-before-structural-surgery`: Before a structural cut-and-move on a core file, write the original to a tracked backup, and make the tool that performs the surgery take the backup itself
 - `a-style-rule-lints-every-copy-surface`: A copy-style rule gets a lint covering every surface copy is written on; each restatement is a strike
 - `stage-by-the-tracked-case`: Stage by the exact case git tracks, and check the commit's file list; a wrong-case path stages nothing
+- `the-catalog-is-rebuilt-after-the-last-edit`: Here, run `librarian --write` and stage the catalog after the last document edit, row marks and audit lines included, before a release run
 
 ### Memory, records and documents
 
@@ -71,6 +72,20 @@ None.
 - `look-up-a-record-by-the-name-its-writer-gave-it`: Code that reads a record finds its entries under the names the writer gave them, worked out with the writer's own function; a name taken from config or memory finds nothing, or finds an old record
 - `verdict-cell-holds-only-the-verdict`: A field that a machine reads as a verdict holds only the verdict; notes, dates and quotes go in a separate evidence field, or an open case containing the word PASS reads as settled
 - `timestamps-are-utc-rfc-3339`: Timestamps in project documents are UTC in RFC 3339 form with an explicit offset; a bare local date creates drift that is not real
+
+### Tests and verification
+
+- `a-mode-variable-never-reaches-the-suite`: Here, a variable that tells IntelliRig's tools how they run (RIG_CI, RIG_FULL, ...) is removed before a test suite starts; its fixtures would inherit it
+- `read-back-what-a-tool-wrote`: A file produced through a tool is read back before it is handed to a person, because the tool can change what was written
+- `verify-at-the-destination`: A call site proves a value was computed and passed, not that the far side accepted it; verify at the destination, especially across an adapter, a template or another service
+- `tamper-test-changes-the-decoded-value`: A negative test that tampers with encoded data must change the decoded value; flipping a character whose bits are padding leaves the data identical and the test passes or fails at random
+- `a-test-never-imports-from-conftest`: A test file never imports from conftest; a name it needs is defined in the file or in an importable module, because with several conftest files in one run the module called conftest is whichever loaded first
+- `normalise-before-converting-a-fixture`: A test that converts data to one platform's form first brings it to a known form, because the fixture may already be in the target form
+- `write-escapes-with-the-file-tool-not-a-heredoc`: Text that carries escape sequences (a `\n` inside a Python string, a regex) is written with the file-writing tool, or to a script file first, never inlined through a shell heredoc, because the shell between can turn the escape into the character it stands for
+- `the-rig-checks-itself-before-green`: Here, nothing is called green until `python core/intellirig status` and `memory --health`, run after the last change and the last manual step, pass: the harness checking this repository is the change under test
+- `test-on-the-inputs-production-passes`: A test feeds what production feeds at that step; a test sharing the bug's assumption proves nothing
+- `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
+- `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it
 
 ### Safety, secrets and publishing
 
@@ -98,19 +113,6 @@ None.
 - `measure-tests-the-words-of-the-claim`: A measure is defined by the words of the claim it tests; before trusting a number, check that it answers that question and not a nearby one that the available data happened to support
 - `committed-config-is-not-the-running-config`: Read a config value off the running workload, not the committed file; repository sources drift together
 - `check-for-an-llms-txt-first`: Before crawling vendor docs, fetch /llms-full.txt or /llms.txt at the docs root
-
-### Tests and verification
-
-- `read-back-what-a-tool-wrote`: A file produced through a tool is read back before it is handed to a person, because the tool can change what was written
-- `verify-at-the-destination`: A call site proves a value was computed and passed, not that the far side accepted it; verify at the destination, especially across an adapter, a template or another service
-- `tamper-test-changes-the-decoded-value`: A negative test that tampers with encoded data must change the decoded value; flipping a character whose bits are padding leaves the data identical and the test passes or fails at random
-- `a-test-never-imports-from-conftest`: A test file never imports from conftest; a name it needs is defined in the file or in an importable module, because with several conftest files in one run the module called conftest is whichever loaded first
-- `normalise-before-converting-a-fixture`: A test that converts data to one platform's form first brings it to a known form, because the fixture may already be in the target form
-- `write-escapes-with-the-file-tool-not-a-heredoc`: Text that carries escape sequences (a `\n` inside a Python string, a regex) is written with the file-writing tool, or to a script file first, never inlined through a shell heredoc, because the shell between can turn the escape into the character it stands for
-- `the-rig-checks-itself-before-green`: Here, nothing is called green until `python core/intellirig status` and `memory --health`, run after the last change and the last manual step, pass: the harness checking this repository is the change under test
-- `test-on-the-inputs-production-passes`: A test feeds what production feeds at that step; a test sharing the bug's assumption proves nothing
-- `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
-- `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it
 
 ### Code craft
 

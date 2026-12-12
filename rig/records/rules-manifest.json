@@ -1943,6 +1943,47 @@
    "supersedes": "bc73593d96a9944c9014a7082d4a6d97196b83f179f750a4314df92ebb54f466",
    "version": 5,
    "written_at": "2026-12-11T18:50:30Z"
+  },
+  {
+   "sha256": "bdf2275dc60fae5bf474cf87e199d48c95f2baccf21d06b2ede006478ac4c346",
+   "slug": "a-mode-variable-never-reaches-the-suite",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-11T22:19:08Z"
+  },
+  {
+   "overlay": "rules/local/overlays/never-truncate-a-gate.md",
+   "seed": "intellirig@0.17.1",
+   "sha256": "9577b4ffd9cb90c4bcf9e1712f599ddcde300c0def44e18cb6eda6f5ce134b1c",
+   "slug": "never-truncate-a-gate",
+   "supersedes": "eee9c3a3e4657cba74851d7275038378f89ff6b172381c943269c2fa2b19dbfc",
+   "version": 3,
+   "written_at": "2026-12-11T22:19:08Z"
+  },
+  {
+   "overlay": "rules/local/overlays/the-documents-are-swept-at-the-end-of-every-unit.md",
+   "seed": "intellirig@0.17.1",
+   "sha256": "112d24f4940695662c2f5882b4abfdb8ff42b6eab09d35b9775493a0353a8d96",
+   "slug": "the-documents-are-swept-at-the-end-of-every-unit",
+   "supersedes": "6ce64f0877c0f97196b47ad8f09616e1e5b7e936e75ad6ff629a5b6a9c01ab23",
+   "version": 2,
+   "written_at": "2026-12-11T22:49:08Z"
+  },
+  {
+   "sha256": "f53c3335f57fc0044a37e035dba2bdeaff97dad58dcc328f5fe4659aa8ad25ee",
+   "slug": "the-catalog-is-rebuilt-after-the-last-edit",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-11T23:45:29Z"
+  },
+  {
+   "overlay": "rules/local/overlays/an-asserted-line-moves-with-its-test.md",
+   "seed": "intellirig@0.17.1",
+   "sha256": "8bc891477eb1bf0f0efcfbaa5c50d79ae0a48ba19caa06821c32ccb76e4d06b6",
+   "slug": "an-asserted-line-moves-with-its-test",
+   "supersedes": "6902b2ce365105060b179d939912dfe986d1f96657835026d67b78bddbc216d3",
+   "version": 2,
+   "written_at": "2026-12-12T00:12:30Z"
   }
  ]
 }

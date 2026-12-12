@@ -71,13 +71,27 @@ COMMIT_BINDINGS = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "
 COMMIT_PREFIXES = ("GIT_CONFIG_", "GIT_AUTHOR_", "GIT_COMMITTER_")
 
 
-def _run(cmd: list[str], cwd: Path, detached: bool = False, extra: dict | None = None) -> subprocess.CompletedProcess:
+def is_rig_tool(cmd: list[str]) -> bool:
+    """Is the command one of IntelliRig's own tools (`python -m intellirig...` or `rig ...`)?"""
+    if not cmd:
+        return False
+    if Path(cmd[0]).name.lower() in ("rig", "rig.exe"):
+        return True
+    return len(cmd) >= 3 and cmd[1] == "-m" and (cmd[2] == "intellirig" or cmd[2].startswith("intellirig."))
+
+
+def _run(cmd: list[str], cwd: Path, detached: bool = False, extra: dict | None = None,
+         mode: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
     # stdin is closed on purpose: a child that inherits the hook's stdin can
     # hang waiting on it.
     # A detached run (level 2: the test suite) builds repositories of its own, so it
     # inherits neither the commit's bindings nor the switch to the committed config.
+    # H-21: nor IntelliRig's mode variables (`mode`: RIG_CI, RIG_JUDGED_AUTHOR, the release's force variable),
+    # unless the run is one of IntelliRig's own tools, which must still know how it is being run. A suite's
+    # fixtures inherit them and behave as if they ran in that mode (rule a-mode-variable-never-reaches-the-suite).
+    drop = set(mode) if detached and not is_rig_tool(cmd) else set()
     env = {k: v for k, v in os.environ.items()
-           if k not in COMMIT_BINDINGS and k != rig_config.JUDGE_ENV
+           if k not in COMMIT_BINDINGS and k != rig_config.JUDGE_ENV and k not in drop
            and not k.startswith(COMMIT_PREFIXES)} if detached else None
     if extra:
         env = {**(os.environ if env is None else env), **{str(k): str(v) for k, v in extra.items()}}
@@ -200,9 +214,15 @@ class Runner:
                 "runtime": runtime,
             }) + "\n")
 
+    def mode_variables(self) -> tuple[str, ...]:
+        """IntelliRig's mode variables, named by their writers: what `rig gates --ci` sets, and the release's force
+        variable from this project's config."""
+        from . import ci
+        return (ci.CI_ENV, ci.JUDGED_AUTHOR_ENV, str((self.cfg.get("release") or {}).get("force_env") or "RIG_FULL"))
+
     def _execute(self, cmd: list[str], detached: bool, extra: dict | None) -> tuple[bool, str]:
         try:
-            r = _run(cmd, self.root, detached, extra)
+            r = _run(cmd, self.root, detached, extra, mode=self.mode_variables())
             return r.returncode == 0, (r.stdout + r.stderr).strip()
         except OSError as e:
             # A missing binary is a named failure, not a traceback.

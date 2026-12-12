@@ -356,3 +356,31 @@ def test_a_projects_own_gate_runs_locally_only_once_it_is_on_the_default_branch(
     git(me, "add", "notes.txt")
     c = git(me, "commit", "-m", "H-4: Another note")
     assert c.returncode != 0, c.stdout + c.stderr
+
+
+def test_a2_a_release_judged_by_ci_runs_its_suite_without_the_mode_variables(project):
+    """H-21, A2 (D-H-20-12): `rig gates --ci` judges a release commit whose level-2 runs are a suite that fails when
+    RIG_CI reaches it and an IntelliRig tool that fails when it does not; the commit passes."""
+    me = project
+    marker = (me.parent / "suite-ran.txt").as_posix()                 # outside the worktree the judgment removes
+    probe = (f"import os, sys; seen = os.environ.get('RIG_CI') or os.environ.get('RIG_FULL'); "
+             f"open('{marker}', 'a').write('seen' if seen else 'clean'); sys.exit(1 if seen else 0)")
+    cfg = json.loads((me / "rig.config.json").read_text(encoding="utf-8"))
+    cfg.setdefault("release", {})["level2"] = [{"label": "suite", "cmd": ["python", "-c", probe]},
+                                               {"label": "mcp health", "cmd": "python -m intellirig.mcp_health"}]
+    cfg.setdefault("mcp_servers", {})["broken-one"] = {"command": "no-such-binary-for-h21"}
+    (me / "rig.config.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    git(me, "add", "-A")
+    assert git(me, "commit", "-m", "H-2: Release runs").returncode == 0       # no hooks: the setup, not under test
+    # Each run fails in the other mode, so a pass below means each saw what it should.
+    assert run("-c", probe, env={**ENV, "RIG_CI": "1"}).returncode == 1
+    assert rig(me, "mcp_health").returncode != 0
+    Path(marker).unlink()
+    base = head(me)
+    plan_and_approve(me)
+    commit(me, "Phase 1.1: Plan the greeting fix")
+    (me / "app.py").write_text("print(6)\n")
+    commit(me, "Phase 1.1: Fix the greeting")
+    out = rig(me, "gates", "--ci", f"{base}..{head(me)}", env={**ENV, "RIG_FULL": "1"})
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert Path(marker).read_text() == "clean" * 2, out.stdout       # the release level ran for both commits, clean

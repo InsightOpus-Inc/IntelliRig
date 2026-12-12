@@ -390,3 +390,40 @@ def test_a_harness_change_runs_the_harness_level(repo, monkeypatch, capsys):
     assert "level 1 (fast), with the harness level" in out
     assert "FAIL mcp health" in out and "broken-one is DOWN" in out
     assert "waived only by the owner: RIG_ALLOW_MCP_DOWN=1" in out
+
+
+def test_a1_a_suite_starts_without_the_mode_variables_and_an_intellirig_tool_keeps_them(tmp_path, monkeypatch):
+    """H-21, A1 (D-H-20-12): a detached run that is not an IntelliRig tool loses RIG_CI, RIG_JUDGED_AUTHOR and the
+    force variable; an IntelliRig tool keeps them; RIG_JUDGE_COMMITTED reaches neither; a run's own `set:` wins."""
+    seen = {}
+
+    def capture(cmd, **kw):
+        seen[cmd[-1]] = kw.get("env") or {}
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(gates.subprocess, "run", capture)
+    for name, value in (("RIG_CI", "1"), ("RIG_JUDGED_AUTHOR", "a@example.com"), ("RIG_FULL", "1"),
+                        ("RIG_JUDGE_COMMITTED", "1")):
+        monkeypatch.setenv(name, value)
+    mode = ("RIG_CI", "RIG_JUDGED_AUTHOR", "RIG_FULL")
+    gates._run([sys.executable, "-c", "suite"], tmp_path, detached=True, mode=mode)
+    gates._run([sys.executable, "-m", "intellirig.mcp_health", "tool"], tmp_path, detached=True, mode=mode)
+    gates._run([sys.executable, "-c", "set"], tmp_path, detached=True, extra={"RIG_CI": "yes"}, mode=mode)
+    gates._run([sys.executable, "-c", "level1"], tmp_path, detached=False, mode=mode)
+    suite, tool, own = seen["suite"], seen["tool"], seen["set"]
+    assert not any(k in suite for k in (*mode, "RIG_JUDGE_COMMITTED"))
+    assert all(k in tool for k in mode) and "RIG_JUDGE_COMMITTED" not in tool
+    assert own["RIG_CI"] == "yes" and "RIG_FULL" not in own
+    assert seen["level1"] == {}                                   # a level-1 gate inherits the hook's environment
+    assert gates.is_rig_tool(["rig", "verify"]) and gates.is_rig_tool([sys.executable, "-m", "intellirig"])
+    assert not gates.is_rig_tool([sys.executable, "-m", "pytest"])
+
+
+def test_a1_a_release_suite_judged_for_ci_sees_no_mode_variable(repo, monkeypatch):
+    """H-21, A1: end to end through the runner, with RIG_CI and RIG_FULL set as `rig gates --ci` and a shell set them."""
+    show = "import os; print('ci=' + os.environ.get('RIG_CI', 'none') + ' full=' + os.environ.get('RIG_FULL', 'none'))"
+    settle(repo, release={"level2": [{"label": "suite", "cmd": ["python", "-c", show]}]})
+    monkeypatch.setenv("RIG_FULL", "1")
+    monkeypatch.setenv("RIG_CI", "1")
+    assert judge(repo, monkeypatch, "python -c pass") == 0
+    assert detail(repo, "suite")["detail"] == "ci=none full=none"
