@@ -3,8 +3,11 @@
 """The dependency sweep: one method for every member, a record, and a gate that reads only the record."""
 import datetime as dt
 import json
+import os
 import subprocess
+import sys
 import urllib.error
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +38,39 @@ def fake_osv(by_name):
         return next(v for vs in by_name.values() for v in vs if url.endswith("/" + v["id"]))
     fetch.sent = sent
     return fetch
+
+
+NETWORK = ("urllib.request", "urllib.error", "http.client", "ssl")
+PROBE = """
+import contextlib, io, sys
+from intellirig.packs.supply_chain import sweep
+for flag in sys.argv[1:]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            code = sweep.main([flag])
+        except SystemExit as e:
+            code = e.code
+    print(flag, code, out.getvalue().strip().splitlines()[:1])
+print("loaded", sorted(m for m in %r if m in sys.modules))
+"""
+
+
+def test_a4_the_gate_loads_no_network_library(repo):
+    """H-24, decision 3: --check, --ready and --show run in a process that never loads the network's libraries,
+    and each says what it said before. The built-in sweep, which does reach the network, still loads them."""
+    root, use = repo
+    use("osv-api")
+    core = Path(sweep.__file__).resolve().parents[3]
+    env = {**os.environ, "PYTHONPATH": str(core)}
+    run = subprocess.run([sys.executable, "-c", PROBE % (NETWORK,), "--check", "--ready", "--show"],
+                         cwd=root, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+    lines = run.stdout.splitlines()
+    assert run.returncode == 0 and lines[-1] == "loaded []", run.stdout + run.stderr
+    assert lines[0].startswith("--check ") and "dependency sweep:" in lines[0], lines
+    assert lines[1].startswith("--ready ") and ("ready:" in lines[1] or "READY" in lines[1]), lines
+    assert lines[2].startswith("--show ") and "dependency sweep" in lines[2], lines
+    assert "import urllib.request" in Path(sweep.__file__).read_text(encoding="utf-8").split("def _http", 1)[1]
 
 
 @pytest.fixture

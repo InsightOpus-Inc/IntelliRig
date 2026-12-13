@@ -136,7 +136,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "6fd964681870",
+   "digest": "5474a379dd76",
    "inbound": 3
   },
   {
@@ -224,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "1e824b0aa0c5",
+   "digest": "0a7aa9997004",
    "inbound": 0
   },
   {
@@ -690,6 +690,36 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "2cd42ead9de3",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-24-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-24: The story counts what was learned, the sweep gate stops loading the network, the Windows crash is measured, and a checkpoint never reaches the default branch",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-13",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-24: The story counts what was learned, the sweep gate stops loading the network, the Windows crash is measured, and a checkpoint never reaches the default branch",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "6062169de6b1",
    "inbound": 0
   },
   {
@@ -1435,6 +1465,40 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-24-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-24: The story counts every rule this project learned and every one it turned into a check, the sweep gate stops loading the network for a check, the Windows crash is measured on the runner, and a checkpoint never reaches the default branch (0.18.1)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-13",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-24: The story counts every rule this project learned and every one it turned into a check, the sweep gate stops loading the network for a check, the Windows crash is measured on the runner, and a checkpoint never reaches the default branch (0.18.1)",
+    "Deferrals taken: 2",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Deferred",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "c45d9649a2ae",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -1770,6 +1834,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "c77747ea9b27",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-24-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-24",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-13",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-24",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "88f656c5bd9d",
    "inbound": 0
   },
   {
@@ -2926,11 +3015,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 106,
+  "documents": 109,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 47
+   "record": 50
   },
   "broken_links": 0
  }

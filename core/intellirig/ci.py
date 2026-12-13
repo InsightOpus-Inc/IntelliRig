@@ -164,7 +164,10 @@ def judge_range(root: Path, spec: str, say=print, landing: bool = False) -> int:
 
 
 def pre_push(root: Path, lines: list[str], say=print) -> int:
-    """git's pre-push hook: the commits being pushed, from the lines git gives on stdin (decision 15.5)."""
+    """git's pre-push hook: the commits being pushed, from the lines git gives on stdin (decision 15.5). A push to
+    the default branch is landing there, so a checkpoint in it is refused as the server would (H-24, decision 5)."""
+    from .workflow import default_branch
+    shared = f"refs/heads/{default_branch(root)}"
     ok = True
     for line in lines:
         parts = line.split()
@@ -173,7 +176,7 @@ def pre_push(root: Path, lines: list[str], say=print) -> int:
         local_ref, local_sha, remote_ref, remote_sha = parts
         if local_sha == ZERO:                              # a deletion pushes no commit
             continue
-        code = judge_range(root, f"{remote_sha}..{local_sha}", say)
+        code = judge_range(root, f"{remote_sha}..{local_sha}", say, landing=remote_ref == shared)
         ok = ok and code == 0
     if not ok:
         say("push blocked: the commits named above would be refused by the check on the server")

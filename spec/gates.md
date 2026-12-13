@@ -114,6 +114,9 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     in its message from the commit-msg hook (not in personal mode). `rig
     gates --ci --landing`, run for a push to the default branch or a merge
     group, refuses a checkpoint that was not squashed into a tested commit.
+    The pre-push hook does the same for a push to the default branch, so the
+    refusal comes before the push leaves the machine (H-24); a push to any
+    other branch carries a checkpoint as before.
 21. **Personal mode keeps the harness out of the team's repository**
     (H-20). Level 1 runs `personal --check`, which refuses a commit that
     stages a file of the harness; it passes in project mode.

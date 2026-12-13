@@ -82,7 +82,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]
@@ -126,7 +129,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]
@@ -169,7 +175,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]
@@ -299,7 +308,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]
@@ -380,7 +392,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]
@@ -506,7 +521,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]
@@ -550,7 +568,10 @@
     {
      "do": "push",
      "expect": {
-      "verdict": "pass"
+      "verdict": "refused",
+      "names": [
+       "checkpoint"
+      ]
      }
     }
    ]

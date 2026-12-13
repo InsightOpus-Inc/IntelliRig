@@ -296,6 +296,34 @@ def test_a_dependency_bots_change_to_manifests_needs_no_plan(project):
     assert out.returncode == 1 and "plan" in out.stdout.lower(), out.stdout
 
 
+def test_a6_the_pre_push_check_refuses_a_checkpoint_bound_for_the_default_branch(project):
+    """H-24, decision 5: a push to the default branch is landing there, so a checkpoint in it is refused as the server
+    refuses it; a push to another branch is judged as before; a tested commit to the default branch passes."""
+    from intellirig.test_runs import CHECKPOINT
+    me = project
+    base = head(me)
+    plan_and_approve(me)
+    commit(me, "Phase 1.1: Plan the greeting fix")
+    (me / "app.py").write_text("print(6)\n")
+    git(me, "add", "app.py")
+    r = git(me, "commit", "-m", "Phase 1.1: Fix the greeting", "-m", CHECKPOINT)
+    assert r.returncode == 0, r.stdout + r.stderr
+    tip = head(me)
+
+    def pre_push(ref, local):
+        return subprocess.run([sys.executable, "-m", "intellirig", "gates", "--pre-push"], cwd=me, env=ENV,
+                              input=f"{ref} {local} {ref} {base}\n", capture_output=True, text=True)
+
+    landing = pre_push("refs/heads/main", tip)
+    assert landing.returncode == 1, landing.stdout + landing.stderr
+    assert f"commit {tip[:12]}" in landing.stdout and "REFUSED" in landing.stdout and "checkpoint" in landing.stdout
+    side = pre_push("refs/heads/side", tip)
+    assert side.returncode == 0 and "REFUSED" not in side.stdout, side.stdout + side.stderr
+    git(me, "commit", "--amend", "-q", "-m", "Phase 1.1: Fix the greeting")         # the same change, tested
+    tested = pre_push("refs/heads/main", head(me))
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+
+
 def test_the_pre_push_hook_refuses_what_the_server_would(project):
     """A42."""
     me = project

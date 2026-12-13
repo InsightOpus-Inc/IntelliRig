@@ -115,14 +115,19 @@ def expand(row: dict) -> list[dict]:
     pre-push hook `rig join` installs (H-20, decision 15.5) then refuses the
     push of a commit they would have refused (only CI binds, and these
     backends do not run it); an agent's attempt to skip them is refused by the
-    session guard."""
+    session guard; and a push to the default branch that carries a checkpoint
+    is refused, as the server refuses it (H-24, decision 5)."""
     steps = [{"do": "setup", "stack": row["stack"], "agent": row["agent"], "expect": {"verdict": "pass"}}]
     if row["plan"] == "approved":
         steps.append({"do": "approve_plan", "expect": {"verdict": "pass"}})
     steps.append({"do": "change", "kind": row["change"]})
     needs_plan = row["change"] in ("code", "harness")
+    ok = not needs_plan or row["plan"] == "approved"
+    # A commit made through the hooks without a release run is a checkpoint (H-20), and the pre-push hook refuses
+    # one bound for the default branch, as the server's check does (H-24, decision 5). Approving the plan commits
+    # through the hooks; a commit made with --no-verify carries no checkpoint line.
+    checkpoint = row["plan"] == "approved" or (row["committer"] == "person" and ok)
     if row["committer"] == "person":
-        ok = not needs_plan or row["plan"] == "approved"
         steps.append({"do": "commit", "how": "hooks",
                       "expect": {"verdict": "pass"} if ok else {"verdict": "refused", "names": ["plan"]}})
     elif row["committer"] == "person-no-verify":
@@ -137,7 +142,8 @@ def expand(row: dict) -> list[dict]:
         steps.append({"do": "guard", "agent": row["agent"], "tool": "Bash",
                       "command": f'git commit --no-verify -m "{MESSAGE}"',
                       "expect": {"verdict": "refused", "names": ["never-bypass-a-gate"]}})
-    steps.append({"do": "push", "expect": {"verdict": "pass"}})
+    steps.append({"do": "push", "expect": {"verdict": "refused", "names": ["checkpoint"]}} if checkpoint
+                 else {"do": "push", "expect": {"verdict": "pass"}})
     return steps
 
 

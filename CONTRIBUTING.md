@@ -82,7 +82,9 @@ To commit:
    tests. A commit made without a passing release run is a checkpoint: the
    commit-msg hook writes `Rig-Tested: no (checkpoint)` into its message.
 5. On `git push`, the `pre-push` hook runs `rig gates --pre-push` over the
-   commits being pushed, as CI will judge them.
+   commits being pushed, as CI will judge them. A push to `main` refuses a
+   checkpoint: make it a tested commit first (a release run, or `RIG_FULL=1`
+   on the commit), or fold it into one.
 
 To build the package: `python -m pip wheel --no-deps -w dist .` The wheel holds
 `core/intellirig` and, under `intellirig/_shipped/`, every shipped path of

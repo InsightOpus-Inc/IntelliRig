@@ -30,8 +30,6 @@ import json
 import re
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from intellirig import config as rig_config
@@ -206,7 +204,11 @@ def merged(findings: list[dict]) -> list[dict]:
 
 # -------------------------------------------------------------------- methods
 
+# The network is loaded only by what reaches it (H-24, decision 3): `--check`, `--ready` and `--show` never load
+# `urllib.request`, `http.client` or `ssl`, whose native libraries a gate's process has no use for.
+
 def _http(url: str, body: dict | None = None) -> dict:
+    import urllib.request
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -214,6 +216,7 @@ def _http(url: str, body: dict | None = None) -> dict:
 
 
 def by_osv_api(root: Path, rels: list[str], fetch=_http) -> dict:
+    import urllib.error                               # bound before the try its handler reads it in
     packages, uncovered = read_locked(root, rels)
     if not packages:
         raise NotSwept("the built-in lookup found no locked package version to look up"

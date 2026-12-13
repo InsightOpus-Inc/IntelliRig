@@ -64,26 +64,52 @@ def _utc_day(stamp: str) -> str:
     return datetime.fromtimestamp(int(stamp), timezone.utc).date().isoformat()
 
 
-def rule_history(root: Path, rel: str) -> tuple[str | None, str | None]:
-    """(the day the rule was first committed, the day it stopped being prose), from the file's own history."""
-    written = promoted = None
-    was_prose = False
-    for line in _git(root, "log", "--reverse", "--format=%H %ct", "--", rel).splitlines():
-        sha, _, stamp = line.partition(" ")
-        if not stamp.strip().isdigit():
+def _versions(root: Path, *pathspec: str) -> list[tuple[str, dict]]:
+    """(UTC day, metadata) of every committed version of the files a pathspec names, in any order."""
+    out = []
+    sha = stamp = ""
+    for line in _git(root, "log", "--format=%H %ct", "--name-only", "--", *pathspec).splitlines():
+        parts = line.split()
+        if not parts:
             continue
-        day = _utc_day(stamp.strip())
-        written = written or day
+        if len(parts) == 2 and len(parts[0]) == 40 and parts[1].isdigit():
+            sha, stamp = parts
+            continue
+        text = _git(root, "show", f"{sha}:{parts[0]}")
+        if not text:                                   # the commit deleted it
+            continue
         try:
-            meta = rig_rules.parse(_git(root, "show", f"{sha}:{rel}"), rel)[0]
+            out.append((_utc_day(stamp), rig_rules.parse(text, parts[0])[0]))
         except rig_rules.RuleError:
             continue
-        kind = str((meta.get("enforcement") or {}).get("kind") or "prose")
-        if kind == "prose":
-            was_prose = True
-        elif was_prose and promoted is None:
-            promoted = day
-    return written, promoted
+    return out
+
+
+def _rel(root: Path, f) -> str:
+    """A path the reader returned, as git names it: relative to the root, with forward slashes."""
+    p = Path(f)
+    if p.is_absolute():
+        try:
+            p = p.resolve().relative_to(root.resolve())
+        except ValueError:
+            pass
+    return p.as_posix()
+
+
+def rule_history(root: Path, rels: list[str], slug: str = "", own: str = "") -> dict:
+    """A rule's life read from every version of its files: its own file, or a seed and its overlay, and any
+    `<slug>.md` that was ever under the project's own rule folder `own`, so a rule that left that folder for the
+    seeds keeps its past (H-24, decision 1). Git's rename detection does not reach a move that changed the file.
+
+    Returns {"origin": the oldest version's origin, "written": the oldest version's day, "promoted": the first day
+    a version was held by anything but prose (decision 2)}; a key is None when no committed version says."""
+    found = [v for rel in rels for v in _versions(root, rel)]
+    if slug and own:
+        found += _versions(root, f":(glob){own.rstrip('/')}/**/{slug}.md")
+    found.sort(key=lambda v: v[0])
+    origin = next((str(m["origin"]) for _, m in found if m.get("origin")), None)
+    checked = (d for d, m in found if str((m.get("enforcement") or {}).get("kind") or "prose") != "prose")
+    return {"origin": origin, "written": found[0][0] if found else None, "promoted": next(checked, None)}
 
 
 def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
@@ -111,15 +137,18 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
     adopted_day = str(cfg["grammar"]["adopted"] or (min((e["date"] for e in entries), default=None) or ""))
     rules = []
     got = rig_rules.resolve(rig_rules.read(rig_config.rule_folders(root, cfg)), tolerant=True)
+    own = str(cfg["paths"]["rules"])
     for slug, rule in got.rules.items():
         meta = rule["meta"]
-        # The project's own file says when it learned and promoted: the overlay of a seed rule, else the rule.
+        # The project's own file holds what it added: the overlay of a seed rule, else the rule.
         rel = rule["files"][-1]
-        origin = str(meta.get("origin") or "")
         strikes = sorted(str(d)[:10] for d in meta.get("occurrences") or [])
         kind = str((meta.get("enforcement") or {}).get("kind") or "prose")
+        life = rule_history(root, [_rel(root, f) for f in rule["files"]], slug, own)
+        # Learned here: the oldest version says so, across a move to the seeds; with no history, the file does.
+        origin = life["origin"] or str(meta.get("origin") or "")
         learned = origin != "adopted"
-        written, promoted = rule_history(root, rel) if (learned or strikes) else (None, None)
+        written, promoted = (life["written"], life["promoted"]) if (learned or strikes) else (None, None)
         owed = next((d["id"] for d in deferrals if d["settled"] is None and rel in d["files"]), None)
         rules.append({"name": slug, "desc": str(meta.get("description") or ""), "origin": origin,
                       "source": rule["source"], "seed": rule["seed"] or "",

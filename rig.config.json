@@ -68,6 +68,9 @@
         "tests/test_update.py",
         "tests/test_bootstrap.py"
       ],
+      "core/intellirig/ci.py": [
+        "tests/test_ci.py"
+      ],
       "core/intellirig/workflow.py": [
         "tests/test_bootstrap.py",
         "tests/test_ci.py"

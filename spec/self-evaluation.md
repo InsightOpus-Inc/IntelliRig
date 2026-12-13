@@ -258,8 +258,14 @@ A slider moves every section to any date on the record. The sentences at the
 top are generated from the same facts as the charts.
 
 The page reads committed records and runs nothing. A unit that was never
-scored is listed as not measured. The day a rule was written and the day it
-stopped being prose come from the rule file's own git history. Dates are UTC.
+scored is listed as not measured. A rule's life is read from the git history
+of every file it has had: its own file, or its seed and the project's overlay,
+and any file of its name that was ever in the project's own rule folder, so a
+rule the project learned and later moved to the seeds keeps its past (H-24).
+It was written here when its oldest version's origin is not `adopted`, on
+that version's day, and it became a check on the first day any version was
+held by something other than prose, the day it was written if it was written
+as a check. Dates are UTC.
 
 `rig story --example` renders the same page over an invented year of work,
 labelled as invented, so a newcomer can see what a long record looks like
