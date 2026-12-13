@@ -1998,6 +1998,31 @@
    "supersedes": "00d486b65057dfe67118d08407f52b937cf99507ad5d93976a0470956c304a61",
    "version": 3,
    "written_at": "2026-12-12T16:57:39Z"
+  },
+  {
+   "overlay": "rules/local/overlays/consult-the-operations-manual-first.md",
+   "seed": "intellirig@0.18.0",
+   "sha256": "42edaf73101034b5c49808bcd4d78add176e79f51d2c4d5fb187684bc339135c",
+   "slug": "consult-the-operations-manual-first",
+   "supersedes": "e4632a62e3a1b9813bb061ccbe336c4e03794d91b545889d24a8e46ab7198852",
+   "version": 3,
+   "written_at": "2026-12-13T14:38:34Z"
+  },
+  {
+   "overlay": "rules/local/overlays/never-truncate-a-gate.md",
+   "seed": "intellirig@0.18.0",
+   "sha256": "ce79d1fa83d7dc0acbfe8943f9138bb20a27af961cde04d6e0db5713fd1683bd",
+   "slug": "never-truncate-a-gate",
+   "supersedes": "9577b4ffd9cb90c4bcf9e1712f599ddcde300c0def44e18cb6eda6f5ce134b1c",
+   "version": 4,
+   "written_at": "2026-12-13T14:38:34Z"
+  },
+  {
+   "sha256": "9b5aa3e1c8abf9d79459e14fd65e867ffd9ba79e494d1b4e11c592afe93a1c5b",
+   "slug": "the-catalog-is-rebuilt-after-the-last-edit",
+   "supersedes": "f53c3335f57fc0044a37e035dba2bdeaff97dad58dcc328f5fe4659aa8ad25ee",
+   "version": 2,
+   "written_at": "2026-12-13T14:38:34Z"
   }
  ]
 }

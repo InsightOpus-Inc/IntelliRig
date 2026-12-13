@@ -60,7 +60,14 @@ case "$(rig --version 2>/dev/null)" in
   intellirig\\ *) exec rig {tool}{arg} ;;
 esac
 echo "rig: IntelliRig is set up here but not installed for this clone (looked for $INSTALL_PYTHON, then an IntelliRig rig on PATH)." >&2
-if grep -q '"mode": *"personal"' "$top/rig.config.json" 2>/dev/null; then
+# A personal setup, read with the shell alone (H-23, decision 6): this hook starts nothing but git and IntelliRig.
+personal=""
+if [ -f "$top/rig.config.json" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in *'"mode":"personal"'*|*'"mode": "personal"'*) personal=1 ;; esac
+  done < "$top/rig.config.json"
+fi
+if [ -n "$personal" ]; then
   echo "rig: this is your personal setup: reinstall IntelliRig (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. The commit was not made." >&2
 else
   echo "rig: install the project's dev requirements, then run: rig join. If the team removed IntelliRig, pull the default branch instead. The commit was not made." >&2

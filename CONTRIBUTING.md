@@ -70,7 +70,12 @@ To commit:
 4. Commit, with a subject that starts with the unit of work, `H-<n>: `. The
    commit-msg gate refuses a subject that names no unit. An agent's
    `git commit` and `git push` wait for the person to confirm them. The gates
-   run. A commit that stages the change log is a release and also runs the
+   run. A commit that changes code or tests also runs the test files that
+   cover what it changes (`tests (selected)`, H-23), and a changed code file
+   that no test covers is refused by name: map a test to it in
+   `rig.config.json` `tests.map`, or exempt it there with a reason.
+   `python core/intellirig testmap <path>` shows what covers a file. A commit
+   that stages the change log is a release and also runs the
    whole test suite, which takes several minutes: it builds the wheel and
    installs it into temporary virtual environments. The release run writes
    its line in `rig/records/test-runs.jsonl` and stages it into the commit it

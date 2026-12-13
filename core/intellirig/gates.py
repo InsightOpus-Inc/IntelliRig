@@ -301,6 +301,34 @@ class Runner:
                 print(f"       waived only by the owner: {run['waiver']}=1, with their words in the commit message")
         return ok
 
+    def selected(self, full: bool) -> bool:
+        """H-23 (D-H-13-6): a changed code file no test covers is refused, at every commit; an ordinary commit runs
+        the tests covering the code and test files it changes, each run with whole files, detached as a release's
+        run is. A release runs the whole suite instead."""
+        from . import testmap
+        label = "tests (selected)"
+        _, changed = testmap.staged(self.root)
+        files, uncovered = testmap.for_change(self.root, self.cfg, changed)
+        if uncovered:
+            why = testmap.refusal(uncovered)
+            self.record(label, "fail", 0.0, why, "host", host_runtime())
+            with self.lock:
+                print(f"  FAIL {label}\n       {why}")
+            return False
+        if full or not files:
+            return True
+        t = self.cfg["tests"]
+        parts = testmap.split(files, int(t.get("shards") or 1))
+        runs = [{"label": label if len(parts) == 1 else f"{label} [{i}/{len(parts)}]",
+                 "cmd": as_argv(t["cmd"]) + part, "set": t.get("set") or {}} for i, part in enumerate(parts, 1)]
+        with self.lock:
+            print(f"  {label}: {len(files)} test file(s) cover this change: {', '.join(files)}")
+        workers = max(1, int(self.cfg["release"].get("parallel") or 1))
+        if workers == 1 or len(runs) < 2:
+            return all([self.level2(run) for run in runs])
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return all(list(pool.map(self.level2, runs)))
+
     def log_release(self, started: str, seconds: float) -> None:
         """One line in the test-run log for this release run (H-20, decision 17). CI's runs are read back from
         GitHub instead (`rig test-runs read`): a run there writes into a worktree that is thrown away."""
@@ -345,6 +373,8 @@ class Runner:
                       "once it is merged there; CI runs it on the pull request)")
         # Run every gate and report every failure; stopping at the first hides the rest.
         ok = all([self.gate(label, cmd) for label, cmd in gates]) and ok
+        if (self.cfg.get("tests") or {}).get("select"):
+            ok = self.selected(full) and ok
         if full or harness:
             runs = expand(rel["level2"]) if full else []
             have = {r["label"] for r in runs}

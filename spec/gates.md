@@ -35,7 +35,6 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
 8. **Fail closed.** A config that cannot be read blocks the commit.
 9. **No bypass.** `--no-verify` is not a remedy. A waiver is an explicit
    decision by the owner, recorded in the commit message.
-
 10. **Level 2 can be shortened without checking less.** `release.parallel`
     is how many level-2 runs go at once. A run with `"shards": N` is started
     N times, each with `RIG_SHARD` set to `i/N`; its command runs only its
@@ -118,6 +117,25 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
 21. **Personal mode keeps the harness out of the team's repository**
     (H-20). Level 1 runs `personal --check`, which refuses a commit that
     stages a file of the harness; it passes in project mode.
+22. **An ordinary commit runs the tests that cover its change** (H-23), once
+    a project sets `tests.select` to true. After the level-1 gates, the run
+    `tests (selected)` takes the code and test files the commit adds or
+    changes, finds the test files covering each, and runs them with
+    `tests.cmd` (the files appended at its end), split among `tests.shards`
+    runs of whole files, detached as a level-2 run is. What covers a file:
+    the globs in `tests.map`, and for a Python file, with `tests.references`
+    on, every test file (`tests.paths`) that names the module dotted
+    (`pkg.mod`), by file name (`mod.py`) or in an import; a changed test file
+    covers itself. A commit that changes only documents, records or config
+    runs no tests. A release runs the whole suite and selects nothing.
+23. **A changed code file no test covers is refused**, at every commit, a
+    release included, when selection is on. The failure names the file and
+    the two ways out: map a test to it in `tests.map`, or exempt it in
+    `tests.exempt` with the reason no test covers it. A deleted file is not
+    checked. `rig testmap <path>` shows what covers a file and where each test
+    came from; `rig testmap --check` lists every code file with no test and
+    no exemption. An absent `tests` block is `select: false`: an update
+    switches nothing on.
 
 ### The default runs
 
@@ -139,7 +157,7 @@ commit that stages a log entry naming it. Shrinking it is free.
 ## What varies
 
 The manifest's contents, the release trigger, the level-2 runs and their
-environments. Level 1 should stay under about 30 seconds in total.
+environments, and what covers a file (`tests`). Level 1 should stay under about 30 seconds in total; the tests an ordinary commit selects take what those tests take (H-23 sets no budget).
 
 ## Guidance
 

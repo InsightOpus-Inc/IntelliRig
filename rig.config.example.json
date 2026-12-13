@@ -1,7 +1,7 @@
 {
   "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/intellirig/config.py. Unknown keys are refused.",
 
-  "requires": ["intellirig==0.17.2"],
+  "requires": ["intellirig==0.18.0"],
   "owner_role": "owner",
   "work_unit": "phase",
 
@@ -19,6 +19,22 @@
     "registry": "rig/records/registry.json"
   },
 
+  "tests": {
+    "_tests": "H-23: set select to true to have an ordinary commit run the tests that cover the code it changes, and refuse a changed code file no test covers. cmd runs a list of test files (appended at its end); code and paths are globs of the code and of the tests; map names the tests of a code glob; exempt gives the reason a code glob needs none. `rig testmap --check` lists what has no test.",
+    "select": false,
+    "cmd": "python -m pytest -q",
+    "set": {},
+    "shards": 1,
+    "code": [
+      "src/**/*.py"
+    ],
+    "paths": [
+      "tests/**/test_*.py"
+    ],
+    "map": {},
+    "exempt": {},
+    "references": true
+  },
   "release": {
     "trigger_paths": ["docs/history/change-log.md"],
     "force_env": "RIG_FULL",

@@ -263,6 +263,25 @@ DEFAULTS: dict = {
         # gate hashes each word and each run of up to three words of the staged text (H-16, decision 13).
         "term_hashes": [],
     },
+    # H-23 (D-H-13-6): an ordinary commit runs the tests that cover the code it changes, and a changed code file no
+    # test covers is refused. Off until a project switches it on; `rig testmap` shows what covers a file.
+    "tests": {
+        "select": False,
+        # The command that runs a list of test files; the files are appended at its end. `set`: its environment.
+        "cmd": "",
+        "set": {},
+        # How many runs share the selected files (each gets whole files, so none is empty).
+        "shards": 1,
+        # Globs of the files that are code, and of the test files.
+        "code": [],
+        "paths": [],
+        # A code glob -> the test files, folders or globs that cover it.
+        "map": {},
+        # A code glob -> why no test covers it.
+        "exempt": {},
+        # For a Python file: a test that names the module (`pkg.mod`, `mod.py`, `from pkg import mod`) covers it.
+        "references": True,
+    },
     "release": {
         # Staging any of these paths marks the commit as a release: level 2.
         "trigger_paths": ["docs/history/change-log.md"],
@@ -411,7 +430,7 @@ def personal(cfg: dict) -> bool:
 
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
-FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases", "docs_describe")
+FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases", "docs_describe", "map", "exempt", "set")
 
 
 class ConfigError(Exception):
@@ -543,6 +562,32 @@ def validate(cfg: dict) -> list[str]:
             if not isinstance(cfg["commit_msg"].get(k), bool)]
     if cfg["compiler"]["strike_threshold"] < 1:
         out.append("compiler.strike_threshold must be at least 1")
+    out += tests_problems(cfg["tests"])
+    return out
+
+
+def tests_problems(t: dict) -> list[str]:
+    """What is wrong with the `tests` block (H-23, decision 1)."""
+    out = []
+    if not isinstance(t.get("select"), bool):
+        out.append("tests.select is true or false")
+    if t.get("select") and not str(t.get("cmd") or "").strip():
+        out.append("tests.cmd: selection is on and no command runs the tests")
+    for key in ("code", "paths"):
+        if not isinstance(t.get(key), list) or not all(isinstance(g, str) and g for g in t.get(key) or []):
+            out.append(f"tests.{key}: a list of globs")
+    if not isinstance(t.get("map"), dict) or not all(
+            isinstance(v, list) and v and all(isinstance(x, str) and x for x in v) for v in t["map"].values()):
+        out.append("tests.map maps a code glob to a list of the test files, folders or globs that cover it")
+    if not isinstance(t.get("exempt"), dict) or not all(
+            isinstance(v, str) and v.strip() for v in t["exempt"].values()):
+        out.append("tests.exempt maps a code glob to the reason no test covers it, never an empty one")
+    if not isinstance(t.get("shards"), int) or isinstance(t.get("shards"), bool) or t["shards"] < 1:
+        out.append("tests.shards: a whole number, 1 or more")
+    if not isinstance(t.get("set"), dict):
+        out.append("tests.set: an object of environment variables")
+    if not isinstance(t.get("references"), bool):
+        out.append("tests.references is true or false")
     return out
 
 

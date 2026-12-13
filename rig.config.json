@@ -16,6 +16,76 @@
     "not_code": ["docs/**", "**/*.md", "*.md", "rules/**", "rig/records/**", "rig/reports/**", "paper/**",
                  ".gitignore", ".gitattributes", "LICENSE*"]
   },
+  "tests": {
+    "_tests": "H-23 (D-H-13-6): an ordinary commit runs the tests that cover the code it changes, and a changed code file no test covers is refused. `rig testmap <path>` shows what covers a file; `rig testmap --check` lists every code file with none.",
+    "select": true,
+    "cmd": "python -m pytest -q -p no:cacheprovider",
+    "set": {
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"
+    },
+    "shards": 4,
+    "code": [
+      "core/intellirig/**/*.py",
+      "adapters/**/*.py",
+      "packs/**/*.py",
+      "conftest.py"
+    ],
+    "paths": [
+      "core/tests/**/test_*.py",
+      "tests/**/test_*.py",
+      "adapters/*/tests/**/test_*.py",
+      "packs/**/test_*.py"
+    ],
+    "map": {
+      "conftest.py": [
+        "core/tests",
+        "tests",
+        "adapters",
+        "packs"
+      ],
+      "core/intellirig/remove.py": [
+        "tests/test_remove.py"
+      ],
+      "core/intellirig/promote.py": [
+        "tests/test_personal.py"
+      ],
+      "core/intellirig/personal.py": [
+        "tests/test_personal.py"
+      ],
+      "adapters/claude-code/tests/*": [
+        "adapters/claude-code/tests"
+      ],
+      "adapters/codex/tests/*": [
+        "adapters/codex/tests"
+      ],
+      "adapters/cursor/tests/*": [
+        "adapters/cursor/tests"
+      ],
+      "packs/supply-chain/tests/*": [
+        "packs/supply-chain/tests"
+      ],
+      "core/intellirig/requirement.py": [
+        "tests/test_update.py",
+        "tests/test_bootstrap.py"
+      ],
+      "core/intellirig/workflow.py": [
+        "tests/test_bootstrap.py",
+        "tests/test_ci.py"
+      ],
+      "core/intellirig/migrations/*": [
+        "tests/test_migrations.py"
+      ],
+      "adapters/claude-code/transcripts.py": [
+        "core/tests/test_rulings.py",
+        "adapters/claude-code/tests/test_plan_check.py"
+      ],
+      "adapters/cursor/cursor_guard.py": [
+        "adapters/cursor/tests/test_cursor_guard.py"
+      ]
+    },
+    "exempt": {},
+    "references": true
+  },
   "release": {
     "parallel": 4,
     "level2": [

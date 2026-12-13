@@ -5,7 +5,7 @@
    "artifacts": 4,
    "causality": 7,
    "compiler": 2,
-   "gates": 8,
+   "gates": 9,
    "integrity": 25,
    "librarian": 2,
    "memory": 5,
@@ -19,9 +19,9 @@
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 17
+   "tool": 18
   },
-  "harness_tools": 62,
+  "harness_tools": 63,
   "level1_gates": 18,
   "level1_gates_off": 0,
   "level2_runs": 6,
@@ -1086,6 +1086,19 @@
    "writes": [
     "test-runs"
    ]
+  },
+  "core/intellirig/testmap.py": {
+   "block": "gates",
+   "fires": [
+    "commit-l1",
+    "on-demand"
+   ],
+   "reads": [
+    "config"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "which tests cover a file: the declared map and the tests that name a module; runs a commit's tests"
   },
   "core/intellirig/units.py": {
    "block": "artifacts",

@@ -15,6 +15,7 @@ relates:
 occurrences:
   - "2026-12-11"
   - "2026-12-11"
+  - "2026-12-13"
 index: {section: "Gates and commits", order: 213, hook: "Here, run `librarian --write` and stage the catalog after the last document edit, row marks and audit lines included, before a release run"}
 ---
 

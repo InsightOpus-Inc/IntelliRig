@@ -136,7 +136,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "3580f7276f63",
+   "digest": "6fd964681870",
    "inbound": 3
   },
   {
@@ -163,7 +163,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "c92aceeb3d31",
+   "digest": "7615017a94d9",
    "inbound": 0
   },
   {
@@ -224,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "56ad292031a4",
+   "digest": "1e824b0aa0c5",
    "inbound": 0
   },
   {
@@ -659,6 +659,37 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "cba10395cbcb",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-23-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-23: An ordinary commit runs the tests that cover the code it changes",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-13",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-23: An ordinary commit runs the tests that cover the code it changes",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "An ordinary commit's selected tests (L4)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "2cd42ead9de3",
    "inbound": 0
   },
   {
@@ -1364,7 +1395,43 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "2acabbc983a5",
+   "digest": "449fb4c157c2",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/plans/H-23-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-23: An ordinary commit runs the tests that cover the code it changes, a code change no test covers is refused, and the commit hook reads a personal setup without grep (0.18.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-13",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-23: An ordinary commit runs the tests that cover the code it changes, a code change no test covers is refused, and the commit hook reads a personal setup without grep (0.18.0)",
+    "Deferrals taken: 1",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Deferred",
+    "Recall refresh",
+    "Recall refresh",
+    "Amendment 1: the deferral the second strike plans gets a row"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "611ae71dd0b7",
    "inbound": 0
   },
   {
@@ -1678,6 +1745,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "c09340b7bd73",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-23-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-23",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-13",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-23",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "c77747ea9b27",
    "inbound": 0
   },
   {
@@ -2834,11 +2926,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 103,
+  "documents": 106,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 44
+   "record": 47
   },
   "broken_links": 0
  }
