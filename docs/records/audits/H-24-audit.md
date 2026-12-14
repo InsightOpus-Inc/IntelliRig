@@ -22,6 +22,7 @@ fixed, accepted or deferred by the owner; M1 to M3 follow the push.
 | 2026-12-13T18:09:04Z | "fold D-H-22-1 into H-24 and write the plan" | D-H-22-1 is taken here |
 | 2026-12-13T18:28:14Z | "H-24 plan approved as written" | The plan, sealed `e863b7d8b76d`, taking D-H-19-14 and D-H-22-1, the other deferrals on the path left |
 | 2026-12-13T23:07:34Z | "findings 1, 2 and 8 accepted as built; 3 add now; 9 deferred as D-H-24-2; L3 accepted" | Findings 1, 2 and 8 accepted as built; finding 3 fixed in this unit; finding 9 recorded as D-H-24-2; L3 accepted |
+| 2026-12-14T18:37:50Z | "keep D-H-22-1 closed, commit the M2 record and push" | M2 found no cause; D-H-22-1 stays closed (decision 4) |
 
 ## Pass 0: freshness and lookups
 
@@ -93,6 +94,42 @@ Run 2026-12-13 after the last change, before the test-map line of finding 3 (a c
 - After finding 3's line: `rig testmap core/intellirig/ci.py` names `tests/test_ci.py`; the config parses.
 
 Owner, 2026-12-13T23:07:34Z: "findings 1, 2 and 8 accepted as built; 3 add now; 9 deferred as D-H-24-2; L3 accepted".
+
+## The diagnosis on the runner (M2)
+
+Run 49354608949, `diagnose-windows` on 0a13c55, started by hand on the
+owner's word, 2026-12-14T17:59:46Z to 18:29:50Z, conclusion success. The
+runner: Python 3.10.11 on win32, 2 processors, 8186 MiB of memory, 5614 MiB
+free at the start (commit limit 10106 MiB, 7828 MiB free).
+
+| loop | what ran | runs | non-zero exits | free memory after (MiB) |
+|---|---|---|---|---|
+| A | `python -c "pass"` | 500 | 0 | 5609 |
+| B | `import ssl` | 500 | 0 | 5621 |
+| C | `import urllib.request` | 500 | 0 | 5640 |
+| D | sweep gate `--check`, this commit's code | 300 | 0 | 5796 |
+| D2 | sweep gate `--check` with the network loaded first (the code before decision 3) | 300 | 0 | 5833 |
+| E | the failing test alone | 20 | 0 | 5905 |
+| F | shard 2/4 once (320 passed in 16 min 31 s) | 1 | 0, no line naming exit 3221225477 | lowest 5471 (commit free 7306), at 18:27:12 |
+
+The project for loops D and D2 was set up with `rig init` exiting 1, as
+expected (finding 4: the runner has no OSV-Scanner).
+
+What it shows:
+- **Memory starvation is not the cause on this run.** Free memory never fell
+  below 5471 MiB of 8186 MiB, also while shard 2/4 ran: two thirds of the
+  machine stayed free.
+- **The crash did not occur once in 2121 process runs**, including 300 runs of
+  the gate as it was before decision 3 (D2) and 20 runs of the failing test.
+  The unload-at-shutdown cause is therefore neither confirmed nor ruled out:
+  the crash is rarer than this run could catch (2 occurrences in the tier-1
+  runs on record, each once in a shard of several hundred tests).
+- Decision 3 stays the fix; it removes the network libraries from the gate's
+  path whatever the cause.
+
+Owner, 2026-12-14T18:37:50Z: "keep D-H-22-1 closed, commit the M2 record and
+push". D-H-22-1 stays closed by this unit; a crash in a later run is recorded
+as a new occurrence against it.
 
 ## Deferrals recorded on the change-log entry
 

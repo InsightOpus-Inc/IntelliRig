@@ -714,12 +714,13 @@
     "Release run (L1)",
     "Fresh clone (L2)",
     "Status and health after the last change (L3)",
+    "The diagnosis on the runner (M2)",
     "Deferrals recorded on the change-log entry",
     "Do-not-repeat lookup"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "6062169de6b1",
+   "digest": "76b15d7a0b88",
    "inbound": 0
   },
   {
@@ -1495,7 +1496,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "7761dfc22da3",
+   "digest": "3fe2163915ad",
    "inbound": 0
   },
   {
