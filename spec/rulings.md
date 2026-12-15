@@ -23,7 +23,7 @@ A ruling holds:
 | `at` | the time of the turn the words were typed in, UTC to the second |
 | `date` | the day of `at` |
 | `by` | the git identity of whoever recorded it |
-| `proof` | `transcript`, or `unproven` where no transcript could be read |
+| `proof` | `transcript`, `unproven` where no transcript could be read, or `github-review` for a role's ruling imported by `rig roles --record` (`spec/roles.md`) |
 | `proof_detail` | where the proof was found, or why there was none |
 | `closes` | optional: an open question's id, or a deferral's `consent=` id |
 | `supersedes` | optional: the id of the ruling this one replaces |

@@ -43,6 +43,9 @@ python -m intellirig.privacy --check
 python -m intellirig.ratchet
 # The session guard's entries and the rule files agree, in both directions.
 python -m intellirig.guard lint
+# Each declared role's skill under .claude/skills/ is what the committed record
+# compiles to (rig regen writes them). Passes with no roles declared.
+python -m intellirig.skills --check
 # Inert until rig.config.json sets plan.enforce to true.
 python -m intellirig.plan_gate
 # In personal mode, a commit that stages a file of the harness is refused, so

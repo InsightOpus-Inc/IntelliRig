@@ -54,9 +54,25 @@ def parse(text: str, name: str = "<rule>") -> tuple[dict, str]:
     return meta, parts[2].lstrip("\n")
 
 
-def check(slug: str, meta: dict) -> list[str]:
-    """Problems with one rule's metadata. Empty = well formed."""
-    out = []
+ROLE_NAME = re.compile(r"^[a-z][a-z-]*$")
+
+
+def roles_problems(slug: str, roles, declared=None) -> list[str]:
+    """The optional `roles: [name, ...]`: the roles a rule concerns (H-25, decision 3). With `declared`, the
+    project's declared roles, a role it does not declare is refused."""
+    if roles is None:
+        return []
+    if not isinstance(roles, list) or not all(isinstance(r, str) and ROLE_NAME.match(r) for r in roles):
+        return [f"{slug}: roles is a list of role names (lower-case letters and hyphens)"]
+    if declared is None:
+        return []
+    return [f"{slug}: names the role {r!r}, which rig.config.json does not declare (roles)"
+            for r in roles if r not in declared]
+
+
+def check(slug: str, meta: dict, declared=None) -> list[str]:
+    """Problems with one rule's metadata. Empty = well formed. `declared`: the project's roles, when known."""
+    out = roles_problems(slug, meta.get("roles"), declared)
     if not str(meta.get("description") or "").strip():
         out.append(f"{slug}: no description (the one line that decides whether the rule is recalled)")
     if meta.get("transfer") not in TRANSFER:
@@ -131,7 +147,8 @@ class Folder(NamedTuple):
 
 
 # What an overlay may set: the project's own data about a seed rule (H-12, decision 4).
-OVERLAY_FIELDS = ("extends", "occurrences", "enforcement", "decided", "trigger", "relates", "retired", "index")
+OVERLAY_FIELDS = ("extends", "occurrences", "enforcement", "decided", "trigger", "relates", "retired", "index",
+                  "roles")
 JOINED = ("trigger", "relates")                     # lists the project adds to
 IN_THIS_PROJECT = "## In this project"
 _EXTENDS = re.compile(r"^([\w.-]+)/([\w.-]+)@([\w.+-]+)$")

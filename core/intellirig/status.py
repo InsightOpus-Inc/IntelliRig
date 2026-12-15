@@ -32,7 +32,7 @@ from pathlib import Path
 
 from . import causal_graph as cg
 from . import acceptance_table, bench, changelog, compiler, constitution, enforcers, plan_gate, config as rig_config, join, memory, oracles, registry, scorecard, settlement, surface, verify
-from . import gates as rig_gates, mark, rules as rig_rules, seeds
+from . import gates as rig_gates, mark, rules as rig_rules, rulings, seeds
 
 RIG = {
     "scope": "harness", "block": "self-eval", "role": "report", "fires": ["on-demand"],
@@ -309,6 +309,38 @@ def s_changes(root, cfg, _):
     return {"rows": [{"date": e.get("date", ""), "title": e.get("title", ""), "log": e.get("log", "")} for e in entries[:8]]}
 
 
+def s_roles(root, cfg, _):
+    """H-25, decision 10: each role, its holders and paths, whether its skill is current, its newest rulings, and the
+    merged pull requests of the last 30 days that changed its paths with no ruling recorded (GitHub, when a token
+    is there)."""
+    from . import roles as rig_roles
+    from . import skills as rig_skills
+    declared = rig_roles.declared(cfg)
+    if not declared:
+        return {"rows": [], "note": "No roles are declared (rig roles --add <role>)."}
+    stale = {line.split(":", 1)[0] for line in rig_skills.check(root, cfg)}
+    doc = rulings.load(root, cfg)
+    owed, note = None, None
+    tok, slug = rig_roles.token(root), rig_roles.repo_slug(root)
+    if not tok:
+        note = "not checked: no GitHub token"
+    elif not slug:
+        note = "not checked: the repository is not on GitHub"
+    else:
+        try:
+            owed = rig_roles.owed(root, cfg, rig_roles.http_fetch(tok), slug)
+        except (OSError, ValueError, KeyError, rig_roles.RoleError) as e:
+            note = f"not checked: GitHub could not be read ({e.__class__.__name__})"
+    rows = []
+    for name, spec in sorted(declared.items()):
+        rows.append({"role": name, "holders": list(spec.get("holders") or []), "paths": list(spec.get("paths") or []),
+                     "skill": FAIL if name in stale else OK,
+                     "rulings": [{"id": r.get("id"), "by": r.get("by"), "at": r.get("at"), "pr": r.get("pull_request")}
+                                 for r in rig_roles.of_role(doc, name)[:5]],
+                     "owed": None if owed is None else owed.get(name, []), "owed_note": note})
+    return {"rows": rows, "note": ""}
+
+
 def s_components(root, cfg, ctx):
     """Every declared tool, placed at the stages it fires at, with a state."""
     gate_state = {g["tool"]: g for g in ctx["sections"].get("gates", {}).get("level1", []) if g.get("tool")}
@@ -345,7 +377,7 @@ def s_components(root, cfg, ctx):
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
             ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("plans", s_plans), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
-            ("changes", s_changes),
+            ("changes", s_changes), ("roles", s_roles),
             ("components", s_components))
 
 
@@ -442,6 +474,12 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
         opt.append(f"bench: {len(b['shallow'])} of {len(b['classes'])} decision classes rest on one person or none, as they do in "
                    "any new or one-person project (rig bench)")
     attn += [f"server {r['name']}: {r['detail']}" for r in s["servers"].get("rows", []) if r["state"] == ATTN]
+    for r in s.get("roles", {}).get("rows", []):
+        if r["skill"] == FAIL:
+            fail.append(f"role {r['role']}: its skill is stale (rig regen)")
+        if r["owed"]:
+            attn.append(f"role {r['role']}: merged with no ruling recorded: "
+                        + ", ".join(f"#{n}" for n in r["owed"]) + f" (rig roles --record <number>)")
     return attn, fail, opt
 
 
@@ -681,6 +719,14 @@ def render(st: dict) -> str:
                        E(r["class"]), E(f"{r['delegated_by']} {r['delegated_at']}"), E(r["detail"])],
             "No gate is leased from an outside authority. rig enforcers says how to lease one.")),
         section("Bench: who can rule on what", s["bench"], bench_html),
+        section("Roles", s.get("roles", {"rows": []}), lambda sec: table(
+            ["Role", "Holders", "Paths", "Skill", "Recent rulings", "Merged with no ruling (30 days)"],
+            [[E(r["role"]), E(", ".join(r["holders"]) or "none"), "<br>".join(f"<code>{E(p)}</code>" for p in r["paths"])
+              or "none (reads, never rules)", chip(r["skill"], "Current" if r["skill"] == OK else "Stale"),
+              "<br>".join(E(f"{x['at']} {x['by']}" + (f" #{x['pr']}" if x["pr"] else "")) for x in r["rulings"])
+              or "none recorded",
+              E(r["owed_note"]) if r["owed"] is None else ", ".join(f"#{n}" for n in r["owed"]) or "none"]
+             for r in sec.get("rows", [])], sec.get("note") or "No roles are declared.")),
         section("Recent changes", s["changes"], simple(
             ["Date", "Change", "Log"], "rows", lambda r: [E(str(r["date"])), E(r["title"]), E(r["log"])], "No entries yet.")),
     ])

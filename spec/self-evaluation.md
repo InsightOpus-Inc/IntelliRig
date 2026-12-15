@@ -201,7 +201,9 @@ reports folder and opens it. It shows each component at the stage of the work
 it fires at (plan, edit, commit, release, learn), the last result of every
 gate on this machine, the enforcement switches, the rules and their strikes,
 both ledgers, the oracle findings, memory health, the declared surface, the
-servers and the agents.
+servers and the agents, and, in a project that declares roles (H-25), each
+role's holders, paths and skill, its recorded rulings and the merged pull
+requests still owed one.
 
 1. **It reads and reports.** It runs no gate and repairs nothing.
 2. **Every state is a word as well as a colour.**

@@ -6,23 +6,23 @@
    "causality": 7,
    "compiler": 2,
    "gates": 9,
-   "integrity": 25,
+   "integrity": 26,
    "librarian": 2,
-   "memory": 5,
+   "memory": 6,
    "self-eval": 8,
    "session": 1
   },
   "by_role": {
-   "gate": 22,
+   "gate": 23,
    "hook": 2,
    "library": 14,
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 18
+   "tool": 19
   },
-  "harness_tools": 63,
-  "level1_gates": 18,
+  "harness_tools": 65,
+  "level1_gates": 19,
   "level1_gates_off": 0,
   "level2_runs": 6,
   "mcp_servers": 2,
@@ -95,6 +95,10 @@
   {
    "command": "python -m intellirig.guard lint",
    "tool": "core/intellirig/guard.py"
+  },
+  {
+   "command": "python -m intellirig.skills --check",
+   "tool": "core/intellirig/skills.py"
   },
   {
    "command": "python -m intellirig.plan_gate",
@@ -914,6 +918,25 @@
    "scope": "harness",
    "summary": "the IntelliRig version a project requires, checked against the running package"
   },
+  "core/intellirig/roles.py": {
+   "block": "integrity",
+   "fires": [
+    "push",
+    "on-demand"
+   ],
+   "network": "api.github.com, with the job's or the person's GitHub token: reads a pull request's reviews, base and head, and the files of merged pull requests; sends nothing of the project's record",
+   "reads": [
+    "config",
+    "rulings"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "roles: declare one; hold a pull request's merge to each role's ruling; import rulings given as reviews",
+   "writes": [
+    "config",
+    "rulings"
+   ]
+  },
   "core/intellirig/rules.py": {
    "block": "memory",
    "reads": [
@@ -1015,6 +1038,25 @@
    "role": "library",
    "scope": "harness",
    "summary": "finds the shipped data: inside the installed package, or in place in a clone"
+  },
+  "core/intellirig/skills.py": {
+   "block": "memory",
+   "fires": [
+    "commit-l1",
+    "on-demand"
+   ],
+   "reads": [
+    "config",
+    "rules",
+    "causal-graph",
+    "rulings"
+   ],
+   "role": "gate",
+   "scope": "harness",
+   "summary": "compile one skill per role from the committed record; refuse a stale one at commit",
+   "writes": [
+    "role-skills"
+   ]
   },
   "core/intellirig/status.py": {
    "block": "self-eval",

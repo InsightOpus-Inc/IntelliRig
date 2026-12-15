@@ -180,6 +180,8 @@ def build(root: Path, cfg: dict) -> dict:
                               "blocked_by": d["kind"], "ref": d["ref"], "cat": d["cat"],
                               "scope": grammar.blocked_scope.get(d["kind"]),
                               "files": sorted(here(f) for f in d["files"] or [])}
+            if d.get("roles"):
+                nodes[d["id"]]["roles"] = sorted(set(d["roles"]))
             if was(d["files"] or []):
                 nodes[d["id"]]["moved"] = was(d["files"] or [])
             edges.add((e["id"], "declares", d["id"]))

@@ -202,6 +202,10 @@ def regen(root: Path, cfg: dict, say=print) -> int:
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_text(causal_graph.to_text(graph), encoding="utf-8")
     say("registry and causal graph rebuilt. Stage what changed under " + str(Path(cfg["paths"]["causal_graph"]).parent.as_posix()))
+    if cfg.get("roles"):                                # H-25, decision 4: last, from the graph just written
+        from . import skills
+        changed = skills.write(root, cfg)
+        say("role skills: " + (f"changed {', '.join(changed)}; stage them" if changed else "all current"))
     return 0
 
 

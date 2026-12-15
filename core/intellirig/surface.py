@@ -47,6 +47,13 @@ RIG = {
 }
 
 IGNORED = {"__pycache__", ".trace"}
+# Where `rig skills` writes the role skills (H-25). Allowed only as `intellirig-<declared role>` folders.
+ROLE_SKILLS = ".claude/skills"
+ROLE_SKILL_PREFIX = "intellirig-"
+
+
+def role_skill_folders(cfg: dict) -> set[str]:
+    return {f"{ROLE_SKILL_PREFIX}{r}" for r in (cfg.get("roles") or {})}
 
 
 def _norm(p: str, root: Path) -> str:
@@ -128,7 +135,15 @@ def surface_problems(root: Path, cfg: dict, surface: dict | None = None,
     out: list[str] = []
 
     for rel_dir, allowed in sorted((surface.get("directories") or {}).items()):
-        out += [f"{rel_dir}/{n}: not on the surface" for n in _entries(root / rel_dir) if n not in set(allowed)]
+        for n in _entries(root / rel_dir):
+            if n in set(allowed):
+                continue
+            if f"{rel_dir}/{n}" == ROLE_SKILLS and (cfg.get("roles") or {}):
+                # H-25 Amendment 1: the compiled role skills, and nothing else; `rig skills --check` holds their text.
+                out += [f"{ROLE_SKILLS}/{s}: not on the surface (only intellirig-<role> for a declared role)"
+                        for s in _entries(root / ROLE_SKILLS) if s not in role_skill_folders(cfg)]
+                continue
+            out.append(f"{rel_dir}/{n}: not on the surface")
 
     servers: set[str] = set()
     for rel, key in (surface.get("mcp_files") or {}).items():

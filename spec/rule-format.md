@@ -24,6 +24,7 @@ relates:
 occurrences: []                     # one date per strike
 index: {section: "Gates and commits", order: 201, hook: "One line for the memory index"}
                                     # optional: where the rule sits in rig/memory.md; hook defaults to description
+roles: [marketing]                  # optional: the roles the rule concerns (spec/roles.md); each one declared
 ---
 
 **The rule.** ...
@@ -62,7 +63,7 @@ rig/rules/local/              compiled by this project; never overwritten by an 
 
 An overlay holds `extends: intellirig/<name>@<version>` and only the
 project's fields: `occurrences`, `enforcement` (with `decided`), added
-`trigger` and `relates`, `retired` and `index`, with an optional body of its own
+`trigger` and `relates`, `retired`, `index` and `roles`, with an optional body of its own
 additions. The rules tools read one rule: the seed's fields with the
 overlay's on top, lists joined, and the overlay's body under "In this
 project". A strike on a seed rule is written to its overlay; the seed file is

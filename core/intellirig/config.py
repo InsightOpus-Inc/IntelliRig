@@ -369,6 +369,9 @@ DEFAULTS: dict = {
     # lists the tools the server must offer. `freshness_tool` is called and its
     # canary read; set it to null for a server that has no freshness check.
     "mcp_servers": {},
+    # The people's roles (H-25): {"<role>": {"holders": [GitHub login, ...], "paths": [glob, ...],
+    # "leads_with": [question, ...], "checks": [line, ...], "channel": "<note>"}}. `rig roles --add` writes one.
+    "roles": {},
     # An optional code-graph server: an index of the code that an agent queries (H-17, decision 11). Declared
     # by `files`, a command that prints each file the index holds, one repo path a line. `reindex` rebuilds the
     # index first. `include` globs pick, from the files git tracks, the ones the index should hold.
@@ -430,7 +433,8 @@ def personal(cfg: dict) -> bool:
 
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
-FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases", "docs_describe", "map", "exempt", "set")
+FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases", "docs_describe", "map", "exempt", "set",
+            "roles")
 
 
 class ConfigError(Exception):
@@ -469,8 +473,9 @@ def _merge(base: dict, over: dict, where: str = "") -> dict:
     return out
 
 
-def validate(cfg: dict) -> list[str]:
-    """Problems that would make a tool misbehave quietly. Empty = usable."""
+def validate(cfg: dict, tracked: list[str] | None = None) -> list[str]:
+    """Problems that would make a tool misbehave quietly. Empty = usable. `tracked`: the files git tracks, when the
+    caller knows the root (a role's glob must match one)."""
     out = []
     if not str(cfg["owner_role"]).strip() or " " in str(cfg["owner_role"]):
         out.append("owner_role must be a single word")
@@ -563,6 +568,48 @@ def validate(cfg: dict) -> list[str]:
     if cfg["compiler"]["strike_threshold"] < 1:
         out.append("compiler.strike_threshold must be at least 1")
     out += tests_problems(cfg["tests"])
+    out += roles_problems(cfg.get("roles", {}), tracked)
+    return out
+
+
+ROLE_FIELDS = ("holders", "paths", "leads_with", "checks", "channel")
+_ROLE_NAME = re.compile(r"^[a-z][a-z-]*$")
+# A GitHub login: letters, digits and single hyphens inside, at most 39 characters.
+_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+
+
+def roles_problems(roles, tracked: list[str] | None = None) -> list[str]:
+    """What is wrong with the `roles` block (H-25, decision 1). With `tracked` (the files git tracks), a glob that
+    matches none of them is refused too."""
+    if not isinstance(roles, dict):
+        return ["roles maps a role's name to its holders, paths and leads_with"]
+    out = []
+    for name, r in roles.items():
+        where = f"roles.{name}"
+        if not _ROLE_NAME.match(str(name)):
+            out.append(f"{where}: a role's name is lower-case letters and hyphens")
+        if not isinstance(r, dict):
+            out.append(f"{where}: an object of {', '.join(ROLE_FIELDS)}")
+            continue
+        out += [f"{where}.{k}: not a role field (one of {', '.join(ROLE_FIELDS)})" for k in r
+                if k not in ROLE_FIELDS and not str(k).startswith("_")]
+        for key in ("holders", "paths", "leads_with", "checks"):
+            v = r.get(key, [])
+            if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+                out.append(f"{where}.{key}: a list of non-empty strings")
+        holders = r.get("holders", []) if isinstance(r.get("holders", []), list) else []
+        out += [f"{where}.holders: {h!r} is not a GitHub login" for h in holders
+                if isinstance(h, str) and not _LOGIN.match(h)]
+        lowered = [h.lower() for h in holders if isinstance(h, str)]
+        out += [f"{where}.holders: {h!r} is listed twice" for h in sorted({h for h in lowered if lowered.count(h) > 1})]
+        if not r.get("leads_with"):
+            out.append(f"{where}.leads_with: an answer for the role leads with at least one question")
+        if "channel" in r and not isinstance(r["channel"], str):
+            out.append(f"{where}.channel: a note naming the role's Slack channel")
+        if tracked is not None and isinstance(r.get("paths"), list):
+            from .testmap import matches
+            out += [f"{where}.paths: {g!r} matches no tracked file" for g in r["paths"]
+                    if isinstance(g, str) and not any(matches(f, g) for f in tracked)]
     return out
 
 
@@ -596,7 +643,15 @@ def tests_problems(t: dict) -> list[str]:
 JUDGE_ENV = "RIG_JUDGE_COMMITTED"
 
 
-def _from_text(text: str) -> dict:
+def tracked_files(root: Path) -> list[str] | None:
+    """The files git tracks under the root, or None where git cannot say."""
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, stdin=subprocess.DEVNULL)
+    if r.returncode != 0:
+        return None
+    return [f for f in r.stdout.decode("utf-8", "replace").split("\0") if f]
+
+
+def _from_text(text: str, root: Path | None = None) -> dict:
     try:
         raw = json.loads(text)
     except json.JSONDecodeError as e:
@@ -604,7 +659,9 @@ def _from_text(text: str) -> dict:
     if not isinstance(raw, dict):
         raise ConfigError(f"{CONFIG_NAME} must hold a JSON object")
     cfg = _merge(defaults_for(raw), raw)
-    problems = validate(cfg)
+    roles = cfg.get("roles")
+    pathed = isinstance(roles, dict) and any(isinstance(r, dict) and r.get("paths") for r in roles.values())
+    problems = validate(cfg, tracked_files(root) if root is not None and pathed else None)
     if problems:
         raise ConfigError("; ".join(problems))
     return cfg
@@ -629,7 +686,7 @@ def committed(root: Path) -> tuple[dict, str] | None:
     if r.returncode != 0:
         return None
     try:
-        return _from_text(r.stdout), "committed"
+        return _from_text(r.stdout, root), "committed"
     except ConfigError as e:
         why = str(e)
     return _all_switches_on(_from_text((root / CONFIG_NAME).read_text(encoding="utf-8"))),         f"working copy, every switch on: the committed config cannot be read ({why})"
@@ -673,7 +730,7 @@ def judged(root: Path) -> tuple[dict, str, list[str]] | None:
 
 def working(root: Path) -> dict:
     """The working copy's config, whatever the commit runner judges by."""
-    return _from_text((root / CONFIG_NAME).read_text(encoding="utf-8"))
+    return _from_text((root / CONFIG_NAME).read_text(encoding="utf-8"), root)
 
 
 SEEDS_DIR = "rig/seeds"

@@ -13,7 +13,8 @@ Every session starts without IntelliRig's own variables (H-21, decision 2):
 each `RIG_` variable but `RIG_SHARD` is removed from the environment before a
 test runs, so one set in a person's shell or by the process that started the
 suite (`RIG_FULL`, `RIG_CI`) never reaches the projects the tests build. A
-test that needs one sets it itself.
+test that needs one sets it itself. `GITHUB_TOKEN`, `GH_TOKEN` and
+`GITHUB_REPOSITORY` are removed too (H-25), so no test reaches GitHub.
 
 Every session also runs git with a neutral global configuration (H-22,
 decision 2): `GIT_CONFIG_GLOBAL` names a file in a temporary folder holding
@@ -33,6 +34,7 @@ from pathlib import Path
 pytest_plugins = ["rig_store_guard"]
 
 KEEP = ("RIG_SHARD",)
+GITHUB_VARS = ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_REPOSITORY")
 GIT_GLOBAL = {"name": "intellirig-test", "email": "test@users.noreply.github.com"}
 _neutral: list[Path] = []
 
@@ -70,6 +72,10 @@ def neutral_git_config() -> Path:
 def pytest_configure(config):
     for name in [k for k in os.environ if k.startswith("RIG_") and k not in KEEP]:
         del os.environ[name]
+    # H-25: nor a GitHub token or repository from the shell or the CI job, so no test reaches GitHub; a test of
+    # `rig roles` injects its fetch.
+    for name in GITHUB_VARS:
+        os.environ.pop(name, None)
     cfg = neutral_git_config()
     _neutral.append(cfg.parent)
     os.environ["GIT_CONFIG_GLOBAL"] = str(cfg)

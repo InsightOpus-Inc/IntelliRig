@@ -2023,6 +2023,15 @@
    "supersedes": "f53c3335f57fc0044a37e035dba2bdeaff97dad58dcc328f5fe4659aa8ad25ee",
    "version": 2,
    "written_at": "2026-12-13T14:38:34Z"
+  },
+  {
+   "overlay": "rules/local/overlays/the-documents-are-swept-at-the-end-of-every-unit.md",
+   "seed": "intellirig@0.19.0",
+   "sha256": "cb995ac44a1c84d6da0b7a158dfd8b962fbc6bf626cee12abf9877b99e203e09",
+   "slug": "the-documents-are-swept-at-the-end-of-every-unit",
+   "supersedes": "112d24f4940695662c2f5882b4abfdb8ff42b6eab09d35b9775493a0353a8d96",
+   "version": 3,
+   "written_at": "2026-12-15T02:43:23Z"
   }
  ]
 }

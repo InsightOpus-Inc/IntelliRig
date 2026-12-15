@@ -84,6 +84,30 @@ def old_layout(target: Path) -> list[str]:
 
 # ------------------------------------------------------------- the gates manifest
 
+# H-25, decision 5 (D-H-4-3): the role-skills gate is offered to a project that has not got it, never added silently.
+SKILLS_GATE = "python -m intellirig.skills --check"
+
+
+def has_gate(text: str, cmd: str) -> bool:
+    return any(ln.strip().removeprefix("# off:").split("#", 1)[0].strip() == cmd for ln in text.splitlines())
+
+
+def without_gate(wanted: str, cmd: str) -> str:
+    """The version's manifest without one gate and the comment block just above it."""
+    lines, out, pending = wanted.splitlines(), [], []
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("#") and not s.startswith("# off:"):
+            pending.append(ln)
+            continue
+        if s.split("#", 1)[0].strip() == cmd:
+            pending = []
+            continue
+        out += pending + [ln]
+        pending = []
+    return "\n".join(out + pending) + "\n"
+
+
 def merge_manifest(current: str, wanted: str) -> tuple[str, list[str]]:
     """The project's gates file with the version's missing gates added. Nothing of the project's is removed or
     reordered, and a gate it switched off stays off."""
@@ -170,14 +194,19 @@ def plan_update(target: Path, add_pack: str | None = None) -> dict:
         if seeds["new_rules"]:
             seeds["likely"] = rig_seeds.resemblance_report(target, cfg, seeds["new_rules"])
     manifest_path = target / cfg["paths"]["gates_manifest"]
-    merged, gates = merge_manifest(manifest_path.read_text(encoding="utf-8") if manifest_path.is_file() else "",
-                                   inst.manifest_lines(answers))
+    current = manifest_path.read_text(encoding="utf-8") if manifest_path.is_file() else ""
+    wanted = inst.manifest_lines(answers)
+    if not has_gate(current, SKILLS_GATE):
+        wanted = without_gate(wanted, SKILLS_GATE)
+    merged, gates = merge_manifest(current, wanted)
     return {"target": target, "answers": answers, "from_version": version, "to": __version__, "raw": raw, "cfg": cfg,
             "seeds": seeds, "manifest": merged, "manifest_rel": cfg["paths"]["gates_manifest"], "gates": gates,
-            "add_pack": add_pack, "new": (lock or {}).get("new", "review"), "offers": offers(cfg, target, answers), "accepted": []}
+            "add_pack": add_pack, "new": (lock or {}).get("new", "review"),
+            "offers": offers(cfg, target, answers, current), "accepted": []}
 
 
-def offers(cfg: dict, target: Path | None = None, answers: dict | None = None) -> list[dict]:
+def offers(cfg: dict, target: Path | None = None, answers: dict | None = None,
+           manifest: str | None = None) -> list[dict]:
     """What this version turns on for a new project and an existing one has not: each asked, never switched on silently.
 
     H-17, decision 3 (D-H-4-3): the unit check of decision 1 and each default release run the project lacks."""
@@ -220,6 +249,10 @@ def offers(cfg: dict, target: Path | None = None, answers: dict | None = None) -
         out.append({"id": "workflow", "question": f"Write the CI workflow {workflow.PATH}, which runs rig gates --ci on "
                                                   "every pull request, merge group and push to the default branch "
                                                   "(the check the branch protection can require)?"})
+    if manifest is not None and not has_gate(manifest, SKILLS_GATE):
+        out.append({"id": "skills_gate", "question": "Add the role-skills gate (rig skills --check): a commit is "
+                                                     "refused while a role's compiled skill is stale; it passes while "
+                                                     "no roles are declared?"})
     have = {r.get("label") for r in cfg["release"]["level2"] if isinstance(r, dict)}
     for run in inst.default_release_runs(cfg):
         if run["label"] not in have:
@@ -288,7 +321,7 @@ def take_offers(raw: dict, accepted: list[dict]) -> dict:
             new.setdefault("grammar", {})["lookup_from"] = inst.utc_today()
         elif o["id"] == "resolve_refs":
             new.setdefault("compiler", {})["resolve_refs"] = True
-        elif o["id"] in ("classification", "shared_wheel_folder", "workflow", "tested_article"):
+        elif o["id"] in ("classification", "shared_wheel_folder", "workflow", "tested_article", "skills_gate"):
             pass                                           # applied to the project's files in apply
         else:
             new.setdefault("release", {}).setdefault(o["list"], []).append(o["run"])
@@ -463,6 +496,9 @@ def apply(u: dict, say=print) -> int:
         say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or discard it "
             "(git checkout -- . and delete its drafted plan), then update again")
         return 1
+    if any(o["id"] == "skills_gate" for o in u.get("accepted") or []):
+        u["manifest"], added = merge_manifest(u["manifest"], inst.manifest_lines(answers))
+        u["gates"] = u["gates"] + added
     inst.write(target, u["manifest_rel"], u["manifest"])
     new_raw = sweep_keys(take_offers(raise_requirement(raw, answers), u.get("accepted") or []))
     if "supply-chain" in answers["packs"]:

@@ -80,7 +80,7 @@ def default_branch(root: Path) -> str:
 
 def text(how: str, branch: str = "main", sha256: str | None = None) -> str:
     """The workflow file, for a project whose requirement is declared as `how` (init's `ecosystem`). It runs on every
-    pull request, merge group and push to the default branch, checks out the full history, and has no `paths`
+    pull request, review of one (H-25: a review can satisfy a role), merge group and push to the default branch, checks out the full history, and has no `paths`
     filter and no skip, so the required check is never left pending (decision 15.2)."""
     checkout, setup = ACTIONS["checkout"], ACTIONS["setup-python"]
     lines = [
@@ -93,12 +93,15 @@ def text(how: str, branch: str = "main", sha256: str | None = None) -> str:
         "",
         "on:",
         "  pull_request:",
+        "  pull_request_review:",
+        "    types: [submitted, edited, dismissed]",
         "  merge_group:",
         "  push:",
         f"    branches: [{branch}]",
         "",
         "permissions:",
         "  contents: read",
+        "  pull-requests: read",
         "",
         "jobs:",
         "  gates:",
@@ -124,11 +127,21 @@ def text(how: str, branch: str = "main", sha256: str | None = None) -> str:
         "        run: |",
         "          landing=\"--landing\"",
         "          case \"$EVENT\" in",
-        "            pull_request) range=\"$PR_BASE..$PR_HEAD\"; landing=\"\" ;;",
+        "            pull_request|pull_request_review) range=\"$PR_BASE..$PR_HEAD\"; landing=\"\" ;;",
         "            merge_group)  range=\"$MG_BASE..$MG_HEAD\" ;;",
         "            *)            range=\"$PUSH_BEFORE..$PUSH_AFTER\" ;;",
         "          esac",
         "          rig gates --ci $landing \"$range\"",
+        "      # H-25: a pull request that changes a role's files waits for a holder of the role to approve what",
+        "      # would be merged. Passes when the project declares no roles.",
+        "      - name: Hold the merge to each role's ruling",
+        "        if: github.event_name == 'pull_request' || github.event_name == 'pull_request_review'",
+        "        env:",
+        "          GITHUB_TOKEN: ${{ github.token }}",
+        "          PR_BASE: ${{ github.event.pull_request.base.sha }}",
+        "          PR_HEAD: ${{ github.event.pull_request.head.sha }}",
+        "          PR_NUMBER: ${{ github.event.pull_request.number }}",
+        "        run: rig roles --ci \"$PR_BASE\" \"$PR_HEAD\" \"$PR_NUMBER\"",
     ]
     return "\n".join(lines) + "\n"
 

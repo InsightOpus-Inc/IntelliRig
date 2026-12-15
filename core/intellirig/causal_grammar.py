@@ -65,10 +65,11 @@ SOAK_REF = re.compile(r"^\d+d$")
 # the trailing -<n> is always the LAST hyphen group: D-H-3-5 is slug H-3, n 5.
 # A narrower class silently drops every ID whose slug contains a hyphen.
 #
-# Only blocked_by, cat and files are tokens. A loose key:value group would read
-# a prose bracket that merely quotes an ID as a declaration.
-DEFER_ID = re.compile(r"\[D-([A-Za-z0-9.-]+)-(\d+)((?:\s+(?:blocked_by|cat|files):[^\s\]]+)*)\s*\]")
-_DEFER_TOKEN = re.compile(r"\b(blocked_by|cat|files):([^\s\]]+)")
+# Only blocked_by, cat, files and role are tokens (role: the roles a deferral
+# waits on, H-25 decision 3). A loose key:value group would read a prose
+# bracket that merely quotes an ID as a declaration.
+DEFER_ID = re.compile(r"\[D-([A-Za-z0-9.-]+)-(\d+)((?:\s+(?:blocked_by|cat|files|role):[^\s\]]+)*)\s*\]")
+_DEFER_TOKEN = re.compile(r"\b(blocked_by|cat|files|role):([^\s\]]+)")
 
 # The annotation bracket must contain "cause:" so markdown links never match.
 ANNOT_BLOCK = re.compile(r"\[([^\[\]]*\bcause:[^\[\]]*)\]")
@@ -123,16 +124,18 @@ class Grammar:
 
     @staticmethod
     def parse_deferrals(text: str) -> list[dict]:
-        """Every deferral in text: {id, kind, ref, cat, files}; None when absent."""
+        """Every deferral in text: {id, kind, ref, cat, files, roles}; None when absent."""
         out = []
         for slug, n, toks in DEFER_ID.findall(text or ""):
-            d = {"id": f"D-{slug}-{n}", "kind": None, "ref": None, "cat": None, "files": None}
+            d = {"id": f"D-{slug}-{n}", "kind": None, "ref": None, "cat": None, "files": None, "roles": None}
             for key, val in _DEFER_TOKEN.findall(toks):
                 if key == "blocked_by":
                     kind, _, ref = val.partition("=")
                     d["kind"], d["ref"] = kind or None, ref or None
                 elif key == "cat":
                     d["cat"] = val
+                elif key == "role":
+                    d["roles"] = [r for r in val.split(",") if r]
                 else:
                     d["files"] = [f for f in val.split(",") if f]
             out.append(d)

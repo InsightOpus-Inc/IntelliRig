@@ -211,8 +211,10 @@ def append_plain(root: Path, cfg: dict, rid: str, text: str, by: str, date: str)
 
 def line(r: dict) -> str:
     words = r.get("words") or r.get("ruling") or ""
-    return f"{r.get('date', '?')} {r.get('id')}: \"{words}\"" + ("" if r.get("proof", "transcript") == "transcript"
-                                                                 or "proof" not in r else " (unproven)")
+    proof = r.get("proof", "transcript")
+    tail = (" (a GitHub review by " + str(r.get("by")) + ")" if proof == "github-review"   # H-25, decision 9
+            else "" if proof == "transcript" or "proof" not in r else " (unproven)")
+    return f"{r.get('date', '?')} {r.get('id')}: \"{words}\"" + tail
 
 
 def render_list(doc: dict, newest: int = 10) -> str:

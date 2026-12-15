@@ -92,6 +92,12 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     A project's own manifest line runs locally only once the default
     branch's manifest holds it; CI runs it on the pull request. The pre-push
     hook runs the same judgement over the commits being pushed.
+    The workflow also runs on each review of a pull request (submitted,
+    edited, dismissed), judging the pull request's range, and then runs
+    `rig roles --ci`, which holds the merge until each role whose files the
+    pull request changes has an approval from one of its holders on what
+    would be merged (H-25, `spec/roles.md`). It reads the reviews with the
+    job's token, with `pull-requests: read`.
 18. **Every release run is traced** (H-20). `rig gates` writes one line per
     release run to the test-run log (`paths.test_runs`,
     `rig/records/test-runs.jsonl`): whether the tree was clean, each check's

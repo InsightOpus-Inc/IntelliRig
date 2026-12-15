@@ -19,7 +19,9 @@ How cause and effect are written into the change record as data. Reference:
    - `blocked_by:` the constraint that must move before it can be settled,
      from a closed vocabulary in two scopes (external, internal);
    - `cat:` what kind of work it is, which decides who may settle it;
-   - `files:` where it lives, when later work on those files may pick it up.
+   - `files:` where it lives, when later work on those files may pick it up;
+   - `role:` optional, the roles it waits on, a comma list (H-25,
+     `spec/roles.md`); a role's skill lists the deferral.
 6. **Work says what it settles.** `from:` and `resolves:` must name declared
    deferral IDs.
    **Work says what it overturns.** `overturns:` names a deferral, a plan's

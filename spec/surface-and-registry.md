@@ -32,7 +32,12 @@ declares what the files that run the harness may contain.
    `.github/workflows/intellirig.yml`, is on that list (H-20).
 7. **An undeclared surface is a failure.** A missing or unreadable surface
    file refuses the commit; it is never read as "nothing to check".
-8. **The repair stays possible.** Where a session guard runs this check, an
+8. **The role skills are the only skills in `.claude/skills/`** (H-25,
+   `spec/roles.md`). While the project declares roles, the check allows that
+   folder when every folder in it is `intellirig-<role>` for a declared role,
+   and names any other; what they hold is checked by `rig skills --check`.
+   With no roles, the folder is refused like any other undeclared entry.
+9. **The repair stays possible.** Where a session guard runs this check, an
    edit to a file the surface covers is allowed while everything else is
    refused.
 

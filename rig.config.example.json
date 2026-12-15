@@ -1,7 +1,7 @@
 {
   "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/intellirig/config.py. Unknown keys are refused.",
 
-  "requires": ["intellirig==0.18.1"],
+  "requires": ["intellirig==0.19.0"],
   "owner_role": "owner",
   "work_unit": "phase",
 
@@ -91,6 +91,9 @@
     "promotion_adopted": null,
     "resolve_refs": false
   },
+
+  "_roles": "People's roles (spec/roles.md): rig roles --add <product|marketing|design> declares one; list its holders (GitHub logins) and paths.",
+  "roles": {},
 
   "mcp_servers": {
     "rig-graph": {

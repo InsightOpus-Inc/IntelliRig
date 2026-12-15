@@ -91,8 +91,9 @@ rig regen
 ```
 
 `regen` rebuilds the rule manifest and the memory index (`rig/memory.md`),
-the registry, the record of moves and the causal graph, in that order, from
-the files that did merge. The same command is run before
+the registry, the record of moves and the causal graph, then each declared
+role's skill under `.claude/skills/` (H-25, `spec/roles.md`), in that order,
+from the files that did merge. The same command is run before
 every commit. For the rule manifest, which is append-only, taking the other
 side and regenerating re-appends your own versions after theirs.
 

@@ -301,6 +301,11 @@ def test_a_harness_tool_that_opens_a_connection_must_declare_it(tmp_path):
     assert not any("quiet.py" in p or "says_so.py" in p for p in found)
 
 
-def test_no_tool_in_this_repositorys_core_opens_a_connection():
+def test_no_tool_in_this_repositorys_core_opens_a_connection_but_the_role_check():
+    """H-25: `rig roles` reads a pull request's reviews from GitHub, and says so in its declaration; no other tool
+    in the core opens a connection."""
     core = Path(__file__).resolve().parents[1] / "intellirig"
-    assert {p.name: registry.network_imports(p) for p in core.glob("*.py") if registry.network_imports(p)} == {}
+    assert {p.name: registry.network_imports(p) for p in core.glob("*.py") if registry.network_imports(p)} \
+        == {"roles.py": ["urllib.request"]}
+    from intellirig import roles
+    assert str(roles.RIG.get("network") or "").strip()

@@ -260,7 +260,8 @@ def check(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     resolve = bool(cfg["compiler"].get("resolve_refs"))
     known = deferrals(root, cfg) if resolve else {}
     open_ious = {k for k, is_open in known.items() if is_open} if resolve else None
-    failures = [p for slug, meta in sorted(files.items()) for p in rig_rules.check(slug, meta)]
+    declared = set(cfg.get("roles") or {})
+    failures = [p for slug, meta in sorted(files.items()) for p in rig_rules.check(slug, meta, declared)]
     failures += comp.triage_problems(triage, files)
     failures += comp.ruling_problems(triage, files, open_ious)
     notes = []

@@ -163,7 +163,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "7615017a94d9",
+   "digest": "4a4984b3978a",
    "inbound": 0
   },
   {
@@ -224,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "0a7aa9997004",
+   "digest": "c0b4248d4d08",
    "inbound": 0
   },
   {
@@ -721,6 +721,36 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "76b15d7a0b88",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-25-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-25: People in every role ask the codebase through Claude in Slack, and their rulings hold the merge",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-14",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-25: People in every role ask the codebase through Claude in Slack, and their rulings hold the merge",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "3e817908efd4",
    "inbound": 0
   },
   {
@@ -1500,6 +1530,51 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-25-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-25: People in every role ask the codebase through Claude in Slack, each answer led by what their role acts on, and their rulings, given as GitHub reviews, hold the merge and come back into the record (0.19.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-14",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-25: People in every role ask the codebase through Claude in Slack, each answer led by what their role acts on, and their rulings, given as GitHub reviews, hold the merge and come back into the record (0.19.0)",
+    "Deferrals taken: NONE",
+    "Context",
+    "Depends on",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Deferred",
+    "Appendix A: platform observations, 2026-12-14",
+    "Appendix B: decision history",
+    "Appendix C: example conversations",
+    "C1. #marketing: a claim before launch",
+    "C2. #design: a token that is not settled",
+    "C3. #product: Monday status",
+    "C4. An engineer: one-to-one message versus a channel",
+    "C5. A stale approval",
+    "Recall refresh",
+    "Amendment 1: the role skills' folder, and a comment after an approval",
+    "Amendment 2: two deferrals on files the build reached get rows"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f6924b28a886",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -1860,6 +1935,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "88f656c5bd9d",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-25-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-25",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-14",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-25",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "571dd2f42fe1",
    "inbound": 0
   },
   {
@@ -3016,11 +3116,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 109,
+  "documents": 112,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 50
+   "record": 53
   },
   "broken_links": 0
  }
