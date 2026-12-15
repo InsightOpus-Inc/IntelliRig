@@ -16,6 +16,7 @@ occurrences:
   - "2026-12-11"
   - "2026-12-11"
   - "2026-12-13"
+  - "2026-12-15"
 index: {section: "Gates and commits", order: 213, hook: "Here, run `librarian --write` and stage the catalog after the last document edit, row marks and audit lines included, before a release run"}
 ---
 
@@ -30,12 +31,17 @@ acceptance row included, means running them again before the run starts.
 self-hosted tests because the agent edited the audit while the run was
 going. The same day, H-21's second release run failed the same way: the agent
 marked L4 in the plan after rebuilding the catalog and started the run. Each
-cost a release run of about twenty minutes.
+cost a release run of about twenty minutes. On 2026-12-15 the M1 record of
+H-25 failed the same gate another way: the catalog was rebuilt with the
+drafts folder still in place, and the drafts were held out after, so the
+catalog described documents the commit no longer had.
 
 **How to apply.**
 
 - Mark every acceptance row and write every audit line that can be written
   before the run; then rebuild and stage; then start the run.
 - Nothing is edited while a run is going.
+- Moving a document out of the tree counts as an edit: hold the drafts
+  out first, then rebuild.
 - A row marked after the run, from its result, is followed by the rebuild
   before the next run or the commit.

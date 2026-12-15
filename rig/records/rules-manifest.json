@@ -2032,6 +2032,13 @@
    "supersedes": "112d24f4940695662c2f5882b4abfdb8ff42b6eab09d35b9775493a0353a8d96",
    "version": 3,
    "written_at": "2026-12-15T02:43:23Z"
+  },
+  {
+   "sha256": "e3be91285bb4a06d51a31de8aa1f27c4aece1698c11de6ec974223793a3d4b1a",
+   "slug": "the-catalog-is-rebuilt-after-the-last-edit",
+   "supersedes": "9b5aa3e1c8abf9d79459e14fd65e867ffd9ba79e494d1b4e11c592afe93a1c5b",
+   "version": 3,
+   "written_at": "2026-12-15T18:00:28Z"
   }
  ]
 }
