@@ -21,7 +21,8 @@ paths, which IntelliRig suggests and does not set.
 2. **The owner's authority.** Only the owner approves plans, waives gates,
    rules on amendments, ratifies the constitution and changes the harness.
 3. **The record.** The change log, causal graph, receipts and memory describe
-   what actually happened.
+   what actually happened, and the sessions ledger says which model did the
+   work (H-26).
 4. **The project's secrets.** Credentials, keys and tokens are used by the work
    without their values reaching the agent. A value the agent reads leaves the
    machine twice: in the transcript, to the model provider, and over the

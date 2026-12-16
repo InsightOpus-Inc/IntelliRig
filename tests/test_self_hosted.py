@@ -163,6 +163,24 @@ def test_the_session_guard_runs_from_the_adapter_and_its_lint_is_not_shipped_to_
     assert "guard_lint" not in (root / cfg["paths"]["gates_manifest"]).read_text()
 
 
+def test_the_guard_repair_rule_is_held_by_this_repositorys_own_guard_entry():
+    """H-26 A19 (Amendment 1): the third hand-unlock made the rule a check. The entry is this repository's own,
+    because an installed project's guard is in the package, outside its tree."""
+    rule = "a-change-the-guard-judges-by-leaves-every-repair-open"
+    own = json.loads((SOURCE / "rig" / "guard-rules.json").read_text(encoding="utf-8"))["rules"]
+    assert own["guard_file_loads"]["kind"] == "guard_loads" and own["guard_file_loads"]["rule"] == rule
+    assert own["guard_file_loads"]["decision"] == "deny"
+    assert "guard_file_loads" not in (SOURCE / "seeds" / "guard" / "rules.json").read_text(encoding="utf-8")
+    overlay = (SOURCE / "rules" / "local" / "overlays" / f"{rule}.md").read_text(encoding="utf-8")
+    assert "- '2026-12-15'" in overlay and "kind: hook" in overlay and "ref: guard:guard_file_loads" in overlay
+    # The lint, as the release runs it: the entries and the rules agree in both directions, and this repository's
+    # own hooks send the guard every tool its entries check.
+    env = {k: v for k, v in __import__("os").environ.items() if k not in ("CLAUDE_PROJECT_DIR", "RIG_PROJECT_DIR")}
+    r = subprocess.run([sys.executable, "adapters/claude-code/guard_lint.py"], cwd=SOURCE, capture_output=True,
+                       text=True, env={**env, "CLAUDE_PROJECT_DIR": str(SOURCE)})
+    assert r.returncode == 0 and "each naming a rule" in r.stdout, r.stdout + r.stderr
+
+
 # --------------------------------------------- product and own files stay apart
 
 PRODUCT = json.loads((SOURCE / "product.json").read_text())

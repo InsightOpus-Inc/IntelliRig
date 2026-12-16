@@ -67,6 +67,13 @@ only one whose hook contract lets a failed hook block in general.
 - **A publish tool cannot be allowed when asked for.** Cursor passes the guard
   no transcript, so `agent_publish_unasked` cannot read the person's last
   message and refuses every MCP tool named for publishing (D-H-17-1).
+- **The sessions ledger holds the model and no tokens** (H-26). Every hook
+  call's line in the local log, `rig/reports/sessions.local.jsonl`, takes
+  the `model` the hook input names, which is the configured name (so "Auto"
+  is recorded as given), and `cursor_version` as the agent's version. A
+  commit's ledger line counts calls per model with `model_source: hook`; a
+  call whose input names none counts as `unknown`. Tokens, cost, context
+  size and compactions are not recorded for Cursor (D-H-26-3, D-H-26-5).
 
 ## Check it in the first session
 

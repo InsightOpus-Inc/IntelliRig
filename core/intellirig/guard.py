@@ -118,6 +118,7 @@ def prepare(root: Path) -> None:
     os.environ["RIG_GUARD_OWN"] = str(own_path(root))
     os.environ["RIG_GUARD_CHOICES"] = str(root / "rig" / "seed-choices.json")
     os.environ["RIG_GUARD_TRACE"] = str(root / "rig" / "reports" / "guard.trace")
+    os.environ["RIG_GUARD_SESSIONS"] = str(root / "rig" / "reports" / "sessions.local.jsonl")   # H-26, decision 3
     os.environ["RIG_CORE_DIR"] = str(Path(__file__).resolve().parents[1])
     for agent in ("claude-code", "codex", "cursor"):          # each adapter imports the claude-code one
         d = str(shipped.path(f"adapters/{agent}"))
@@ -164,11 +165,18 @@ def run(agent: str) -> int:
     why = version_problem(root)
     if why:
         from . import __version__, requirement
+        try:
+            payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        except Exception:                                  # an unreadable payload is refused, as below
+            payload = None
+        # An event that is recorded and never judged (H-26, decision 3) is told nothing: what a hook prints at a
+        # session's start or before a compaction is read as context, not as a refusal.
+        if isinstance(payload, dict) and payload.get("hook_event_name") in __import__("rig_guard").RECORDED_EVENTS:
+            return 0
         if requirement.behind(_plain_config(root).get("requires") or [], __version__):
             try:
-                payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
                 allowed = isinstance(payload, dict) and update_call(agent, mod, payload)
-            except Exception:                              # an unreadable payload is refused, as below
+            except Exception:
                 allowed = False
             if allowed:
                 if agent == "cursor":

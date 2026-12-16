@@ -95,6 +95,12 @@ These are limits of the hook contract as documented, not of the guard.
 - **There is no turn-end check.** The `Stop` hook that refuses a final message
   calling a settled decision open (`settled_ruling_called_open`) is
   registered for Claude Code only.
+- **The sessions ledger holds the model and no tokens** (H-26). Every hook
+  call's line in the local log, `rig/reports/sessions.local.jsonl`, takes
+  the `model` the hook input names, and a commit's ledger line counts calls
+  per model with `model_source: hook`; a call whose input names none counts
+  as `unknown`. Tokens, context size and compactions are not recorded for
+  Codex (D-H-26-2, D-H-26-5).
 
 ## Verify before relying on it
 

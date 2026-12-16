@@ -58,7 +58,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "ff54ae846b76",
+   "digest": "b364dd542798",
    "inbound": 4
   },
   {
@@ -136,7 +136,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "5474a379dd76",
+   "digest": "597cfa1cedd1",
    "inbound": 3
   },
   {
@@ -163,7 +163,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "4a4984b3978a",
+   "digest": "c41fdaebf9df",
    "inbound": 0
   },
   {
@@ -224,7 +224,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "c0b4248d4d08",
+   "digest": "e6fe8735ee85",
    "inbound": 0
   },
   {
@@ -751,6 +751,36 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "4d19c02742df",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-26-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-26: The guard's fallback needs no grep, and a commit says which model did the work",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-15",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-26: The guard's fallback needs no grep, and a commit says which model did the work",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Parallel paths",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "Deferrals recorded on the change-log entry",
+    "Do-not-repeat lookup"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "896505e93980",
    "inbound": 0
   },
   {
@@ -1575,6 +1605,47 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-26-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-26: The rig records which model did the work and charts what each one costs in judgment, and the guard's fallback reads a personal setup with the shell alone so the nightly passes on macOS (0.20.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-15",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-26: The rig records which model did the work and charts what each one costs in judgment, and the guard's fallback reads a personal setup with the shell alone so the nightly passes on macOS (0.20.0)",
+    "Deferrals taken: 1 (owner)",
+    "Context",
+    "Locked decisions",
+    "A: The guard's fallback needs no grep",
+    "B: The sessions ledger",
+    "C: The scorecard per model",
+    "D: The story and status pages",
+    "E: Tier 3",
+    "Release",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Standing rulings",
+    "Amendment 1: the guard keeps its own repair open, and an edit that would stop it loading is refused",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Recall refresh",
+    "Deferred",
+    "Appendix: decision history"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f4d3c3729b8d",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -1960,6 +2031,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "571dd2f42fe1",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-26-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-26",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-15",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-26",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "82a44887c641",
    "inbound": 0
   },
   {
@@ -3116,11 +3212,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 112,
+  "documents": 115,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 53
+   "record": 56
   },
   "broken_links": 0
  }

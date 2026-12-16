@@ -59,6 +59,8 @@ DEFAULTS: dict = {
         "rulings": "rig/records/rulings.json",
         # One line per test run: release runs, CI runs read back, manual rows settled by a person (H-20, decision 17).
         "test_runs": "rig/records/test-runs.jsonl",
+        # One line per session and commit: its models, tokens, refusals and compactions (H-26, decision 5).
+        "sessions": "rig/records/sessions.jsonl",
         # Tests a person has quarantined: {"tests": [{"test", "reason", "by", "ruling"}]} (H-20, decision 19).
         "quarantine": "rig/records/quarantine.json",
         # Notes that explain rulings. A note names the ids it explains in frontmatter `rulings: [id, ...]`.

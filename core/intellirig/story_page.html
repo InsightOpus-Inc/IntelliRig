@@ -43,7 +43,8 @@ footer{margin-top:36px;color:var(--mute);font-size:12px}
 
 <h2>Is it learning?</h2>
 <p class="lead">Each time something goes wrong in a way a rule covers, it is recorded as a mistake. The second time the same kind of mistake happens, a rule is written. A rule that keeps being broken is turned into an automatic check. A healthy project shows rules and checks rising while new mistakes slow down.</p>
-<div class="card"><div class="legend"><span><i style="background:var(--s2)"></i>Mistakes recorded</span><span><i style="background:var(--s1)"></i>Rules written here</span><span><i style="background:var(--s3)"></i>Rules turned into checks</span></div><div id="learn"></div></div>
+<div class="card"><div class="legend"><span><i style="background:var(--s2)"></i>Mistakes recorded</span><span><i style="background:var(--s1)"></i>Rules written here</span><span><i style="background:var(--s3)"></i>Rules turned into checks</span></div><div id="learn"></div>
+<div class="legend" style="margin-top:10px"><span>Which model did the work, by day, with each release and each rule change on the same dates</span></div><div id="bands"></div></div>
 
 <h2>How a mistake became a rule</h2>
 <p class="lead">One row for each rule this project wrote from its own experience. Read it left to right.</p>
@@ -57,6 +58,10 @@ footer{margin-top:36px;color:var(--mute);font-size:12px}
 <h2>Units of work</h2>
 <p class="lead">Each finished unit is scored on whether it kept to the process: a plan approved first, checks run, the log written. A unit that was never scored says so.</p>
 <div class="card scroll" id="units"></div>
+
+<h2>What each model cost in judgment</h2>
+<p class="lead">For each model that worked here, over the whole record: how well its units kept to the process, what the guard and the gates caught, how often its work answered an incident, and how many decisions a person had to make. Tokens come last: a saving counts only if the figures before it did not get worse. Every figure is shown with what it was counted over.</p>
+<div class="card scroll" id="mcost"></div>
 
 <h2>What happened to one file</h2>
 <p class="lead">Choose a file to see the changes, rules and deferrals that touch it. This is what an agent is shown before it edits that file.</p>
@@ -106,6 +111,38 @@ function stepChart(el,series,upto,opts={}){
   svg.onmouseleave=()=>{cross.style.display="none";hideTip()};
 }
 
+// A band for each model on the days its sessions were committed, with the releases and the rule changes on the same
+// axis as the chart above (H-26).
+function modelBands(el,upto){
+  const T=iso(d0+upto), days=(D.models||[]).filter(d=>d.date<=T), names=[...new Set((D.models||[]).flatMap(d=>Object.keys(d.models)))].sort();
+  if(!names.length){el.innerHTML=`<div class="empty">No session is on the record yet. Each commit made through the rig's hooks adds a line for the sessions that worked on it, naming the model the agent recorded.</div>`;return}
+  const W=1100,L=38,R=150,pw=W-L-R,rh=18,H=(names.length+2)*rh+6, x=i=>L+pw*i/N, bw=Math.max(4,pw/N);
+  const pal=["var(--s1)","var(--s2)","var(--s3)","var(--accent)","var(--attn)","var(--off)"];
+  let g="";
+  const row=(k,label)=>{const y=4+k*rh;g+=`<line x1="${L}" x2="${L+pw}" y1="${y+8}" y2="${y+8}" stroke="var(--grid)"/><text x="${L+pw+10}" y="${y+12}" style="fill:var(--ink);font-size:12px">${E(label)}</text>`;return y};
+  names.forEach((n,k)=>{const y=row(k,n);days.forEach(d=>{const i=day(d.date)-d0;if(d.models[n]==null||i<0||i>N)return;
+    g+=`<rect class="band" x="${x(i)-bw/2}" y="${y+2}" width="${bw}" height="12" rx="2" fill="${pal[k%pal.length]}"><title>${E(n)}: ${d.models[n]} calls on ${nice(d.date)}</title></rect>`})});
+  const marks=(k,label,items,color)=>{const y=row(k,label);items.forEach(m=>{const i=day(m.d)-d0;if(m.d>T||i<0||i>N)return;
+    g+=`<rect x="${x(i)-1}" y="${y+2}" width="2" height="12" fill="${color}"><title>${nice(m.d)}: ${E(m.t)}</title></rect>`})};
+  marks(names.length,"Releases",(D.releases||[]).map(r=>({d:r.date,t:r.title})),"var(--ink)");
+  marks(names.length+1,"Rule changes",learned.flatMap(r=>[{d:r.written,t:"Rule written: "+r.name.replace(/-/g," ")}].concat(r.promoted?[{d:r.promoted,t:"Became a check: "+r.name.replace(/-/g," ")}]:[])),"var(--s1)");
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Which model did the work on each day, with releases and rule changes">${g}</svg>`;
+}
+
+// What each model cost in judgment: the five figures in their order, each with what it was counted over (H-26).
+function modelCost(el){
+  const rows=D.model_cost||[], n=v=>Number(v).toLocaleString("en-US"), over=(a,b)=>`<div class="d" style="color:var(--mute);font-size:12px">${a}${b?"<br>"+b:""}</div>`;
+  if(!rows.length){el.innerHTML=`<div class="empty">No model is on the record yet. The figures appear once a scored unit's commits carry lines of the sessions ledger.</div>`;return}
+  el.innerHTML=`<table><tr><th>Model</th><th>1. Adherence</th><th>2. Drift caught</th><th>3. Rework</th><th>4. Human decisions</th><th>5. Tokens</th></tr>${rows.map(r=>{
+    const a=r.adherence,d=r.drift,w=r.rework,h=r.decisions,t=r.tokens, rules=Object.entries(d.by_rule).map(([k,v])=>E(k)+" "+v).join(", ");
+    return `<tr><td><b>${E(r.model)}</b>${over(r.window?nice(r.window[0])+" to "+nice(r.window[1]):"no dated record",pl(r.units,"unit"))}${r.few?'<span class="chip attn">too few to compare</span>':""}</td>
+<td>${a.n?Math.round(100*a.k/a.n)+"%":"n/a"}${over(n(a.k)+" of "+n(a.n)+" duties met","over "+pl(a.units,"unit"))}</td>
+<td>${d.per_1000==null?"n/a":d.per_1000+" per 1,000 calls"}${over(pl(d.refusals,"refusal")+" in "+n(d.calls)+" calls"+(rules?": "+rules:""),pl(d.gate_failures,"gate failure")+" in "+pl(d.commits,"commit")+(d.per_commit==null?"":" ("+d.per_commit+" per commit)"))}</td>
+<td>${n(w.incidents)} of ${n(w.units)}${over("units that answered an incident")}</td>
+<td>${h.per_change==null?"n/a":h.per_change+" per accepted change"}${over(n(h.total)+" over "+pl(h.changes,"accepted change"),pl(h.approvals,"approval")+", "+pl(h.rulings,"ruling")+", "+pl(h.waivers,"waiver")+", "+pl(h.asks,"ask"))}</td>
+<td>${t?(t.per_change==null?n(t.total):n(t.per_change)+" per accepted change")+over(n(t.total)+" tokens over "+pl(t.changes,"accepted change")+(t.cache_share==null?"":", "+Math.round(100*t.cache_share)+"% of what was sent read from cache"),(t.context_peak==null?"":"largest context "+n(t.context_peak))+(t.compactions==null?"":(t.context_peak==null?"":"; ")+pl(t.compactions,"compaction")+(t.compactions_per_unit==null?"":" ("+t.compactions_per_unit+" per unit)"))):"not reported by the agent"}${r.dollars?over("$"+Number(r.dollars.usd).toFixed(2)+" over "+pl(r.dollars.runs,"tier 3 run")+", as the runs reported"):""}</td></tr>`}).join("")}</table>`;
+}
+
 function draw(){
   const upto=+$("t").value, T=iso(d0+upto), on=x=>x&&x<=T;
   $("tl").textContent=nice(T);
@@ -136,6 +173,7 @@ function draw(){
   stepChart($("learn"),[{name:"Mistakes recorded",short:"mistakes",color:"var(--s2)",dates:strikes.map(s=>s.date)},
     {name:"Rules written here",short:"rules",color:"var(--s1)",dates:learned.map(r=>r.written)},
     {name:"Rules turned into checks",short:"checks",color:"var(--s3)",dates:learned.filter(r=>r.promoted).map(r=>r.promoted)}],upto);
+  modelBands($("bands"),upto);
 
   // Each learned rule's life.
   const step=(cls,label,text)=>`<div class="step ${cls}"><b>${label}</b>${text}</div>`;
@@ -180,5 +218,6 @@ const files=Object.keys(D.files).sort((a,b)=>D.files[b].length-D.files[a].length
 $("file").innerHTML=files.map(f=>`<option value="${E(f)}">${E(f)} (${D.files[f].length})</option>`).join("");
 $("t").max=N;$("t").value=N;$("t").oninput=draw;$("file").onchange=draw;$("end").onclick=()=>{$("t").value=N;draw()};
 $("foot").innerHTML="Generated by <code>rig story</code>. It reads the logs, the rules, the plans and the scorecard series, and runs nothing. Dates are UTC.";
+modelCost($("mcost"));
 draw();
 </script></body></html>

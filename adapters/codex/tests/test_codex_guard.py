@@ -149,3 +149,27 @@ def test_an_ask_is_a_deny_saying_how_the_person_decides_because_codex_cannot_ask
         assert out["permissionDecision"] == "deny"
         assert out["permissionDecisionReason"].startswith("Codex cannot put this call to the person")
         assert f"[{rule}]" in out["permissionDecisionReason"]
+
+
+def test_each_hook_call_logs_the_model_codex_named_and_the_ledger_counts_them(project):
+    """H-26 A15: Codex documents `model` on every hook input. Over the real hook process, as hooks.json runs it."""
+    from intellirig import sessions
+    hook = [sys.executable, "-m", "intellirig", "guard", "codex"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    env["PYTHONPATH"] = str(ROOT / "core")
+    for command, model in (("ls", "model-c"), ("git push --no-verify", "model-c"), ("ls", "model-d"), ("ls", None)):
+        payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command},
+                   "session_id": "the-codex-session", **({"model": model} if model else {})}
+        r = subprocess.run(hook, input=json.dumps(payload).encode(), capture_output=True, cwd=project, env=env)
+        assert r.returncode == 0, r.stderr
+    logged = sessions.read_file(sessions.log_path(project))
+    assert [(x["agent"], x["event"], x["decision"], x.get("model")) for x in logged] == [
+        ("codex", "PreToolUse", "allow", "model-c"), ("codex", "PreToolUse", "deny", "model-c"),
+        ("codex", "PreToolUse", "allow", "model-d"), ("codex", "PreToolUse", "allow", None)]
+    assert logged[1]["rules"] == ["never-bypass-a-gate"] and "the-codex-session" not in json.dumps(logged)
+    (line,) = sessions.write(project, config.load(project)[1], at="2026-01-05T10:10:00Z")
+    assert (line["agent"], line["model_source"], line["agent_version"]) == ("codex", "hook", "unknown")
+    assert line["models"] == {"model-c": {"calls": 2}, "model-d": {"calls": 1}, "unknown": {"calls": 1}}
+    assert line["calls"] == 4 and line["refusals"] == {"never-bypass-a-gate": 1}
+    assert not {"context_peak", "compactions", "start_model", "effort"} & set(line)      # D-H-26-2, D-H-26-5
+    assert sessions.check([line]) == []

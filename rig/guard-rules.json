@@ -7,6 +7,12 @@
       "decision": "warn",
       "pattern": "\\b(?:intelli)?rig(?:\\.|\\s+)approve\\b",
       "why": "an approval seals the plan as it stands: before recording it, the rows the ruling covers are in the table (acceptance_table --check) and plan_gate --status names nothing but the missing ruling"
+    },
+    "guard_file_loads": {
+      "rule": "a-change-the-guard-judges-by-leaves-every-repair-open",
+      "kind": "guard_loads",
+      "decision": "deny",
+      "why": "a guard file that does not compile cannot start, and the hook command then blocks every call, the repair included, until a person edits by hand: correct the text and send the call again"
     }
   }
 }

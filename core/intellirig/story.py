@@ -47,7 +47,8 @@ from .causal_grammar import Grammar
 
 RIG = {
     "scope": "harness", "block": "self-eval", "role": "report", "fires": ["on-demand"],
-    "reads": ["change-log", "harness-log", "rules", "plans", "scorecards", "causal-graph"], "writes": ["story-page"],
+    "reads": ["change-log", "harness-log", "rules", "plans", "scorecards", "causal-graph", "sessions", "rulings",
+              "test-runs"], "writes": ["story-page"],
     "summary": "the project over time on one page: what was learned, what is owed by category, each rule's life",
 }
 
@@ -157,7 +158,7 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
                       "promoted": promoted, "owed": owed})
 
     units = [{"date": r["date"], "unit": r["unit"], "title": r.get("title", ""), "k": r["adherence"]["k"],
-              "n": r["adherence"]["n"]}
+              "n": r["adherence"]["n"], "models": scorecard.row_models(r)}
              for r in sorted(scorecard.latest_rows(scorecard.load_series(root, cfg)).values(),
                              key=lambda r: (r["date"], r["unit"]))]
     try:
@@ -180,12 +181,198 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
         key=lambda r: (r["date"], r["key"]))
     days = [e["date"] for e in entries] + [d["declared"] for d in deferrals] + [s for r in rules for s in r["strikes"]]
     today = now or datetime.now(timezone.utc).date().isoformat()
+    # H-26, decisions 9 and 10: who did the work, from the sessions ledger, and what each model cost in judgment.
+    from . import sessions
+    ledger = sessions.by_commit(root, cfg)
     return {"project": root.name, "generated": today, "example": False,
             "first": min(days, default=today), "last": max(days + [today]) if days else today,
+            "models": model_days(ledger),
+            "releases": [{"date": e["date"], "title": e["title"]} for e in sorted(entries, key=lambda e: e["date"])
+                         if e["log"] == "product"],
+            "model_cost": model_cost(units, entries, rulings, ledger, store=ruling_days(root, cfg),
+                                     waivers=waiver_days(root), dollars=tier3_dollars(root, cfg)),
             "entries": sorted(entries, key=lambda e: e["date"]), "units": units, "rules": rules,
             "seed_rulings": [r for r in seed_rulings if r["date"]],
             "deferrals": deferrals, "rulings": sorted(rulings, key=lambda r: r["date"]),
             "files": {f: ids for f, ids in sorted(graph.get("file_index", {}).items())}}
+
+
+# ------------------------------------------------------- what each model cost
+
+TOO_FEW = 3          # a model with fewer units than this shows its figures marked "too few to compare"
+TOKEN_KEYS = ("input", "output", "cache_read", "cache_write")
+
+
+def model_days(ledger: dict[str, list[dict]]) -> list[dict]:
+    """Per day, the models of the ledger lines closed that day, with their calls: the story's model bands."""
+    from . import sessions
+    days: dict[str, dict[str, int]] = {}
+    for line in (ln for lines in ledger.values() for ln in lines):
+        day = str(line.get("to") or "")[:10]
+        for name, calls in sessions.model_calls([line]).items():
+            days.setdefault(day, {})[name] = days.get(day, {}).get(name, 0) + calls
+    return [{"date": day, "models": dict(sorted(models.items()))} for day, models in sorted(days.items()) if day]
+
+
+def ruling_days(root: Path, cfg: dict) -> list[str]:
+    """The day of each ruling in the rulings store."""
+    from . import rulings
+    try:
+        doc = rulings.load(root, cfg)
+    except Exception:
+        return []
+    return sorted(str(r.get("date") or r.get("at") or "")[:10] for r in doc.get("rulings") or []
+                  if isinstance(r, dict) and (r.get("date") or r.get("at")))
+
+
+def waiver_days(root: Path) -> list[str]:
+    """The UTC day of each commit whose message records a waiver (`Waived-by:` with the owner's words, or
+    `Unit-waived: yes`), as the commit-msg gate writes them."""
+    out = _git(root, "log", "--format=%ct", "-i", "-E", "--grep=^(Waived-by|Unit-waived):")
+    return sorted(_utc_day(stamp) for stamp in out.split())
+
+
+def tier3_dollars(root: Path, cfg: dict) -> dict[str, dict]:
+    """What tier 3 runs reported each model cost, from the test-run log: {model: {usd, runs}}. Dollars are shown
+    only from here, where an agent reported them; nothing is priced by the code."""
+    from . import test_runs
+    out: dict[str, dict] = {}
+    try:
+        lines = test_runs.read(root, cfg)
+    except Exception:
+        return out
+    for line in lines:
+        for name, m in ((line.get("matrix") or {}).get("models") or {}).items() if isinstance(line, dict) else []:
+            if isinstance(m, dict) and isinstance(m.get("cost_usd"), (int, float)) and not isinstance(m["cost_usd"], bool):
+                got = out.setdefault(str(name), {"usd": 0.0, "runs": 0})
+                got["usd"] = round(got["usd"] + m["cost_usd"], 4)
+                got["runs"] += int(m.get("runs") or 0)
+    return out
+
+
+def model_cost(units: list[dict], entries: list[dict], rulings: list[dict], ledger: dict[str, list[dict]],
+               store: list[str] = (), waivers: list[str] = (), dollars: dict | None = None) -> list[dict]:
+    """What each model cost in judgment (H-26, decision 10): one record per model, each figure with its count and
+    the window it covers. A unit worked on by several models counts toward each. A unit scored before the
+    sessions ledger existed names no model and counts under `unknown`.
+
+    `units`: the scored units, each {date, unit, k, n, models}; `entries`: the log entries, each {id, cause, plan};
+    `rulings`: the plan approvals on the record, each {kind, ref}; `ledger`: the sessions ledger's lines by commit;
+    `store` and `waivers`: the day of each ruling in the rulings store and of each commit made under a waiver. A
+    ruling or a waiver counts toward the unit that closed next on or after its day."""
+    entry = {e["id"]: e for e in entries}
+    ordered = sorted(units, key=lambda u: (u["date"], u["unit"]))
+    closing = lambda day: next((u["unit"] for u in ordered if u["date"] >= day), None)       # noqa: E731
+    lines = [(commit, line) for commit, found in ledger.items() for line in found]
+    names = sorted({m for u in units for m in u.get("models") or {}} | {m for _, ln in lines for m in ln.get("models") or {}})
+    out = []
+    for name in names:
+        mine = [u for u in ordered if name in (u.get("models") or {})]
+        ids = {u["unit"] for u in mine}
+        own = [(c, ln) for c, ln in lines if name in (ln.get("models") or {})]
+        days = [u["date"] for u in mine] + [str(ln.get(k) or "")[:10] for _, ln in own for k in ("from", "to")]
+        days = [d for d in days if d]
+        calls = sum(int(ln.get("calls") or 0) for _, ln in own)
+        by_rule: dict[str, int] = {}
+        for _, ln in own:
+            for rule, n in (ln.get("refusals") or {}).items():
+                by_rule[rule] = by_rule.get(rule, 0) + int(n)
+        refused, commits = sum(by_rule.values()), len({c for c, _ in own})
+        failures = sum(int(ln.get("gate_failures") or 0) for _, ln in own)
+        plans = {entry[u]["plan"] for u in ids if (entry.get(u) or {}).get("plan")}
+        decided = {"approvals": sum(1 for r in rulings if r.get("kind") == "approved" and str(r.get("ref")).split("#")[0] in plans),
+                   "rulings": sum(1 for d in store if closing(d) in ids),
+                   "waivers": sum(1 for d in waivers if closing(d) in ids),
+                   "asks": sum(int(ln.get("asks") or 0) for _, ln in own)}
+        total = sum(decided.values())
+        rec = {"model": name, "units": len(mine), "few": len(mine) < TOO_FEW,
+               "window": [min(days), max(days)] if days else None,
+               "adherence": {"k": sum(u["k"] for u in mine), "n": sum(u["n"] for u in mine), "units": len(mine)},
+               "drift": {"refusals": refused, "calls": calls, "per_1000": round(1000 * refused / calls, 1) if calls else None,
+                         "by_rule": dict(sorted(by_rule.items(), key=lambda kv: (-kv[1], kv[0]))),
+                         "gate_failures": failures, "commits": commits,
+                         "per_commit": round(failures / commits, 2) if commits else None},
+               "rework": {"incidents": sum(1 for u in ids if (entry.get(u) or {}).get("cause") == "incident"),
+                          "units": len(mine)},
+               "decisions": {**decided, "total": total, "changes": len(mine),
+                             "per_change": round(total / len(mine), 1) if mine else None}}
+        reported = [ln["models"][name] for _, ln in own if isinstance(ln["models"][name], dict)]
+        used = {k: sum(int(m[k]) for m in reported if k in m) for k in TOKEN_KEYS if any(k in m for m in reported)}
+        if used:
+            carried = sum(used.get(k, 0) for k in ("input", "cache_read", "cache_write"))
+            peaks = [int(ln["context_peak"]) for _, ln in own if "context_peak" in ln]
+            compacted = [sum((ln["compactions"] or {}).values()) for _, ln in own if "compactions" in ln]
+            tokens = {"total": sum(used.values()), **used, "changes": len(mine),
+                      "per_change": round(sum(used.values()) / len(mine)) if mine else None}
+            if "cache_read" in used and carried:
+                tokens["cache_share"] = round(used["cache_read"] / carried, 3)
+            if peaks:
+                tokens["context_peak"] = max(peaks)
+            if compacted:
+                tokens["compactions"] = sum(compacted)
+                tokens["compactions_per_unit"] = round(sum(compacted) / len(mine), 1) if mine else None
+            rec["tokens"] = tokens
+        if (dollars or {}).get(name):
+            rec["dollars"] = dict(dollars[name])                 # from tier 3 runs alone
+        out.append(rec)
+    return out
+
+
+def cost_figures(rec: dict) -> list[tuple[str, str]]:
+    """One model's figures as (name, sentence), in the order of decision 10: tokens last, and never a figure
+    without what it was counted over. The first is the model with its window and its units."""
+    n = lambda v: f"{v:,}"                                                                   # noqa: E731
+    a, d, r, h, t = rec["adherence"], rec["drift"], rec["rework"], rec["decisions"], rec.get("tokens")
+    window = f"{rec['window'][0]} to {rec['window'][1]}" if rec["window"] else "no dated record"
+    rules = ", ".join(f"{rule} {count}" for rule, count in d["by_rule"].items())
+    out = [("model", f"{rec['model']}  ({window}; {n(rec['units'])} unit(s)" + (", too few to compare" if rec["few"] else "") + ")"),
+           ("adherence", f"{n(a['k'])} of {n(a['n'])} duties met, over {n(a['units'])} unit(s)"),
+           ("drift caught", f"{n(d['refusals'])} refusal(s) in {n(d['calls'])} call(s)"
+            + (f" ({d['per_1000']} per 1,000)" if d["per_1000"] is not None else "") + (f": {rules}" if rules else "")
+            + f"; {n(d['gate_failures'])} gate failure(s) in {n(d['commits'])} commit(s)"
+            + (f" ({d['per_commit']} per commit)" if d["per_commit"] is not None else "")),
+           ("rework", f"{n(r['incidents'])} of {n(r['units'])} unit(s) answered an incident"),
+           ("human decisions", f"{n(h['total'])} over {n(h['changes'])} accepted change(s)"
+            + (f" ({h['per_change']} each)" if h["per_change"] is not None else "")
+            + f": {h['approvals']} approval(s), {h['rulings']} ruling(s), {h['waivers']} waiver(s), {h['asks']} ask(s)")]
+    if t:
+        out.append(("tokens", f"{n(t['total'])} over {n(t['changes'])} accepted change(s)"
+                    + (f" ({n(t['per_change'])} each)" if t["per_change"] is not None else "")
+                    + (f", {round(100 * t['cache_share'])}% of what was sent read from cache" if "cache_share" in t else "")
+                    + (f"; largest context {n(t['context_peak'])}" if "context_peak" in t else "")
+                    + (f"; {n(t['compactions'])} compaction(s)"
+                       + (f" ({t['compactions_per_unit']} per unit)" if t.get("compactions_per_unit") is not None else "")
+                       if "compactions" in t else "")))
+    else:
+        out.append(("tokens", "not reported by the agent"))
+    if rec.get("dollars"):
+        out.append(("dollars", f"${rec['dollars']['usd']:,.2f} over {n(rec['dollars']['runs'])} tier 3 run(s), as the runs reported"))
+    return out
+
+
+def cost_text(rec: dict) -> list[str]:
+    figures = cost_figures(rec)
+    return ["  " + figures[0][1]] + [f"    {name:<16} {text}" for name, text in figures[1:]]
+
+
+def model_cost_now(root: Path, cfg: dict, graph: dict | None = None) -> list[dict]:
+    """The figures of `model_cost` over this project's record, without the rest of the story: what `rig status`
+    shows, a row per model."""
+    from . import sessions
+    grammar = Grammar(cfg["grammar"])
+    entries = []
+    for e in changelog.read_all(root, cfg):
+        ann = grammar.parse_annotation(e["text"]) or {}
+        entries.append({"id": e["id"], "date": e["date"], "cause": ann.get("cause"), "plan": ann.get("plan")})
+    units = [{"date": r["date"], "unit": r["unit"], "k": r["adherence"]["k"], "n": r["adherence"]["n"],
+              "models": scorecard.row_models(r)}
+             for r in scorecard.latest_rows(scorecard.load_series(root, cfg)).values()]
+    try:
+        found = bench.rulings(root, cfg, graph)[0]
+    except Exception:
+        found = []
+    return model_cost(units, entries, found, sessions.by_commit(root, cfg), store=ruling_days(root, cfg),
+                      waivers=waiver_days(root), dollars=tier3_dollars(root, cfg))
 
 
 # -------------------------------------------------------------------- example
@@ -245,7 +432,23 @@ def example(seed: int = 7) -> dict:
             rulings.append({"date": d["settled"], "kind": "settled", "cls": d["cat"], "ref": d["id"], "who": rnd.choice(people)})
     for r in rules[:7]:
         files.setdefault(rnd.choice(paths), []).append("rule:" + r["name"])
+    # An invented switch of model half way through the year, drawn from its own sequence so the rest stays as it was.
+    other = random.Random(seed + 1)
+    ledger = {}
+    for i, u in enumerate(units):
+        name = "example-model-one" if u["date"] < day(180) else "example-model-two"
+        u["models"] = {name: other.randrange(40, 400)}
+        sent = other.randrange(2_000_000, 9_000_000)
+        ledger[f"c{i}"] = [{"from": u["date"] + "T09:00:00Z", "to": u["date"] + "T17:00:00Z", "calls": other.randrange(60, 600),
+                            "models": {name: {"calls": u["models"][name], "input": sent // 50, "output": sent // 40,
+                                              "cache_read": sent, "cache_write": sent // 12}},
+                            "refusals": {"an-invented-rule": other.choice([1, 1, 2])} if other.random() < .4 else {},
+                            "asks": other.choice([1, 1, 2, 3]), "gate_failures": other.choice([0, 0, 0, 1]),
+                            "context_peak": other.randrange(90_000, 400_000),
+                            "compactions": {"auto": other.choice([0, 1, 2])}}]
     return {"project": "an invented example", "generated": day(364), "example": True, "first": day(0), "last": day(364),
+            "models": model_days(ledger), "releases": [{"date": e["date"], "title": e["title"]} for e in entries],
+            "model_cost": model_cost(units, [{**e, "id": u["unit"]} for e, u in zip(entries, units)], rulings, ledger),
             "entries": entries, "units": units, "rules": rules, "deferrals": deferrals,
             "rulings": sorted(rulings, key=lambda r: r["date"]), "files": files}
 
@@ -267,6 +470,10 @@ def summary(d: dict) -> str:
              f"  owed        {len(owed)} open of {len(d['deferrals'])} deferral(s)"
              + (": " + ", ".join(f"{c} {k}" for c, k in sorted(cats.items(), key=lambda kv: -kv[1])) if cats else ""),
              f"  rulings     {len(d['rulings'])}"]
+    if d.get("model_cost"):
+        lines += ["", "What each model cost in judgment (each figure with its count and window; tokens last)"]
+        for rec in d["model_cost"]:
+            lines += cost_text(rec)
     return "\n".join(lines)
 
 

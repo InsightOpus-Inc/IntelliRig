@@ -145,6 +145,14 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     came from; `rig testmap --check` lists every code file with no test and
     no exemption. An absent `tests` block is `select: false`: an update
     switches nothing on.
+24. **A commit says which model did the work** (H-26). When its checks have
+    passed in a commit hook, `rig gates` writes one line per agent session
+    into the sessions ledger (`paths.sessions`, `rig/records/sessions.jsonl`)
+    from the session guard's local log, and in project mode stages it into
+    the commit. It is written before a release run's line, so that line's
+    hash of the staged change covers it. Writing it never blocks a commit: a
+    failure is printed and the commit goes on. A commit whose checks failed
+    writes none. `spec/self-evaluation.md` gives the line's fields.
 
 ### The default runs
 

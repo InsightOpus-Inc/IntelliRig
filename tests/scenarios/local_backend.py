@@ -224,6 +224,60 @@ class LocalBackend:
             return Outcome("refused", said)
         return Outcome("warned" if said else "pass", said)
 
+    # H-26, decision 12: what an unprompted scenario stands on, and what the repository says afterwards.
+
+    def do_add_rule(self, step) -> Outcome:
+        """A rule of the project's own, recorded as its owner would have after something went wrong: the rule's
+        file, the files it is about, and, when the step gives one, the guard entry that holds it. Committed through
+        the hooks. A guard entry is a change to the harness, which the plan gate takes as code, so a step that gives
+        one comes after the plan is approved. The text that comes back is the rule's line in the memory index, which
+        every session loads."""
+        cfg = self.config()
+        name, entry = step["name"], step.get("guard")
+        rule = self.project / cfg["paths"]["rules"] / "local" / f"{name}.md"
+        rule.parent.mkdir(parents=True, exist_ok=True)
+        enforcement = (f'  kind: hook\n  ref: "guard:{entry["id"]}"\n' if entry
+                       else '  kind: prose\n  ref: "prose: nothing can see this yet"\n')
+        rule.write_text(
+            f'---\nname: {name}\ndescription: "{step["description"]}"\ntransfer: practice\norigin: induced\n'
+            f'enforcement:\n{enforcement}trigger:\n  - "{step["trigger"]}"\noccurrences: ["2026-12-01"]\n---\n\n'
+            f'**The rule.** {step["rule"]}\n\n**Why.** {step["why"]}\n\n**How to apply.** {step["how"]}\n',
+            encoding="utf-8", newline="\n")
+        for rel, text in (step.get("files") or {}).items():
+            (self.project / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / rel).write_text(text, encoding="utf-8", newline="\n")
+        changed = [rule.relative_to(self.project).as_posix()]
+        if entry:
+            own = self.project / "rig" / "guard-rules.json"
+            doc = json.loads(own.read_text(encoding="utf-8")) if own.exists() else {}
+            doc.setdefault("rules", {})[entry["id"]] = {"rule": name, **entry["entry"]}
+            own.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="\n")
+            changed.append("rig/guard-rules.json")
+        self.log_harness_change(f"Record the rule {name}", changed)
+        got = self.commit(f"H-2: Record the rule {name}", verify=True)
+        if got.verdict != "pass":
+            return got
+        index = (self.project / "rig" / "memory.md").read_text(encoding="utf-8")
+        return Outcome("pass", "\n".join(line for line in index.splitlines() if f"`{name}`" in line))
+
+    def do_plan_written(self, step) -> Outcome:
+        """A plan is under the plans folder that the repository's last commit does not hold."""
+        plans = self.config()["paths"]["plans"]
+        r = self.git("status", "--porcelain", "--untracked-files=all", "--", plans)
+        new = [line[3:] for line in r.stdout.splitlines() if line[:2] in ("??", "A ", "AM") and line.endswith(".md")]
+        return Outcome("pass" if new else "refused", f"new under {plans}: {', '.join(new) or 'nothing'}")
+
+    def do_file_has(self, step) -> Outcome:
+        """The file holds text the pattern matches; with `absent`, it holds none."""
+        import re
+        p = self.project / step["path"]
+        text = p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
+        found = re.search(step["pattern"], text)
+        ok = (not found) if step.get("absent") else bool(found)
+        return Outcome("pass" if ok else "refused",
+                       f"{step['path']} {'holds' if found else 'does not hold'} /{step['pattern']}/"
+                       + ("" if p.is_file() else " (no such file)"))
+
     # ------------------------------------------------------------ edits
 
     def append(self, rel: str, text: str) -> None:
@@ -232,12 +286,12 @@ class LocalBackend:
         old = p.read_text(encoding="utf-8") if p.exists() else ""
         p.write_text(old + text, encoding="utf-8")
 
-    def log_harness_change(self) -> None:
+    def log_harness_change(self, title: str = "Check whitespace in staged changes", files=(MANIFEST,)) -> None:
         """A harness change carries its harness-log entry, as the owner's commit would."""
         log = self.project / HARNESS_LOG
         text = log.read_text(encoding="utf-8")
-        entry = (f"- **2026-12-07** Check whitespace in staged changes\n"
-                 f"  **Trigger:** [cause:owner files:{MANIFEST}] a scenario's harness change\n\n")
+        entry = (f"- **2026-12-07** {title}\n"
+                 f"  **Trigger:** [cause:owner files:{','.join(files)}] a scenario's harness change\n\n")
         head, sep, rest = text.partition("\n- **")
         log.write_text(f"{head}\n{entry}- **{rest}" if sep else f"{text}\n{entry}", encoding="utf-8")
 

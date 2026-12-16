@@ -226,7 +226,76 @@ requests still owed one.
    which holds none of it there, so they say they need the harness committed
    rather than report an empty result.
 
+8. **It says what each model cost in judgment** (H-26), a row per model from
+   the sessions ledger, with the same figures as the story page.
+
 `--json` prints the same facts for a program.
+
+## The sessions ledger
+
+Which model did the work is a fact about a commit, like its author (H-26).
+`rig/records/sessions.jsonl` (config `paths.sessions`) holds one line per
+agent session per commit: what the session did between the previous commit it
+was recorded in and this one.
+
+**How a line is made.** Every hook call the session guard receives appends
+one line to `rig/reports/sessions.local.jsonl`, which is ignored and never
+leaves the clone: the time, a hash of the session's id, the agent, the event,
+the tool, the guard's decision and the rules that fired, and, where the
+agent's hook input carries them, the model, the reasoning effort and the
+agent's version. At a commit, after its checks pass, `rig gates` turns those
+lines into one ledger line per session and stages the ledger into the commit.
+In personal mode the ledger is the member's own file and nothing is staged.
+
+**What a line holds.**
+
+| Field | From |
+|---|---|
+| `from`, `to`, `parent` | The window the line covers and the commit it was written on |
+| `agent`, `agent_version` | The hook input |
+| `models`, `calls` | Calls per model, and tool calls judged by the guard |
+| `model_source` | `transcript`, `session-start`, `hook` or `unknown`: where the model's name came from |
+| `refusals`, `asks` | The guard's denials by rule, and the calls it put to the person |
+| `gate_failures` | Failing gate runs in the window, from the run log |
+| tokens per model, `context_peak` | Claude Code's transcript, when it holds them |
+| `compactions`, `effort`, `start_model` | Claude Code's PreCompact and SessionStart hooks and its hook input |
+
+A line holds no prompt, no path, no tool input and no session id. It names no
+person: the commit that carries it names its author, as every commit does.
+
+**What is read from where.** For Claude Code the model and the tokens of each
+call come from the session's transcript, each call counted once, and a call
+that failed or reported no tokens is left out. The transcript's format is not
+documented, so a field it does not hold is left out of the line, never
+written as zero; with no transcript the model is the one SessionStart
+reported, and with neither it is `unknown`. Codex and Cursor name the model
+in every hook input, so their lines count calls per model and hold no
+tokens, context or compactions. The code holds no price list: a dollar figure
+appears only where a tier 3 run reported one.
+
+**Its class.** The ledger is the institution's record of how its work was
+done. A project that has adopted the classification template gives it the
+bin `institution`.
+
+**What it is not.** It is a record, not a proof. The local log and the
+transcript are files in the clone, which the session that wrote them could
+also edit, so the ledger holds for an agent that makes mistakes and not for
+one that falsifies its own record (`spec/threat-model.md`, level L0). A
+session that ran with the guard switched off, or before the guard was set
+up, left no log and has no line.
+
+```
+rig sessions            print the ledger, one line per session
+rig sessions --check    is every line well formed
+```
+
+Only a commit writes a line: `rig gates`, run by the commit hook, once its
+checks have passed. The command reads.
+
+**The scorecard** reads it: a unit's row names the models of the ledger
+lines its commits carry, with their call counts, and `mixed` when more than
+one made calls. A row written before the ledger existed names none and reads
+as `unknown`.
 
 ## Pending
 
@@ -234,7 +303,11 @@ requests still owed one.
   written.
 - Session telemetry in card B (typed turns, follow-ups, tool errors,
   interruptions) and the receipts' turns, hours and words. These read an
-  agent's session transcripts and belong to an adapter.
+  agent's session transcripts and belong to an adapter. The sessions ledger
+  (H-26) records the model, the calls and the tokens; it does not record
+  these.
+- Tokens for Codex and Cursor, tool and session durations, and what the
+  agents' telemetry and team analytics report (D-H-26-2 to D-H-26-7).
 - Oracles specific to a setup: two interpreters building the same store,
   acceptance fixtures that have rotted, a user-facing change shipped without
   its support content.
@@ -253,6 +326,7 @@ record, on one page written for someone new to the project:
 | How a mistake became a rule | One row per rule the project wrote itself: each occurrence, the rule, the check it owes or became, and how long it has been quiet |
 | What is owed | Deferrals by category: open, settled, the oldest open one, the open total on each day, and every open deferral with its age |
 | Units of work | Each scored unit and the share of its duties it kept |
+| What each model cost in judgment | Per model (H-26): duties kept, what the guard and the gates caught, rework, the decisions a person made, and tokens last |
 | What happened to one file | The changes, rules and deferrals that touch a chosen file |
 | Who decided | Rulings by person |
 
@@ -268,6 +342,26 @@ It was written here when its oldest version's origin is not `adopted`, on
 that version's day, and it became a check on the first day any version was
 held by something other than prose, the day it was written if it was written
 as a check. Dates are UTC.
+
+Under the learning chart a band per model shows which model worked on each
+day, from the sessions ledger, with the releases and the rule changes on the
+same axis. "What each model cost in judgment" gives, for each model and in
+this order, each figure with its count and the window it covers:
+
+1. adherence: duties met out of duties due, over the units the model worked
+   on (a unit several models worked on counts toward each);
+2. drift caught: the guard's refusals per 1,000 calls, by rule, and gate
+   failures per commit;
+3. rework: change-log entries with `cause:incident` among those units;
+4. human decisions per accepted change: plan and amendment approvals,
+   rulings, waivers recorded in commit messages, and the guard's asks;
+5. tokens, last: tokens per accepted change with the share read from cache,
+   the largest context and the compactions per unit, where the agent
+   reported them; dollars only where a tier 3 run reported them.
+
+A model with fewer than three units shows its figures marked "too few to
+compare". A unit scored before the ledger existed counts under `unknown`. A
+cheaper model is a saving only if the first four did not get worse.
 
 `rig story --example` renders the same page over an invented year of work,
 labelled as invented, so a newcomer can see what a long record looks like

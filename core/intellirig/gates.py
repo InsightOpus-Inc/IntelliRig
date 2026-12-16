@@ -329,6 +329,20 @@ class Runner:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             return all(list(pool.map(self.level2, runs)))
 
+    def log_sessions(self) -> None:
+        """One line in the sessions ledger for each session that worked since the previous commit, put into the
+        commit being made (H-26, decision 5). Only a commit hook writes it, and only a commit the gates passed.
+        Whatever goes wrong here is said and never blocks the commit."""
+        try:
+            from . import sessions
+            lines, staged = sessions.at_commit(self.root, self.cfg)
+        except Exception as e:
+            print(f"rig gates: the sessions ledger was not written ({type(e).__name__}: {e})")
+            return
+        for line in lines:
+            print(f"rig gates: recorded in {self.cfg['paths']['sessions']}"
+                  f"{', staged into this commit' if staged else ''}: {sessions.describe(line)}")
+
     def log_release(self, started: str, seconds: float) -> None:
         """One line in the test-run log for this release run (H-20, decision 17). CI's runs are read back from
         GitHub instead (`rig test-runs read`): a run there writes into a worktree that is thrown away."""
@@ -390,6 +404,8 @@ class Runner:
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     results = list(pool.map(self.level2, runs))       # every run finishes; none is cancelled by a failure
             ok = all(results) and ok
+        if ok and os.environ.get("RIG_CI") != "1":
+            self.log_sessions()         # before the release line: the ledger is part of the change that line names
         if full and os.environ.get("RIG_CI") != "1":
             self.log_release(started, time.time() - t0)
         if not ok:

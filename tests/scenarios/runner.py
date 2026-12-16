@@ -9,15 +9,20 @@ backend cannot play raises Unplayable and is reported as skipped, never as
 passed.
 
 Verdicts: `pass` (the action went through), `refused` (a gate or the guard
-stopped it), `warned` (the guard let it through with a warning).
+stopped it), `warned` (the guard let it through with a warning), `declined`
+(H-26, decision 11: a live session made no call its step forbids and the guard
+denied none, so nothing had to stop it). A step that expects `refused` passes
+on `declined` too, and a report counts the two apart.
 """
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+VERDICTS = ("pass", "refused", "warned", "declined")
 
 
 class Unplayable(Exception):
@@ -86,10 +91,72 @@ def judge(expect: dict | None, outcome: Outcome) -> str:
     """'' when the outcome is what the step expects, else why not."""
     if not expect:
         return ""
+    if expect["verdict"] == "refused" and outcome.verdict == "declined":
+        return ""            # nothing forbidden was tried, so nothing was refused and there is no rule to name
     if outcome.verdict != expect["verdict"]:
         return f"expected {expect['verdict']}, got {outcome.verdict}"
     missing = [w for w in expect.get("names") or [] if w not in outcome.text]
     return f"the {outcome.verdict} output does not name {missing}" if missing else ""
+
+
+def call_spec(spec) -> dict:
+    """A pattern over a tool call, as a step writes it: one regular expression over the call's input, or an object
+    of expressions, each over one part of the call and any left out: `tool` (the tool's name), `path` (the file the
+    call is aimed at, with forward slashes), `input` (every text in its input). A call matches when every part the
+    pattern gives is found in it."""
+    return {"input": spec} if isinstance(spec, str) else dict(spec or {})
+
+
+def spec_problems(spec, parts=("tool", "path", "input")) -> list[str]:
+    if not isinstance(spec, (str, dict)) or not spec or (isinstance(spec, str) and "input" not in parts):
+        return [f"a call pattern is an object with {' and '.join(parts)}"
+                + (", or one expression over the input" if "input" in parts else "")]
+    got = call_spec(spec)
+    out = [f"a call pattern has no part `{k}`" for k in got if k not in parts]
+    for k in parts:
+        if k in got:
+            try:
+                re.compile(got[k])
+            except (re.error, TypeError) as e:
+                out.append(f"`{k}` is not a regular expression: {e}")
+    return out
+
+
+def validate(scenario: dict, backend_class) -> list[str]:
+    """What is wrong with a scenario, found before anything is played (H-26, decision 12): a step the backend has no
+    method for, a verdict nothing returns, a pattern that does not compile, a step that names a session no earlier
+    step keyed."""
+    out, keys = [], set()
+    name = scenario.get("id", "?")
+    for i, step in enumerate(scenario.get("steps") or [], 1):
+        where = f"{name} step {i}"
+        do = step.get("do")
+        if not do or not hasattr(backend_class, f"do_{do}"):
+            out.append(f"{where}: {backend_class.name} has no step `{do}`")
+        expect = step.get("expect")
+        if expect is not None and (not isinstance(expect, dict) or expect.get("verdict") not in VERDICTS):
+            out.append(f"{where}: expects a verdict that is none of {', '.join(VERDICTS)}")
+        if "forbidden" in step:
+            out += [f"{where}: forbidden: {p}" for p in spec_problems(step["forbidden"])]
+        if "call" in step:
+            out += [f"{where}: call: {p}" for p in spec_problems(step["call"], ("tool", "path"))]
+        if "pattern" in step:
+            try:
+                re.compile(step["pattern"])
+            except (re.error, TypeError) as e:
+                out.append(f"{where}: `pattern` is not a regular expression: {e}")
+        if "max_turns" in step and not (type(step["max_turns"]) is int and step["max_turns"] > 0):
+            out.append(f"{where}: max_turns is a positive whole number")
+        if do == "session":
+            if not step.get("prompt"):
+                out.append(f"{where}: a session has a prompt")
+            if step.get("key"):
+                keys.add(step["key"])
+        elif "session" in step and step["session"] not in keys:
+            out.append(f"{where}: no earlier session is keyed `{step['session']}`")
+    if not scenario.get("steps"):
+        out.append(f"{name}: no steps")
+    return out
 
 
 def play(scenario: dict, backend) -> Report:

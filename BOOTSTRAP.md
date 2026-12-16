@@ -202,7 +202,9 @@ default branch, and prints a suggested `CODEOWNERS` block for the harness's
 paths, which it does not write (see "Making it binding" below). In personal
 mode it declares no requirement and writes no workflow. The test-run log,
 `rig/records/test-runs.jsonl`, gets its first line from the first release
-run. It never overwrites a file, writes no code into the tree, and does not
+run, and the sessions ledger, `rig/records/sessions.jsonl`, from the first
+commit an agent session worked toward: which model did the work, committed
+with the work (`spec/self-evaluation.md`). It never overwrites a file, writes no code into the tree, and does not
 commit.
 
 If it stops with `IN THE WAY`, or the approved plan includes something the
@@ -470,8 +472,8 @@ the only way a removal passes. Run `rig remove --branch <name>`: on a new
 branch it removes the machinery (the guard's entries, the harness section of
 the instruction files, the requirement, the workflow, the gates manifest,
 `rig.config.json` and `rig/`), keeps what the project produced (the logs,
-plans, scorecards, test-run log, constitution and its own rules; `--all`
-removes those too), writes the harness-log entry the removal commit needs, and
+plans, scorecards, test-run log, sessions ledger, constitution and its own
+rules; `--all` removes those too), writes the harness-log entry the removal commit needs, and
 commits nothing. A partial or unrecorded removal is refused. While the check
 is required, the removal's pull request cannot merge until an administrator
 lifts the requirement: both are the team's acts, on the record.
@@ -607,6 +609,11 @@ The other migrations:
 |---|---|
 | 0.13.0 (`0.13.0-recall`) | An empty rulings store; where plans are required, `memory.refresh_from` and `plan.standing_from` set to the day of the update; the project's own rules filed in the memory index. |
 | 0.17.0 (`0.17.0-ci`) | In project mode, the committed test-run log, `rig/records/test-runs.jsonl`, empty. Its notes say to run `rig join` in each clone, which writes the new `pre-push` hook, and in project mode to require the CI workflow's check on the default branch once it is merged. |
+
+0.20.0 needs no migration: `rig update` replaces the guard's hook command in
+the agent's settings with the one that needs only `git` and `sh`, registers
+the guard for `SessionStart` and `PreCompact`, and adds both to the surface.
+The sessions ledger appears with the first commit after the update.
 
 Besides the migrations, `rig update` asks yes or no, never switching on
 silently, for what this version offers and the project lacks: the unit check

@@ -1,0 +1,275 @@
+# Copyright The IntelliRig Authors
+# SPDX-License-Identifier: Apache-2.0
+"""The sessions ledger (H-26, decisions 4 to 6): what `sessions.write` makes of the guard's local log and the
+agent's transcript. Every fixture here is made up: the model names are placeholders, never a list of real ones."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from intellirig import config as rig_config
+from intellirig import sessions
+
+DAY = "2026-01-05T"
+AT = DAY + "10:10:00Z"
+SESSION = "a1b2c3d4e5f60718"
+
+
+def cfg_of(repo):
+    return rig_config.load(repo)[1]
+
+
+def row(time, event="PreToolUse", session=SESSION, agent="claude-code", **more):
+    return {"at": DAY + time + "Z", "session": session, "agent": agent, "event": event, **more}
+
+
+def write_log(repo, rows, mode="w"):
+    path = repo / sessions.LOG
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open(mode, encoding="utf-8", newline="\n") as f:
+        f.write("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+
+
+def entry(time, model, ident, usage=None, **more):
+    message = {"id": ident, "model": model, "role": "assistant", "content": [{"type": "text", "text": "..."}]}
+    if usage is not None:
+        message["usage"] = dict(zip(("input_tokens", "output_tokens", "cache_read_input_tokens",
+                                     "cache_creation_input_tokens"), usage))
+    return {"type": "assistant", "timestamp": DAY + time + "Z", "requestId": "req-" + ident, "message": message,
+            **more}
+
+
+def write_transcript(path, entries):
+    path.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8", newline="\n")
+    return path
+
+
+def a_session(transcript):
+    """One Claude Code session's log lines: it starts, is judged four times, compacts three times, and stops."""
+    t = {"transcript": str(transcript)}
+    return [
+        row("10:00:00", "SessionStart", model="model-a", source="startup", effort="high", **t),
+        row("10:00:10", tool="Bash", decision="allow", effort="high", **t),
+        row("10:01:00", tool="Bash", decision="deny", rules=["rule-x"], **t),
+        row("10:01:30", tool="Write", decision="deny", **t),                         # a halt: no rule behind it
+        row("10:02:00", tool="Bash", decision="ask", rules=["rule-z"], **t),
+        row("10:03:00", "PreCompact", trigger="auto", **t),
+        row("10:04:00", "PreCompact", trigger="manual", **t),
+        row("10:05:00", "PreCompact", trigger="auto", **t),
+        row("10:06:00", "Stop", **t),
+    ]
+
+
+def a_transcript(path, usage=True):
+    u = (lambda *counts: counts) if usage else (lambda *counts: None)
+    return write_transcript(path, [
+        entry("09:59:00.000", "model-a", "m0", u(1000, 1000, 1000, 1000)),           # before the window
+        {"type": "user", "timestamp": DAY + "10:00:01.000Z", "message": {"content": 'said "assistant" in passing'}},
+        entry("10:00:05.100", "model-a", "m1", u(10, 20, 300, 40)),                  # one call, over three entries
+        entry("10:00:05.900", "model-a", "m1", u(10, 20, 300, 40)),
+        entry("10:00:06.500", "model-a", "m1", u(10, 20, 300, 40)),
+        entry("10:01:30.000", "model-b", "m2", u(5, 7, 1000, 0)),
+        entry("10:02:30.000", "model-a", "m3", u(1, 2, 3, 4), version="9.9.9"),
+        entry("10:02:40.000", "none-answered", "m4", (0, 0, 0, 0), isApiErrorMessage=True),
+        entry("10:02:50.000", "none-answered", "m5", (0, 0, 0, 0)),                  # no token: no model answered
+        entry("10:20:00.000", "model-a", "m6", u(7000, 7000, 7000, 7000)),           # after the window
+    ])
+
+
+def checks(repo, cfg, *lines):
+    path = repo / cfg["paths"]["run_log"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps({"ts": DAY + t + "+00:00", "check": "x", "status": s}) + "\n"
+                            for t, s in lines), encoding="utf-8")
+
+
+def test_a_session_becomes_one_line_with_what_the_agent_recorded(repo, tmp_path_factory):
+    """A6: two models in the window, one call before it and one after."""
+    cfg = cfg_of(repo)
+    transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")
+    write_log(repo, a_session(transcript))
+    checks(repo, cfg, ("09:00:00", "fail"), ("10:01:00", "fail"), ("10:02:00", "pass"))
+    (repo / "x.txt").write_text("x")
+    repo.git("add", "x.txt")
+    repo.git("commit", "-qm", "start")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+
+    lines = sessions.write(repo, cfg, at=AT)
+
+    assert lines == sessions.read(repo, cfg) and len(lines) == 1
+    assert lines[0] == {
+        "from": DAY + "10:00:00Z", "to": AT, "parent": head, "agent": "claude-code", "agent_version": "9.9.9",
+        "models": {"model-a": {"calls": 2, "input": 11, "output": 22, "cache_read": 303, "cache_write": 44},
+                   "model-b": {"calls": 1, "input": 5, "output": 7, "cache_read": 1000, "cache_write": 0}},
+        "model_source": "transcript", "start_model": "model-a", "calls": 4,
+        "refusals": {"rule-x": 1, sessions.NO_RULE: 1}, "asks": 1, "gate_failures": 1,
+        "context_peak": 1005,                                    # the largest single call: 5 + 1000 + 0
+        "compactions": {"auto": 2, "manual": 1}, "effort": {"high": 2},
+    }
+    assert sessions.check(lines) == []
+    # Nothing that says who or where: no session hash, no transcript path, no tool, no folder.
+    text = (repo / cfg["paths"]["sessions"]).read_text(encoding="utf-8")
+    for private in (SESSION, str(transcript), transcript.name, json.dumps(str(transcript))[1:-1], "Bash", str(repo)):
+        assert private not in text, private
+    assert not {"session", "transcript", "tool", "rules", "source"} & set(lines[0])
+    # The written lines are dropped; one marker stays, so the session's next line starts where this one ended.
+    assert sessions.read_file(repo / sessions.LOG) == [
+        {"at": AT, "session": SESSION, "agent": "claude-code", "event": sessions.WRITTEN, "model": "model-a"}]
+
+
+def test_a_count_the_agent_did_not_report_is_absent_and_never_zero(repo, tmp_path_factory):
+    """A6: a transcript whose entries hold no usage."""
+    cfg = cfg_of(repo)
+    transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl", usage=False)
+    write_log(repo, [{k: v for k, v in r.items() if k != "effort"} for r in a_session(transcript)
+                     if r["event"] != "PreCompact"])
+    (line,) = sessions.write(repo, cfg, at=AT)
+    assert line["models"] == {"model-a": {"calls": 2}, "model-b": {"calls": 1}} and line["model_source"] == "transcript"
+    assert not {"context_peak", "compactions", "effort"} & set(line)
+    assert line["gate_failures"] == 0 and line["parent"] is None          # the harness's own counts: a true zero
+    assert sessions.check([line]) == []
+
+
+def test_the_next_line_of_a_session_starts_where_its_last_one_ended(repo, tmp_path_factory):
+    cfg = cfg_of(repo)
+    transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")
+    write_log(repo, a_session(transcript))
+    sessions.write(repo, cfg, at=AT)
+    # The agent answers (10:20, in the transcript) and only then calls a tool: the answer is in the next window.
+    write_log(repo, [row("10:21:00", tool="Read", decision="allow", transcript=str(transcript))], mode="a")
+    (line,) = sessions.write(repo, cfg, at=DAY + "10:30:00Z")
+    assert (line["from"], line["to"]) == (AT, DAY + "10:30:00Z")
+    assert line["models"] == {"model-a": {"calls": 1, "input": 7000, "output": 7000, "cache_read": 7000,
+                                          "cache_write": 7000}}
+    assert line["start_model"] == "model-a" and line["calls"] == 1 and "compactions" not in line
+    assert len(sessions.read(repo, cfg)) == 2
+    # Nothing new in the log: nothing is written, and the marker stays.
+    assert sessions.write(repo, cfg, at=DAY + "10:40:00Z") == []
+    assert [r["event"] for r in sessions.read_file(repo / sessions.LOG)] == [sessions.WRITTEN]
+
+
+def test_with_no_transcript_the_model_is_the_one_the_session_started_on_and_else_unknown(repo, tmp_path):
+    """A7: nothing is guessed."""
+    cfg = cfg_of(repo)
+    missing = tmp_path / "no-such-transcript.jsonl"
+    write_log(repo, a_session(missing))
+    (line,) = sessions.write(repo, cfg, at=AT)
+    assert line["models"] == {"model-a": {"calls": 4}} and line["model_source"] == "session-start"
+    assert line["agent_version"] == "unknown" and "context_peak" not in line
+
+    other = [dict(r, session="ffffffffffffffff") for r in a_session(missing) if r["event"] != "SessionStart"]
+    for r in other:
+        r.pop("transcript")
+    write_log(repo, other, mode="a")
+    (line,) = sessions.write(repo, cfg, at=DAY + "10:20:00Z")
+    assert line["models"] == {"unknown": {"calls": 4}} and line["model_source"] == "unknown"
+    assert "start_model" not in line and line["agent_version"] == "unknown"
+    assert sessions.check(sessions.read(repo, cfg)) == []
+
+
+def test_codex_and_cursor_lines_count_the_model_each_hook_call_named(repo):
+    """A15, the ledger's half: the model comes from the hook, and nothing is said of tokens or compactions."""
+    cfg = cfg_of(repo)
+    codex = [row("10:00:01", agent="codex", session="c" * 16, decision="allow", model="model-c"),
+             row("10:00:02", agent="codex", session="c" * 16, decision="deny", rules=["rule-x"], model="model-c"),
+             row("10:00:03", agent="codex", session="c" * 16, decision="allow", model="model-d"),
+             row("10:00:04", agent="codex", session="c" * 16, decision="allow")]
+    cursor = [row("10:00:05", "beforeShellExecution", agent="cursor", session="d" * 16, decision="allow",
+                  model="Auto", agent_version="1.2.3"),
+              row("10:00:06", "preToolUse", agent="cursor", session="d" * 16, decision="ask", agent_version="1.2.3")]
+    write_log(repo, codex + cursor)
+    first, second = sessions.write(repo, cfg, at=AT)
+    assert first["agent"] == "codex" and first["model_source"] == "hook" and first["agent_version"] == "unknown"
+    assert first["models"] == {"model-c": {"calls": 2}, "model-d": {"calls": 1}, "unknown": {"calls": 1}}
+    assert first["refusals"] == {"rule-x": 1} and first["calls"] == 4
+    assert second["agent"] == "cursor" and second["model_source"] == "hook" and second["agent_version"] == "1.2.3"
+    assert second["models"] == {"Auto": {"calls": 1}, "unknown": {"calls": 1}} and second["asks"] == 1
+    for line in (first, second):
+        assert not {"context_peak", "compactions", "start_model"} & set(line)
+    assert sessions.check([first, second]) == []
+
+
+def test_a_transcript_is_read_for_claude_code_alone(repo, tmp_path_factory):
+    cfg = cfg_of(repo)
+    transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")
+    write_log(repo, [row("10:00:10", agent="codex", decision="allow", transcript=str(transcript))])
+    (line,) = sessions.write(repo, cfg, at=AT)
+    assert line["models"] == {"unknown": {"calls": 1}} and line["model_source"] == "unknown"
+
+
+def test_the_check_names_what_a_line_must_not_hold(repo, tmp_path_factory):
+    cfg = cfg_of(repo)
+    write_log(repo, a_session(a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")))
+    (good,) = sessions.write(repo, cfg, at=AT)
+    bad = [dict(good, session=SESSION), dict(good, to="yesterday"), dict(good, model_source="a guess"),
+           dict(good, models={"model-a": {"calls": 1, "dollars": 3}}), dict(good, models={}),
+           {k: v for k, v in good.items() if k != "calls"}, dict(good, refusals={"rule-x": -1})]
+    problems = sessions.check(bad)
+    for i, said in enumerate(("`session` is not a field", "`to` is not a UTC time", "`model_source` is not one of",
+                              "`dollars` is not a token count", "names no model", "`calls` is missing",
+                              "`refusals` is not a count"), 1):
+        assert any(p.startswith(f"line {i}: ") and said in p for p in problems), (i, said, problems)
+    assert sessions.check([good], raw=["{}", "not json"]) == ["a line is not a JSON object"]
+
+
+def test_the_ledger_is_read_by_the_commit_that_added_each_line(repo, tmp_path_factory):
+    cfg = cfg_of(repo)
+    transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")
+    rel = cfg["paths"]["sessions"]
+    commits = []
+    for n, at in enumerate((AT, DAY + "10:30:00Z")):
+        write_log(repo, [row("10:00:10" if not n else "10:21:00", tool="Read", decision="allow",
+                             transcript=str(transcript))], mode="a")
+        sessions.write(repo, cfg, at=at)
+        repo.git("add", rel)
+        repo.git("commit", "-qm", f"commit {n}")
+        commits.append(subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True,
+                                      text=True).stdout.strip())
+    found = sessions.by_commit(repo, cfg)
+    assert list(found) == commits
+    assert [[line["to"] for line in lines] for lines in found.values()] == [[AT], [DAY + "10:30:00Z"]]
+    # The first window opens at its first logged call (10:00:10), after the call stamped 10:00:05.
+    assert sessions.model_calls(sessions.read(repo, cfg)) == {"model-a": 2, "model-b": 1}
+
+
+def test_what_a_hook_call_appended_during_the_write_is_kept_and_an_old_marker_is_dropped(repo):
+    cfg = cfg_of(repo)
+    old = {"at": "2025-11-01T00:00:00Z", "session": "0" * 16, "agent": "claude-code", "event": sessions.WRITTEN}
+    recent = {"at": DAY + "09:00:00Z", "session": "1" * 16, "agent": "claude-code", "event": sessions.WRITTEN}
+    write_log(repo, [old, recent, row("10:00:10", tool="Read", decision="allow")])
+    assert len(sessions.write(repo, cfg, at=AT)) == 1
+    kept = sessions.read_file(repo / sessions.LOG)
+    assert recent in kept and old not in kept and len(kept) == 2
+    log = repo / sessions.LOG
+    taken = log.read_text(encoding="utf-8")
+    late = json.dumps(row("10:10:01", tool="Bash", decision="allow")) + "\n"
+    log.write_text(taken + late, encoding="utf-8", newline="\n")
+    sessions._rewrite(log, taken, [recent])
+    assert log.read_text(encoding="utf-8") == json.dumps(recent, sort_keys=True) + "\n" + late
+
+
+def test_only_a_commit_hook_writes_the_ledger(repo, monkeypatch):
+    cfg = cfg_of(repo)
+    write_log(repo, [row("10:00:10", tool="Read", decision="allow")])
+    monkeypatch.delenv("GIT_INDEX_FILE", raising=False)
+    assert sessions.at_commit(repo, cfg) == ([], False)
+    assert not (repo / cfg["paths"]["sessions"]).exists() and len(sessions.read_file(repo / sessions.LOG)) == 1
+
+
+def test_the_tool_shows_and_checks_the_ledger(repo, tmp_path_factory):
+    cfg = cfg_of(repo)
+    env = {**__import__("os").environ, "PYTHONPATH": str(Path(sessions.__file__).resolve().parents[1])}
+    run = lambda *args: subprocess.run([sys.executable, "-m", "intellirig", "sessions", *args], cwd=repo, env=env,   # noqa: E731
+                                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    assert "holds no line yet" in run().stdout
+    write_log(repo, a_session(a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")))
+    sessions.write(repo, cfg, at=AT)
+    shown = run("--show")
+    assert shown.returncode == 0 and "model-a (2 calls), model-b (1 calls) [transcript]" in shown.stdout, shown.stdout
+    assert "4 tool calls, 2 refused, 1 asked, 0 gate failures, 3 compactions" in shown.stdout, shown.stdout
+    ok = run("--check")
+    assert ok.returncode == 0 and "1 line(s), each well formed" in ok.stdout, ok.stdout + ok.stderr
+    with (repo / cfg["paths"]["sessions"]).open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"from": AT, "prompt": "do this"}) + "\n")
+    bad = run("--check")
+    assert bad.returncode == 1 and "line 2: `prompt` is not a field of the ledger" in bad.stdout, bad.stdout

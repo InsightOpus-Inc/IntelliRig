@@ -1,0 +1,29 @@
+{
+ "_about": "Oracle findings accepted as immutable history. These are real misses. Acknowledging one does not fix or excuse it; it records that the miss cannot be repaired without editing a shipped record. An acknowledged finding stays in every sweep and only stops counting toward the deadline.",
+ "acknowledged": [
+  {
+   "key": "52c3488de1b29b12",
+   "oracle": "duty_vs_artifact",
+   "detail": "2026-11-30 2026-11-30-68c64e: grammar.pattern",
+   "first_seen": "2026-12-09",
+   "acknowledged_on": "2026-12-16",
+   "reason": "owner, 2026-12-16T00:29:29Z: \"acknowledge the three history findings, waive D-H-10-5 for this commit\". Each is a miss on a change-log entry of 2026-11-30; an entry is history and is not edited (a-miss-stays-on-the-record)."
+  },
+  {
+   "key": "c5c8d8eb2de649d7",
+   "oracle": "duty_vs_artifact",
+   "detail": "2026-11-30 2026-11-30-a12e6b: plan.acceptance_settled",
+   "first_seen": "2026-12-09",
+   "acknowledged_on": "2026-12-16",
+   "reason": "owner, 2026-12-16T00:29:29Z: \"acknowledge the three history findings, waive D-H-10-5 for this commit\". Each is a miss on a change-log entry of 2026-11-30; an entry is history and is not edited (a-miss-stays-on-the-record)."
+  },
+  {
+   "key": "79e8d86b03e7c282",
+   "oracle": "duty_vs_artifact",
+   "detail": "2026-11-30 2026-11-30-f04f0a: grammar.pattern",
+   "first_seen": "2026-12-09",
+   "acknowledged_on": "2026-12-16",
+   "reason": "owner, 2026-12-16T00:29:29Z: \"acknowledge the three history findings, waive D-H-10-5 for this commit\". Each is a miss on a change-log entry of 2026-11-30; an entry is history and is not edited (a-miss-stays-on-the-record)."
+  }
+ ]
+}

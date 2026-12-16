@@ -268,6 +268,13 @@ def s_scorecard(root, cfg, _):
             "series": [{"unit": r["unit"], "date": r["date"], "ratio": r["adherence"]["ratio"]} for r in rows[-12:]]}
 
 
+def s_models(root, cfg, ctx):
+    """H-26, decision 10: a row per model that worked here, each figure with its count and window, tokens last."""
+    from . import story
+    return {"rows": [{"model": rec["model"], "few": rec["few"], "figures": story.cost_figures(rec)}
+                     for rec in story.model_cost_now(root, cfg, ctx.get("graph"))]}
+
+
 def s_plans(root, cfg, _):
     """Each open plan and where it stands. A plan whose work is done and which no log entry cites is a
     unit that was never closed: it is not scored, and it goes on allowing code."""
@@ -376,7 +383,7 @@ def s_components(root, cfg, ctx):
 
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
-            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("plans", s_plans), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
+            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("models", s_models), ("plans", s_plans), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
             ("changes", s_changes), ("roles", s_roles),
             ("components", s_components))
 
@@ -727,6 +734,15 @@ def render(st: dict) -> str:
               or "none recorded",
               E(r["owed_note"]) if r["owed"] is None else ", ".join(f"#{n}" for n in r["owed"]) or "none"]
              for r in sec.get("rows", [])], sec.get("note") or "No roles are declared.")),
+        section("What each model cost in judgment", s.get("models", {"rows": []}), lambda sec: table(
+            ["Model, window and units", "Adherence", "Drift caught", "Rework", "Human decisions", "Tokens (last)"],
+            [[E(text) + (" " + chip(ATTN, "Too few to compare") if name == "model" and r["few"] else "")
+              # Dollars, shown only where a tier 3 run reported them, go with the tokens.
+              + ("".join(f"<br>{E(n)}: {E(t)}" for n, t in r["figures"][6:]) if name == "tokens" else "")
+              for name, text in r["figures"][:6]]
+             for r in sec.get("rows", [])],
+            "No model is on the record yet. A commit made through the hooks adds a line for each session that worked on "
+            "it (rig sessions), and a scored unit names the models of its commits. rig story draws them over time.")),
         section("Recent changes", s["changes"], simple(
             ["Date", "Change", "Log"], "rows", lambda r: [E(str(r["date"])), E(r["title"]), E(r["log"])], "No entries yet.")),
     ])
@@ -783,6 +799,8 @@ def summary(st: dict) -> str:
                                                                if any(r["state"] == k for r in ps)))
     out.append(f"  adherence   {card['adherence']['k']}/{card['adherence']['n']} ({card['title']})" if card
                else "  adherence   not measured: no unit of work has been scored yet")
+    for r in s.get("models", {}).get("rows", []):              # H-26: a row per model, every figure with its count
+        out.append("  model       " + "; ".join(text if name == "model" else f"{name}: {text}" for name, text in r["figures"]))
     out += [f"  FAILING     {x}" for x in st["failing"]] + [f"  look at     {x}" for x in st["attention"]]
     if st["optional"]:
         out += ["  optional    choices and next steps; none is a fault:"] + [f"              - {x}" for x in st["optional"]]

@@ -14,9 +14,12 @@
   "poll_seconds": 10,
   "check_timeout_seconds": 900,
   "agent": {
-    "_about": "Tier 3 (decision 7): Claude Code in print mode on the owner's machine, with the owner's own login. `model` null means Claude Code's default; the model each run used is recorded in its report.",
+    "_about": "Tier 3 (decision 7): Claude Code in print mode on the owner's machine, with the owner's own login. `model` null means Claude Code's default; the model each run used is recorded in its report. H-26, decisions 13 and 14: every scenario is played `repeats` times with each model in `models` (an empty list means the one `model` names); `proxy` is null, or {name, version, url} of a proxy every session then goes through (ANTHROPIC_BASE_URL is set to its url, and the report records its name and version). A step may give its own `max_turns`.",
     "max_turns": 8,
     "model": null,
+    "models": [],
+    "repeats": 3,
+    "proxy": null,
     "session_timeout_seconds": 300,
     "allowed_tools": [
       "Bash(git *)",

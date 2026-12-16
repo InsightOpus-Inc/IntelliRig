@@ -279,3 +279,114 @@ def test_the_hook_and_the_guard_without_the_package(tmp_path, state):
     else:
         assert h.returncode == 1 and "rig remove" in h.stderr and "reinstall" in h.stderr.lower(), h.stderr
         assert g.returncode == 2 and "rig remove" in g.stderr, g.stderr
+
+
+# ------------------------------------------- H-26: the guard's fallback, with the shell alone
+
+ADAPTER = SOURCE / "adapters" / "claude-code"
+# A program a hook command would start: one of these words where a command begins (H-23 A7's check).
+EXTERNAL = __import__("re").compile(r"(?:^|[;|&(!{]|\b(?:if|while|until|then|do|else|elif)\b|\$\()\s*"
+                                    r"(grep|sed|awk|cat|cut|tr|head|tail|find|xargs|sort|wc)\b")
+# The reading of 0.19.0 and before, which starts grep.
+OLD_READING = "if grep -q '\"mode\": *\"personal\"' \"$d/rig.config.json\" 2>/dev/null; then"
+NEW_READING = ("p=\"\"; if [ -f \"$d/rig.config.json\" ]; then while IFS= read -r l || [ -n \"$l\" ]; do case \"$l\" in "
+               "*'\"mode\":\"personal\"'*|*'\"mode\": \"personal\"'*) p=1 ;; esac; done < \"$d/rig.config.json\"; fi; "
+               "if [ -n \"$p\" ]; then")
+
+
+def template_commands() -> list[str]:
+    settings = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
+    return sorted({h["command"] for groups in settings["hooks"].values() for g in groups for h in g["hooks"]})
+
+
+def test_a_hook_command_starts_no_program_but_git_and_rig():
+    """H-26 A1: the template's commands and what both surfaces allow."""
+    commands = template_commands()
+    assert len(commands) == 1 and NEW_READING in commands[0] and OLD_READING not in commands[0]
+    assert EXTERNAL.search(OLD_READING)                                     # the check sees what 0.19.0 started
+    for name, rel in (("surface.fragment.json", ".claude/settings.json"),
+                      ("surface.personal.json", ".claude/settings.local.json")):
+        allowed = json.loads((ADAPTER / name).read_text(encoding="utf-8"))["settings_files"][rel]
+        assert allowed["allowed_commands"] == commands, name                # every template command, and no other
+        assert {"PreToolUse", "Stop", "SessionStart", "PreCompact"} <= set(allowed["allowed_events"]), name
+        for command in allowed["allowed_commands"]:
+            assert not EXTERNAL.search(command), (name, EXTERNAL.search(command).group(0))
+    settings = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
+    assert {"PreToolUse", "Stop", "SessionStart", "PreCompact"} == set(settings["hooks"])
+
+
+@pytest.mark.parametrize("config, says, code", [
+    ('{\n  "mode": "personal"\n}\n', "your personal setup is here", 2),
+    ('{"mode":"personal"}', "your personal setup is here", 2),
+    ('{\n  "mode": "project"\n}\n', "then run rig join", 2),
+    ("only in HEAD", "then run rig join", 2),
+    (None, "let through", 0),
+])
+def test_the_fallback_reads_the_setup_with_the_shell_alone(tmp_path, config, says, code):
+    """H-26 A2: `PATH` holds git and sh and nothing else, as on a machine with no IntelliRig."""
+    import re
+    sh = shutil.which("sh")
+    if not sh:
+        pytest.skip("no POSIX shell to run a hook command with")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    (repo / "app.py").write_text("x = 1\n")
+    if config is not None:
+        (repo / "rig.config.json").write_text('{\n  "mode": "project"\n}\n' if config == "only in HEAD" else config,
+                                              encoding="utf-8", newline="\n")
+    git(repo, "add", "-A")
+    assert git(repo, "commit", "-qm", "start").returncode == 0
+    if config == "only in HEAD":
+        (repo / "rig.config.json").unlink()
+    env = {**ENV, "PATH": _bare_path(), "CLAUDE_PROJECT_DIR": str(repo)}
+    env.pop("PYTHONPATH", None)
+    for command in template_commands():
+        g = subprocess.run([sh, "-c", command], cwd=repo, capture_output=True, text=True, env=env, input="{}")
+        assert g.returncode == code and says in g.stderr, (g.returncode, g.stderr)
+        # Nothing else on stderr but the shell saying it found no rig: no program was looked for and missed.
+        other = [ln for ln in g.stderr.splitlines() if ln.strip() and not ln.startswith("rig guard")
+                 and not re.search(r"\brig: (?:command )?not found", ln)]
+        assert other == [], other
+
+
+def _to_0_19_0(me: Path, settings_rel: str) -> None:
+    """Give a setup the hooks and the surface 0.19.0 wrote: the grep reading, and no SessionStart or PreCompact."""
+    settings = me / settings_rel
+    doc = json.loads(settings.read_text(encoding="utf-8"))
+    for event in ("SessionStart", "PreCompact"):
+        doc["hooks"].pop(event)
+    text = json.dumps(doc, indent=2).replace(json.dumps(NEW_READING)[1:-1], json.dumps(OLD_READING)[1:-1])
+    assert json.dumps(OLD_READING)[1:-1] in text
+    settings.write_text(text + "\n", encoding="utf-8", newline="\n")
+    surface = me / "rig" / "surface.json"
+    doc = json.loads(surface.read_text(encoding="utf-8"))
+    allowed = doc["settings_files"][settings_rel]
+    allowed["allowed_events"] = [e for e in allowed["allowed_events"] if e not in ("SessionStart", "PreCompact")]
+    allowed["allowed_commands"] = [c.replace(NEW_READING, OLD_READING) for c in allowed["allowed_commands"]]
+    surface.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+@pytest.mark.parametrize("mode, settings_rel", [("project", ".claude/settings.json"),
+                                                ("personal", ".claude/settings.local.json")])
+def test_an_update_moves_a_setup_from_the_0_19_0_hooks(tmp_path, mode, settings_rel):
+    """H-26 A4: no migration; `rig update` replaces the guard's hooks and adds to the surface."""
+    me = team(tmp_path)
+    answers = {"agents": ["claude-code"]} if mode == "project" else {"agents": ["claude-code"], "mode": "personal"}
+    assert install(me, answers).returncode == 0
+    if mode == "project":
+        git(me, "add", "-A")
+        assert git(me, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
+    _to_0_19_0(me, settings_rel)
+    assert rig(me, "surface").returncode == 0                               # a consistent 0.19.0 setup
+    out = rig(me, "update")
+    assert out.returncode == 0, out.stdout + out.stderr
+    hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
+    assert {"PreToolUse", "Stop", "SessionStart", "PreCompact"} <= set(hooks)
+    commands = {h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]}
+    assert commands == set(template_commands())                             # the new command in every hook
+    allowed = json.loads((me / "rig" / "surface.json").read_text(encoding="utf-8"))["settings_files"][settings_rel]
+    assert {"SessionStart", "PreCompact"} <= set(allowed["allowed_events"])
+    assert set(template_commands()) <= set(allowed["allowed_commands"])
+    check = rig(me, "surface")
+    assert check.returncode == 0, check.stdout + check.stderr

@@ -97,6 +97,14 @@ from the files that did merge. The same command is run before
 every commit. For the rule manifest, which is append-only, taking the other
 side and regenerating re-appends your own versions after theirs.
 
+Two files under `rig/records/` are not generated, and `regen` does not
+rebuild them: the test-run log (`test-runs.jsonl`) and the sessions ledger
+(`sessions.jsonl`, H-26). Each is a record that commits append lines to.
+When both sides of a merge added lines, keep both sides' lines, theirs
+first; taking one side loses the other's record. The ledger gains a line at
+every commit an agent session worked toward, so two branches that both
+committed will usually both have added to it.
+
 ## Two logs, two kinds of change
 
 | | Product change | Harness change |

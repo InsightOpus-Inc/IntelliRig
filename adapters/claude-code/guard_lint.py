@@ -131,6 +131,8 @@ def entry_tools(entry: dict) -> tuple[str, ...]:
         return rig_guard.SHELL_TOOLS
     if kind in ("path", "surface", "plan_approved"):
         return rig_guard.EDIT_TOOLS
+    if kind == "guard_loads":
+        return rig_guard.LOAD_TOOLS
     return ()                                              # mcp_freshness: its own matcher, by server
 
 

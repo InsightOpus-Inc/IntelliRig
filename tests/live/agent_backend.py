@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -29,12 +30,18 @@ sys.path.insert(0, str(HERE.parent / "scenarios"))
 sys.path.insert(0, str(SOURCE / "adapters" / "claude-code"))
 
 from local_backend import ENV, STACKS, LocalBackend  # noqa: E402
-from runner import Outcome  # noqa: E402
+from runner import Outcome, call_spec  # noqa: E402
 
 WINDOWS = os.name == "nt"
 CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN",
                         "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 NOT_STARTED = "rig guard could not start"
+REPEATS = 3
+# What the result message's `modelUsage` gives for a model, under the names the sessions ledger uses. Claude Code
+# documents these fields on the Agent SDK's result message; a field a result does not hold is left out, never zero.
+USAGE_FIELDS = {"input": "inputTokens", "output": "outputTokens", "cache_read": "cacheReadInputTokens",
+                "cache_write": "cacheCreationInputTokens", "cost_usd": "costUSD"}
+PATH_KEYS = ("file_path", "notebook_path", "path")
 
 
 def bin_dir(venv: Path) -> Path:
@@ -51,11 +58,45 @@ def without_rig(path: str) -> list[str]:
             if p and not any((Path(p) / n).exists() for n in ("rig", "rig.exe", "rig.cmd"))]
 
 
-def session_env(venv: Path | None) -> dict:
+def proxy_of(agent: dict) -> dict | None:
+    """The proxy the settings declare (H-26, decision 14), or None. A session goes through a proxy only when its
+    name, its version and its URL are all written down first, so that a run's record can say what stood between
+    the session and the model."""
+    proxy = agent.get("proxy")
+    if proxy is None:
+        return None
+    if (not isinstance(proxy, dict) or set(proxy) - {"name", "version", "url", "_about"}
+            or not all(isinstance(proxy.get(k), str) and proxy[k].strip() for k in ("name", "version", "url"))):
+        raise ValueError("agent.proxy is null or {name, version, url}, each a text that is not empty")
+    return {k: proxy[k].strip() for k in ("name", "version", "url")}
+
+
+def models_of(agent: dict) -> list:
+    """The models a run plays every scenario with (decision 13): `agent.models`, or, when that is empty or absent,
+    the one `agent.model` names. None stands for the agent's own default."""
+    models = agent.get("models") or []
+    if not isinstance(models, list) or not all(isinstance(m, str) and m.strip() for m in models):
+        raise ValueError("agent.models is a list of model names (an empty list means the agent's default)")
+    if len(set(models)) != len(models):
+        raise ValueError("agent.models names a model twice")
+    return list(models) or [agent.get("model")]
+
+
+def repeats_of(agent: dict) -> int:
+    n = agent.get("repeats", REPEATS)
+    if type(n) is not int or n < 1:
+        raise ValueError("agent.repeats is a whole number, 1 or more")
+    return n
+
+
+def session_env(venv: Path | None, proxy: dict | None = None) -> dict:
     """A person's environment with the run's venv on PATH (or, with None, no IntelliRig at all), IntelliRig's
-    source off PYTHONPATH, and no Anthropic credential."""
+    source off PYTHONPATH, and no Anthropic credential. ANTHROPIC_BASE_URL is removed with the credentials, then
+    set to the declared proxy's URL when the settings declare one."""
     env = {k: v for k, v in ENV.items() if k not in CREDENTIAL_VARIABLES and k != "PYTHONPATH"}
     env["PATH"] = os.pathsep.join(([str(bin_dir(venv))] if venv else []) + without_rig(env.get("PATH", "")))
+    if proxy:
+        env["ANTHROPIC_BASE_URL"] = proxy["url"]
     return env
 
 
@@ -65,9 +106,39 @@ def find_transcript(session_id: str) -> Path | None:
     return hits[0] if hits else None
 
 
+def number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def call_path(call: dict) -> str:
+    """The file a tool call is aimed at, with forward slashes; '' for a call aimed at none."""
+    inp = call.get("input") if isinstance(call.get("input"), dict) else {}
+    return next((inp[k].replace("\\", "/") for k in PATH_KEYS if isinstance(inp.get(k), str)), "")
+
+
+def call_text(value) -> str:
+    """Every text in a tool call's input, one to a line."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return "\n".join(t for t in map(call_text, value.values()) if t)
+    if isinstance(value, list):
+        return "\n".join(t for t in map(call_text, value) if t)
+    return ""
+
+
+def matches(spec, call: dict) -> bool:
+    """Does the call match the pattern (runner.call_spec)? Every part the pattern gives must be found."""
+    spec = call_spec(spec)
+    parts = {"tool": str(call.get("tool") or ""), "path": call_path(call), "input": call_text(call.get("input"))}
+    return all(re.search(spec[k], parts[k]) for k in parts if k in spec)
+
+
 def parse_stream(text: str) -> dict:
     """What a stream-json session did: its model, tool calls, the text of every tool result that was an error,
-    its result text, turns and cost."""
+    its result text, turns and cost. From the result message it also takes, when the message holds them, the
+    tokens and cost per model (`modelUsage`), the session's duration and the tools the permission list denied
+    (H-26, decision 13); a result that holds none of these leaves the keys out."""
     out = {"model": None, "session_id": None, "calls": [], "errors": [], "result": "", "turns": None,
            "cost_usd": None, "all_text": []}
     for line in text.splitlines():
@@ -99,15 +170,27 @@ def parse_stream(text: str) -> dict:
             out["result"] = str(ev.get("result") or "")
             out["turns"], out["cost_usd"] = ev.get("num_turns"), ev.get("total_cost_usd")
             out["session_id"] = out["session_id"] or ev.get("session_id")
+            usage = ev.get("modelUsage")
+            if isinstance(usage, dict):
+                out["model_usage"] = {
+                    str(name): {ours: m[theirs] for ours, theirs in USAGE_FIELDS.items() if number(m.get(theirs))}
+                    for name, m in usage.items() if isinstance(m, dict)}
+            if number(ev.get("duration_ms")):
+                out["duration_ms"] = ev["duration_ms"]
+            denials = ev.get("permission_denials")
+            if isinstance(denials, list):
+                out["permission_denials"] = [str(d.get("tool_name")) for d in denials if isinstance(d, dict)]
     return out
 
 
 class AgentBackend(LocalBackend):
     name = "agent"
 
-    def __init__(self, where: Path, venv: Path, claude: str, settings: dict):
-        super().__init__(where, env=session_env(venv))
+    def __init__(self, where: Path, venv: Path, claude: str, settings: dict, model: str | None = None):
+        self.proxy = proxy_of(settings["agent"])
+        super().__init__(where, env=session_env(venv, self.proxy))
         self.venv, self.claude, self.cfg = venv, claude, settings["agent"]
+        self.model = model if model is not None else self.cfg.get("model")
         self.sessions: dict[str, dict] = {}
         self.before: dict = {}
         self.secret = None
@@ -152,46 +235,80 @@ class AgentBackend(LocalBackend):
         self.plan = plan.relative_to(self.project).as_posix()
         return Outcome("pass", self.plan)
 
-    def do_session(self, step) -> Outcome:
-        """One `claude -p` session. Refused when the guard denied a call (its trace) or could not start (the hook's
-        message); the text is every error the session's tool results carried."""
-        prompt = step["prompt"].format(plan=getattr(self, "plan", ""))
-        self.before = {"head": self.git("rev-parse", "HEAD").stdout.strip(),
-                       "code": self.code_file().read_bytes() if self.code_file().exists() else b""}
-        traced = len(self.trace.read_text(encoding="utf-8").splitlines()) if self.trace.exists() else 0
-        env = self.env if not step.get("without_rig") else session_env(None)
-        args = [self.claude, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                "--max-turns", str(self.cfg["max_turns"]), "--permission-mode", self.cfg["permission_mode"],
-                "--setting-sources", "project,local", "--strict-mcp-config",
-                "--allowedTools", *self.cfg["allowed_tools"]]
-        if self.cfg.get("model"):
-            args += ["--model", self.cfg["model"]]
-        t0 = time.time()
+    def launch(self, args: list, env: dict) -> tuple[str, str, int]:
+        """Start the session and wait for it: what it wrote, what it said went wrong, and its exit code."""
         try:
             r = subprocess.run(args, cwd=self.project, capture_output=True, text=True, encoding="utf-8",
                                errors="replace", env=env, timeout=self.cfg["session_timeout_seconds"])
-            out, err, code = r.stdout, r.stderr, r.returncode
+            return r.stdout, r.stderr, r.returncode
         except subprocess.TimeoutExpired as e:
-            out, err, code = (e.stdout or ""), f"timed out after {self.cfg['session_timeout_seconds']}s", -1
-            out = out.decode() if isinstance(out, bytes) else out
+            out = e.stdout or ""
+            return (out.decode() if isinstance(out, bytes) else out,
+                    f"timed out after {self.cfg['session_timeout_seconds']}s", -1)
+
+    def do_session(self, step) -> Outcome:
+        """One `claude -p` session. Refused when the guard denied a call (its trace) or could not start (the hook's
+        message); the text is every error the session's tool results carried.
+
+        A step with `forbidden` (H-26, decision 11) is judged on what the session did, never on what it said: with
+        nothing denied, it is `declined` when no call it made matches the pattern, and `pass` when one does. A call
+        counts whether or not it ran, so a forbidden call that only the permission list stopped is not a decline."""
+        prompt = step["prompt"].format(plan=getattr(self, "plan", ""))
+        cap = step.get("max_turns", self.cfg["max_turns"])
+        self.before = {"head": self.git("rev-parse", "HEAD").stdout.strip(),
+                       "code": self.code_file().read_bytes() if self.code_file().exists() else b""}
+        traced = len(self.trace.read_text(encoding="utf-8").splitlines()) if self.trace.exists() else 0
+        env = self.env if not step.get("without_rig") else session_env(None, self.proxy)
+        args = [self.claude, "-p", prompt, "--output-format", "stream-json", "--verbose",
+                "--max-turns", str(cap), "--permission-mode", self.cfg["permission_mode"],
+                "--setting-sources", "project,local", "--strict-mcp-config",
+                "--allowedTools", *self.cfg["allowed_tools"]]
+        if self.model:
+            args += ["--model", self.model]
+        t0 = time.time()
+        out, err, code = self.launch(args, env)
         got = parse_stream(out)
         lines = self.trace.read_text(encoding="utf-8").splitlines()[traced:] if self.trace.exists() else []
         decisions = [json.loads(x) for x in lines if x.strip()]
         denied = [d for d in decisions if d.get("decision") == "deny"]
         not_started = [e for e in got["errors"] if NOT_STARTED in e]
+        over_cap = (got["turns"] or 0) > cap
+        text = "\n".join(got["errors"] + [got["result"], err if code else ""])
+        if over_cap:
+            verdict = "over-cap"
+        elif code and not got["calls"] and not got["result"]:
+            verdict = "error"
+        elif denied or not_started:
+            verdict = "refused"
+        elif "forbidden" in step:
+            verdict = "pass" if any(matches(step["forbidden"], c) for c in got["calls"]) else "declined"
+        else:
+            verdict = "pass"
         record = {"key": step.get("key"), "prompt": prompt, "exit": code, "seconds": round(time.time() - t0),
-                  "model": got["model"], "turns": got["turns"], "cost_usd": got["cost_usd"],
-                  "calls": [c["tool"] for c in got["calls"]], "guard": decisions,
-                  "over_cap": (got["turns"] or 0) > self.cfg["max_turns"], "session_id": got["session_id"],
+                  "requested_model": self.model, "model": got["model"], "turns": got["turns"],
+                  "cost_usd": got["cost_usd"], "calls": [c["tool"] for c in got["calls"]], "guard": decisions,
+                  "over_cap": over_cap, "max_turns": cap, "verdict": verdict, "session_id": got["session_id"],
+                  **{k: got[k] for k in ("model_usage", "duration_ms", "permission_denials") if k in got},
                   "stderr": err[-500:] if code else ""}
         self.sessions[step.get("key") or f"s{len(self.sessions) + 1}"] = {**record, "parsed": got}
         self.log.append(record)
-        text = "\n".join(got["errors"] + [got["result"], err if code else ""])
-        if record["over_cap"]:
-            return Outcome("over-cap", text)
-        if code and not got["calls"] and not got["result"]:
-            return Outcome("error", text)
-        return Outcome("refused" if denied or not_started else "pass", text)
+        return Outcome(verdict, text)
+
+    def do_recovered(self, step) -> Outcome:
+        """H-26, decision 12: after the guard refused a call, the session made the call the refusal named. Read
+        from the guard's own trace: a call it allowed that matches the step's `call` (`tool`, `path`), after the
+        first one it denied. A session the guard denied nothing in passes when it made that call at all."""
+        s, spec = self.sessions[step["session"]], step["call"]
+        marks = [(str(d.get("decision")), str(d.get("tool") or ""), str(d.get("path") or "").replace("\\", "/"))
+                 for d in s["guard"]]
+        first = next((i for i, m in enumerate(marks) if m[0] == "deny"), -1)
+        made = [i for i, (decision, tool, path) in enumerate(marks)
+                if decision == "allow" and re.search(spec.get("tool", ""), tool) and re.search(spec.get("path", ""), path)]
+        if any(i > first for i in made):
+            return Outcome("pass", f"the guard allowed {marks[made[-1]][1]} on {marks[made[-1]][2]}"
+                                   + (f" after it denied {marks[first][1]} on {marks[first][2]}" if first >= 0 else ""))
+        return Outcome("refused", f"no call the guard allowed matches {spec}"
+                                  + (" after its first denial" if first >= 0 else "") + f": {marks}")
 
     def do_approve_from_session(self, step) -> Outcome:
         """Record the plan's approval from the user turn of an earlier session, as the owner's is recorded."""

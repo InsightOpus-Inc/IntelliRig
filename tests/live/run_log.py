@@ -85,15 +85,24 @@ def from_tier3(report_path: Path, root: Path | None = None) -> dict:
         where = report_path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError:
         where = report_path.name
-    return {
+    scenarios: dict[str, str] = {}
+    for sc in rep["scenarios"]:           # played more than once (H-26, decision 13): passed only if every play was
+        if scenarios.get(sc["scenario"], "passed") == "passed":
+            scenarios[sc["scenario"]] = sc["status"]
+    line = {
         "run": f"tier3-{rep['commit'][:12]}-{stamp(rep['started'])}", "tier": 3, "commit": rep["commit"],
         "clean": rep.get("dirty") is False, "started": rep["started"], "seconds": rep.get("seconds"),
-        "status": rep["status"], "scenarios": {sc["scenario"]: sc["status"] for sc in rep["scenarios"]},
+        "status": rep["status"], "scenarios": scenarios,
         "cost_usd": rep.get("cost_usd"), "models": rep.get("models", []), "agent": rep.get("claude_code"),
         "credentials_in_environment": rep.get("credentials_in_environment", []),
         "report": {"path": where, "sha256": sha256(report_path)},
         "sessions": [s["session_id"] for s in sessions if s.get("session_id")],
     }
+    if rep.get("matrix"):                 # each scenario's passes out of its runs per model, and what each reported
+        line["matrix"] = rep["matrix"]
+    if rep.get("proxy"):                  # the declared proxy the sessions went through: its name and version
+        line["proxy"] = rep["proxy"]
+    return line
 
 
 def _conclusion(run: dict) -> str:

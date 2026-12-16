@@ -14,11 +14,13 @@
         "permissions"
       ],
       "allowed_events": [
+        "PreCompact",
         "PreToolUse",
+        "SessionStart",
         "Stop"
       ],
       "allowed_commands": [
-        "rig guard claude-code || { d=\"${CLAUDE_PROJECT_DIR:-.}\"; if git -C \"$d\" cat-file -e HEAD:rig.config.json 2>/dev/null || [ -f \"$d/rig.config.json\" ]; then if grep -q '\"mode\": *\"personal\"' \"$d/rig.config.json\" 2>/dev/null; then echo \"rig guard could not start: IntelliRig is not installed, and your personal setup is here. Reinstall it (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. Every tool call is blocked until then\" >&2; else echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. If the team removed IntelliRig, pull the default branch instead. Every tool call is blocked until then\" >&2; fi; exit 2; fi; echo \"rig guard: IntelliRig is not set up here, so the call was let through. To take out what is left of it in this clone: rig leave\" >&2; exit 0; }"
+        "rig guard claude-code || { d=\"${CLAUDE_PROJECT_DIR:-.}\"; if git -C \"$d\" cat-file -e HEAD:rig.config.json 2>/dev/null || [ -f \"$d/rig.config.json\" ]; then p=\"\"; if [ -f \"$d/rig.config.json\" ]; then while IFS= read -r l || [ -n \"$l\" ]; do case \"$l\" in *'\"mode\":\"personal\"'*|*'\"mode\": \"personal\"'*) p=1 ;; esac; done < \"$d/rig.config.json\"; fi; if [ -n \"$p\" ]; then echo \"rig guard could not start: IntelliRig is not installed, and your personal setup is here. Reinstall it (uv tool install intellirig), or reinstall it and run rig remove to take the setup out. Every tool call is blocked until then\" >&2; else echo \"rig guard could not start: IntelliRig is not installed for this project. Install rig for your user, once per machine, with the line in the project's Development setup section (uv tool install intellirig==<version>), then run rig join. If the team removed IntelliRig, pull the default branch instead. Every tool call is blocked until then\" >&2; fi; exit 2; fi; echo \"rig guard: IntelliRig is not set up here, so the call was let through. To take out what is left of it in this clone: rig leave\" >&2; exit 0; }"
       ]
     },
     ".claude/settings.local.json": {

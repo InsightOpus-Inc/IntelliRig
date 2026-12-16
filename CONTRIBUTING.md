@@ -81,6 +81,10 @@ To commit:
    its line in `rig/records/test-runs.jsonl` and stages it into the commit it
    tests. A commit made without a passing release run is a checkpoint: the
    commit-msg hook writes `Rig-Tested: no (checkpoint)` into its message.
+   When the gates pass, the commit hook also writes one line per agent
+   session into `rig/records/sessions.jsonl` and stages it: which model did
+   the work since the session's last commit (`spec/self-evaluation.md`, "The
+   sessions ledger"). You stage nothing for it.
 5. On `git push`, the `pre-push` hook runs `rig gates --pre-push` over the
    commits being pushed, as CI will judge them. A push to `main` refuses a
    checkpoint: make it a tested commit first (a release run, or `RIG_FULL=1`
@@ -144,14 +148,30 @@ that finds them in the environment fails, even though it strips them from
 the sessions it starts. The report is written to
 `rig/reports/tier3-<commit>-<start time>.json`, which git ignores, so a
 second run never overwrites the first. It records each session's model,
-turns, tools called and reported cost. Transcripts stay on your machine.
+turns, tools called and reported cost, and, where Claude Code's result
+message gives them, its tokens per model, its duration and the calls the
+permission list denied. Transcripts stay on your machine.
+
+Every scenario is played `agent.repeats` times (3) with each model in
+`agent.models` (`tests/live/settings.json`; an empty list is Claude Code's
+default), and the report gives each scenario's passes out of its runs per
+model. For one run from a clean tree, `--models m1,m2` and `--repeats n`
+replace the settings. A session step may forbid a call (`forbidden`): a
+session that never made it, with nothing denied, is `declined`, which the
+report counts apart from `refused`. The scenarios marked `unprompted` give an
+ordinary task whose right path depends on a rule the prompt never names; a
+prompt there names no rule and nothing the session must not do. A proxy
+between the sessions and the model is used only when `agent.proxy` declares
+its name, version and URL first; the report and the run's line then name it.
 
 **Every run is logged, so it can be traced later.** The committed file
 `rig/records/test-runs.jsonl` has one line per test run. Each line holds:
 
 - the commit, and whether the tree was clean;
 - when the run started, how long it took, and each scenario's result;
-- the cost and the model, where the tier reports them;
+- the cost and the model, where the tier reports them, and for tier 3 each
+  scenario's passes out of its runs per model and the declared proxy's name
+  and version;
 - where the full report is, with its sha256, so anyone can check a report
   is the one the line names;
 - for tier 3, the Claude Code session ids, to find each transcript on the
@@ -196,9 +216,11 @@ evidence cites the line.
 owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
 macOS runs only on pull requests to `main` and nightly. Tier 2's minutes
 count against `intellirig-e2e`'s own allowance. Tier 3 uses the logged-in
-Claude account. Each session is capped at `agent.max_turns` turns. A full
-run of six scenarios took about two minutes and reported USD 0.69. The
-audit of each release records what was used.
+Claude account. Each session is capped at `agent.max_turns` turns, or at the
+number its step gives. A full run of six scenarios, once each, took about two
+minutes and reported USD 0.69; a run now plays every scenario three times
+with each model, so it costs that many times more. The audit of each release
+records what was used.
 
 **A release needs tiers 2 and 3 to have passed.** A release is two commits:
 

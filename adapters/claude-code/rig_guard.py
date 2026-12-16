@@ -23,6 +23,9 @@ FAIL CLOSED, EXCEPT FOR ITS OWN REPAIR. An unreadable payload, an unreadable or
 malformed registry, or a check that raises DENIES the call, with the reason. The
 one exception is a Write or Edit to a file in the guard's own directory, so a
 broken guard halts the session without wedging it: the repair stays possible.
+A defect anywhere else in the guard's own code is answered the same way (H-26
+Amendment 1): `main` catches it, lets that repair through and refuses every
+other call.
 
 The guard imports only the standard library, so nothing it depends on can
 break it.
@@ -59,6 +62,10 @@ Entry kinds in guard-rules.json
                    of `phrases`, in a turn where no tool call matched one of
                    `lookups`, is refused once (Claude Code Stop: `decision:
                    block` with a `reason`; allowed when `stop_hook_active`)
+    guard_loads    a Write, Edit or MultiEdit that would leave a Python file in
+                   the guard's own directory unable to compile. The resulting
+                   text is compiled and never run; an Edit whose old text is not
+                   in the file is left to the tool (H-26 Amendment 1)
 """
 from __future__ import annotations
 
@@ -70,6 +77,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 RIG = {
@@ -88,11 +96,17 @@ REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "se
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim",
-         "unasked_publish", "heredoc_escape")
+         "unasked_publish", "heredoc_escape", "guard_loads")
 DECISIONS = ("deny", "warn", "ask")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+LOAD_TOOLS = ("Write", "Edit", "MultiEdit")              # the calls `guard_loads` can work out the result of
 DISABLE_ENV = "RIG_DISABLE_GUARD"
+SESSIONS_ENV = "RIG_GUARD_SESSIONS"
+# Hook events that are recorded and never judged (H-26, decision 3): the guard allows them and prints nothing.
+RECORDED_EVENTS = ("SessionStart", "PreCompact")
+# The rules behind the last decision `evaluate` made, for the session log: a deny's rule, or every ask's.
+FIRED: list[str] = []
 
 
 class RegistryError(Exception):
@@ -373,6 +387,61 @@ def is_repair(tool: str, ti: dict) -> bool:
             or target in (REGISTRY.resolve(), own_path().resolve(), choices_path().resolve()))
 
 
+def resulting_text(tool: str, ti: dict, current: str) -> str | None:
+    """The text a Write, Edit or MultiEdit would leave in a file that now holds `current`. None when an edit's old
+    text is not in the file: the tool refuses that call itself."""
+    if tool == "Write":
+        return str(ti.get("content") or "")
+    text = current.replace("\r\n", "\n")
+    for e in ([ti] if tool == "Edit" else ti.get("edits") or []):
+        if not isinstance(e, dict):
+            return None
+        old = str(e.get("old_string") or "").replace("\r\n", "\n")
+        new = str(e.get("new_string") or "").replace("\r\n", "\n")
+        if not old:
+            if text:                                      # an empty old text only ever creates a file
+                return None
+            text = new
+        elif old not in text:
+            return None
+        else:
+            text = text.replace(old, new) if e.get("replace_all") else text.replace(old, new, 1)
+    return text
+
+
+def check_guard_loads(tool: str, ti: dict) -> str | None:
+    """A Write, Edit or MultiEdit that would leave a Python file in the guard's own directory unable to compile
+    (`a-change-the-guard-judges-by-leaves-every-repair-open`, H-26 Amendment 1): a guard that does not compile
+    cannot start, and the hook command then blocks every call, its repair included. The resulting text is compiled
+    and never run."""
+    if tool not in LOAD_TOOLS or not target_path(ti):
+        return None
+    try:
+        target = Path(target_path(ti)).resolve()
+    except OSError:
+        return None
+    if target.parent != HERE or target.suffix != ".py":
+        return None
+    current = ""
+    if tool != "Write":
+        try:
+            current = target.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None                                   # nothing to apply the edit to: the tool's to refuse
+    text = resulting_text(tool, ti, current)
+    if text is None:
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            compile(text, target.name, "exec", dont_inherit=True)
+    except (SyntaxError, ValueError, OverflowError, RecursionError) as e:
+        line = getattr(e, "lineno", None)
+        what = getattr(e, "msg", None) or str(e) or type(e).__name__
+        return f"{target.name} would not compile after this call ({f'line {line}: ' if line else ''}{what})"
+    return None
+
+
 # A shell command that writes a manifest, a lockfile or an image, in COMMAND
 # position and outside quotes.
 _SHELL_WRITER = re.compile(
@@ -571,6 +640,8 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
     kind = entry["kind"]
     if kind == "surface":
         return check_surface(tool, ti)
+    if kind == "guard_loads":
+        return check_guard_loads(tool, ti)
     if kind == "plan_approved":
         return check_plan(tool, ti, payload or {})
     if kind == "command":
@@ -654,6 +725,7 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
     tool = str(payload.get("tool_name") or "")
     ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session = str(payload.get("session_id") or "")
+    del FIRED[:]
     try:
         registry = load_registry(registry_path)
     except RegistryError as e:
@@ -677,8 +749,11 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
         if not detail:
             continue
         if entry["decision"] == "deny":
+            FIRED[:] = [str(entry["rule"])]
             return _out("deny", message(rid, entry, detail))
         (asks if entry["decision"] == "ask" else warnings).append(message(rid, entry, detail))
+        if entry["decision"] == "ask":
+            FIRED.append(str(entry["rule"]))
     # H-20 decision 1: an ask puts the call to the person in the agent's own interface; a deny still wins, and the
     # warnings on the same call travel with the question.
     if asks:
@@ -792,6 +867,64 @@ def trace(payload: dict, out: dict) -> None:
         pass
 
 
+def sessions_log() -> Path:
+    """The local session log (H-26, decision 3): under the project's local reports, which git ignores."""
+    return Path(os.environ.get(SESSIONS_ENV) or repo_root() / "rig" / "reports" / "sessions.local.jsonl")
+
+
+def session_line(payload: dict, agent: str = "claude-code", event: str = "PreToolUse", decision: str | None = None,
+                 rules: list[str] | None = None, session_id: str | None = None,
+                 agent_version: str | None = None, at: str | None = None) -> dict:
+    """One hook call as the sessions ledger reads it. The session is named by a hash; the model, the effort and the
+    agent's version are written only when the agent's own input carried them, and nothing is guessed."""
+    import datetime
+    sid = str(session_id if session_id is not None else payload.get("session_id") or "")
+    line = {"at": at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "session": hashlib.sha256(sid.encode("utf-8")).hexdigest()[:16] if sid else "",
+            "agent": agent, "event": event}
+    if payload.get("tool_name"):
+        line["tool"] = str(payload["tool_name"])
+    if decision:
+        line["decision"] = decision
+    if rules:
+        line["rules"] = list(rules)
+    if payload.get("transcript_path"):
+        line["transcript"] = str(payload["transcript_path"])
+    # Claude Code documents `model` on SessionStart alone; Codex and Cursor document it on every hook input. A field
+    # an agent's documentation does not show is not read, even when an input happens to carry it (H-26).
+    documented = agent != "claude-code" or event == "SessionStart"
+    if documented and isinstance(payload.get("model"), str) and payload["model"]:
+        line["model"] = payload["model"]
+    effort = payload.get("effort")
+    if isinstance(effort, dict) and isinstance(effort.get("level"), str) and effort["level"]:
+        line["effort"] = effort["level"]
+    if agent_version:
+        line["agent_version"] = str(agent_version)
+    for key in ("source", "trigger"):                     # SessionStart's source, PreCompact's trigger
+        if event in RECORDED_EVENTS and isinstance(payload.get(key), str) and payload[key]:
+            line[key] = payload[key]
+    return line
+
+
+def log_session(line: dict) -> None:
+    """Append one line to the session log. A log that cannot be written never changes what the guard decided."""
+    try:
+        path = sessions_log()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(line, sort_keys=True) + "\n")
+    except Exception:
+        pass
+
+
+def record(payload: dict, **what) -> None:
+    """Record one hook call in the session log; whatever goes wrong here, the guard's decision stands."""
+    try:
+        log_session(session_line(payload, **what))
+    except Exception:
+        pass
+
+
 def for_the_hook(out: dict) -> dict | None:
     """What Claude Code is told (H-13 Amendment 5). Claude Code takes a hook's `allow` as permission given, which
     would skip the person's own permission rules and prompts. So an allow is said by printing nothing, and a warning
@@ -801,6 +934,40 @@ def for_the_hook(out: dict) -> dict | None:
         return out
     context = spec.get("additionalContext")
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": context}} if context else None
+
+
+def answer(payload: dict) -> dict | None:
+    """What the hook is told for one payload; None says nothing."""
+    event = payload.get("hook_event_name")
+    if event in RECORDED_EVENTS:                          # recorded, never judged, and nothing is said
+        record(payload, event=event)
+        return None
+    if event == "Stop":
+        said = stop(payload)
+        record(payload, event="Stop")
+        return said
+    out = evaluate(payload)
+    trace(payload, out)
+    record(payload, decision=out["hookSpecificOutput"]["permissionDecision"], rules=list(FIRED))
+    return for_the_hook(out)
+
+
+def defect(payload: dict, e: Exception) -> dict | None:
+    """What a defect in the guard's own code answers (H-26 Amendment 1), as `evaluate` answers a registry or a check
+    that raises: the repair is let through by saying nothing, and every other call gets the halt. The Stop hook and
+    the recorded events have no call to refuse, so they say nothing. This calls nothing but `is_repair` and `halt`;
+    if `is_repair` raises too, the call is refused."""
+    event = payload.get("hook_event_name")
+    if event == "Stop" or event in RECORDED_EVENTS:
+        return None
+    tool = str(payload.get("tool_name") or "")
+    ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    try:
+        if is_repair(tool, ti):
+            return None
+    except Exception:
+        pass
+    return halt(f"the guard's own code raised {type(e).__name__}: {e}")
 
 
 def main() -> int:
@@ -817,14 +984,10 @@ def main() -> int:
         # Unreadable, so a repair cannot be told from anything else: halt.
         print(json.dumps(halt(f"the hook payload could not be read ({type(e).__name__}: {e})")))
         return 0
-    if payload.get("hook_event_name") == "Stop":
-        said = stop(payload)
-        if said:
-            print(json.dumps(said))
-        return 0
-    out = evaluate(payload)
-    trace(payload, out)
-    said = for_the_hook(out)
+    try:
+        said = answer(payload)
+    except Exception as e:                                # a defect in the guard's own code (H-26 Amendment 1)
+        said = defect(payload, e)
     if said:
         print(json.dumps(said))
     return 0

@@ -157,6 +157,13 @@ def main() -> int:
                    ["hookSpecificOutput"]["permissionDecisionReason"])
     rig_guard.trace({"tool_name": payload.get("hook_event_name"), "tool_input": {}},
                     {"hookSpecificOutput": {"permissionDecision": out["permission"]}})
+    if payload:
+        # H-26, decision 6: Cursor documents `model` and `cursor_version` on every agent hook input, and names the
+        # session `conversation_id`.
+        rig_guard.record(payload, agent="cursor", event=str(payload.get("hook_event_name") or ""),
+                         decision=out["permission"], rules=list(rig_guard.FIRED),
+                         session_id=str(payload.get("conversation_id") or ""),
+                         agent_version=payload.get("cursor_version"))
     print(json.dumps(out))
     return 0
 

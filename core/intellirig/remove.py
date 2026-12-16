@@ -198,6 +198,8 @@ def kept_paths(cfg: dict) -> list[str]:
            p["constitution_ratifications"], p["rules"]]
     if p.get("test_runs"):
         out.append(p["test_runs"])
+    if p.get("sessions"):
+        out.append(p["sessions"])                         # H-26: the record of which model did the work
     if p["plans"].startswith("rig/"):
         out.append(rig_config.PERSONAL_AUDITS)            # a promoted setup keeps its audits beside its plans
     return out

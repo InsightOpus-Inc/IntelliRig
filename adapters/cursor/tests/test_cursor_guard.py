@@ -142,3 +142,32 @@ def test_an_ask_is_put_to_the_person_where_cursor_can_ask(guard, project):
                           ("git push", "no-outward-publish-without-asking")):
         out = shell(guard, command, project)
         assert out["permission"] == "ask" and out["user_message"].startswith(f"[{rule}]"), out
+
+
+def test_each_hook_call_logs_the_model_and_version_cursor_named_and_the_ledger_counts_them(project):
+    """H-26 A15: Cursor documents `model` and `cursor_version` on every agent hook input, and names the session
+    `conversation_id`. "Auto" is recorded as Cursor gave it. Over the real hook process, as hooks.json runs it."""
+    import hashlib
+    from intellirig import sessions
+    hook = [sys.executable, "-m", "intellirig", "guard", "cursor"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    env["PYTHONPATH"] = str(ROOT / "core")
+    for command, model in (("ls", "Auto"), ("git push --no-verify", "model-e"), ("ls", None)):
+        payload = {"hook_event_name": "beforeShellExecution", "command": command, "cwd": str(project),
+                   "conversation_id": "the-cursor-conversation", "cursor_version": "1.2.3",
+                   **({"model": model} if model else {})}
+        r = subprocess.run(hook, input=json.dumps(payload).encode(), capture_output=True, cwd=project, env=env)
+        assert r.returncode == 0, r.stderr
+    logged = sessions.read_file(sessions.log_path(project))
+    assert [(x["agent"], x["event"], x["decision"], x.get("model"), x["agent_version"]) for x in logged] == [
+        ("cursor", "beforeShellExecution", "allow", "Auto", "1.2.3"),
+        ("cursor", "beforeShellExecution", "deny", "model-e", "1.2.3"),
+        ("cursor", "beforeShellExecution", "allow", None, "1.2.3")]
+    assert {x["session"] for x in logged} == {hashlib.sha256(b"the-cursor-conversation").hexdigest()[:16]}
+    assert "the-cursor-conversation" not in json.dumps(logged)
+    (line,) = sessions.write(project, config.load(project)[1], at="2026-01-05T10:10:00Z")
+    assert (line["agent"], line["model_source"], line["agent_version"]) == ("cursor", "hook", "1.2.3")
+    assert line["models"] == {"Auto": {"calls": 1}, "model-e": {"calls": 1}, "unknown": {"calls": 1}}
+    assert line["calls"] == 3 and sum(line["refusals"].values()) == 1
+    assert not {"context_peak", "compactions", "start_model", "effort"} & set(line)      # D-H-26-3, D-H-26-5
+    assert sessions.check([line]) == []

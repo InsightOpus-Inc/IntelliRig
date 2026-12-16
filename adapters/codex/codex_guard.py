@@ -157,6 +157,9 @@ def main() -> int:
         out = rig_guard.halt(f"the Codex translator raised {type(e).__name__}: {e}")
     decision = ((out or {}).get("hookSpecificOutput") or {}).get("permissionDecision", "allow")
     rig_guard.trace(payload, {"hookSpecificOutput": {"permissionDecision": decision}})
+    # H-26, decision 6: Codex documents `model` on every hook input; the line holds it when the input does.
+    rig_guard.record(payload, agent="codex", event=str(payload.get("hook_event_name") or "PreToolUse"),
+                     decision=decision, rules=list(rig_guard.FIRED))
     if out:
         print(json.dumps(out))
     return 0

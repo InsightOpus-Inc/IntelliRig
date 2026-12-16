@@ -9,7 +9,7 @@
    "integrity": 26,
    "librarian": 2,
    "memory": 6,
-   "self-eval": 8,
+   "self-eval": 9,
    "session": 1
   },
   "by_role": {
@@ -19,9 +19,9 @@
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
-   "tool": 19
+   "tool": 20
   },
-  "harness_tools": 65,
+  "harness_tools": 66,
   "level1_gates": 19,
   "level1_gates_off": 0,
   "level2_runs": 6,
@@ -29,7 +29,7 @@
   "oracles": 8,
   "product_tools": 0,
   "scanner_pins": 0,
-  "session_rules": 24
+  "session_rules": 25
  },
  "level1": [
   {
@@ -207,6 +207,10 @@
   "gate_output_truncated": {
    "decision": "warn",
    "rule": "never-truncate-a-gate"
+  },
+  "guard_file_loads": {
+   "decision": "deny",
+   "rule": "a-change-the-guard-judges-by-leaves-every-repair-open"
   },
   "harness_file_written_by_shell": {
    "decision": "deny",
@@ -1018,6 +1022,24 @@
    "scope": "harness",
    "summary": "a commit changes the harness's machinery or the product, never both; machinery changes are recorded"
   },
+  "core/intellirig/sessions.py": {
+   "block": "self-eval",
+   "fires": [
+    "commit-l1",
+    "on-demand"
+   ],
+   "reads": [
+    "sessions-log",
+    "transcripts",
+    "config"
+   ],
+   "role": "tool",
+   "scope": "harness",
+   "summary": "the sessions ledger: one line per session and commit, with its models, tokens, refusals and compactions, read from what the agent recorded",
+   "writes": [
+    "sessions"
+   ]
+  },
   "core/intellirig/settlement.py": {
    "block": "causality",
    "fires": [
@@ -1089,7 +1111,10 @@
     "rules",
     "plans",
     "scorecards",
-    "causal-graph"
+    "causal-graph",
+    "sessions",
+    "rulings",
+    "test-runs"
    ],
    "role": "report",
    "scope": "harness",

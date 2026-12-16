@@ -1,8 +1,9 @@
 # Claude Code adapter
 
 Wires the harness into Claude Code: a session guard on tool calls and on the
-final message of a turn (the `Stop` hook, H-16), and the registration of the
-graph server.
+final message of a turn (the `Stop` hook, H-16), the same guard called at the
+start of a session and before a compaction, where it only records (H-26), and
+the registration of the graph server.
 
 The guard's code ships in the `intellirig` package and runs from there, as
 `rig guard claude-code`. Nothing of it is written into the project: an agent
@@ -16,7 +17,7 @@ whole team.
 | `guard_lint.py` | not copied: the gate `python -m intellirig.guard lint` | A commit gate: guard entries and rule files agree. |
 | `seeds/guard/rules.json` (beside `adapters/`, not in it) | imported by `rig seeds import` into `rig/seeds/intellirig/guard/rules.json`, never edited there | The shipped entries: what the guard checks. |
 | (none) | `rig/guard-rules.json` | The project's own entries, on top of the seed's: one with a seed entry's id replaces it, `{"off": true, "reason": "..."}` switches it off. Data: the project edits this. |
-| `settings.example.json` | merged into `.claude/settings.json`; in personal mode, into `.claude/settings.local.json` | Registers the hooks (two `PreToolUse` matchers and `Stop`): the command line `rig guard claude-code`, and what to do when it cannot start. |
+| `settings.example.json` | merged into `.claude/settings.json`; in personal mode, into `.claude/settings.local.json` | Registers the hooks (two `PreToolUse` matchers, `Stop`, `SessionStart` and `PreCompact`): the command line `rig guard claude-code`, and what to do when it cannot start. |
 | `mcp.example.json` | filled in as `.mcp.json` by `rig join` | Registers the graph server. In personal mode only when the project tracks no `.mcp.json`; otherwise `rig join` prints the `claude mcp add --scope local` lines to run. |
 | `surface.fragment.json` | merged into `rig/surface.json` | What this adapter's files may consist of. |
 | `surface.personal.json` | merged into a personal setup's `rig/surface.json` | What `.claude/settings.local.json` may hold in personal mode (H-20). |
@@ -98,7 +99,8 @@ after the person approved the plan that lists these steps:
 1. Import the seed's guard entries with `rig seeds import` (the `guard`
    group), and write `rig/guard-rules.json` holding `{"rules": {}}` for the
    project's own entries.
-2. Merge the `hooks.PreToolUse` and `hooks.Stop` entries from
+2. Merge the `hooks.PreToolUse`, `hooks.Stop`, `hooks.SessionStart` and
+   `hooks.PreCompact` entries from
    `settings.example.json` into `.claude/settings.json`, and set
    `cleanupPeriodDays` to the number of days the person chose for keeping
    session transcripts. Keep every existing hook. If the file does not exist,
@@ -152,7 +154,12 @@ optionally the new text; `tool` matches any call to a tool; `mcp_freshness`
 warns on a store queried before its freshness check; `plan_approved` is the
 plan check described below. The shipped entries also use `surface`,
 `hooks_path`, `heredoc_escape`, `unasked_publish` and `open_claim` (the `Stop`
-hook); `rig_guard.py`'s docstring describes each. In a `tool` entry, a
+hook); `rig_guard.py`'s docstring describes each. One more kind,
+`guard_loads`, is for a project that keeps the guard's code in its own tree,
+as IntelliRig's own repository does (H-26 Amendment 1): it refuses a Write,
+Edit or MultiEdit that would leave a Python file in the guard's directory
+unable to compile, naming the line and the error. No shipped entry uses it,
+because an installed project's guard is in the package. In a `tool` entry, a
 tool name starting with `^` is a regular expression. Every entry names the
 rule it enforces, and that rule must exist: the lint fails otherwise. The
 decision is `deny`, `warn` or `ask`. Start a new entry as `warn`, and promote
@@ -172,7 +179,20 @@ trace when done.
 - **Fail closed, except for its own repair.** An unreadable registry or a
   check that raises refuses every call, and still allows a Write or Edit to
   the registries it reads (`rig/guard-rules.json`, the imported seed entries,
-  `rig/seed-choices.json`), so the session can fix it.
+  `rig/seed-choices.json`), so the session can fix it. A defect anywhere
+  else in the guard's own code is answered the same way (H-26 Amendment 1):
+  the edit that repairs it is let through and every other call is refused
+  with what was raised.
+- **It keeps a local log of what it was called for** (H-26). Every hook call
+  appends one line to `rig/reports/sessions.local.jsonl`, which git ignores:
+  the time, a hash of the session's id, the event, the tool, the decision and
+  the rules that fired, and the model, the reasoning effort and the agent's
+  version where the hook input carries them. It holds no prompt and no tool
+  input. A `SessionStart` or a `PreCompact` call is recorded and answered
+  with nothing: the guard never blocks a session's start or a compaction
+  once it is running. At a commit the log becomes the committed sessions
+  ledger ([spec/self-evaluation.md](../../spec/self-evaluation.md), "The
+  sessions ledger").
 - **A guard that cannot start blocks everything, while IntelliRig is set
   up.** When `rig` is not found and `rig.config.json` is tracked at `HEAD` or
   present, the hook command exits 2 and `onFailure: "block"` refuses the
@@ -180,6 +200,9 @@ trace when done.
   user at the project's version and run `rig join`, or, if the team removed
   IntelliRig, pull the default branch; in personal mode, reinstall it, or
   reinstall it and run `rig remove`. The repair is made outside the session.
+  The command tells the two modes apart with the shell alone, so it needs
+  only `git` and `sh` on the PATH (H-26). The same command is registered for
+  `PreCompact`, where the same exit refuses the compaction.
   Where IntelliRig is not set up at all, the call is let through with a note
   naming `rig leave` for what is left in the clone (H-20).
 - **A version the project does not require blocks everything.** The guard

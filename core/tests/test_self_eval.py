@@ -401,6 +401,141 @@ def test_the_command_line_scores_writes_and_checks(history):
     assert "no change-log entry matches" in run("--unit", "zebra").stdout
 
 
+def test_a_units_row_names_the_models_that_worked_on_it(repo):
+    """H-26 A9: the models of the ledger lines the unit's commits carry, with their calls; a row scored before the
+    ledger existed carries no models and reads as `unknown`."""
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    put(repo, ".gitignore", "rig/reports/\n")
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "docs/history/change-log.md", HEAD + E1)
+    regen(repo)
+    commit(repo, "first", "2026-03-01")                                   # before the ledger: its commit carries no line
+    _, cfg = config.load(repo)
+
+    def session(models):
+        with (repo / cfg["paths"]["sessions"]).open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"from": "2026-03-05T10:00:00Z", "to": "2026-03-05T11:00:00Z", "parent": None,
+                                "agent": "claude-code", "agent_version": "unknown", "models": models,
+                                "model_source": "transcript", "calls": 1, "refusals": {}, "asks": 0,
+                                "gate_failures": 0}) + "\n")
+
+    put(repo, "src/a.py", "x = 2\n")
+    session({"model-a": {"calls": 5}})
+    commit(repo, "the unit's first commit", "2026-03-05")
+    put(repo, "src/a.py", "x = 3\n")
+    session({"model-a": {"calls": 2}, "model-b": {"calls": 3}})
+    put(repo, "docs/history/change-log.md", HEAD + E2 + E1)
+    regen(repo)
+    commit(repo, "second", "2026-03-10")
+
+    old, new = row_for(repo, "First change"), row_for(repo, "Guard fired")
+    assert new["models"] == {"model-a": 7, "model-b": 3} and new["mixed"] is True
+    assert "models" not in old and "mixed" not in old and scorecard.row_models(old) == {"unknown": 0}
+    assert "models unknown" in scorecard.print_row(old).splitlines()
+    assert "models model-a (7 calls), model-b (3 calls) (mixed)" in scorecard.print_row(new).splitlines()
+    assert "- models: model-a (7 calls), model-b (3 calls) (mixed)" in scorecard.render_record(new).splitlines()
+    assert "- models:" not in scorecard.render_record(old)               # an old record renders as it was scored
+    assert scorecard.fingerprint({**new, "models": {"model-a": 10}}) != new["fingerprint"]
+
+    put(repo, "src/a.py", "x = 4\n")
+    session({"model-b": {"calls": 4}})
+    put(repo, "docs/history/change-log.md", HEAD + E3 + E2 + E1)
+    commit(repo, "third", "2026-03-20")
+    alone = row_for(repo, "Third change")
+    assert alone["models"] == {"model-b": 4} and "mixed" not in alone      # one model: not mixed
+    assert row_for(repo, "Guard fired")["fingerprint"] == new["fingerprint"]
+
+
+def test_a10_the_story_and_the_status_page_say_what_each_model_cost(repo):
+    """H-26 A10: a project that switched model between two releases. Three units on one model, then one on another."""
+    from intellirig import status, story, test_runs
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    put(repo, ".gitignore", "rig/reports/\n")
+    put(repo, "rig/records/rulings.json", json.dumps({"rulings": [
+        {"id": "a-ruling", "date": "2026-03-03", "ruling": "x"}, {"id": "another", "date": "2026-03-08", "ruling": "y"}]}))
+    _, cfg = config.load(repo)
+    log = [""]
+
+    def unit(day, title, model, cause="planned", **line):
+        put(repo, "src/a.py", f"x = '{title}'\n")
+        with (repo / cfg["paths"]["sessions"]).open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"from": f"{day}T09:00:00Z", "to": f"{day}T17:00:00Z", "parent": None, "agent": "claude-code",
+                                "agent_version": "1.0", "model_source": "transcript", "calls": 500, "refusals": {},
+                                "asks": 1, "gate_failures": 0,
+                                "models": {model: {"calls": 10, "input": 100, "output": 50, "cache_read": 800,
+                                                   "cache_write": 100}}, **line}) + "\n")
+        log[0] = f"- **{day}** {title}\n  **Trigger:** [cause:{cause} files:src/a.py] built\n\n" + log[0]
+        put(repo, "docs/history/change-log.md", HEAD + log[0])
+        regen(repo)
+        commit(repo, title, day)
+        root, now = config.load(repo)
+        s = scorecard.Scorer(root, now)
+        assert scorecard.append_row(root, now, s.collect(s.select(title, False)[0]))
+
+    unit("2026-03-02", "Unit one", "model-a", refusals={"rule-x": 2}, gate_failures=1, context_peak=1000,
+         compactions={"auto": 1})
+    unit("2026-03-04", "Unit two", "model-a", cause="incident", refusals={"rule-x": 1, "rule-y": 1}, asks=2,
+         context_peak=3000, compactions={"auto": 1, "manual": 1})
+    put(repo, "src/b.py", "y = 1\n")
+    commit(repo, 'a commit under a waiver\n\nWaived-by: The owner "go on"', "2026-03-05")
+    unit("2026-03-06", "Unit three", "model-a", asks=0)
+    unit("2026-03-10", "Unit four", "model-b")
+
+    root, cfg = config.load(repo)
+    d = story.collect(root, cfg, now="2026-03-20")
+    assert d["models"] == [{"date": day, "models": {model: 10}} for day, model in (
+        ("2026-03-02", "model-a"), ("2026-03-04", "model-a"), ("2026-03-06", "model-a"), ("2026-03-10", "model-b"))]
+    assert [(r["date"], r["title"]) for r in d["releases"]] == [
+        ("2026-03-02", "Unit one"), ("2026-03-04", "Unit two"), ("2026-03-06", "Unit three"), ("2026-03-10", "Unit four")]
+    a, b = d["model_cost"]
+    rows = scorecard.latest_rows(scorecard.load_series(root, cfg))
+    mine = [r for r in rows.values() if "model-a" in r["models"]]
+    assert (a["model"], a["units"], a["few"], a["window"]) == ("model-a", 3, False, ["2026-03-02", "2026-03-06"])
+    assert a["adherence"] == {"k": sum(r["adherence"]["k"] for r in mine), "n": sum(r["adherence"]["n"] for r in mine),
+                              "units": 3} and a["adherence"]["n"] > 0
+    assert a["drift"] == {"refusals": 4, "calls": 1500, "per_1000": 2.7, "by_rule": {"rule-x": 3, "rule-y": 1},
+                          "gate_failures": 1, "commits": 3, "per_commit": 0.33}
+    assert a["rework"] == {"incidents": 1, "units": 3}
+    # A ruling and a waiver count toward the unit that closed next: 03-03 to unit two, 03-05 to unit three.
+    assert a["decisions"] == {"approvals": 0, "rulings": 1, "waivers": 1, "asks": 3, "total": 5, "changes": 3,
+                              "per_change": 1.7}
+    assert a["tokens"] == {"total": 3150, "input": 300, "output": 150, "cache_read": 2400, "cache_write": 300,
+                           "changes": 3, "per_change": 1050, "cache_share": 0.8, "context_peak": 3000,
+                           "compactions": 3, "compactions_per_unit": 1.0}
+    assert (b["model"], b["units"], b["few"]) == ("model-b", 1, True)
+    assert b["decisions"]["rulings"] == 1 and "context_peak" not in b["tokens"] and "compactions" not in b["tokens"]
+    assert "dollars" not in a and "dollars" not in b                     # no tier 3 run reported any
+
+    text = story.summary(d)
+    block = text[text.index("  model-a  (2026-03-02 to 2026-03-06; 3 unit(s))"):text.index("  model-b  ")]
+    order = [block.index(name) for name in ("adherence ", "drift caught ", "rework ", "human decisions ", "tokens ")]
+    assert order == sorted(order) and "dollars" not in text
+    assert "drift caught     4 refusal(s) in 1,500 call(s) (2.7 per 1,000): rule-x 3, rule-y 1; 1 gate failure(s) in 3 commit(s) (0.33 per commit)" in block
+    assert ("tokens           3,150 over 3 accepted change(s) (1,050 each), 80% of what was sent read from cache; "
+            "largest context 3,000; 3 compaction(s) (1.0 per unit)") in block
+    assert "  model-b  (2026-03-10 to 2026-03-10; 1 unit(s), too few to compare)" in text
+    page = story.render(d)
+    assert 'id="bands"' in page and "modelBands($(\"bands\"),upto)" in page and 'class="band"' in page
+    assert 'id="mcost"' in page and "What each model cost in judgment" in page and "too few to compare" in page
+    assert json.dumps(d["models"], separators=(",", ":")) in page
+
+    st = status.collect(root, cfg)
+    shown = st["sections"]["models"]["rows"]
+    assert [(r["model"], r["few"]) for r in shown] == [("model-a", False), ("model-b", True)]
+    assert [name for name, _ in shown[0]["figures"]] == ["model", "adherence", "drift caught", "rework",
+                                                        "human decisions", "tokens"]
+    assert "  model       model-a  (2026-03-02 to 2026-03-06; 3 unit(s)); adherence: " in status.summary(st)
+    html = status.render(st)
+    assert "What each model cost in judgment" in html and "Too few to compare" in html and "model-b" in html
+
+    # Dollars appear only when a tier 3 run reported them, and with the runs they were counted over.
+    test_runs.append(root, cfg, {"run": "tier3-1", "tier": 3, "matrix": {"models": {
+        "model-a": {"runs": 3, "passed": 3, "cost_usd": 1.25}, "model-b": {"runs": 3, "passed": 2}}}})
+    a, b = story.collect(root, cfg, now="2026-03-20")["model_cost"]
+    assert a["dollars"] == {"usd": 1.25, "runs": 3} and "dollars" not in b
+    assert "dollars          $1.25 over 3 tier 3 run(s), as the runs reported" in "\n".join(story.cost_text(a))
+
+
 # -------------------------------------------------------------------- oracles
 
 def names(found):
