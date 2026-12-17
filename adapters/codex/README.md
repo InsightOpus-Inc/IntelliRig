@@ -69,6 +69,16 @@ These are limits of the hook contract as documented, not of the guard.
   repository, H-20) is refused, with
   a reason saying that the person runs the command or confirms it in words
   first.
+- **The script check asks nobody** (H-27). The `shell_script` and
+  `powershell_script` entries read a script before a shell call runs it, as
+  in Claude Code (`adapters/claude-code/README.md`, "The script check"). A
+  first-tier finding is refused. Where Claude Code would ask the person
+  about a second-tier finding that came back, Codex refuses, with the same
+  words about the person running or confirming it. A file a patch adds is
+  linted and the findings reach the model as context; a patch that updates
+  a script is not linted at writing, because the guard sees the added lines
+  and not the resulting file. That script is still read before it runs, and
+  at a commit when the project has the script gate.
 - **The guard does not run until the person trusts the hook,** and stops
   running when the hook file changes until it is trusted again. Nothing in
   the repository can detect that from inside. After any update to

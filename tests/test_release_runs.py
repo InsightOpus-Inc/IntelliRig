@@ -90,7 +90,8 @@ def test_update_adds_only_what_the_person_answered_yes_to(project, capsys):
         return "y" if "commit_msg.unit" in question or "release run 'mcp health'" in question else "n"
 
     assert update.main(["--target", str(project)], say=print, ask=ask) == 0, capsys.readouterr().out
-    assert len(asked) == 6          # the unit check, classification, two level-2 runs, two harness-level runs
+    assert len(asked) == 7          # the unit check, classification, the script gate (H-27), two level-2 runs, two harness-level runs
+    assert sum("script gate" in q for q in asked) == 1
     after = json.loads((project / "rig.config.json").read_text())
     assert after["commit_msg"]["unit"] is True
     assert [r["label"] for r in after["release"]["level2"]] == ["mcp health"]
@@ -113,7 +114,7 @@ def test_update_with_no_terminal_adds_nothing_and_prints_the_offers(project, cap
 def test_the_dry_run_lists_the_offers(project, capsys):
     assert update.main(["--target", str(project), "--dry-run"], say=print) == 0
     out = capsys.readouterr().out
-    assert "offered, each asked yes or no (6):" in out
+    assert "offered, each asked yes or no (7):" in out
 
 
 def test_the_instruction_section_says_to_present_every_plan_and_stop():

@@ -40,6 +40,7 @@ Answers (every key is optional; an unknown key is refused):
       "plan_enforce": false,            the person wants code to need an approved plan
       "classify_documents": false,      the person wants the librarian adopted
       "classify_data": false,           the person takes the data-classification template (H-19)
+      "script_gate": false,             the person takes the script gate: staged scripts are linted (H-27)
       "dependency_scan": "off",         how dependencies are swept at the start of each unit:
                                         off, osv-api, trivy or osv-scanner; one method for every member
       "requirement": "auto",            where the project declares that it requires IntelliRig:
@@ -86,7 +87,7 @@ AGENTS = ("claude-code", "codex", "cursor")
 PACKS = ("supply-chain",)
 ANSWER_KEYS = {"owner_role", "work_unit", "agents", "packs", "stack", "seeds", "adopted", "python", "gates", "config",
                "plan_enforce", "classify_documents", "classify_data", "dependency_scan", "requirement",
-               "find_links", "mode", "retention_days"}
+               "find_links", "mode", "retention_days", "script_gate"}
 MODES = ("project", "personal")
 # How long an agent keeps its session transcripts, offered at install (H-20, decision 14). An approval is proven
 # from the transcript of the session it was given in; one older than this cannot be proven again.
@@ -197,7 +198,8 @@ def load_answers_dict(a: dict) -> dict:
         raise InstallError(f"unknown answer {unknown[0]!r}; known: {', '.join(sorted(ANSWER_KEYS))}")
     out = {"owner_role": "owner", "work_unit": "phase", "agents": [], "packs": [], "stack": [], "seeds": "all",
            "adopted": utc_today(), "python": "python", "gates": [], "config": {},
-           "plan_enforce": False, "classify_documents": False, "classify_data": False, "dependency_scan": "off",
+           "plan_enforce": False, "classify_documents": False, "classify_data": False, "script_gate": False,
+           "dependency_scan": "off",
            "requirement": "auto", "find_links": None, "mode": "project", "retention_days": None, **a}
     if out["mode"] not in MODES:
         raise InstallError(f"unknown mode {out['mode']!r}; known: {', '.join(MODES)}")
@@ -526,6 +528,9 @@ def build_config(answers: dict, target: Path) -> dict:
 def manifest_lines(answers: dict) -> str:
     """The level-1 gates manifest: data, a list of commands the commit hook runs with the installed package."""
     text = shipped.path("core/hooks/fast-gates.txt").read_text(encoding="utf-8").rstrip("\n") + "\n"
+    if not answers.get("script_gate"):                    # H-27, decision 12: asked, never added silently
+        from .update import SCRIPTS_GATE, without_gate
+        text = without_gate(text, SCRIPTS_GATE)
     if not answers["agents"]:
         text = text.replace("\npython -m intellirig.guard lint\n",
                             "\n# off: python -m intellirig.guard lint  # no session guard set up\n")
@@ -1239,6 +1244,12 @@ def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]
     else:
         steps.append("Left off by the person's choice: stored data is not classified. To take it later:  "
                      "rig classify --adopt")
+    if a["script_gate"]:
+        steps.append("The person took the script gate: it reports what it finds in a staged script. For it to refuse "
+                     "a commit, set \"scripts\": {\"enforce\": true} in rig.config.json and commit that on its own")
+    else:
+        steps.append("Left off by the person's choice: scripts are not linted at a commit. To take the gate later:  "
+                     "rig update,  which asks again")
     if a["dependency_scan"] != "off":
         steps.append(f"Dependencies are swept with {a['dependency_scan']}, as the person chose. After the first "
                      "commit, run the first sweep and commit its record:  rig sweep.  Every member uses this method; join "
@@ -1480,6 +1491,17 @@ def inspect(target: Path) -> dict:
                        "the person to ratify. A commit with a store nobody classified is refused and names the owner."},
              {"value": False, "label": "Not now (the default)",
               "means": "Nothing about stored data is checked. Take it later with  rig classify --adopt."}]},
+        {"key": "script_gate", "kind": "choice", "default": False,
+         "ask": "Should each shell or PowerShell script a commit stages be linted for mistakes that can destroy "
+                "data, such as a recursive delete whose path is empty when a variable is?",
+         "options": [
+             {"value": True, "label": "Take the script gate",
+              "means": "Every commit lints the scripts it stages with ShellCheck and PowerShell's own parser, and "
+                       "prints what it finds. It refuses a commit only once you set scripts.enforce in "
+                       "rig.config.json. Each member needs ShellCheck: pip install \"intellirig[shellcheck]\"."},
+             {"value": False, "label": "Not now (the default)",
+              "means": "Scripts are not linted at a commit. The session guard still reads a script before an agent "
+                       "runs it. Take the gate later with  rig update,  which asks again."}]},
     ]
     if manifests or lockfiles:
         def option(method: str) -> dict:

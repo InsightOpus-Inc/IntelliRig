@@ -9,6 +9,9 @@ description = "A harness for coding agents: commit gates, a session guard, and r
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0"]
+# The session guard's script check and the script gate run ShellCheck; this extra brings it where its package has
+# a build (Windows x64, macOS, Linux x64). Elsewhere it comes from the system's package manager.
+optional-dependencies = {shellcheck = ["shellcheck-py>=0.11"]}
 license = "Apache-2.0 AND CC0-1.0"
 license-files = ["LICENSE", "NOTICE", "seeds/LICENSE"]
 authors = [{name = "The IntelliRig Authors"}]
@@ -44,7 +47,7 @@ where = ["core"]
 include = ["intellirig", "intellirig.*"]
 
 [tool.setuptools.package-data]
-intellirig = ["*.html"]
+intellirig = ["*.html", "*.ps1"]
 
 [tool.setuptools.dynamic]
 version = {attr = "intellirig.__version__"}

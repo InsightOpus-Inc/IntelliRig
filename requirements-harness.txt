@@ -3,3 +3,6 @@
 # they install core/requirements.txt, which stays a range.
 PyYAML==6.0.4
 pytest==9.2.0
+# ShellCheck, the program the script check runs (H-27). The package carries
+# the program itself and puts it in this Python's scripts folder.
+shellcheck-py==0.11.0.1

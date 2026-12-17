@@ -87,7 +87,11 @@ A file that is not Python carries the same mapping as JSON on a header line:
    that fails when the stored registry differs from a fresh build.
 4. **Declarations and manifests agree.** A file in the gates manifest declares
    itself a commit gate; a declared commit gate is in the manifest; a file that
-   config launches as an MCP server declares itself one.
+   config launches as an MCP server declares itself one. Two gates are the
+   exception, because a project is asked about each and may leave it out:
+   the role-skills gate and the script gate (`rig init` and `rig update`
+   ask). One a project has not taken is listed under `level1_not_taken` and
+   is not a problem.
 5. **A gate is switched off on the record.** A manifest line
    `# off: <command>  # <reason>` keeps the gate in the registry, marked off
    with its reason. A reason is required.

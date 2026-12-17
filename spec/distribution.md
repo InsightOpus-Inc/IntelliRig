@@ -27,6 +27,8 @@ package the project requires. Two rules, both in the constitution (Article
 | Commands | `rig`, and `intellirig` as an alias; `python -m intellirig <tool>` is the same |
 | Import package | `intellirig` (the packs are inside it: `intellirig.packs.supply_chain`) |
 | Shipped data | rules, templates, the agents' example settings and guard code, the surface fragments, `LICENSE` and `NOTICE`, under `intellirig/_shipped/`. `setup.py` copies them from the paths `product.json` lists as shipped |
+| Extra | `intellirig[shellcheck]` adds `shellcheck-py>=0.11`, which puts the ShellCheck program beside Python where its package has a build (Windows x64, macOS, Linux x64). The script check looks for ShellCheck on `PATH`, then there. It is optional because it is a GPL-3.0 program run as a separate process, and because some platforms have no build; without it the session guard refuses a script run and names the install line (`spec/gates.md`, "The script gate") |
+| Package data | `ps_script_check.ps1`, the PowerShell helper of the script check, beside the module that runs it; and the status page's `*.html` |
 | Runs at install | nothing. A wheel runs no code when it is installed; only `rig join` changes a clone |
 
 The version is `intellirig.__version__`. A project names the version it

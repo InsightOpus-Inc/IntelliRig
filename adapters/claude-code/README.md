@@ -75,6 +75,38 @@ run it in real `claude -p` sessions before each release (`CONTRIBUTING.md`,
 | `agent_memory_outside_repository` | `what-is-worth-remembering-goes-in-the-repository` | Deny a Write or Edit into the agent's own memory folder (`.claude/projects/<project>/memory/`), which is outside the repository |
 | `agent_memory_written_by_shell` | `what-is-worth-remembering-goes-in-the-repository` | Warn on a shell write or copy into that memory folder |
 | `settled_ruling_called_open` | `what-is-worth-remembering-goes-in-the-repository` | Deny, once, through the `Stop` hook: a final message that calls a decision open when no rulings lookup ran in the turn (`rig rule --list` or `--show`, a read of `rulings.json`, the `rig-docs` `ask` or `conflicts` tool) |
+| `shell_script` | `a-script-is-checked-before-it-runs` | Deny a shell call whose code ShellCheck finds a first-tier fault in, read before it runs: the command, each script file it runs directly (`./x.sh`, `bash x.sh`, `source x.sh`), code given to `bash -c` and a heredoc fed to a shell. A second-tier finding is denied once, then put to the person if it comes back; the rest are warnings. A `Write` or `Edit` of a script is linted and warned about, never refused (H-27) |
+| `powershell_script` | `a-script-is-checked-before-it-runs` | Deny the same for PowerShell code, read with PowerShell's own parser: a PowerShell call, a `.ps1` it runs, and `powershell -File` or `-Command` started from a shell call. Refused: a recursive delete whose path is the root of the drive when its variables are empty, a deleting script without its strict header, and a script that does not parse (H-27) |
+
+### The script check
+
+`shell_script` and `powershell_script` read code; they run none of it.
+ShellCheck and a PowerShell helper take the code on standard input and print
+what they find. The guard starts nothing else for them.
+
+| Tier | What is in it | What the guard does |
+|---|---|---|
+| 1 | A recursive delete whose path can come out empty or as the root (`rm -rf "$A/$B"`, ShellCheck's SC2115 and SC2114); a `cd` with no exit on failure in code that holds a destructive command (SC2164); a `find` that deletes from a start path made only of variables; in a script file, a recursive delete with a variable in its path and no `set -eu` before it (PowerShell: no `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'`); a parse error; a `shellcheck disable` directive naming one of these | Refuses the call, naming the line, the code and the fix |
+| 2 | In a script file: a warning, or an unquoted variable (SC2086), on a line that deletes, moves or overwrites | Refuses once, so the agent fixes it. If the same finding is there on the next run in the session, asks the person |
+| 3 | In a script file: every other warning | Lets the call through with up to five findings attached |
+
+An inline command gets the first tier only, and only when it holds a deleting
+command. A call with nothing to read (`ls`, `git status`) starts no checker.
+The checks for one call share a budget of seven seconds.
+
+A project sets its own policy under `scripts` in `rig.config.json`
+([spec/gates.md](../../spec/gates.md), "The script gate"): `tiers` moves a
+code to another tier (a first-tier code only with a reason), and `accepted`
+names a script the project cannot change, by path and hash. A refusal of a
+script file prints the entry ready to paste.
+
+**ShellCheck is a prerequisite.** `pip install "intellirig[shellcheck]"`
+brings it where its package has a build (Windows x64, macOS, Linux x64);
+elsewhere it comes from the system's package manager. It is looked for on
+`PATH` and then beside the Python that runs the guard. While it is absent, or
+PowerShell is, a script run or a recursive delete is refused with the install
+line, and every other command is untouched. `rig join` says so on a machine
+that lacks either.
 
 `gate_bypass` matches the flag anywhere in a git command, so a commit message
 that quotes `--no-verify` is refused too. That is the deliberate side to err on.
@@ -220,6 +252,18 @@ trace when done.
 - **It is a pattern matcher.** A command that reaches the same end by another
   spelling passes. The guard catches the ordinary case; the commit gates and
   the owner's review remain.
+- **The script check reads what it can find, and says what it cannot.** A
+  script whose path holds a variable set elsewhere, a script the same call
+  writes and runs, and `curl ... | sh` are refused, because they cannot be
+  read first. What it does not see at all: code an interpreter runs
+  (`python -c`, `node -e`, `shutil.rmtree`); a script reached through `make`,
+  `npm run` or another script; a batch file; a path whose variable holds a
+  wrong but non-empty value; a delete through the PowerShell pipeline
+  (`Get-ChildItem | Remove-Item`); and a script pasted from a chat into a
+  terminal, which no session sees. For those, the seed rules beside the check
+  (`a-deleted-path-is-proven-non-empty`, `a-script-fails-closed`,
+  `a-delete-is-confined-to-a-root-the-script-made`,
+  `a-script-handed-over-names-what-it-deletes`) are the only guard.
 - **The person can turn hooks off.** Setting `RIG_DISABLE_GUARD` in the hook's
   environment makes it allow everything; that is the owner's switch, and a
   session cannot set it for itself.

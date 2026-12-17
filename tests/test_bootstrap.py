@@ -154,7 +154,7 @@ def test_every_agent_and_the_pack_install_together_and_commit(target):
     r = install(target, answers)
     assert r.returncode == 0, r.stdout + r.stderr
     py = Path(sys.executable).as_posix()
-    assert "recorded hook enforcement for 13 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
+    assert "recorded hook enforcement for 14 seed rule(s), each in its overlay in rig/rules/" in r.stdout and f"codex mcp add rig-graph -- {py} -m intellirig" in r.stdout
     cfg = json.loads((target / "rig.config.json").read_text())
     assert cfg["plan"]["blocking_kinds"] == ["manual", "owner"] and cfg["mcp_servers"]["rig-graph"]["command"] == "{PYTHON}"
     assert cfg["packs"] == ["supply-chain"]
@@ -359,6 +359,7 @@ def test_inspect_reports_facts_and_the_questions_to_ask_and_writes_nothing(targe
     assert [q["key"] for q in res["questions"]] == ["mode", "retention_days",                     # H-20
                                                     "owner_role", "work_unit", "agents", "stack", "seeds", "packs", "requirement",
                                                     "find_links", "plan_enforce", "classify_documents", "classify_data",
+                                                    "script_gate",                                # H-27
                                                     "dependency_scan"]
     assert all(q["ask"].endswith(("?", ".")) and "default" in q for q in res["questions"]) and res["blockers"] == []
     asked = {q["key"]: q for q in res["questions"]}                       # A17, from the source: nothing to offer
@@ -592,8 +593,9 @@ def test_policy_choices_are_put_to_the_person_one_at_a_time_with_what_each_means
     out = inspect(target)
     choices = {q["key"]: q for q in out["questions"] if q.get("kind") == "choice"}
     assert set(choices) == {"mode", "requirement", "plan_enforce", "classify_documents", "classify_data",
+                            "script_gate",                 # H-27
                             "seeds"}                       # no dependencies: no scan question; the mode (H-20)
-    for key in ("plan_enforce", "classify_documents", "classify_data"):
+    for key in ("plan_enforce", "classify_documents", "classify_data", "script_gate"):
         q = choices[key]
         assert [o["value"] for o in q["options"]] == [True, False]
         assert all(o["label"] and len(o["means"]) > 60 for o in q["options"])

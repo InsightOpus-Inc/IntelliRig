@@ -58,7 +58,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "b364dd542798",
+   "digest": "054625b2c2e9",
    "inbound": 4
   },
   {
@@ -125,6 +125,8 @@
     "Contributing",
     "The boundary",
     "Working under the harness",
+    "What your machine needs",
+    "Work on the script check runs first where nothing can be lost",
     "The test tiers",
     "Writing a migration",
     "Contributing a rule from your project",
@@ -136,7 +138,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "597cfa1cedd1",
+   "digest": "f2e2a298bb62",
    "inbound": 3
   },
   {
@@ -163,7 +165,7 @@
    ],
    "links_total": 11,
    "links_broken": 0,
-   "digest": "c41fdaebf9df",
+   "digest": "413666fd4e2a",
    "inbound": 0
   },
   {
@@ -224,7 +226,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "e6fe8735ee85",
+   "digest": "3e962df70543",
    "inbound": 0
   },
   {
@@ -781,6 +783,40 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "985b5aa8c69c",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-27-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-27: Every shell and PowerShell script is checked before it runs and before it is committed",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-16",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-27: Every shell and PowerShell script is checked before it runs and before it is committed",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Documentation read",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Parallel paths",
+    "The standard passes",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "L5: the throwaway environments",
+    "L4: what the check costs a call"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "d77749598a4b",
    "inbound": 0
   },
   {
@@ -1646,6 +1682,51 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-27-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-27: Every shell and PowerShell script is checked before it runs and before it is committed: a delete an empty variable could aim at the root of the disk is refused, and other findings go to the agent to fix or to a person (0.21.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-16",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-27: Every shell and PowerShell script is checked before it runs and before it is committed: a delete an empty variable could aim at the root of the disk is refused, and other findings go to the agent to fix or to a person (0.21.0)",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "A. One module judges",
+    "B. What is read at a run",
+    "C. The checks",
+    "D. The tiers",
+    "E. The commit gate",
+    "F. The tools",
+    "G. What ships",
+    "H. Testing without a delete",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Amendment 1: the seed rule is prose in the seed, and a project's overlay records the hook",
+    "Amendment 2: the deferral the second strike plans gets a row",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout",
+    "Deliberately not built",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "5bba11e17206",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2056,6 +2137,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "82a44887c641",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-27-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-27",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-16",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-27",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "15571c796f4b",
    "inbound": 0
   },
   {
@@ -3212,11 +3318,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 115,
+  "documents": 118,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 56
+   "record": 59
   },
   "broken_links": 0
  }

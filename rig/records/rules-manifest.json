@@ -2048,6 +2048,103 @@
    "supersedes": "4cdaf16c171a9cd4fb63c12a30bf10e92418f10d179618bddeac391dfcf294bb",
    "version": 6,
    "written_at": "2026-12-15T20:11:45Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.21.0",
+   "sha256": "404620064698b124fc3668e38d2d5f498d1a2872e79a06541f08ab2f2a6d0394",
+   "slug": "a-delete-is-confined-to-a-root-the-script-made",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-16T23:41:09Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.21.0",
+   "sha256": "60508966f22f26fa1d42995ae3681a541e43dc8b9982a5dfc7a4194b91019e60",
+   "slug": "a-deleted-path-is-proven-non-empty",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-16T23:41:09Z"
+  },
+  {
+   "sha256": "2ad35e8344946dd27cbd5e1cd3523dbdf30380156a8357e63fdfe568a0f12702",
+   "slug": "a-destructive-fixture-runs-first-where-nothing-can-be-lost",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-16T23:41:09Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.21.0",
+   "sha256": "7867713165c5fa6f513971da26bb7b4d911c7e17f90ae10ffd8e7e396ea82fb7",
+   "slug": "a-script-fails-closed",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-16T23:41:09Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.21.0",
+   "sha256": "94dd4020108ca517b22612484e2750adbf63b1e7f9486a95cc0203a37e6ba55b",
+   "slug": "a-script-handed-over-names-what-it-deletes",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-16T23:41:09Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.21.0",
+   "sha256": "ce1d9b5fd7263196b4361d0fd8e5a92c7f70fe694b41a4208c39f26d45879211",
+   "slug": "a-script-is-checked-before-it-runs",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-16T23:41:09Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.21.0",
+   "sha256": "648ab9521ea9e774302370ebff290d0b3c153718107eff2cabf3b7142888c9ce",
+   "slug": "a-script-is-checked-before-it-runs",
+   "supersedes": "ce1d9b5fd7263196b4361d0fd8e5a92c7f70fe694b41a4208c39f26d45879211",
+   "version": 2,
+   "written_at": "2026-12-17T02:34:28Z"
+  },
+  {
+   "overlay": "rules/local/overlays/an-asserted-line-moves-with-its-test.md",
+   "seed": "intellirig@0.21.0",
+   "sha256": "64c82ded488274f26784f18fb26392a8c6a446a3ff125476b035bb2f6b31f0b6",
+   "slug": "an-asserted-line-moves-with-its-test",
+   "supersedes": "8bc891477eb1bf0f0efcfbaa5c50d79ae0a48ba19caa06821c32ccb76e4d06b6",
+   "version": 3,
+   "written_at": "2026-12-17T04:38:07Z"
+  },
+  {
+   "overlay": "rules/local/overlays/derive-conventions-from-the-corpus.md",
+   "seed": "intellirig@0.21.0",
+   "sha256": "d5d4be8b341e3991f827bf4682238bbe23024c444aea09c5114ab889560f4f2c",
+   "slug": "derive-conventions-from-the-corpus",
+   "supersedes": "40e538343ead4e70ce8cbfe5bae7040f3e152195dde3c2f30c2411ca61780121",
+   "version": 3,
+   "written_at": "2026-12-17T04:38:07Z"
+  },
+  {
+   "overlay": "rules/local/overlays/write-escapes-with-the-file-tool-not-a-heredoc.md",
+   "seed": "intellirig@0.21.0",
+   "sha256": "7d061b11314bb4f0ff7e27eeceedc33faa4c35bfc34e3ebdc6049a125eb7a925",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "c5507883ced835ac93423bb9893bb5ea0b8ebf314a6e3f18aa009dd14b1db4f7",
+   "version": 16,
+   "written_at": "2026-12-17T04:38:07Z"
+  },
+  {
+   "overlay": "rules/local/overlays/an-asserted-line-moves-with-its-test.md",
+   "seed": "intellirig@0.21.0",
+   "sha256": "e78a0f6423a72c9b8611b5ff9024e71b095189dc36b0a59c5889ca68cc77a5e0",
+   "slug": "an-asserted-line-moves-with-its-test",
+   "supersedes": "64c82ded488274f26784f18fb26392a8c6a446a3ff125476b035bb2f6b31f0b6",
+   "version": 4,
+   "written_at": "2026-12-17T14:11:55Z"
   }
  ]
 }

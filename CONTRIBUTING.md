@@ -48,8 +48,8 @@ python -m pip install -r requirements-harness.txt
 python core/intellirig join
 ```
 
-`requirements-harness.txt` pins the PyYAML and pytest that run this
-repository's gates, the same pins CI installs. `join` points git at
+`requirements-harness.txt` pins the PyYAML, pytest and ShellCheck that run this
+repository's gates and tests, the same pins CI installs. `join` points git at
 `core/hooks`, where `pre-commit`, `commit-msg` and `pre-push` run the source.
 Here a tool runs as `python
 core/intellirig <tool>`. `rig` is the installed package's command, and a
@@ -58,6 +58,58 @@ personal `rig` launcher that joining a clone installed before H-11, which
 shadowed the package's `rig` in every other project. Do not install the package into the Python that runs this
 repository's gates: the gates here run the source, and an installed copy
 would be a second version of the same code.
+
+### What your machine needs
+
+| Tool | Needed for | How it arrives |
+|---|---|---|
+| ShellCheck 0.11 | The session guard here refuses a script run or a recursive delete without it; the script gate and their tests run it | `requirements-harness.txt` installs it beside Python (Windows x64, macOS, Linux x64). On Linux on ARM, install the system's package |
+| PowerShell | The same guard and tests read PowerShell scripts with PowerShell's own parser | Windows has Windows PowerShell 5.1. On a Mac or Linux machine install PowerShell 7 (`pwsh`) |
+| Docker | Only for work on the script check (below) | Docker Desktop, or Docker Engine on Linux |
+| Windows Sandbox | Only for work on the script check, on a Windows machine | A Windows feature of the Pro, Enterprise and Education editions; Windows Home does not have it. Turn it on under "Turn Windows features on or off" |
+
+A test that needs ShellCheck or PowerShell fails when the tool is absent; it
+is never skipped. The PowerShell tests run once under each PowerShell found,
+and fail when Windows PowerShell 5.1 is missing on Windows or PowerShell 7 is
+missing elsewhere. So a Mac or Linux machine needs `pwsh` for a green local
+run, even for work that touches no PowerShell.
+
+### Work on the script check runs first where nothing can be lost
+
+This repository's rule
+`a-destructive-fixture-runs-first-where-nothing-can-be-lost` covers a narrow
+kind of work: a test that writes a script holding a destructive command, and
+any change to `core/intellirig/script_check.py`, its helper
+`ps_script_check.ps1`, or the tests' fence `tests/isolated/fence.py`. Other
+work needs neither Docker nor Windows Sandbox.
+
+The tests of the check judge text and never run a script, their process
+starter is fenced, and their fixtures are inert. Those safeguards are code
+too, so the test modules of the check, of the guard's `script_check` kind and
+of the script gate pass in a throwaway environment before their first run on
+your machine, and again after the last change to them:
+
+```
+python tests/isolated/run.py image                           # once: builds the image, which is kept
+python tests/isolated/run.py container -- <pytest arguments>
+python tests/isolated/run.py sandbox -- <pytest arguments>   # Windows only
+```
+
+The container runs with no folder mounted and no network; the repository
+reaches it as an archive. The sandbox runs with no network, the repository
+mapped read-only, and one empty results folder it can write to. The runner
+refuses to start either with more than that, and removes each when the run
+ends.
+
+| Your machine | Before the first run on it | Before the change reaches `main` |
+|---|---|---|
+| Windows | the container and Windows Sandbox | nothing more |
+| Mac or Linux | the container | the Windows jobs on a branch: a push to any branch runs Ubuntu and Windows |
+| No Docker, or no Windows Sandbox | the jobs on a branch stand in for the one that is missing | the same |
+
+A unit that does this work carries a `local` acceptance row for it and
+records each run in its audit. Nothing checks the rule: no gate can tell
+where a test first ran.
 
 To commit:
 

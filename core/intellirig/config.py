@@ -365,6 +365,22 @@ DEFAULTS: dict = {
         # RIG_NO_UNIT=1 lets one commit through, recorded in its message (H-17). `rig init` turns it on.
         "unit": False,
     },
+    # The script check (H-27, intellirig.script_check): a shell or PowerShell script is linted before it runs and
+    # before it is committed. The guard's part is on wherever its seed entries are; the commit gate reports only
+    # until `enforce` is true (`rig update` offers it).
+    "scripts": {
+        "enforce": False,
+        # A code moved to another tier: {"SC2154": 3}, 0 for not shown. A first-tier code moves only with a reason:
+        # {"SC2115": {"tier": 3, "reason": "..."}}.
+        "tiers": {},
+        # Codes that are second tier on a line holding a destructive command, though ShellCheck calls them info.
+        "quoting": ["SC2086"],
+        # The commands whose lines count as destructive.
+        "destructive": ["rm", "rmdir", "mv", "cp", "dd", "truncate", "shred", "chmod", "chown", "rsync", "find",
+                        "git clean", "git reset"],
+        # Scripts the project cannot change, each by its content: [{"path", "sha256", "reason"}].
+        "accepted": [],
+    },
     # MCP servers the harness depends on, by name. Each:
     #   {"command": "...", "args": [...], "tools": [...], "freshness_tool": "check_freshness"}
     # {REPO} is the repository root and {PARENT} its parent directory. `tools`
@@ -436,7 +452,7 @@ def personal(cfg: dict) -> bool:
 
 # Keys whose value is a free-form mapping the project defines, not a fixed shape.
 FREEFORM = ("required_tokens", "mcp_servers", "declared", "propose", "aliases", "docs_describe", "map", "exempt", "set",
-            "roles")
+            "roles", "tiers")
 
 
 class ConfigError(Exception):
@@ -571,6 +587,7 @@ def validate(cfg: dict, tracked: list[str] | None = None) -> list[str]:
         out.append("compiler.strike_threshold must be at least 1")
     out += tests_problems(cfg["tests"])
     out += roles_problems(cfg.get("roles", {}), tracked)
+    out += scripts_problems(cfg.get("scripts", {}))
     return out
 
 
@@ -613,6 +630,66 @@ def roles_problems(roles, tracked: list[str] | None = None) -> list[str]:
             out += [f"{where}.paths: {g!r} matches no tracked file" for g in r["paths"]
                     if isinstance(g, str) and not any(matches(f, g) for f in tracked)]
     return out
+
+
+# Gates a project is asked about (rig init, rig update) and may leave out of its gates manifest. The registry
+# records one that is not taken and never refuses it (H-25 decision 5, H-27 decision 12).
+OFFERED_GATES = {"skills_gate": "python -m intellirig.skills --check",
+                 "scripts_gate": "python -m intellirig.script_check --check"}
+
+# H-27: the script check's first tier, and the check of the `scripts` block. Kept here, beside the other
+# blocks' checks, so that reading the configuration never imports the tool it configures.
+SCRIPTS_FIRST_TIER = ("SC2115", "SC2114", "SC2164", "RIG-HEADER", "RIG-FIND", "RIG-DIRECTIVE", "PS-PATH", "PS-HEADER",
+                      "PS-PARSE")
+
+
+def script_code(code) -> str:
+    """`2154`, `SC2154` and `sc2154` are one code; this module's own codes are kept as written."""
+    c = str(code).strip()
+    if c.isdigit():
+        return "SC" + c
+    return c.upper()
+
+
+def scripts_problems(scripts) -> list[str]:
+    """What is wrong with the `scripts` block. An `accepted` item, or a move of a first-tier code, needs a reason."""
+    if not isinstance(scripts, dict):
+        return ["scripts: an object"]
+    out = []
+    if not isinstance(scripts.get("enforce", False), bool):
+        out.append("scripts.enforce is true or false")
+    for key in ("quoting", "destructive"):
+        v = scripts.get(key, [])
+        if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+            out.append(f"scripts.{key}: a list of names")
+    tiers = scripts.get("tiers", {})
+    if not isinstance(tiers, dict):
+        out.append("scripts.tiers maps a code to a tier (0 to 3)")
+        tiers = {}
+    for code, to in tiers.items():
+        tier = to.get("tier") if isinstance(to, dict) else to
+        reason = str(to.get("reason") or "").strip() if isinstance(to, dict) else ""
+        if not isinstance(tier, int) or isinstance(tier, bool) or not 0 <= tier <= 3:
+            out.append(f"scripts.tiers.{code}: a tier from 0 (not shown) to 3")
+        elif _scripts_first_tier(script_code(code)) and tier != 1 and not reason:
+            out.append(f"scripts.tiers.{code}: a finding of the first tier is moved only with a reason: "
+                       '{"tier": <n>, "reason": "<why>"}')
+    accepted = scripts.get("accepted", [])
+    if not isinstance(accepted, list):
+        out.append("scripts.accepted: a list")
+        accepted = []
+    for i, item in enumerate(accepted):
+        if not isinstance(item, dict) or not str(item.get("path") or "").strip() or not re.fullmatch(
+                r"[0-9a-f]{64}", str(item.get("sha256") or "")):
+            out.append(f"scripts.accepted[{i}]: a path and the sha256 of the file's bytes")
+        elif not str(item.get("reason") or "").strip():
+            out.append(f"scripts.accepted[{i}] ({item['path']}): an accepted script carries the reason it cannot be "
+                       "made to pass")
+    return out
+
+
+def _scripts_first_tier(code: str) -> bool:
+    return code in SCRIPTS_FIRST_TIER or (code.startswith("SC1") and len(code) == 6)
 
 
 def tests_problems(t: dict) -> list[str]:

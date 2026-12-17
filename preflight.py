@@ -28,6 +28,9 @@ HERE = Path(__file__).resolve().parent
 MINIMUM = (3, 10)
 CANDIDATES = ("python", "python3", "py")
 _PROBE = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
+_SHELLCHECK = ("import os, shutil, sys, sysconfig; d = sysconfig.get_path('scripts'); "
+               "p = shutil.which('shellcheck') or next((os.path.join(d, n) for n in ('shellcheck.exe', 'shellcheck') "
+               "if os.path.isfile(os.path.join(d, n))), ''); print(p); sys.exit(0 if p else 1)")
 
 
 def os_key() -> str:
@@ -93,6 +96,10 @@ def check(target: Path | None = None) -> dict:
         row("PyYAML", code == 0, "importable" if code == 0 else f"`{py}` cannot import yaml")
         code, _ = _run([exe, "-m", "pytest", "--version"])
         row("pytest", code == 0, "available" if code == 0 else "not installed", required=False)
+        # H-27: looked for where the script check looks, on PATH and then beside that Python.
+        code, where = _run([exe, "-c", _SHELLCHECK])
+        row("ShellCheck", code == 0, where if code == 0 else "not found on PATH or beside that Python: the session "
+            "guard refuses a script run or a recursive delete until it is installed", required=False)
     else:
         row("PyYAML", False, "needs python first")
     if target is not None:

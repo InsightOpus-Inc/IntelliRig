@@ -121,6 +121,10 @@ def join(root: Path, cfg: dict, say=print) -> int:
     for verdict, name, detail in rows:
         if verdict != "ok":
             say(f"{verdict:<9} {name}" + (f"  ({detail})" if detail else ""))
+    # H-27, decision 19: a tool the script check needs here and this machine lacks; joining does not fail for it.
+    from . import script_check
+    for line in script_check.machine_advisories(root, cfg):
+        say(f"{'advisory':<9} {line}")
     missing = sum(1 for v, _, _ in rows if v == "MISSING")
     say("joined: the gates run on your next commit. Start a new agent session to load the hooks and servers"
         if not missing else f"{missing} thing(s) missing: fix what is named above")

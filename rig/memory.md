@@ -86,6 +86,7 @@ None.
 - `test-on-the-inputs-production-passes`: A test feeds what production feeds at that step; a test sharing the bug's assumption proves nothing
 - `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
 - `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it
+- `a-destructive-fixture-runs-first-where-nothing-can-be-lost`: Here, a test that writes a destructive script passes in a throwaway container and sandbox before it first runs on a developer's machine
 
 ### Safety, secrets and publishing
 
@@ -99,6 +100,8 @@ None.
 - `never-rebind-a-grant`: Never rebind a grant to a resource other than the one consented to; deny and ask again
 - `never-edit-a-repository-another-agent-holds`: A change another agent's repository needs is a handoff document here, never a direct edit there
 - `a-new-store-is-classified-before-it-ships`: Classify a new store before it ships; an unclassified store is the owner's call, never a default bin
+- `a-script-is-checked-before-it-runs`: A script is linted when written, before it runs and at commit; a finding that can destroy data stops it
+- `a-script-handed-over-names-what-it-deletes`: Before handing a person a script that deletes or overwrites, name the paths it touches
 
 ### Evidence before conclusions
 
@@ -150,3 +153,6 @@ None.
 - `one-config-key-one-meaning`: Gate a destructive step on which flow is running, never on a shared config key being present
 - `one-to-many-needs-two-limits`: A one-to-many selection takes two limits; "all" is a finite ceiling; estimate and work share one planner
 - `tenant-key-at-every-write-and-job`: Set the tenant key at every constructor and job enqueue, enforced in one dispatcher, never defaulted
+- `a-deleted-path-is-proven-non-empty`: Check every variable in a deleted path is non-empty before the delete; an empty one makes it the root
+- `a-script-fails-closed`: A script starts fail-closed: set -euo pipefail, or strict mode and a stopping error preference
+- `a-delete-is-confined-to-a-root-the-script-made`: Delete only inside a folder the script made, after resolving the target's real path; better, delete nothing

@@ -85,7 +85,20 @@ def old_layout(target: Path) -> list[str]:
 # ------------------------------------------------------------- the gates manifest
 
 # H-25, decision 5 (D-H-4-3): the role-skills gate is offered to a project that has not got it, never added silently.
-SKILLS_GATE = "python -m intellirig.skills --check"
+OFFERED_GATES = config.OFFERED_GATES
+SKILLS_GATE = OFFERED_GATES["skills_gate"]
+# H-27, decision 12: the script gate is offered the same way; `scripts.enforce` stays the project's to set.
+SCRIPTS_GATE = OFFERED_GATES["scripts_gate"]
+
+
+def version_manifest(answers: dict, current: str, taken=()) -> str:
+    """The version's gates manifest for a project whose own is `current`: an offered gate the project has not got
+    is left out unless its offer is among `taken`."""
+    wanted = inst.manifest_lines({**answers, "script_gate": True})
+    for offer, cmd in OFFERED_GATES.items():
+        if offer not in taken and not has_gate(current, cmd):
+            wanted = without_gate(wanted, cmd)
+    return wanted
 
 
 def has_gate(text: str, cmd: str) -> bool:
@@ -195,10 +208,7 @@ def plan_update(target: Path, add_pack: str | None = None) -> dict:
             seeds["likely"] = rig_seeds.resemblance_report(target, cfg, seeds["new_rules"])
     manifest_path = target / cfg["paths"]["gates_manifest"]
     current = manifest_path.read_text(encoding="utf-8") if manifest_path.is_file() else ""
-    wanted = inst.manifest_lines(answers)
-    if not has_gate(current, SKILLS_GATE):
-        wanted = without_gate(wanted, SKILLS_GATE)
-    merged, gates = merge_manifest(current, wanted)
+    merged, gates = merge_manifest(current, version_manifest(answers, current))
     return {"target": target, "answers": answers, "from_version": version, "to": __version__, "raw": raw, "cfg": cfg,
             "seeds": seeds, "manifest": merged, "manifest_rel": cfg["paths"]["gates_manifest"], "gates": gates,
             "add_pack": add_pack, "new": (lock or {}).get("new", "review"),
@@ -253,6 +263,11 @@ def offers(cfg: dict, target: Path | None = None, answers: dict | None = None,
         out.append({"id": "skills_gate", "question": "Add the role-skills gate (rig skills --check): a commit is "
                                                      "refused while a role's compiled skill is stale; it passes while "
                                                      "no roles are declared?"})
+    if manifest is not None and not has_gate(manifest, SCRIPTS_GATE):
+        out.append({"id": "scripts_gate", "question": "Add the script gate (rig script_check --check): each shell or "
+                                                      "PowerShell script a commit stages is linted, and the findings "
+                                                      "are reported; the gate refuses a commit only once the project "
+                                                      "sets scripts.enforce in rig.config.json?"})
     have = {r.get("label") for r in cfg["release"]["level2"] if isinstance(r, dict)}
     for run in inst.default_release_runs(cfg):
         if run["label"] not in have:
@@ -321,7 +336,7 @@ def take_offers(raw: dict, accepted: list[dict]) -> dict:
             new.setdefault("grammar", {})["lookup_from"] = inst.utc_today()
         elif o["id"] == "resolve_refs":
             new.setdefault("compiler", {})["resolve_refs"] = True
-        elif o["id"] in ("classification", "shared_wheel_folder", "workflow", "tested_article", "skills_gate"):
+        elif o["id"] in ("classification", "shared_wheel_folder", "workflow", "tested_article", *OFFERED_GATES):
             pass                                           # applied to the project's files in apply
         else:
             new.setdefault("release", {}).setdefault(o["list"], []).append(o["run"])
@@ -496,8 +511,9 @@ def apply(u: dict, say=print) -> int:
         say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or discard it "
             "(git checkout -- . and delete its drafted plan), then update again")
         return 1
-    if any(o["id"] == "skills_gate" for o in u.get("accepted") or []):
-        u["manifest"], added = merge_manifest(u["manifest"], inst.manifest_lines(answers))
+    taken = {o["id"] for o in u.get("accepted") or []} & set(OFFERED_GATES)
+    if taken:
+        u["manifest"], added = merge_manifest(u["manifest"], version_manifest(answers, u["manifest"], taken))
         u["gates"] = u["gates"] + added
     inst.write(target, u["manifest_rel"], u["manifest"])
     new_raw = sweep_keys(take_offers(raise_requirement(raw, answers), u.get("accepted") or []))

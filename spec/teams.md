@@ -158,6 +158,12 @@ example. A project that depends on one says so in `rig.config.json`:
 MISSING, with whatever the check printed. A member learns what to install
 when they join, not at their first refused commit.
 
+`rig join` also prints an advisory when the session guard's script entries
+are in force, or the script gate is on, and the machine lacks ShellCheck or
+PowerShell (H-27), with the line that installs it. Joining does not fail for
+it: until the tool is there the guard refuses a script run or a recursive
+delete, and nothing else.
+
 The first person to set a project up makes these choices once. Members who
 join later use the same mechanism, even where that means installing
 something. The harness does not substitute a different tool on a machine

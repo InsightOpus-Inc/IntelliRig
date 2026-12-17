@@ -74,7 +74,8 @@ also has a sequence to try the whole path on a throwaway project.
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
 | The `intellirig` package: `rig init` writes only data into a project, declares the requirement where the project keeps its development tools, and `rig join` writes each clone's git hooks; a project that requires another version is stopped with the command that installs it | Implemented; built and installed from a wheel, offline and by hash, in the test suite on Linux and Windows, and on macOS for pull requests to `main` and nightly; not yet published to an index |
-| Adoptable rules | 106: 61 practice, 45 craft |
+| Adoptable rules | 111: 63 practice, 48 craft |
+| Script check: a shell or PowerShell script is linted when an agent writes it, before it runs and at a commit (ShellCheck, PowerShell's own parser); a delete that an empty variable would aim at the root is refused, other findings go to the agent to fix or to a person | Implemented; the commit gate reports only until a project sets `scripts.enforce` |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
 | Supply-chain pack: scanners pinned by digest; a release scan that stops on a showstopper, an unscanned image or undeclared native code, and re-rates earlier proposals; liveness and currency reports | Implemented against fakes; not yet run with a real container engine |
 | Claude Code adapter: a session guard that refuses, warns on or asks the person about tool calls, with its registry and lint. It asks before the agent's `git commit`, `git push` and writes to a remote repository through GitHub's tools or `gh` | Implemented; run in live sessions on Windows, in this repository and in a Next.js test project, failing closed when `rig` is missing. Tested in real `claude -p` sessions before each release. Since 0.12.1, file reads and searches reach the guard, and a call it allows is left to the person's own permission settings |
@@ -88,7 +89,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Naming gate: terms a project never names are kept as hashes, and a commit that names one is refused, naming the line, never the term | Implemented (0.13.0); off until a project lists a term |
 | Codex adapter: the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session |
 | Cursor adapter: the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session. File reads do not yet reach the guard (D-H-13-2); `rig guard lint` says so |
-| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; five rules of its own so far, in `rules/local/`, and fourteen overlays holding its own strikes on rules it ships, in `rules/local/overlays/` |
+| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; six rules of its own so far, in `rules/local/`, and fifteen overlays holding its own strikes on rules it ships, in `rules/local/overlays/` |
 | Teams: one command to set up a fresh clone (`join`), one to rebuild every generated store (`regen`), a gate that keeps harness changes and product changes in separate commits and separate logs, and a commit-message check that every subject names its unit of work | Implemented |
 | Personal mode: one member uses IntelliRig in their own clone, with nothing of it committed and the team's files untouched; `rig promote` turns it into the project's on a branch, for a pull request; `rig remove` takes IntelliRig out again, in either mode, and is the only way a removal passes | Implemented (0.17.0); personal mode for Claude Code only |
 | CI binding: `rig gates --ci <base>..<head>` judges each commit of a pull request as its commit hook would have. The install writes `.github/workflows/intellirig.yml` to run it on every pull request, review of one, merge group and push to the default branch, and `rig join` writes a `pre-push` hook that runs the same check | Implemented (0.17.0); binding once the team's branch protection requires the check (`BOOTSTRAP.md`, the team section) |
@@ -172,9 +173,18 @@ folder (`--find-links <wheels>`). `BOOTSTRAP.md` has the full sequence.
 
 Git, and Python 3.10 or later. The package depends on PyYAML only.
 
+The session guard's script check and the script gate also need ShellCheck,
+and PowerShell where PowerShell scripts are run (Windows has it; elsewhere
+PowerShell 7, `pwsh`). `pip install "intellirig[shellcheck]"` brings
+ShellCheck on Windows x64, macOS and Linux x64; elsewhere install the
+system's package. While ShellCheck is absent the guard refuses a script run
+or a recursive delete, and nothing else. `rig join` says what a machine
+lacks.
+
 ## Run the tests
 
-From a clone, with PyYAML and pytest installed:
+From a clone, with what `requirements-harness.txt` pins installed (PyYAML,
+pytest and ShellCheck), and PowerShell 7 on a Mac or Linux machine:
 
 ```
 PYTHONPATH=core python -m pytest core adapters packs tests -q

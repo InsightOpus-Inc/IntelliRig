@@ -84,6 +84,20 @@
       ],
       "adapters/cursor/cursor_guard.py": [
         "adapters/cursor/tests/test_cursor_guard.py"
+      ],
+      "core/intellirig/script_check.py": [
+        "core/tests/test_script_check.py",
+        "adapters/claude-code/tests/test_script_guard.py",
+        "adapters/codex/tests/test_codex_script_check.py",
+        "adapters/cursor/tests/test_cursor_script_check.py"
+      ],
+      "core/intellirig/ps_script_check.ps1": [
+        "core/tests/test_script_check.py",
+        "adapters/claude-code/tests/test_script_guard.py"
+      ],
+      "tests/isolated/*": [
+        "tests/test_isolated.py",
+        "core/tests/test_script_check.py"
       ]
     },
     "exempt": {},
@@ -112,12 +126,13 @@
                        "core/intellirig/workflow.py", "core/intellirig/githooks.py", "core/intellirig/migrations/*"],
       "CONTRIBUTING.md": ["core/intellirig/gates.py", "core/intellirig/commit_msg.py", "core/intellirig/plan_gate.py",
                           "core/intellirig/acceptance_table.py", "core/intellirig/test_runs.py", "core/hooks/*",
-                          "tests/live/run_log.py", "requirements-harness.txt"],
+                          "tests/live/run_log.py", "requirements-harness.txt", "tests/isolated/*"],
       "AGENTS.md": ["core/intellirig/__main__.py", "skills/intellirig-bootstrap/*"],
       "skills/intellirig-bootstrap/SKILL.md": ["core/intellirig/init.py", "core/intellirig/update.py",
                                                "core/intellirig/join.py", "core/intellirig/migrations/*"],
       "adapters/claude-code/README.md": ["adapters/claude-code/*.py", "adapters/claude-code/*.json",
-                                         "seeds/guard/rules.json", "core/intellirig/guard.py"],
+                                         "seeds/guard/rules.json", "core/intellirig/guard.py",
+                                         "core/intellirig/script_check.py", "core/intellirig/ps_script_check.ps1"],
       "adapters/codex/README.md": ["adapters/codex/*.py", "adapters/codex/*.json", "seeds/guard/rules.json"],
       "adapters/cursor/README.md": ["adapters/cursor/*.py", "adapters/cursor/*.json", "seeds/guard/rules.json"],
       "spec/bench.md": ["core/intellirig/bench.py"],
@@ -132,7 +147,8 @@
                                "core/intellirig/migrations/*", "setup.py", "pyproject.toml"],
       "spec/enforcers.md": ["core/intellirig/enforcers.py"],
       "spec/gates.md": ["core/intellirig/gates.py", "core/intellirig/ci.py", "core/intellirig/commit_msg.py",
-                        "core/intellirig/test_runs.py", "core/intellirig/release_artifacts.py", "core/hooks/*"],
+                        "core/intellirig/test_runs.py", "core/intellirig/release_artifacts.py", "core/hooks/*",
+                        "core/intellirig/script_check.py", "core/intellirig/ps_script_check.ps1"],
       "spec/judgment-compiler.md": ["core/intellirig/compiler.py", "core/intellirig/rules.py"],
       "spec/librarian.md": ["core/intellirig/librarian.py", "core/intellirig/docs_server.py"],
       "spec/mcp-lifecycle.md": ["core/intellirig/mcp_health.py", "core/intellirig/mcp_lifecycle.py"],
@@ -162,6 +178,8 @@
                               "2b757ef4f10984e7f975d5f6b26638a75d071b782641bebce10e9eb42f41dcf7"]},
   "plan": {"enforce": true, "sealed_from": "2026-11-30", "standing_from": "2026-12-09"},
   "commit_msg": {"sign_off": true, "waiver_words": true, "unit": true},
+  "_scripts": "H-27: each shell or PowerShell script a commit stages is linted (rig script_check --check), and here the gate refuses: a first-tier finding in a staged script, or a finding its committed version did not have.",
+  "scripts": {"enforce": true},
   "separation": {"enforce": false},
   "mcp_servers": {
     "rig-graph": {

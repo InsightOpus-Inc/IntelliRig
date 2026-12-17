@@ -29,12 +29,23 @@ target's root.
 The target needs Git, and Python 3.10 or later on the machine. The package
 depends on PyYAML only.
 
+The session guard reads a shell or PowerShell script before an agent runs
+it, and for that it needs ShellCheck. Install the package with its extra,
+`intellirig[shellcheck]`, which brings ShellCheck on Windows x64, macOS and
+Linux x64; on another machine install the system's package (`apt install
+shellcheck`, `brew install shellcheck`). On a Mac or Linux machine where
+PowerShell scripts are run, PowerShell 7 (`pwsh`) is needed too. While
+ShellCheck is absent, the guard refuses a script run or a recursive delete
+and names the install line; every other command is untouched. `python
+preflight.py` and `rig join` report it.
+
 Check whether IntelliRig is already installed: `rig --version` prints
 `intellirig <version>`. If it does not, tell the person what you will install
 and where, get a yes, and install it for their user, once per machine:
 
 ```
 uv tool install intellirig            # or: pipx install intellirig
+uv tool install "intellirig[shellcheck]"   # the same, with ShellCheck for the script check
 ```
 
 IntelliRig is not on PyPI yet, so today that line needs the folder of wheels
@@ -111,6 +122,8 @@ These are policy decisions:
 - whether code needs an approved plan;
 - whether documents are classified;
 - whether the data the project stores is classified (`classify_data`);
+- whether each shell or PowerShell script a commit stages is linted
+  (`script_gate`); the gate reports until the project sets `scripts.enforce`;
 - and, when the project has dependencies, whether and how they are checked
   for known vulnerabilities. That one is also a privacy decision: each option
   says what it would install and what it would send off the machine, and the
@@ -615,6 +628,15 @@ the agent's settings with the one that needs only `git` and `sh`, registers
 the guard for `SessionStart` and `PreCompact`, and adds both to the surface.
 The sessions ledger appears with the first commit after the update.
 
+0.21.0 needs no migration either. The session guard's two script entries,
+`guard:shell_script` and `guard:powershell_script`, arrive proposed like any
+new seed, with the five rules beside them; `rig seeds review` shows them and
+`rig seeds accept` puts them in force. Install ShellCheck on the machine
+before accepting them (Step 0): once in force, the guard refuses a script
+run or a recursive delete while ShellCheck is absent. `rig update` also asks
+whether to add the script gate to the commit gates, and `rig join` says what
+the machine lacks for either.
+
 Besides the migrations, `rig update` asks yes or no, never switching on
 silently, for what this version offers and the project lacks: the unit check
 on commit subjects (not in personal mode); the lookup and rule-reference
@@ -622,7 +644,9 @@ checks; the data-classification template; taking out a wheel-folder line an
 earlier install wrote into a shared file, and moving IntelliRig into the
 `harness` dependency group; the tested-commit article for the constitution
 (written into a draft, shown to the person to ratify when it is ratified);
-the CI workflow `.github/workflows/intellirig.yml` (project mode); and each
+the CI workflow `.github/workflows/intellirig.yml` (project mode); the
+script gate, which lints each shell or PowerShell script a commit stages
+(0.21.0); and each
 default release run it lacks, among them `mcp health` and `oracles due`. New
 guard entries, such as the ones that ask before the agent's `git commit` and
 `git push`, arrive proposed, for `rig seeds review`.

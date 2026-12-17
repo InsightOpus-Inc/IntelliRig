@@ -171,6 +171,67 @@ what it offered.
 Level 1 also runs `ratchet`: an agent's instruction file grows only in a
 commit that stages a log entry naming it. Shrinking it is free.
 
+### The script gate
+
+`python -m intellirig.script_check --check` is a level-1 gate (H-27).
+Reference: `core/intellirig/script_check.py` and its PowerShell helper,
+`ps_script_check.ps1`. The session guard's `shell_script` and
+`powershell_script` entries call the same module, so a script gets one
+verdict whoever asks; the guard sees what passes through an agent's session,
+and the gate sees every script a commit stages, whoever wrote it.
+
+1. **What it reads.** Each staged file that is a script: a name ending
+   `.sh`, `.bash`, `.ksh`, `.zsh`, `.ps1` or `.psm1`, or a file with no
+   extension whose staged blob starts with a shell shebang. It reads the
+   blob from the index, as bytes. Shell code goes to ShellCheck
+   (`--norc --format=json1 --shell=<dialect> -`, the dialect from the
+   shebang); PowerShell code goes to the helper, which parses it with
+   PowerShell's own parser. Both take the code on standard input. Nothing of
+   a script is run. With no script staged the gate starts no child process.
+2. **Three tiers.** Tier 1: a recursive delete whose path can come out empty
+   or as the root (SC2115, SC2114; in PowerShell a path made only of
+   variables and separators), a `cd` with no exit on failure in code that
+   holds a destructive command (SC2164), a `find` that deletes from a start
+   path made only of variables, a recursive delete with a variable in its
+   path and no fail-closed header before it, a parse error, and a
+   `shellcheck disable` directive naming a first-tier code. Tier 2: a
+   finding ShellCheck rates a warning or an error, or an unquoted variable
+   (`scripts.quoting`), on a line holding a command in
+   `scripts.destructive`. Tier 3: every other warning or error. What
+   ShellCheck rates info or style is not shown. PowerShell code gets the
+   first tier only (D-H-27-3).
+3. **What fails a commit.** A first-tier finding in a staged script, new or
+   old. A second- or third-tier finding the file's version in `HEAD` did not
+   have, matched by its code and the line's text; a new or renamed script
+   has no earlier version, so every finding in it is new. An old finding of
+   tiers 2 and 3 is reported and does not fail. Each failure prints the
+   file, the line, the code, the tier and the fix.
+4. **Off until chosen.** The gate reports and exits 0 until the project sets
+   `scripts.enforce`. Its line reaches a project's manifest only on a yes:
+   `rig init` asks (`script_gate`), and `rig update` asks a project that has
+   not got it. A gate a project has not taken is recorded in the registry
+   (`level1_not_taken`) and is not a fault.
+5. **The tools are prerequisites.** With `enforce` on, a script staged and
+   ShellCheck or PowerShell absent, the gate fails naming the tool and its
+   install line; that holds in CI too, so a CI job that runs the gates
+   installs ShellCheck (`pip install "intellirig[shellcheck]"`, or the
+   system's package). ShellCheck is looked for on `PATH`, then beside the
+   Python running the check.
+6. **The policy is the project's,** under `scripts` in `rig.config.json`:
+
+   | key | default | meaning |
+   |---|---|---|
+   | `enforce` | `false` | the gate refuses, instead of reporting |
+   | `tiers` | `{}` | a code moved to a tier: `{"SC2154": 2}`, or `0` to hide it. A first-tier code moves only with a reason: `{"SC2164": {"tier": 3, "reason": "..."}}` |
+   | `quoting` | `["SC2086"]` | codes that count for tier 2 though ShellCheck rates them below a warning |
+   | `destructive` | `rm`, `rmdir`, `mv`, `cp`, `dd`, `truncate`, `shred`, `chmod`, `chown`, `rsync`, `find`, `git clean`, `git reset` | the commands that make a line, and the code around a `cd`, destructive |
+   | `accepted` | `[]` | scripts the project did not write and cannot make pass: `{"path": "<repository-relative>", "sha256": "<hex>", "reason": "<why>"}`. A file whose path and bytes match is not checked, at a run or at a commit; a changed file no longer matches |
+
+   The configuration is refused at load when an `accepted` item or a
+   first-tier move has no reason.
+7. **A person runs it too.** `rig script_check <file>...` prints a file's
+   findings with their tiers and exits non-zero when there are any.
+
 ## What varies
 
 The manifest's contents, the release trigger, the level-2 runs and their

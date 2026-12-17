@@ -133,7 +133,9 @@ def entry_tools(entry: dict) -> tuple[str, ...]:
         return rig_guard.EDIT_TOOLS
     if kind == "guard_loads":
         return rig_guard.LOAD_TOOLS
-    return ()                                              # mcp_freshness: its own matcher, by server
+    if kind == "script_check":                             # a script run, and a script being written
+        return rig_guard.SHELL_TOOLS + rig_guard.LOAD_TOOLS
+    return ()                                           # mcp_freshness: its own matcher, by server
 
 
 def _calls_guard(hook: dict, agent: str) -> bool:

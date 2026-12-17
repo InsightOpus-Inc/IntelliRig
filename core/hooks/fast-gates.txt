@@ -46,6 +46,9 @@ python -m intellirig.guard lint
 # Each declared role's skill under .claude/skills/ is what the committed record
 # compiles to (rig regen writes them). Passes with no roles declared.
 python -m intellirig.skills --check
+# Each shell or PowerShell script the commit stages is linted (ShellCheck,
+# PowerShell's parser). Reports only until rig.config.json sets scripts.enforce.
+python -m intellirig.script_check --check
 # Inert until rig.config.json sets plan.enforce to true.
 python -m intellirig.plan_gate
 # In personal mode, a commit that stages a file of the harness is refused, so

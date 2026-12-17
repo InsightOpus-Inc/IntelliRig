@@ -121,6 +121,7 @@ def test_the_wheel_holds_the_package_and_its_shipped_data_and_nothing_else(wheel
     assert all(n.startswith(("intellirig/", f"intellirig-{__version__}.dist-info/")) for n in names), \
         [n for n in names if not n.startswith("intellirig")]
     for needle in ("intellirig/__main__.py", "intellirig/guard.py", "intellirig/packs/supply_chain/sweep.py",
+                   "intellirig/script_check.py", "intellirig/ps_script_check.ps1",               # H-27, A21
                    "intellirig/_shipped/adapters/claude-code/rig_guard.py", "intellirig/_shipped/seeds/guard/rules.json",
                    "intellirig/_shipped/seeds/rules/practice/never-bypass-a-gate.md",
                    "intellirig/_shipped/seeds/rules/practice/state-the-precondition-with-the-instruction.md",
@@ -150,6 +151,47 @@ def test_the_wheel_carries_what_its_index_page_shows(wheel):
 
 
 # --------------------------------------------------------------- P1: installed from a folder, offline, by hash
+
+def stand_in_shellcheck(folder: Path) -> Path:
+    """A wheel named shellcheck-py that puts a `shellcheck` file beside Python. A stand-in: the suite reaches no
+    index, so the real package cannot be fetched here. It is never run."""
+    name, version = "shellcheck_py", "9999.0"
+    info = f"{name}-{version}.dist-info"
+    files = {f"{name}-{version}.data/scripts/shellcheck": "#!python\nprint('a stand-in for ShellCheck')\n",
+             f"{info}/METADATA": f"Metadata-Version: 2.1\nName: shellcheck-py\nVersion: {version}\n",
+             f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: intellirig-tests\nRoot-Is-Purelib: true\nTag: py3-none-any\n"}
+    path = folder / f"{name}-{version}-py3-none-any.whl"
+    with zipfile.ZipFile(path, "w") as z:
+        for rel, text in files.items():
+            z.writestr(rel, text)
+        z.writestr(f"{info}/RECORD", "".join(f"{rel},,\n" for rel in [*files, f"{info}/RECORD"]))
+    return path
+
+
+def test_the_shellcheck_extra_brings_a_shellcheck_the_check_finds_beside_that_python(wheel, tmp_path):
+    """H-27, row A21: `pip install "intellirig[shellcheck]"`."""
+    meta = zipfile.ZipFile(wheel).read(f"intellirig-{__version__}.dist-info/METADATA").decode()
+    assert "Provides-Extra: shellcheck" in meta
+    assert any(ln.startswith("Requires-Dist: shellcheck-py>=0.11") and "extra" in ln for ln in meta.splitlines()), meta
+    links = tmp_path / "links"
+    links.mkdir()
+    shutil.copy(wheel, links)
+    stand_in_shellcheck(links)
+    v = tmp_path / "v"
+    subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(v)], check=True, capture_output=True)
+    # `eager`, so that a shellcheck-py the suite's own Python already holds does not satisfy the extra from outside.
+    r = subprocess.run([str(python_of(v)), "-m", "pip", "install", "-q", "--no-index", "--find-links", str(links),
+                        "--upgrade", "--upgrade-strategy", "eager", f"intellirig[shellcheck]=={__version__}"],
+                       capture_output=True, text=True, env=env_for(None))
+    assert r.returncode == 0, r.stdout + r.stderr
+    probe = "from intellirig import script_check; print(script_check.find_shellcheck() or '')"
+    found = subprocess.run([str(python_of(v)), "-c", probe], capture_output=True, text=True,
+                           env={**env_for(None), "PATH": str(bin_dir(v))}, stdin=subprocess.DEVNULL)
+    assert found.returncode == 0, found.stderr
+    where = found.stdout.strip()
+    assert where and Path(where).parent.resolve() == bin_dir(v).resolve(), where
+    assert (site_package(v) / "ps_script_check.ps1").is_file()                    # the helper, beside the check
+
 
 def test_pip_installs_from_a_folder_by_hash_and_refuses_a_wrong_one(wheel, tmp_path):
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()

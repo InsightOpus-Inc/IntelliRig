@@ -67,6 +67,20 @@ only one whose hook contract lets a failed hook block in general.
 - **A publish tool cannot be allowed when asked for.** Cursor passes the guard
   no transcript, so `agent_publish_unasked` cannot read the person's last
   message and refuses every MCP tool named for publishing (D-H-17-1).
+- **The script check reads a shell command as shell** (H-27). The
+  `shell_script` and `powershell_script` entries read a script before a
+  shell command runs it, as in Claude Code
+  (`adapters/claude-code/README.md`, "The script check"): a first-tier
+  finding is refused, and a second-tier finding that came back is put to the
+  person with Cursor's own question. Cursor sends every shell command the
+  same way, with no word on which shell runs it, so the command's own text
+  is read as shell code. PowerShell is read where the command names it: a
+  `.ps1` file it runs, or `powershell`/`pwsh` with `-File` or `-Command`. A
+  bare PowerShell line typed into a PowerShell terminal
+  (`Remove-Item "$a\$b" -Recurse`) is not read as PowerShell. A written
+  script is not linted at writing: the guard sees the new text of an edit and
+  not the resulting file. It is read before it runs, and at a commit when
+  the project has the script gate.
 - **The sessions ledger holds the model and no tokens** (H-26). Every hook
   call's line in the local log, `rig/reports/sessions.local.jsonl`, takes
   the `model` the hook input names, which is the configured name (so "Auto"

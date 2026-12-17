@@ -173,6 +173,20 @@
       "decision": "deny",
       "pattern": "(?:(?<![<>=-])[0-9&]?>{1,2}\\|?\\s*|\\btee\\b(?:\\s+-{1,2}[\\w-]+)*\\s+|(?i:\\b(?:Set-Content|Add-Content|Out-File|Clear-Content|New-Item|sc|ac)\\b)[^|;&]*?\\s|(?i:-Destination)\\s+|(?:^|[;&|(]\\s*)(?:sed|perl)\\s+(?:[^|;&]*\\s)?-[a-zA-Z]*i[^|;&]*\\s|(?:^|[;&|(]\\s*)git\\s+rm\\b(?![^|;&]*\\s--cached\\b)[^|;&]*\\s|(?:^|[;&|(]\\s*)(?i:rm|rmdir|unlink|del|erase|rd|Remove-Item|ri|chmod|chown|chgrp|icacls|attrib|takeown|truncate)\\b[^|;&]*\\s)[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\](?:surface|guard-rules)\\.json|\\.git[/\\\\](?:config|info[/\\\\](?:exclude|attributes)|hooks[/\\\\][^\\s\\\"'|;&]*)|rig(?![\\w.-])(?:[/\\\\][^\\s\\\"'|;&]*)?)|(?:^|[;&|(]\\s*)(?i:cp|mv|install|ln|rsync|Copy-Item|Move-Item|copy|move|xcopy|robocopy)\\b[^|;&]*\\s[\\\"']?(?:[^\\s\\\"'<>|;&]*[/\\\\])?(?:\\.claude[/\\\\](?!projects[/\\\\])[^\\s\\\"'|;&]*|\\.githooks[/\\\\][^\\s\\\"'|;&]*|core[/\\\\]hooks[/\\\\][^\\s\\\"'|;&]*|adapters[/\\\\][\\w.-]+[/\\\\](?:[\\w-]*_guard\\.py|guard-rules\\.json)|rig\\.config\\.json|rig[/\\\\](?:surface|guard-rules)\\.json|\\.git[/\\\\](?:config|info[/\\\\](?:exclude|attributes)|hooks[/\\\\][^\\s\\\"'|;&]*)|rig(?![\\w.-])(?:[/\\\\][^\\s\\\"'|;&]*)?)[\\\"']?\\s*(?=$|[;&|)])",
       "why": "a harness file is changed through the editor, where the surface check sees it, or by the owner in a terminal; a shell write bypasses the session check and is caught only at commit. The guard refuses the plain forms; it cannot refuse every form"
+    },
+    "shell_script": {
+      "rule": "a-script-is-checked-before-it-runs",
+      "kind": "script_check",
+      "language": "shell",
+      "decision": "deny",
+      "why": "a script is linted before it runs, because the shell fails open: an empty variable in a deleted path makes it the root, and a failed cd is followed by a delete in the wrong folder. Fix the finding in the script; do not suppress it"
+    },
+    "powershell_script": {
+      "rule": "a-script-is-checked-before-it-runs",
+      "kind": "script_check",
+      "language": "powershell",
+      "decision": "deny",
+      "why": "a PowerShell script is parsed before it runs, because a recursive delete whose path is built from empty variables is the root of the drive. Fix the finding in the script"
     }
   }
 }

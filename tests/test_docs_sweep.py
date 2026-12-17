@@ -125,3 +125,30 @@ def test_a62_every_document_and_glob_in_this_repositorys_map_names_a_real_file()
         assert doc in files, doc
         for g in globs:
             assert any(fnmatch.fnmatch(f, g) for f in files), (doc, g)
+
+
+def test_h27_a26_contributing_says_what_a_machine_needs_and_the_route_for_each():
+    """H-27, row A26: the repository-only rule loads, and the document a developer reads names the four tools and
+    where a test of the script check runs first on each kind of machine."""
+    slug = "a-destructive-fixture-runs-first-where-nothing-can-be-lost"
+    path = SOURCE / "rules/local" / f"{slug}.md"
+    meta, body = rules.parse(path.read_text(encoding="utf-8"), path.name)
+    assert rules.check(slug, meta) == [] and meta["origin"] == "induced" and body.strip()
+    assert f"`{slug}`" in (SOURCE / "rig/memory.md").read_text(encoding="utf-8")
+
+    text = (SOURCE / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert slug in text
+    for tool in ("ShellCheck", "PowerShell 7", "Docker", "Windows Sandbox"):
+        assert tool in text, tool
+    for command in ("python tests/isolated/run.py image", "python tests/isolated/run.py container",
+                    "python tests/isolated/run.py sandbox"):
+        assert command in text, command
+    rows = {m.group(1).strip(): m.group(2) for m in re.finditer(r"^\| (Windows|Mac or Linux|No Docker[^|]*) \| ([^|]+) \|",
+                                                              text, re.M)}
+    assert set(rows) == {"Windows", "Mac or Linux", "No Docker, or no Windows Sandbox"}, sorted(rows)
+    assert "container" in rows["Windows"] and "Windows Sandbox" in rows["Windows"]
+    assert "container" in rows["Mac or Linux"] and "branch" in rows["No Docker, or no Windows Sandbox"]
+    assert "Windows jobs on a branch" in text and "Windows Home" in text
+
+    _, cfg = config.load(SOURCE, check_requires=False)
+    assert "tests/isolated/*" in cfg["release"]["docs_describe"]["CONTRIBUTING.md"]

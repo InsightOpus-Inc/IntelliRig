@@ -33,6 +33,14 @@
   ],
   "optional": [
     {
+      "name": "ShellCheck",
+      "why": "the session guard lints a script before an agent runs it, and the script gate lints the scripts a commit stages; while it is absent the guard refuses a script run or a recursive delete",
+      "check": "shellcheck --version   (on PATH, or in the scripts folder of <python>)",
+      "install": {
+        "any": "<python> -m pip install \"intellirig[shellcheck]\"   (or the system's package: apt install shellcheck, brew install shellcheck; on Linux on ARM, only the system's package)"
+      }
+    },
+    {
       "name": "pytest",
       "why": "only to run this repository's own tests",
       "check": "<python> -m pytest --version",

@@ -66,6 +66,14 @@ Entry kinds in guard-rules.json
                    the guard's own directory unable to compile. The resulting
                    text is compiled and never run; an Edit whose old text is not
                    in the file is left to the tool (H-26 Amendment 1)
+    script_check   a shell call that runs a script, or holds a recursive delete,
+                   in the entry's `language` (shell or powershell), on which the
+                   harness's script check has a finding (H-27). The finding's
+                   tier decides, whatever the entry's `decision`: refused, put
+                   to the person, or allowed with the findings attached. A
+                   Write, Edit or MultiEdit of a script gets its findings as a
+                   warning and is never refused. Uses the harness core,
+                   ShellCheck and PowerShell; a script is read, never run
 """
 from __future__ import annotations
 
@@ -96,7 +104,7 @@ REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "se
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim",
-         "unasked_publish", "heredoc_escape", "guard_loads")
+         "unasked_publish", "heredoc_escape", "guard_loads", "script_check")
 DECISIONS = ("deny", "warn", "ask")
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -203,6 +211,8 @@ def load_registry(path: Path = REGISTRY) -> dict:
             problems.append(f"{rid}: a command entry needs a pattern")
         if e.get("kind") == "heredoc_escape" and not e.get("content"):
             problems.append(f"{rid}: a heredoc_escape entry needs content (what counts as an escape in the body)")
+        if e.get("kind") == "script_check" and e.get("language") not in ("shell", "powershell"):
+            problems.append(f"{rid}: a script_check entry needs a language of shell or powershell")
         if e.get("kind") == "path" and not (e.get("paths") or e.get("outside") or e.get("basenames")):
             problems.append(f"{rid}: a path entry needs paths (globs inside the repository), basenames (file "
                             "names, anywhere) or outside (regular expressions over a full path beyond it)")
@@ -635,9 +645,66 @@ def check_surface(tool: str, ti: dict) -> str | None:
     return problems[0] + (f" (+{len(problems) - 1} more)" if len(problems) > 1 else "")
 
 
-def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None = None) -> str | None:
-    """The detail of a hit, or None."""
+SCRIPTS_SEEN = "script_check:refused"
+
+
+def check_script(entry: dict, tool: str, ti: dict, session: str, payload: dict) -> tuple[str, str] | None:
+    """(decision, detail) when the harness's script check has a finding on a shell call or on a script being
+    written, or None (H-27). The decision is the finding's, `deny`, `ask` or `warn`, whatever the entry says. A
+    second-tier finding refused once is remembered for the session, so the same file run again with it is put to
+    the person. A write is never refused, and a write that cannot be checked gets a warning: no repair is blocked
+    by this kind. Nothing of a script is run."""
+    language = entry["language"]
+    if tool in LOAD_TOOLS:
+        name = target_path(ti)
+        if not name:
+            return None
+        try:
+            current = "" if tool == "Write" else Path(name).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None                                   # nothing to apply the edit to: the tool's to refuse
+        text = resulting_text(tool, ti, current)
+        if text is None:
+            return None
+        try:
+            import_core()
+            from intellirig import config as rig_config, script_check
+            if script_check.language_of(Path(name).name, text.encode("utf-8")) != language:
+                return None
+            note = script_check.judge_write(name, text, rig_config.load(repo_root())[1])
+        except Exception as e:                            # a check that cannot run never refuses a write
+            return "warn", f"{Path(name).name} was not checked as a script ({type(e).__name__}: {e})"
+        return ("warn", note) if note else None
+    if tool not in (entry.get("tools") or SHELL_TOOLS):
+        return None
+    command = str(ti.get("command") or "")
+    import_core()
+    from intellirig import config as rig_config, script_check
+    if not script_check.needs_check(command):
+        return None                                       # nothing to read: no child process is started
+    root, cfg = rig_config.load(repo_root())
+    path = _seen_file(session)
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        seen = {}
+    if not isinstance(seen, dict):
+        seen = {}
+    cwd = str(payload.get("cwd") or "") or str(root)
+    verdict = script_check.judge_call(command, tool, Path(cwd), root, cfg, language, seen.get(SCRIPTS_SEEN) or [])
+    if verdict["refused"]:
+        seen[SCRIPTS_SEEN] = list(seen.get(SCRIPTS_SEEN) or []) + verdict["refused"]
+        path.write_text(json.dumps(seen), encoding="utf-8")
+    if not verdict["decision"]:
+        return None
+    return verdict["decision"], verdict["detail"]
+
+
+def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None = None):
+    """The detail of a hit, or None. A `script_check` entry answers (decision, detail): its finding decides."""
     kind = entry["kind"]
+    if kind == "script_check":
+        return check_script(entry, tool, ti, session, payload or {})
     if kind == "surface":
         return check_surface(tool, ti)
     if kind == "guard_loads":
@@ -748,11 +815,14 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
             return halt(f"check {rid} raised {type(e).__name__}: {e}")
         if not detail:
             continue
-        if entry["decision"] == "deny":
+        decision = entry["decision"]
+        if isinstance(detail, tuple):                     # a script_check: the finding's tier decides
+            decision, detail = detail
+        if decision == "deny":
             FIRED[:] = [str(entry["rule"])]
             return _out("deny", message(rid, entry, detail))
-        (asks if entry["decision"] == "ask" else warnings).append(message(rid, entry, detail))
-        if entry["decision"] == "ask":
+        (asks if decision == "ask" else warnings).append(message(rid, entry, detail))
+        if decision == "ask":
             FIRED.append(str(entry["rule"]))
     # H-20 decision 1: an ask puts the call to the person in the agent's own interface; a deny still wins, and the
     # warnings on the same call travel with the question.

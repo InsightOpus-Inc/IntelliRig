@@ -279,8 +279,15 @@ def build(root: Path, cfg: dict) -> tuple[dict, list[str]]:
             continue                                      # a project's own gate outside the harness scope
         if not d or d.get("role") != "gate" or "commit-l1" not in d.get("fires", []):
             problems.append(f"{f} is in the gates manifest but does not declare role gate, fires commit-l1")
+    # A gate the project is asked about and has not taken is recorded, not refused (H-25 decision 5, H-27
+    # decision 12): `rig update` asks again, and the manifest gains its line only on a yes.
+    offered = {_command_file(cmd, cfg["registry"]["tools_dir"]): cmd for cmd in rig_config.OFFERED_GATES.values()}
+    not_taken = []
     for rel, d in sorted(tools.items()):
         if d.get("role") == "gate" and "commit-l1" in d.get("fires", []) and rel not in gate_files:
+            if rel in offered:
+                not_taken.append(offered[rel])
+                continue
             problems.append(f"{rel} declares a commit gate but is not in the gates manifest")
     server_files = {s["file"] for s in servers.values() if s["file"]}
     for f in sorted(server_files):
@@ -332,6 +339,7 @@ def build(root: Path, cfg: dict) -> tuple[dict, list[str]]:
         "tools": tools, "level1": level1, "level2": level2, "mcp_servers": servers,
         "oracles": oracles, "scanner_pins": pins,
         "mcp_servers_not_launched": unlaunched,
+        "level1_not_taken": not_taken,
         "session_rules": session_rules,
     }
     return registry, problems

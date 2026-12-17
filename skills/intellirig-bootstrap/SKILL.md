@@ -27,6 +27,14 @@ project before step 6.
    that environment, and the guard would refuse every call. Never install it
    into the system Python. Git must also be installed.
 
+   The session guard reads a shell or PowerShell script before an agent runs
+   it, and needs ShellCheck for that. Install with the extra,
+   `uv tool install "intellirig[shellcheck]"`, which brings ShellCheck on
+   Windows x64, macOS and Linux x64; elsewhere the person installs the
+   system's package. Without it the guard refuses a script run or a
+   recursive delete, naming the install line, and nothing else. `rig join`
+   says what the machine lacks.
+
 2. **Inspect.**
    `rig init --inspect`
    It prints JSON: `facts`, `blockers`, `questions`, `suggested_answers`.
