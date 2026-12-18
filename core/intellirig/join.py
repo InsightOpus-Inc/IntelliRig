@@ -14,8 +14,8 @@ harness's servers hold machine paths, so they are written per machine and
 never committed.
 
 In a project that installs IntelliRig as a package (the usual case), `join`
-writes git's own hooks, `.git/hooks/pre-commit` and `commit-msg`, pointing at
-the interpreter that has the package (see `githooks.py`). No hook script is
+writes git's own hooks, `.git/hooks/pre-commit`, `commit-msg` and `pre-push`,
+pointing at the interpreter that has the package (see `githooks.py`). No hook script is
 committed. If `core.hooksPath` still points at the old committed `.githooks`
 folder, `join` clears it. In the IntelliRig repository itself, whose tools
 are the source in `core/`, `join` points `core.hooksPath` at the hooks
@@ -96,7 +96,9 @@ def join(root: Path, cfg: dict, say=print) -> int:
                 + ". Nothing was changed. Move them aside (or run them from the gates manifest), then run rig join again")
             return 1
         githooks.write(root)
-        say(f"wrote .git/hooks/pre-commit and commit-msg for this clone, running {Path(sys.executable).as_posix()}")
+        names = list(githooks.HOOKS)
+        say(f"wrote .git/hooks/{', '.join(names[:-1])} and {names[-1]} for this clone, "
+            f"running {Path(sys.executable).as_posix()}")
     from . import personal
     for rel in agents_here(root) if cfg["mcp_servers"] else []:
         path = root / rel
@@ -210,6 +212,14 @@ def regen(root: Path, cfg: dict, say=print) -> int:
         from . import skills
         changed = skills.write(root, cfg)
         say("role skills: " + (f"changed {', '.join(changed)}; stage them" if changed else "all current"))
+    # H-28, decision 37: last of all, because the catalogue hashes documents this function has just written.
+    # Only where the project keeps a catalogue or enforces the librarian: none is created for a project that does neither.
+    from . import librarian
+    before = librarian.stored(root, cfg)
+    if before is not None or cfg["librarian"]["enforce"]:
+        librarian.write(root, cfg)
+        say("document catalogue: " + (f"rebuilt; stage {cfg['paths']['doc_catalog']}"
+                                      if librarian.stored(root, cfg) != before else "current"))
     return 0
 
 

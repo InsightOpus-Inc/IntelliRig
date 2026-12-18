@@ -483,7 +483,7 @@ def test_a_fresh_clone_joins_with_one_command(target, tmp_path):
     assert not (clone / ".git/hooks/pre-commit").exists()                             # a clone carries no hooks
     assert not (clone / ".mcp.json").exists()                                         # nor machine-specific files
     r = tool(clone, "join")
-    assert r.returncode == 0 and "wrote .git/hooks/pre-commit and commit-msg" in r.stdout and "wrote .mcp.json" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "wrote .git/hooks/pre-commit, commit-msg and pre-push for this clone" in r.stdout and "wrote .mcp.json" in r.stdout, r.stdout + r.stderr
     assert git(clone, "config", "--get", "core.hooksPath").stdout.strip() == ""
     hook = (clone / ".git/hooks/pre-commit").read_text()
     assert f"INSTALL_PYTHON='{Path(sys.executable).as_posix()}'" in hook and "exec rig gates" in hook
@@ -768,3 +768,31 @@ def test_the_install_stops_before_the_first_commit_and_never_stages_everything(t
         assert "git status" in flat and "ask" in flat, name
         assert "word" in flat, name                                       # commits only on the person's word
     assert "asks before it commits" in " ".join(guide.split())
+
+
+def test_h28_a12_the_plan_and_the_next_steps_say_what_the_install_does(target):
+    """H-28, row A12: the plan names the dependency group the install writes and every hook `rig join` writes, and
+    the line printed for Codex registers every server with the arguments `mcp_servers()` declares."""
+    sys.path.insert(0, str(SOURCE / "core"))
+    try:
+        from intellirig import githooks, init as rig_init
+    finally:
+        sys.path.pop(0)
+    (target / "pyproject.toml").write_text('[project]\nname = "p"\n')
+    answers = {"agents": ["claude-code", "codex"], "stack": ["python"], "requirement": "pyproject"}
+    plan = install(target, answers, "--dry-run")
+    assert plan.returncode == 0, plan.stdout + plan.stderr
+    flat = " ".join(plan.stdout.split())
+    assert f"in pyproject.toml's `{rig_init.GROUP}` dependency group" in flat and "dev dependency group" not in flat
+    assert rig_init.GROUP == "harness" and sorted(githooks.HOOKS) == ["commit-msg", "pre-commit", "pre-push"]
+    assert "writes .git/hooks/pre-commit, commit-msg and pre-push for this clone" in flat
+    done = install(target, answers)
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = " ".join(done.stdout.split())
+    py, repo = Path(sys.executable).as_posix(), target.resolve().as_posix()
+    for name, srv in rig_init.mcp_servers().items():
+        argv = [py if x == "{PYTHON}" else repo if x == "{REPO}" else x for x in [srv["command"], *srv["args"]]]
+        line = f"codex mcp add {name} -- " + " ".join(f'"{x}"' if " " in x else x for x in argv)
+        assert line in out, line
+    assert sorted(rig_init.mcp_servers()) == ["rig-docs", "rig-graph"]
+    assert "wrote .git/hooks/pre-commit, commit-msg and pre-push for this clone" in out

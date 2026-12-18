@@ -252,9 +252,51 @@ def _glob_rx(glob: str) -> str:
     return "".join("[\\w.-]*" if c == "*" else "[\\w.-]" if c == "?" else re.escape(c) for c in glob)
 
 
+# A rig command in a shell command (H-28, decisions 1 to 3). `{rig:tool|tool}` in an entry's pattern stands for
+# every way of starting one of those tools, and only where a command starts, so a search or a message that
+# holds the words is not a command (D-H-20-11).
+#   where: the start of the string, or after `;`, `&`, `|`, `(`, `{`, `$(`, a backtick or a line break;
+#   before it, any number of: an assignment, `env`, `command`, `exec`, `nohup`, `time`, `sudo`, a shell keyword,
+#     `uv run`, `uvx`, `pipx run`, each with its options;
+#   then: the installed command (`rig`, `intellirig`, with `.exe`, `.cmd` or `.bat`, behind any path); or an
+#     interpreter with `-m intellirig <tool>` or `-m intellirig.<tool>`; or an interpreter with the source
+#     folder (`core/intellirig`, or its `__main__.py`). A path in quotes may hold a space, and an interpreter
+#     option may take its value as the next word (`-X utf8`, `-W ignore`).
+RIG_PLACEHOLDER = re.compile(r"\{rig:([a-z0-9_-]+(?:\|[a-z0-9_-]+)*)\}")
+_WORD = r"[^\s|;&]+"
+# Each of these reads a command one way only, so a long command that is no rig command is given up at once:
+# an option's name does not begin with a third `-`, and its value is neither an option nor a prefix word.
+_PREFIX_WORDS = r"env|command|exec|nohup|time|sudo|then|do|else|uv|uvx|pipx"
+_OPTIONS = rf"(?:\s+-{{1,2}}(?!-)[\w-]+(?:={_WORD}|\s+(?!-)(?!(?:{_PREFIX_WORDS})\s){_WORD})?)*"
+_CMD_AT = r"(?:^|[;&|({`\n]|\$\()\s*"
+_CMD_PREFIX = (r"(?:(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|[^\s|;&]*)|env|command|exec|nohup|time|sudo"
+               rf"|then|do|else|uv\s+(?:tool\s+)?run{_OPTIONS}|uvx{_OPTIONS}|pipx\s+run{_OPTIONS})\s+)*")
+
+
+def _behind_a_path(name: str, sep: str = r"[/\\]") -> str:
+    """`name` alone or behind a path. In quotes the path may hold a space."""
+    return (rf"(?:\"(?:[^\"\n]*{sep})?{name}\"|'(?:[^'\n]*{sep})?{name}'"
+            rf"|[\"']?(?:[^\s\"'|;&]*{sep})?{name}[\"']?)")
+
+
+_PYTHON = (_behind_a_path(r"(?i:python[\d.]*|py)(?i:\.exe)?")
+           + rf"(?:\s+-(?:[XW]\s+{_WORD}|(?![XW]\s)(?!m(?:\s|$)){_WORD}(?:\s+(?!-){_WORD}(?=\s+-))?))*")
+_RIG_EXE = _behind_a_path(r"(?i:(?:intelli)?rig(?:\.exe|\.cmd|\.bat)?)")
+_RIG_SOURCE = _behind_a_path(r"(?i:intellirig)(?:[/\\]__main__\.py|[/\\])?", sep="")
+
+
+def rig_rx(names: str) -> str:
+    """Every way to start one of the rig tools in `names` (`a|b`), at a command position."""
+    tool = rf"(?:{names})(?![\w.-])"
+    return (rf"(?:{_CMD_AT}{_CMD_PREFIX}(?:{_RIG_EXE}\s+{tool}"
+            rf"|{_PYTHON}\s+-m\s+intellirig(?:\s+|\.){tool}"
+            rf"|{_PYTHON}\s+{_RIG_SOURCE}\s+{tool}))")
+
+
 def pattern_of(entry: dict) -> str:
-    """The entry's pattern, with `{paths}` expanded from its basenames and except."""
-    pattern = str(entry.get("pattern") or "")
+    """The entry's pattern, with `{rig:tool|tool}` expanded to every way of starting those rig tools, and
+    `{paths}` expanded from its basenames and except."""
+    pattern = RIG_PLACEHOLDER.sub(lambda m: rig_rx(m.group(1)), str(entry.get("pattern") or ""))
     if "{paths}" not in pattern:
         return pattern
     names = "|".join(_glob_rx(g) for g in entry.get("basenames") or []) or "(?!)"

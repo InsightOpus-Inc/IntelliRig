@@ -152,7 +152,7 @@ def assess(name: str, pinned: str, facts: dict, stale_days: int) -> dict | None:
 
 
 def report(root: Path, cfg: dict, now: dt.datetime | None = None, fetch=_get) -> tuple[list[dict], list[str]]:
-    """(findings, manifests read). A manifest that is configured and missing is a finding too."""
+    """(findings, manifests read). A manifest that is configured and missing is skipped: it is not among those read."""
     live = cfg["liveness"]
     now = now or dt.datetime.now(dt.timezone.utc)
     findings, read = [], []

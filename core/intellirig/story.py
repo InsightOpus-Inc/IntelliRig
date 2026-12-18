@@ -113,6 +113,72 @@ def rule_history(root: Path, rels: list[str], slug: str = "", own: str = "") -> 
     return {"origin": origin, "written": found[0][0] if found else None, "promoted": next(checked, None)}
 
 
+# ----------------------------------------------- a rule's life after its check (H-28, decision 31)
+#
+# A strike dated after a rule's check is one of two things: the mistake got through, or the check refused the
+# attempt and nothing went wrong. The record tells them apart (`refused` on the rule), and so do these words. They
+# are decided here, so the page and the text summary cannot differ and a test reads them.
+
+WORDS = {"quiet": "without a repeat",
+         "refused": "Tried {n} since: refused each time",
+         "again": "Happened again after the check",
+         "refused_strike": "Tried again: the check refused it",
+         "ledger": "The session guard refused under this rule {n} in the sessions recorded since its check",
+         "none_through": "None of those mistakes has got past its check since the check went in."}
+
+
+def refused_marks(strikes: list[str], refused: list[str]) -> list[bool]:
+    """For each strike, in order, whether its check refused it. A day listed twice in `refused` marks two strikes
+    of that day."""
+    left = list(refused)
+    out = []
+    for s in strikes:
+        hit = s in left
+        if hit:
+            left.remove(s)
+        out.append(hit)
+    return out
+
+
+def since_check(strikes: list[str], refused: list[str], promoted: str | None) -> list[dict]:
+    """How the rule's last step reads from each day on, for a rule with a check: `quiet` from the day of the check;
+    `refused` from the first strike after it that the check refused, with the count so far; `again` from the first
+    one that got through, and from then on. Empty for a rule with no check."""
+    if not promoted:
+        return []
+    steps, tried = [{"from": promoted, "kind": "quiet", "text": WORDS["quiet"]}], 0
+    for day, was_refused in zip(strikes, refused_marks(strikes, refused)):
+        if day <= promoted:
+            continue                                     # the day of the check counts as before it, as it always has
+        if not was_refused:
+            steps.append({"from": day, "kind": "again", "text": WORDS["again"]})
+            break
+        tried += 1
+        steps.append({"from": day, "kind": "refused",
+                      "text": WORDS["refused"].format(n=f"{tried} time{'' if tried == 1 else 's'}")})
+    return steps
+
+
+def since_text(rule: dict, today: str) -> str | None:
+    """A rule row's last step, in words, as of `today`. None for a rule with no check by then."""
+    steps = [s for s in rule.get("since") or [] if s["from"] <= today]
+    if not steps:
+        return None
+    last = steps[-1]
+    if last["kind"] != "quiet":
+        return last["text"]
+    days = (datetime.fromisoformat(today) - datetime.fromisoformat(rule["promoted"])).days
+    return f"{days} day{'' if days == 1 else 's'} {last['text']}"
+
+
+def ledger_refusals(lines: list[dict], slug: str, since: str | None) -> int:
+    """How often the session guard refused under this rule in the sessions the ledger holds that ended on or after
+    `since`, under the name the guard wrote (H-26: `refusals` by rule)."""
+    if not since:
+        return 0
+    return sum(int((ln.get("refusals") or {}).get(slug) or 0) for ln in lines if str(ln.get("to") or "")[:10] >= since)
+
+
 def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
     grammar = Grammar(cfg["grammar"])
     graph = cg.build(root, cfg)
@@ -136,6 +202,10 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
                  for k, n in sorted(nodes.items()) if n["type"] == "deferral"]
 
     adopted_day = str(cfg["grammar"]["adopted"] or (min((e["date"] for e in entries), default=None) or ""))
+    # H-26, decisions 9 and 10: who did the work, from the sessions ledger, and what each model cost in judgment.
+    from . import sessions
+    ledger = sessions.by_commit(root, cfg)
+    ledger_lines = [ln for lines in ledger.values() for ln in lines]
     rules = []
     got = rig_rules.resolve(rig_rules.read(rig_config.rule_folders(root, cfg)), tolerant=True)
     own = str(cfg["paths"]["rules"])
@@ -151,11 +221,16 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
         learned = origin != "adopted"
         written, promoted = (life["written"], life["promoted"]) if (learned or strikes) else (None, None)
         owed = next((d["id"] for d in deferrals if d["settled"] is None and rel in d["files"]), None)
+        refused = sorted(str(d)[:10] for d in meta.get("refused") or [])
         rules.append({"name": slug, "desc": str(meta.get("description") or ""), "origin": origin,
                       "source": rule["source"], "seed": rule["seed"] or "",
                       "transfer": str(meta.get("transfer") or ""), "kind": kind, "learned": learned,
                       "written": written or (strikes[-1] if learned and strikes else adopted_day), "strikes": strikes,
-                      "promoted": promoted, "owed": owed})
+                      "promoted": promoted, "owed": owed,
+                      # H-28, decision 31: which strikes the check refused, how the last step reads from each day
+                      # on, and what the sessions ledger counts for the rule since its check.
+                      "refused": refused, "since": since_check(strikes, refused, promoted),
+                      "ledger_refusals": ledger_refusals(ledger_lines, slug, promoted)})
 
     units = [{"date": r["date"], "unit": r["unit"], "title": r.get("title", ""), "k": r["adherence"]["k"],
               "n": r["adherence"]["n"], "models": scorecard.row_models(r)}
@@ -181,10 +256,7 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
         key=lambda r: (r["date"], r["key"]))
     days = [e["date"] for e in entries] + [d["declared"] for d in deferrals] + [s for r in rules for s in r["strikes"]]
     today = now or datetime.now(timezone.utc).date().isoformat()
-    # H-26, decisions 9 and 10: who did the work, from the sessions ledger, and what each model cost in judgment.
-    from . import sessions
-    ledger = sessions.by_commit(root, cfg)
-    return {"project": root.name, "generated": today, "example": False,
+    return {"project": root.name, "generated": today, "example": False, "words": WORDS,
             "first": min(days, default=today), "last": max(days + [today]) if days else today,
             "models": model_days(ledger),
             "releases": [{"date": e["date"], "title": e["title"]} for e in sorted(entries, key=lambda e: e["date"])
@@ -446,7 +518,10 @@ def example(seed: int = 7) -> dict:
                             "asks": other.choice([1, 1, 2, 3]), "gate_failures": other.choice([0, 0, 0, 1]),
                             "context_peak": other.randrange(90_000, 400_000),
                             "compactions": {"auto": other.choice([0, 1, 2])}}]
+    for r in rules:                                      # the fields of a real row (H-28); the example refuses nothing
+        r.update({"refused": [], "since": since_check(r["strikes"], [], r["promoted"]), "ledger_refusals": 0})
     return {"project": "an invented example", "generated": day(364), "example": True, "first": day(0), "last": day(364),
+            "words": WORDS,
             "models": model_days(ledger), "releases": [{"date": e["date"], "title": e["title"]} for e in entries],
             "model_cost": model_cost(units, [{**e, "id": u["unit"]} for e, u in zip(entries, units)], rulings, ledger),
             "entries": entries, "units": units, "rules": rules, "deferrals": deferrals,
@@ -470,6 +545,13 @@ def summary(d: dict) -> str:
              f"  owed        {len(owed)} open of {len(d['deferrals'])} deferral(s)"
              + (": " + ", ".join(f"{c} {k}" for c, k in sorted(cats.items(), key=lambda kv: -kv[1])) if cats else ""),
              f"  rulings     {len(d['rulings'])}"]
+    checked = [r for r in learned if r.get("since")]
+    if checked:                                          # H-28, decision 31: the same words as the page's last step
+        lines += ["", "Rules written here that became a check, and what has happened since"]
+        for r in checked:
+            n = r.get("ledger_refusals") or 0
+            lines.append(f"  {r['name']}: a check since {r['promoted']}. Since then: {since_text(r, d['generated'])}"
+                         + ("" if not n else ". " + WORDS["ledger"].format(n=f"{n} time{'' if n == 1 else 's'}")))
     if d.get("model_cost"):
         lines += ["", "What each model cost in judgment (each figure with its count and window; tokens last)"]
         for rec in d["model_cost"]:

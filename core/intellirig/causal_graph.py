@@ -142,6 +142,8 @@ def build(root: Path, cfg: dict) -> dict:
             "transfer": meta.get("transfer"), "origin": meta.get("origin"),
             "enforcement": (meta.get("enforcement") or {}).get("kind"),
             "strikes": sorted(str(d)[:10] for d in (meta.get("occurrences") or [])),
+            # H-28: the strikes the rule's check refused; the key is there only for a rule that has one.
+            **({"refused": sorted(str(d)[:10] for d in meta["refused"])} if meta.get("refused") else {}),
             # Whose text it is: the project's own, a seed's, or a seed's with the project's overlay (H-12).
             "source": meta.get("source") or "own", "seed": meta.get("seed"),
         }

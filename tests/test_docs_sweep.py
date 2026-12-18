@@ -68,6 +68,50 @@ def test_a58_the_adapter_readme_names_every_shipped_guard_entry_and_its_decision
         assert decision.lower() == entry["decision"], (name, decision, entry["decision"])
 
 
+NUMBER = {7: "seven", 9: "nine", 14: "fourteen", 20: "twenty"}
+NUMBER.update({n: w for n, w in ((1, "one"), (2, "two"), (3, "three"), (4, "four"), (5, "five"), (6, "six"),
+                                 (8, "eight"), (10, "ten"), (11, "eleven"), (12, "twelve"), (13, "thirteen"),
+                                 (15, "fifteen"), (16, "sixteen"), (17, "seventeen"), (18, "eighteen"),
+                                 (19, "nineteen"), (21, "twenty-one"), (22, "twenty-two"), (23, "twenty-three"),
+                                 (24, "twenty-four"), (25, "twenty-five"))})
+ORDINAL = {n: (w[:-2] + "fth" if w.endswith("ve") else w[:-1] + "th" if w.endswith(("t", "e")) else w + "th")
+           for n, w in NUMBER.items() if n > 3}
+
+
+def test_h28_a11_each_count_a_document_states_is_the_count_in_the_code(tmp_path):
+    """H-28, row A11: the level-1 gates, the guard's seed entries, the pack's tools, the questions `rig init` asks
+    and the seed constitution's articles. A count written from memory is the one that goes stale."""
+    from intellirig import gates
+
+    def flat(rel):
+        return " ".join((SOURCE / rel).read_text(encoding="utf-8").split())
+
+    level1 = len(gates.parse_manifest((SOURCE / "core/hooks/fast-gates.txt").read_text(encoding="utf-8")))
+    assert f"holds {NUMBER[level1]} gates" in flat("spec/gates.md"), level1
+
+    pack = SOURCE / "core/intellirig/packs/supply_chain"
+    tools = sorted(p.stem for p in pack.glob("*.py") if '__name__ == "__main__"' in p.read_text(encoding="utf-8"))
+    assert f"{NUMBER[len(tools)].capitalize()} tools" in flat("packs/supply-chain/README.md"), tools
+
+    seed = (SOURCE / "seeds/templates/constitution.md").read_text(encoding="utf-8")
+    articles = len(re.findall(r"^## Article ", seed, re.M))
+    assert f"a seed of {NUMBER[articles]} articles" in flat("spec/constitution.md"), articles
+
+    plain, with_deps = tmp_path / "plain", tmp_path / "deps"
+    plain.mkdir()
+    with_deps.mkdir()
+    (with_deps / "requirements.txt").write_text("requests==2.32.0\n")
+    always, more = len(init.inspect(plain)["questions"]), len(init.inspect(with_deps)["questions"])
+    assert more == always + 1
+    assert (f"There are {NUMBER[always]}, and a {ORDINAL[more]} where the project has a dependency manifest"
+            in flat("README.md")), (always, more)
+
+    entries = json.loads((SOURCE / "seeds/guard/rules.json").read_text(encoding="utf-8"))["rules"]
+    readme = (SOURCE / "adapters/claude-code/README.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| `([a-z_]+)` \| `[a-z0-9-]+` \| \w+", readme, re.M)
+    assert sorted(rows) == sorted(entries)             # a row for each entry, and none for an entry that does not ship
+
+
 def test_a60_the_rule_ships_with_its_check_and_the_templates_carry_the_sweep():
     got = rules.load_all(SOURCE / "seeds/rules/practice")
     m = got[RULE]
@@ -113,6 +157,40 @@ def test_a60_a_new_project_owes_the_sweep_from_its_install_day_with_an_empty_map
     assert r.returncode == 0, r.stdout + r.stderr
     release = json.loads((target / "rig.config.json").read_text())["release"]
     assert release["docs_sweep_from"] == "2026-01-01" and release["docs_describe"] == {"README.md": ["src/*.py"]}
+
+
+def test_h28_a7_a_new_project_has_an_empty_cover_and_an_update_adds_it_and_keeps_a_set_one(tmp_path):
+    """H-28, decision 14: the list of files a document must describe starts empty, which checks nothing; `rig update`
+    adds it where it is missing, switches no gate on, and changes no value a project set."""
+    target = tmp_path / "project"
+    target.mkdir()
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({"agents": ["claude-code"], "stack": ["python"]}))
+    r = rig(tmp_path, "init", "--target", str(target), "--answers", str(answers))
+    assert r.returncode == 0, r.stdout + r.stderr
+    cfg = json.loads((target / "rig.config.json").read_text())
+    assert cfg["release"]["docs_cover"] == []
+
+    del cfg["release"]["docs_cover"]                                     # a project set up by 0.21.0
+    (target / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
+    manifest = (target / ".githooks" / "fast-gates.txt").read_text()
+    r = rig(target, "update", "--target", str(target))
+    assert r.returncode == 0, r.stdout + r.stderr
+    after = json.loads((target / "rig.config.json").read_text())
+    assert after["release"]["docs_cover"] == []
+    assert (target / ".githooks" / "fast-gates.txt").read_text() == manifest                  # no gate switched on
+    assert {k: v for k, v in after.items() if isinstance(v, dict) and "enforce" in v} == \
+           {k: v for k, v in cfg.items() if isinstance(v, dict) and "enforce" in v}
+
+    after["release"]["docs_cover"] = ["src/**"]
+    (target / "rig.config.json").write_text(json.dumps(after, indent=2))
+    git(target, "add", "-A")
+    assert git(target, "commit", "-m", "H-2: Ask for documents").returncode == 0
+    r = rig(target, "update", "--target", str(target))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert json.loads((target / "rig.config.json").read_text())["release"]["docs_cover"] == ["src/**"]
 
 
 def test_a62_every_document_and_glob_in_this_repositorys_map_names_a_real_file():

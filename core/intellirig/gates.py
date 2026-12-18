@@ -301,6 +301,15 @@ class Runner:
                 print(f"       waived only by the owner: {run['waiver']}=1, with their words in the commit message")
         return ok
 
+    def not_started(self, run: dict, gate: str) -> bool:
+        """Record a level-2 run that was not started because `gate`, which it rests on, failed (H-28, decision 35)."""
+        label, why = run["label"], f"not started: `{gate}` failed"
+        self.record(label, "fail", 0.0, why, run.get("environment", "host"), "not started")
+        with self.lock:
+            self.results.append({"check": label, "status": "fail", "seconds": 0.0, "output": why})
+            print(f"  FAIL {label}\n       {why}")
+        return False
+
     def selected(self, full: bool) -> bool:
         """H-23 (D-H-13-6): a changed code file no test covers is refused, at every commit; an ordinary commit runs
         the tests covering the code and test files it changes, each run with whole files, detached as a release's
@@ -386,7 +395,8 @@ class Runner:
                 print(f"  skip {label}  (a project's own gate not yet on the default branch's manifest: it runs here "
                       "once it is merged there; CI runs it on the pull request)")
         # Run every gate and report every failure; stopping at the first hides the rest.
-        ok = all([self.gate(label, cmd) for label, cmd in gates]) and ok
+        passed = [(label, self.gate(label, cmd)) for label, cmd in gates]
+        ok = all(p for _, p in passed) and ok
         if (self.cfg.get("tests") or {}).get("select"):
             ok = self.selected(full) and ok
         if full or harness:
@@ -398,7 +408,16 @@ class Runner:
             runs += [{**r, "_judged": True} for r in expand(rel.get("harness_runs") or [])
                      if harness and r["label"] not in have]
             workers = max(1, int(rel.get("parallel") or 1))
-            if workers == 1 or len(runs) < 2:
+            # H-28, decision 35: a gate the runs rest on has failed, so they would fail on what it found: none starts.
+            # Decision 36: not under `rig gates --ci`, which judges a pushed commit and has no working tree to be stale.
+            rest_on = [as_argv(line) for line in rel.get("stop_before_runs") or []]
+            local = full and os.environ.get("RIG_CI") != "1"
+            stopped = [label for label, p in passed if not p and as_argv(label) in rest_on] if local else []
+            if stopped:
+                print(f"rig gates: the release run stops before its {len(runs)} run(s): `{stopped[0]}` failed, and "
+                      "they rest on what it checks. Fix it and start the run again")
+                results = [self.not_started(run, stopped[0]) for run in runs]
+            elif workers == 1 or len(runs) < 2:
                 results = [self.level2(run) for run in runs]
             else:
                 with ThreadPoolExecutor(max_workers=workers) as pool:

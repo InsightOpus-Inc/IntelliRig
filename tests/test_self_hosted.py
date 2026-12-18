@@ -315,3 +315,34 @@ def test_a63_article_19_says_what_holds_it_now():
     assert constitution.article_problems(articles, root, cfg) == []
     judgment = " ".join(ref for kind, ref in held if kind == "judgment")
     assert "D-H-13-5" not in judgment and "D-H-13-7" not in judgment
+
+
+def test_h28_a21_a_draft_plan_is_not_in_this_repositorys_catalog(tmp_path):
+    """H-28, decision 38: a draft is untracked and belongs to no commit. With this repository's own librarian
+    settings, a catalog built while a draft is in the folder is still a fresh build once the draft is gone, so no
+    draft is moved out before a commit."""
+    from intellirig import librarian
+    own = config.load(SOURCE)[1]["librarian"]
+    assert "docs/records/plans/drafts/**" in own["exclude"]
+    (tmp_path / "rig.config.json").write_text(json.dumps({"librarian": {
+        "enforce": True, "include": own["include"], "exclude": own["exclude"]}}), encoding="utf-8")
+    plans = tmp_path / "docs" / "records" / "plans"
+    (plans / "drafts").mkdir(parents=True)
+    (plans / "X-1-plan.md").write_text("---\nname: X-1\n---\n# X-1\n", encoding="utf-8")
+    draft = plans / "drafts" / "X-2-plan.md"
+    draft.write_text("---\nname: X-2\n---\n# X-2\n", encoding="utf-8")
+    root, cfg = config.load(tmp_path)
+    librarian.write(root, cfg)
+    cards = json.loads(librarian.stored(root, cfg))["cards"]
+    assert [c["path"] for c in cards] == ["docs/records/plans/X-1-plan.md"]          # the draft has no card
+    draft.unlink()
+    assert librarian.stored(root, cfg) == librarian.to_text(librarian.build(root, cfg))
+
+
+def test_h28_a22_the_catalog_rule_names_one_command_and_no_step_for_drafts():
+    text = (SOURCE / "rules" / "local" / "the-catalog-is-rebuilt-after-the-last-edit.md").read_text(encoding="utf-8")
+    meta, body = rules.parse(text, "the-catalog-is-rebuilt-after-the-last-edit.md")
+    apply = body.split("**How to apply.**")[1]
+    assert "python core/intellirig regen" in apply and "librarian --write" not in apply
+    assert "hold the drafts" not in apply and "drafts" not in apply
+    assert meta["enforcement"] == {"kind": "gate", "ref": "python -m intellirig.librarian --check"}

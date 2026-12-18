@@ -160,6 +160,76 @@ def test_a2_a_check_counts_from_the_first_day_a_rule_is_held_by_one(project):  #
     assert not rules["adopted-rule"]["learned"] and rules["adopted-rule"]["strikes"] == ["2026-03-03"]
 
 
+def _checked(repo):
+    """Three rules written on 2026-03-05 and turned into a check on 2026-03-10. After the check: `quiet-rule` has
+    no strike; `refused-rule` has one, which its check refused; `through-rule` has one that got through."""
+    _seeded(repo)
+    local = repo / "rig" / "rules" / "local"
+    strikes = {"quiet-rule": "", "refused-rule": 'occurrences: ["2026-03-04", "2026-03-16"]\nrefused: ["2026-03-16"]\n',
+               "through-rule": 'occurrences: ["2026-03-04", "2026-03-16"]\n'}
+    for slug in strikes:
+        (local / f"{slug}.md").write_text(_rule(slug, "induced", "prose"))
+    _commit(repo, "2026-03-05", "three rules")
+    for slug in strikes:
+        (local / f"{slug}.md").write_text(_rule(slug, "induced", "hook"))
+    _commit(repo, "2026-03-10", "each becomes a check")
+    for slug, more in strikes.items():
+        (local / f"{slug}.md").write_text(_rule(slug, "induced", "hook").replace("relates: []\n", "relates: []\n" + more))
+    return local
+
+
+def test_h28_a15_a_rules_last_step_tells_a_refused_attempt_from_a_mistake_that_got_through(project):  # noqa: F811
+    _checked(project)
+    _commit(project, "2026-03-16", "one refused, one got through")
+    d = story.collect(*config.load(project), now="2026-03-20")
+    by = {r["name"]: r for r in d["rules"]}
+    assert {n: story.since_text(r, d["generated"]) for n, r in by.items()} == {
+        "quiet-rule": "10 days without a repeat",
+        "refused-rule": "Tried 1 time since: refused each time",
+        "through-rule": "Happened again after the check"}
+    assert by["refused-rule"]["refused"] == ["2026-03-16"] and by["through-rule"]["refused"] == []
+    assert story.refused_marks(by["refused-rule"]["strikes"], by["refused-rule"]["refused"]) == [False, True]
+    assert [s["kind"] for s in by["refused-rule"]["since"]] == ["quiet", "refused"]
+    assert story.since_text(by["refused-rule"], "2026-03-15") == "5 days without a repeat"     # the day before it
+    text = story.summary(d)                                             # the text summary says the same
+    assert "quiet-rule: a check since 2026-03-10. Since then: 10 days without a repeat" in text
+    assert "refused-rule: a check since 2026-03-10. Since then: Tried 1 time since: refused each time" in text
+    assert "through-rule: a check since 2026-03-10. Since then: Happened again after the check" in text
+    page = story.render(d)                                              # the page words nothing of its own
+    assert "D.words.refused_strike" in page and "Happened again after the check\"" in page
+    assert "without a repeat\"):step" not in page and json.dumps(story.WORDS["refused_strike"]) in page
+    # A refused attempt is not counted when the next real occurrence is numbered ("Third time it happened").
+    assert "nth[happened]+\" time it happened\"" in page and "[i]+\" time it happened\"" not in page
+
+
+def test_h28_a15_a_second_refusal_is_counted_and_one_that_gets_through_ends_the_count():
+    assert story.since_check(["2026-03-04"], [], None) == []                                   # no check: no last step
+    steps = story.since_check(["2026-03-04", "2026-03-12", "2026-03-14", "2026-03-18", "2026-03-19"],
+                              ["2026-03-12", "2026-03-14", "2026-03-19"], "2026-03-10")
+    assert [(s["from"], s["kind"]) for s in steps] == [("2026-03-10", "quiet"), ("2026-03-12", "refused"),
+                                                       ("2026-03-14", "refused"), ("2026-03-18", "again")]
+    assert steps[2]["text"] == "Tried 2 times since: refused each time"
+    assert story.since_check(["2026-03-10"], [], "2026-03-10")[-1]["kind"] == "quiet"          # the day of the check
+
+
+def test_h28_a16_a_rules_row_carries_the_refusals_the_sessions_ledger_counts_since_its_check(project):  # noqa: F811
+    _checked(project)
+    line = {"from": "2026-03-01T00:00:00Z", "to": "2026-03-08T00:00:00Z", "parent": "x", "agent": "a",
+            "agent_version": "1", "models": {}, "model_source": "transcript", "calls": 3, "asks": 0, "gate_failures": 0,
+            "refusals": {"refused-rule": 5}}                             # a session that ended before the check
+    later = {**line, "from": "2026-03-11T00:00:00Z", "to": "2026-03-16T09:00:00Z",
+             "refusals": {"refused-rule": 4, "(none)": 2}}
+    last = {**later, "to": "2026-03-17T09:00:00Z", "refusals": {"refused-rule": 2, "another-rule": 9}}
+    ledger = project / config.load(project)[1]["paths"]["sessions"]
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text("".join(json.dumps(x) + "\n" for x in (line, later, last)))
+    _commit(project, "2026-03-17", "the ledger")
+    d = story.collect(*config.load(project), now="2026-03-20")
+    by = {r["name"]: r for r in d["rules"]}
+    assert by["refused-rule"]["ledger_refusals"] == 6 and by["quiet-rule"]["ledger_refusals"] == 0
+    assert "The session guard refused under this rule 6 times in the sessions recorded since its check" in story.summary(d)
+
+
 def test_a3_the_story_here_counts_what_the_history_holds():
     """This repository: the summary equals a count of the same history done here, independently of `collect`."""
     root, cfg = config.load(Path(__file__).resolve().parents[2])

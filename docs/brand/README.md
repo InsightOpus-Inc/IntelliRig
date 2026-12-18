@@ -16,7 +16,9 @@ the record of how it came to be.
 
 The SVGs redraw at any size; prefer them. The README shows the light mark,
 and the dark one in GitHub's dark theme. `rig status` and `rig story` carry
-the mark inside their pages, so they add no file to a project.
+the mark inside their pages, so they add no file to a project: the drawing
+is inlined from `core/intellirig/mark.py`, as the page's icon and beside
+its title, and follows the page's light or dark colours.
 
 Each file carries a C2PA content credential saying Claude provided it at
 the owner's request.

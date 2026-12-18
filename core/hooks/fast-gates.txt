@@ -52,5 +52,6 @@ python -m intellirig.script_check --check
 # Inert until rig.config.json sets plan.enforce to true.
 python -m intellirig.plan_gate
 # In personal mode, a commit that stages a file of the harness is refused, so
-# nothing of it reaches the team's repository. Passes in project mode.
+# nothing of it reaches the team's repository. In project mode it checks one
+# thing: a commit that removes the harness passes only as `rig remove` makes it.
 python -m intellirig.personal --check

@@ -31,5 +31,10 @@ them up by installing the fixed version of the `intellirig` package and running 
 
 ## Dependencies
 
-The dependencies IntelliRig runs on are swept for known vulnerabilities, and
-every finding is answered on the record (`rig/supply-chain.json`).
+The dependencies IntelliRig runs on are swept for known vulnerabilities. Each
+sweep is a dated record under `docs/records/supply-chain/`. A finding that has
+a fix, of medium severity or above or of unknown severity, is answered on the
+record: taken in a plan that names it, deferred in the change log or the harness
+log, or held
+with a reason under `sweep.holds` in `rig/supply-chain.json`, the sweep's
+settings.

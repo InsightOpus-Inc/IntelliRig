@@ -5,7 +5,7 @@
       "rule": "the-plan-is-in-its-gate-form-before-the-owner-rules",
       "kind": "command",
       "decision": "warn",
-      "pattern": "\\b(?:intelli)?rig(?:\\.|\\s+)approve\\b",
+      "pattern": "{rig:approve}",
       "why": "an approval seals the plan as it stands: before recording it, the rows the ruling covers are in the table (acceptance_table --check) and plan_gate --status names nothing but the missing ruling"
     },
     "guard_file_loads": {

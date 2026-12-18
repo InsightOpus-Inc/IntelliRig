@@ -27,5 +27,6 @@ index: {section: "Rulings, approvals and plans", order: 118, hook: "At the end o
 
 - In the audit's `Documentation sweep` section, one row per document read: `current`, `updated`, or `deferred D-<id>`. Close it with `Result: no document needed a change`, or `Result: <n> updated, <m> deferred`.
 - Read every document the project maps to the code the change touches (`release.docs_describe`), and every living document the change touches. Add a document to the map when you find it describes code it does not yet name.
+- A changed file that no document describes is answered in the same sweep, where the project lists the files a document must describe (`release.docs_cover`): add the file to a document's entry, and read that document; or list it in the sweep's second table, `| file | why no document describes it |`, with the reason. A new module, tool or setting is in no document's entry until someone puts it there.
 - Bring documents current with the project; never rewrite history. A record, a dated decision, a status line naming the unit that built something and a design's reasoning stay as written; current state is added beside them.
 - Where the project runs `release_artifacts`, a release without the sweep is refused, and the scorecard's `docs_swept` scores it either way.

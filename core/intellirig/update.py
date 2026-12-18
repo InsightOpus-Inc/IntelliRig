@@ -23,9 +23,10 @@ this. It changes only the project's data:
                take a project rule's name or leave an overlay without its seed.
   refreshed    the declared surface, the agents' hook settings, the harness
                section of the instruction file.
-  never        the constitution, both logs, the plans, the project's own rules
-               and overlays, rig/guard-rules.json, every recorded strike, and
-               every other key of rig.config.json.
+  never        the constitution, the change log, the harness log but for this
+               update's own entry, the plans, the project's own rules and
+               overlays, rig/guard-rules.json, every recorded strike, and
+               the keys of rig.config.json the dry run does not name.
 
   migrations   a version that moved where a project's harness files live
                ships a migration (intellirig.migrations). Every one between
@@ -257,7 +258,8 @@ def offers(cfg: dict, target: Path | None = None, answers: dict | None = None,
     from . import workflow
     if target is not None and not mine and not (target / workflow.PATH).exists():
         out.append({"id": "workflow", "question": f"Write the CI workflow {workflow.PATH}, which runs rig gates --ci on "
-                                                  "every pull request, merge group and push to the default branch "
+                                                  "every pull request, review of one, merge group and push to the "
+                                                  "default branch "
                                                   "(the check the branch protection can require)?"})
     if manifest is not None and not has_gate(manifest, SKILLS_GATE):
         out.append({"id": "skills_gate", "question": "Add the role-skills gate (rig skills --check): a commit is "
@@ -346,10 +348,12 @@ def take_offers(raw: dict, accepted: list[dict]) -> dict:
 def sweep_keys(raw: dict) -> dict:
     """H-20, Amendment 1, items 7 and 10: the documentation sweep is owed from the update day, so no unit already in
     progress is refused for a section its audit could not have had; the map of which document describes which code
-    is added empty where none is, and an existing one is kept."""
+    is added empty where none is, and an existing one is kept. H-28, decision 14: so is the list of files a document
+    must describe, which checks nothing while it is empty."""
     release = raw.setdefault("release", {})
     release.setdefault("docs_sweep_from", inst.utc_today())
     release.setdefault("docs_describe", {})
+    release.setdefault("docs_cover", [])
     return raw
 
 
@@ -399,9 +403,12 @@ def render(u: dict) -> str:
     if u.get("offers"):
         out += ["", f"offered, each asked yes or no ({len(u['offers'])}):"] + [f"  {o['question']}" for o in u["offers"]]
     out += ["", f"the requirement: {inst.requirement()}, in rig.config.json's requires and the project's manifest",
-            "never touched: rig/constitution.md (but for an offered article added to a draft), both logs, the plans, the project's rules and overlays, "
+            "never touched: rig/constitution.md (but for an offered article added to a draft), both logs (but for this update's "
+            "entry in the harness log), the plans, the project's rules and overlays, "
             "rig/guard-rules.json, rig/seed-choices.json but for new seeds, recorded strikes, and every "
-            "rig.config.json key but requires, packs, the seed lock and what an offer was answered yes to",
+            "rig.config.json key but requires, packs, the seed lock, a release key the documentation sweep reads "
+            "where the project has none (set empty, or to today), the supply-chain pack's files under "
+            "separation.harness where the pack is on, and what an offer was answered yes to",
             "also refreshed: the declared surface, each agent's hook settings, the harness section of the instruction file"]
     return "\n".join(out)
 
@@ -443,8 +450,9 @@ approved:
 The harness in this project was brought up to {new} by `rig update`. Its
 requirement, gates, agents' hook settings and imported seeds were brought up
 to that version. {waiting} The constitution,
-both logs, the plans, the project's own rules and overlays and every recorded
-strike were not touched. The list of what changed is in the harness log entry
+the change log, the plans, the project's own rules and overlays and every
+recorded strike were not touched, and the harness log gained one entry. The
+list of what changed is in that entry
 and in `rig/BOOTSTRAP-RECORD.md`.
 
 ## Do-not-repeat lookup

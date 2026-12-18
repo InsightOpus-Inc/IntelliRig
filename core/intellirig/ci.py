@@ -3,7 +3,8 @@
 """`rig gates --ci <base>..<head>`: judge each commit of a range as its commit hook would have (H-20, decisions 12, 15).
 
 A member can skip the local layers (not run `rig join`, switch hooks off, commit with `--no-verify`), so the binding
-layer is the server: the workflow runs this on every pull request, merge group and push to the default branch, and
+layer is the server: the workflow runs this on every pull request, review of one, merge group and push to the default
+branch, and
 `rig join`'s pre-push hook runs it over the commits being pushed.
 
 Each commit is judged in a temporary worktree whose HEAD is the commit's parent and whose index and working tree hold

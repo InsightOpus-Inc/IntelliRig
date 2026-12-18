@@ -25,34 +25,40 @@ project before step 6.
    session guard you are about to register. Do not install it only into the
    project's virtual environment: an agent started from an editor never sees
    that environment, and the guard would refuse every call. Never install it
-   into the system Python. Git must also be installed.
+   into the system Python. Git and Python 3.10 or later must also be
+   installed.
 
    The session guard reads a shell or PowerShell script before an agent runs
    it, and needs ShellCheck for that. Install with the extra,
    `uv tool install "intellirig[shellcheck]"`, which brings ShellCheck on
    Windows x64, macOS and Linux x64; elsewhere the person installs the
-   system's package. Without it the guard refuses a script run or a
-   recursive delete, naming the install line, and nothing else. `rig join`
-   says what the machine lacks.
+   system's package. On a Mac or Linux machine where PowerShell scripts are
+   run, PowerShell 7 (`pwsh`) is needed too. Without ShellCheck the guard
+   refuses a script run or a recursive delete, naming the install line, and
+   nothing else. `rig join` says what the machine lacks.
 
 2. **Inspect.**
    `rig init --inspect`
-   It prints JSON: `facts`, `blockers`, `questions`, `suggested_answers`.
+   It prints JSON: `facts`, `blockers`, `questions`, `suggested_answers`,
+   and `for_the_agent`, which says how to put the questions to the person.
 
 3. **Report and ask.** Tell the person what was found, in two or three
-   sentences. Then ask the `questions` that have no `kind`, as written, in
-   one batch, offering each default. You are one of the coding agents the
-   `agents` question asks about: include yourself. If you see something in
-   the project that bears on the install and is not under `facts`, say so.
+   sentences. Then ask the `questions` that have no `kind` and no
+   `ask_when`, as written, in one batch, offering each default. You are one
+   of the coding agents the `agents` question asks about: include yourself.
+   The batch holds the `retention_days` question: ask it as given, because it
+   says what the agent's transcripts keep, where, and what a shorter time
+   costs. If you see something in the project that bears on the install and
+   is not under `facts`, say so.
 
-   Ask the `mode` question first, as given: **project** (the harness is
-   committed and binds the team) or **personal** (one member's, in their own
-   clone, nothing committed, the team's repository untouched). On a team that
-   has not adopted IntelliRig, personal is the way to try it; `rig promote`
-   proposes it to the team later. In personal mode the install commits
-   nothing, so steps 7 and 8 below have no commit: show `git status`, which
-   stays clean. Ask the `retention_days` question as given too: it says what
-   the agent's transcripts keep, where, and what a shorter time costs.
+   The `mode` question is a `choice`, the first of them. Put it as given:
+   **project** (the harness is committed and binds the team) or **personal**
+   (one member's, in their own clone, nothing committed, the team's
+   repository untouched). On a team that has not adopted IntelliRig, personal
+   is the way to try it; `rig promote` proposes it to the team later.
+   Personal mode supports Claude Code only and declares no requirement. In
+   personal mode the install commits nothing, so steps 7 and 8 below have no
+   commit: show `git status`, which stays clean.
 
    **Then walk through each `choice` question, one at a time.** These are
    policy decisions, and the person should not have to discover them later.
@@ -62,13 +68,15 @@ project before step 6.
    a choice, and you never pick one for them. One of them is where the
    project declares its IntelliRig requirement, so that a clone installs
    the same version. Right after it, unless the answer was `none`, ask the
-   `find_links` question: where members get the wheel. Its default is the
-   folder this IntelliRig was installed from, and its `found` says how it
-   was installed; offer both. One may be how dependencies are checked for known
-   vulnerabilities: it is a privacy choice as well, each option says what
-   leaves the machine, and it binds every member who joins later. If the
-   machine lacks the scanner they pick, tell them what to install; never
-   substitute another method.
+   `find_links` question, the one with `ask_when`: where members get the
+   wheel. Its default is the folder this IntelliRig was installed from, and
+   its `found` says how it was installed; offer both. The install writes the
+   answer into the install line of files the project commits, so it should
+   be a share or a path every machine has. One may be how dependencies are
+   checked for known vulnerabilities: it is a privacy choice as well, each
+   option says what leaves the machine, and it binds every member who joins
+   later. If the machine lacks the scanner they pick, tell them what to
+   install; never substitute another method.
 
    One is which **seeds** to take: all (the default), choose, or none. If
    they choose, ask the two questions under that option's `then`, one after
@@ -82,7 +90,11 @@ project before step 6.
    later stays proposed, not in force.
 
 4. **Write the answers** to a JSON file outside the project (the system's
-   temporary folder), using the keys under `suggested_answers`.
+   temporary folder), using the keys under `suggested_answers`. Two answers
+   have no key there: add `classify_data` and `script_gate` yourself, each
+   with what the person chose. In personal mode set `requirement` to `none`:
+   `suggested_answers` carries where a project would declare it, which
+   personal mode refuses.
 
 5. **Show the plan.**
    `rig init --answers <file> --dry-run`
@@ -93,7 +105,8 @@ project before step 6.
 6. **Install**, only after that approval.
    `rig init --answers <file>`
    It writes the project's files, declares the requirement, and runs
-   `rig join`, which writes this clone's git hooks into `.git/hooks`.
+   `rig join`, which writes this clone's three git hooks (`pre-commit`,
+   `commit-msg`, `pre-push`) into `.git/hooks`.
 
 7. **Stop before the first commit.** Show the person what the install
    added (`git status`) and what `rig verify` said, and ask whether to
@@ -116,12 +129,15 @@ project before step 6.
    `rig constitution --ratify --reason "<why>"`.
 
    If the installer said the agent keeps memory for this project outside the
-   repository, move it in with the person: `rig harvest` lists it; draft each
-   lesson as a rule or log entry for them to keep, edit or drop; an
+   repository, move it in with the person: `rig harvest` lists it (Claude
+   Code's memory folder for the project, the one agent's it reads); draft
+   each lesson as a rule or log entry for them to keep, edit or drop; an
    instruction they gave becomes a ruling only from their words typed now, as
    an ordinary message (`rig rule`); `rig harvest --land <file> --into
-   <path>` records where each went. They delete the files themselves, with
-   `rig harvest --delete` in a terminal.
+   <path>` records where each went, and `rig harvest --land <file>
+   --dropped` that they dropped what is left of it. They delete the files
+   themselves, with `rig harvest --delete` in a terminal: it removes only
+   what has landed or was dropped.
 
 10. **Tell the person** the next steps the installer printed: each teammate
    installs `rig` for their user, once per machine, at the version the
@@ -130,24 +146,31 @@ project before step 6.
    because hooks and tools load when a session starts. In project mode, also
    tell them that the install wrote the CI workflow
    `.github/workflows/intellirig.yml`, which runs `rig gates --ci` on every
-   pull request; that it binds only once a repository administrator requires
-   its check in the default branch's protection; and show them the
+   pull request, review of one, merge group and push to the default branch,
+   and `rig roles --ci` on a pull request or a review; that it binds only
+   once a repository administrator requires its check in the default
+   branch's protection; and show them the
    suggested `CODEOWNERS` block the installer printed, which it did not
    write. The team section of `BOOTSTRAP.md` has the settings.
 
 **If the project already has a harness** (step 2 says `rig.config.json`
 exists), do not install. Offer an update instead: `rig update --dry-run`,
 show the person what it prints, and on their yes run `rig update`. It keeps
-everything the project decided. An update from an older version first runs
-the migrations that version needs (for 0.12.0, moving the rules a project
+everything the project decided. What it offers (a gate, a check, a release
+run this version has and the project lacks) is asked yes or no only of a
+person at a terminal: run by you, it takes none and lists each as offered,
+not added, and the person runs `rig update` in a terminal to answer. An
+update from an older version first runs the migrations that version needs
+(for 0.12.0, moving the rules a project
 set up before it planted into seeds and overlays; for 0.13.0, an empty
 rulings store; for 0.17.0, the empty test-run log in project mode, and
 notes to run `rig join` in each clone for the new `pre-push` hook and to
 require the CI workflow's check). The dry run lists every change they make.
-Commit the harness's own files first: the update refuses while they have
-uncommitted changes. In personal mode git does not see the harness's files,
-so there is nothing to commit and git cannot undo the update; `rig update`
-says so. If the guard refuses every call because
+While a migration is due, commit the harness's own files first: the update
+then refuses while they have uncommitted changes. In project mode, any
+update refuses while an earlier one is applied and not committed. In personal mode git does not
+see the harness's files, so there is nothing to commit and git cannot undo
+the update; `rig update` says so. If the guard refuses every call because
 the installed IntelliRig is newer than the project requires, the update
 calls are still allowed. Run the dry run, show the person, then update.
 

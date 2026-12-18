@@ -41,7 +41,7 @@ EVIDENCE_TODO = "TODO: what kept happening, and in what kind of system. No names
 # The order a shipped rule's metadata is written in.
 ORDER = ("name", "description", "transfer", "origin", "evidence", "enforcement", "trigger", "relates")
 # Dropped from the draft: they describe this project, not the rule.
-LOCAL_KEYS = ("occurrences", "recall", "pattern", "metadata")
+LOCAL_KEYS = ("occurrences", "refused", "recall", "pattern", "metadata")
 
 _CHECKS = (
     ("an email address", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
@@ -130,7 +130,7 @@ def draft(slug: str, meta: dict, body: str, cfg: dict, name: str | None = None) 
     if meta.get("origin") == "ruled":
         out["evidence"] = f"Ruled by the contributing project's owner. {EVIDENCE_TODO}"
     for k in LOCAL_KEYS:
-        if meta.get(k) and k != "occurrences":
+        if meta.get(k) and k not in ("occurrences", "refused"):   # the strikes, and which of them the check refused
             notes.append(f"{k} removed: it routes the rule inside this project")
     enf = dict(meta.get("enforcement") or {})
     if enf.get("kind") != "prose":

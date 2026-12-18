@@ -55,6 +55,23 @@ def test_the_draft_is_a_well_formed_adopted_rule_without_this_projects_record(re
     assert any("recall removed" in n for n in notes) and any("enforcement.decided removed" in n for n in notes)
 
 
+def test_h28_a_refused_strike_stays_with_the_project_as_its_strikes_do(repo):
+    """H-28, section F: `refused` names strikes, so a draft that empties `occurrences` drops it too; left in, the
+    draft would name a date that is not among its occurrences and fail the format check."""
+    root, cfg = repo
+    path = root / "rig/rules/local/retry-needs-a-ceiling.md"
+    path.write_text(path.read_text().replace("occurrences: [2026-02-01, 2026-02-20]",
+                                             "occurrences: [2026-02-01, 2026-02-20]\nrefused: [2026-02-20]"))
+    meta, body = rule(root, cfg)
+    assert rig_rules.check("retry-needs-a-ceiling", meta) == []
+    text, notes = contribute.draft("retry-needs-a-ceiling", meta, body, cfg)
+    out, _ = rig_rules.parse(text)
+    assert "refused" not in out and "occurrences" not in out
+    assert rig_rules.check("retry-needs-a-ceiling", out) == []
+    assert out["evidence"].startswith("2 strike(s) in the contributing project.")     # a refused strike is a strike
+    assert not any(n.startswith("refused removed") for n in notes)
+
+
 def test_the_scan_names_each_thing_that_may_identify_the_project(repo):
     root, cfg = repo
     meta, body = rule(root, cfg)

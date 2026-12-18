@@ -84,6 +84,16 @@ Result: no document needed a change
 
 (Or `Result: <n> updated, <m> deferred`, matching the rows.)
 
+Where the project lists the files a document must describe
+(`release.docs_cover`), a changed file that no entry of
+`release.docs_describe` covers is answered one of two ways: add it to a
+document's entry, which puts that document in the table above, or list it
+here with the reason. Leave the table out when no such file changed.
+
+| file | why no document describes it |
+|---|---|
+| \<path> | \<reason> |
+
 ## Findings
 
 | # | finding | severity | disposition |

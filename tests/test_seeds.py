@@ -377,10 +377,14 @@ def test_adopt_keep_and_decline_answer_a_repeat(project, tmp_path, monkeypatch):
     adopt = tmp_path / "adopt"
     copy_of(project, adopt)
     local = "test-a-harness-tool-on-a-copy"
+    theirs = adopt / f"rig/rules/local/{local}.md"                  # H-28: its one strike was refused by its check
+    theirs.write_text(theirs.read_text().replace('occurrences: ["2026-11-30"]',
+                                                 'occurrences: ["2026-11-30"]\nrefused: ["2026-11-30"]'))
     out = rig(adopt, "seeds", "adopt", local, seed)
     assert out.returncode == 0, out.stdout + out.stderr
     ov = rig_rules.parse((adopt / f"rig/rules/{seed}.md").read_text())[0]
     assert ov["extends"] == f"intellirig/{seed}@{NEXT}" and ov["occurrences"] == ["2026-11-30"]
+    assert ov["refused"] == ["2026-11-30"]                         # the mark moves with the strike
     mine = adopt / f"rig/rules/local/{local}.md"
     assert mine.is_file() and "retired:" in mine.read_text() and local not in in_force(adopt)
     rulings = json.loads((adopt / "rig/records/rulings.json").read_text())["rulings"]

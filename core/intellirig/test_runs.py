@@ -14,7 +14,7 @@ and a run id is never recorded twice. Its lines are of four kinds:
 - **ci**: a `rig gates --ci` run on GitHub, read back with `rig test-runs read <run id>` (through `gh api`): its
   commit, each job's result and the run's URL.
 - **manual**: an acceptance row settled by the person, never for them: `rig acceptance_table <plan> --settle <row>
-  --message "<their words>" --at <time>` proves the words against the session transcript, as `rig approve` does,
+  --message "<their words>" --at <time>` proves the words against the session transcript, as `rig rule` does,
   and records who, when, their words and the commit tested. A message queued while the agent was working is not
   the person's turn in the transcript and cannot be proven; the tool says so.
 - the tiers this repository runs (1, 2 and 3), written by `tests/live/run_log.py` through this module.

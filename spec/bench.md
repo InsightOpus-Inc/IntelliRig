@@ -17,7 +17,7 @@ Standing is what the record shows, one decision class at a time.
 
 1. **The decision classes are the deferral categories** (config
    `grammar.defer_cats`).
-2. **A ruling is one of four things on the record:**
+2. **A ruling is one of six things on the record:**
 
    | Ruling | Where it is | Class | Who |
    |---|---|---|---|
@@ -25,6 +25,12 @@ Standing is what the record shows, one decision class at a time.
    | settled | A log entry with `resolves:` | The deferral's category | The entry's author |
    | approved | A plan's approval record | `decision` | `approved.by` |
    | ruled | A rule ruled to stay prose (`decided:`) | `harness` | Whoever wrote the ruling |
+   | delegated | An enforcer's delegation record (`spec/enforcers.md`) | The record's `class` | `delegated.by` |
+   | ratified | A signature on the constitution (`spec/constitution.md`) | `decision` | The signer |
+
+   A plan's amendment is a ruling of its own, in the `decision` class, for
+   whoever ruled on it: approved when it was approved into the unit, deferred
+   when it was deferred out of it.
 
 3. **Attribution is read, never claimed.** An entry's author and a ruling's
    writer come from git (`git blame` on the line). A plan's approver comes

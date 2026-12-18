@@ -308,6 +308,15 @@ DEFAULTS: dict = {
         # A document's path -> globs of the code it describes. A release changing a matched file lists the
         # document in its sweep table, read and recorded even when it needs no change (Amendment 1, item 10).
         "docs_describe": {},
+        # Globs of the files a document must describe (H-28, decision 10). A release that changes a matched
+        # file no `docs_describe` entry covers is refused, unless its audit's sweep says why no document
+        # describes it. Empty: nothing is checked.
+        "docs_cover": [],
+        # Manifest lines of the gates the level-2 runs rest on (H-28, decision 35). When one fails in a release
+        # run, every gate is still reported and no level-2 run starts: the tests read the document catalogue,
+        # so a stale one fails them twenty minutes later. A gate that only reports never stops a run. Empty:
+        # the runs start whatever the gates said.
+        "stop_before_runs": ["python -m intellirig.librarian --check"],
         # How many level-2 runs go at once. A run with "shards": N is started
         # N times with RIG_SHARD=i/N; its command must run only its share.
         "parallel": 1,
@@ -570,6 +579,11 @@ def validate(cfg: dict, tracked: list[str] | None = None) -> list[str]:
             isinstance(d, str) and d and isinstance(g, list) and all(isinstance(x, str) and x for x in g)
             for d, g in describe.items()):
         out.append("release.docs_describe maps a document's path to a list of globs of the code it describes")
+    for key, what in (("docs_cover", "globs of the files a document must describe"),
+                      ("stop_before_runs", "manifest lines of the gates the level-2 runs rest on")):
+        value = cfg["release"].get(key)
+        if not isinstance(value, list) or not all(isinstance(x, str) and x.strip() for x in value):
+            out.append(f"release.{key} is a list of {what}")
     for name, srv in cfg["mcp_servers"].items():
         if not isinstance(srv, dict) or not srv.get("command"):
             out.append(f"mcp_servers.{name}: needs a command")

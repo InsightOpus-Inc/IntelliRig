@@ -695,8 +695,9 @@ def adopt(root: Path, cfg: dict, local: str, seed: str) -> Path:
     src, ver = version.split("@", 1)
     m = mine["meta"]
     ov: dict = {"extends": f"{src}/{seed}@{ver}"}
-    if m.get("occurrences"):
-        ov["occurrences"] = list(m["occurrences"])
+    for field in ("occurrences", "refused"):                      # a refused strike stays one when the rule moves (H-28)
+        if m.get(field):
+            ov[field] = list(m[field])
     enf = {k: v for k, v in (m.get("enforcement") or {}).items()}
     if enf and (enf.get("kind") != "prose" or enf.get("decided")):
         ov["enforcement"] = enf
@@ -705,7 +706,10 @@ def adopt(root: Path, cfg: dict, local: str, seed: str) -> Path:
     existing = overlays(root, cfg).get(seed)
     if existing and existing != mine["paths"][0]:
         old = rig_rules.parse(existing.read_text(encoding="utf-8"), str(existing))[0]
-        ov["occurrences"] = list(old.get("occurrences") or []) + list(ov.get("occurrences") or [])
+        for field in ("occurrences", "refused"):
+            both = list(old.get(field) or []) + list(ov.get(field) or [])
+            if both or field == "occurrences":
+                ov[field] = both
     dest = existing or (root / cfg["paths"]["rules"] / f"{seed}.md")
     note = f"Adopted from the project's rule `{local}`, which this seed now replaces.\n"
     if local == seed:                                              # same name: the project's file becomes the overlay

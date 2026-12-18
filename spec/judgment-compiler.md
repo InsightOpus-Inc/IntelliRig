@@ -23,7 +23,12 @@ project's own rules folder that `extends` the seed (`core/intellirig/rules.py`).
 
 1. **Strikes are counted from the record.** A rule's `occurrences` list holds
    one date per strike, added whenever the shape recurs or a human restates
-   the rule.
+   the rule. An attempt the rule's check refused, which the owner rules a
+   strike, is a strike like any other: its date goes in `occurrences` and
+   also in `refused` ([rule-format.md](rule-format.md)). The compiler counts
+   `occurrences` alone, so a refused strike counts toward the threshold; the
+   story and the scorecard read `refused` to tell it from a strike that got
+   through.
 2. **The strike threshold compiles.** At `compiler.strike_threshold`
    occurrences of a shape (default 2), writing the rule is mandatory.
 3. **A rule at the threshold has a promotion state:**
@@ -66,13 +71,24 @@ and the owner role.
 ## Offering a rule to other projects
 
 `rig contribute <rule>` (`core/intellirig/contribute.py`) prepares a
-project's own rule for the harness it was bootstrapped from.
+project's own rule for the harness it was bootstrapped from. It writes the
+draft as `<name>.md`, and the steps for the person who sends it as
+`SUBMISSION.md`, in `contributions/<name>/` beside the run log
+(`paths.run_log`; by default under `rig/reports/`).
+`--name <name>` gives the name the rule ships under, and
+`rig contribute --list` lists the rules that are not adopted ones, with the
+strikes of each and whether it qualifies.
 
 1. **Only practice and craft rules qualify**, and an induced rule needs a
    recorded strike.
 2. **The draft is the adopted form**: `origin: adopted`, no occurrences, no
    recall routes, no project rulings, and an evidence line that counts the
-   strikes and is finished by a person.
+   strikes and is finished by a person. The tool drops `occurrences`,
+   `refused`, `recall` and `pattern`, and `decided` and `planned` under
+   `enforcement`. Every other field is copied as the project wrote it, the
+   project's `index`, `roles`, `formerly` and `retired` among them
+   (D-H-28-5). A problem with the draft's format is printed when it is
+   written.
 3. **The scan lists, by line, what may identify the project**: its name, its
    git identity and remote, paths that exist in it, addresses, ids, dates,
    and any term in config `contribute.private_terms`. It never reports a

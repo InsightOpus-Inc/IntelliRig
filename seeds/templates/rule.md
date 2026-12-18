@@ -1,7 +1,7 @@
 ---
 name: <the-rule-as-a-short-phrase>
 description: "<One sentence: what to do or not do, and the consequence that makes it a rule. This line decides whether the rule is recalled, so write the situation into it.>"
-transfer: <practice | craft | or one of the project's own scopes>
+transfer: <practice | craft | ecosystem | codebase>
 origin: induced
 enforcement:
   kind: prose
@@ -33,6 +33,6 @@ a command, give it.>
 >   `hook`, `test` or `oracle`, with `ref` naming it), or the owner rules that
 >   it stays prose (`decided: "<owner>, <date>"`).
 > - `origin` is `induced` (from a failure), `ruled` (the owner said so) or
->   `contained` (a known gap, fenced). `adopted` is for rules received from
->   elsewhere.
+>   `contained` (a failure found by deliberately probing the gates). `adopted`
+>   is for rules received from elsewhere.
 > - To offer the rule to other projects: `rig contribute <name>`.

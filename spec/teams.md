@@ -47,7 +47,8 @@ is touched, and `rig join` comes back. It also runs where no
 then removes the hooks and the server entries that remain.
 
 It removes only the hooks that carry `join`'s mark, and unsets a hooks setting
-only when it is the one an older `join` made. A
+only when it is the one an older `join` made. `rig leave --command` also
+removes the old personal `rig` launcher, where one is left. A
 session guard refuses `rig leave` from an agent: switching the gates off for
 a clone is a person's decision, made in a terminal.
 
@@ -60,9 +61,12 @@ refuse the commit and say what to install.
 ### Trying it, proposing it, removing it (H-20)
 
 - **Personal mode** is one member's harness in their own clone, nothing of
-  it committed: its files are under `rig/` and `rig.config.json`, hidden in
-  this clone by `.git/info/exclude`, and the agent's settings and
-  instructions go in `.claude/settings.local.json` and `CLAUDE.local.md`. A
+  it committed: its files are under `rig/` and `rig.config.json`, and the
+  agent's settings and instructions go in `.claude/settings.local.json` and
+  `CLAUDE.local.md`. A marked block in `.git/info/exclude` hides all four in
+  this clone, and `.mcp.json` too when the project tracks none; a block in
+  `.git/info/attributes` keeps the gates manifest's line endings
+  (`rig/fast-gates.txt text eol=lf`). `rig remove` takes both blocks out. A
   commit that stages a harness file is refused, and the unit check is off. It
   supports Claude Code only, and is refused in a repository already in
   project mode.
@@ -72,8 +76,14 @@ refuse the commit and say what to install.
 - **`rig remove`** takes IntelliRig out, in either mode, and is the only way a
   removal passes: a commit that deletes `rig.config.json` passes only as the
   complete removal `rig remove` makes, with the harness-log entry it writes.
-  In project mode it works on a branch and keeps what the project produced;
-  it commits nothing. The session guard refuses it from an agent.
+  In project mode it works on the new branch `--branch <name>` gives and
+  keeps what the project produced (the logs, the plans, the decisions, the
+  scorecards, the test-run log, the constitution, the project's own rules);
+  `--all` removes those too, all but the harness log, which carries the
+  removal's entry. It commits nothing. In personal mode the records go with
+  the setup, so it refuses unless given `--keep-records <folder>`, which
+  copies them outside the clone first, or `--discard-records`. The session
+  guard refuses it from an agent.
 - **Once adopted, the server binds every member.** A member can skip the
   local hooks, so the binding layer is the CI check: `rig gates --ci` run by
   `.github/workflows/intellirig.yml`, made required on the default branch by
@@ -92,8 +102,11 @@ rig regen
 
 `regen` rebuilds the rule manifest and the memory index (`rig/memory.md`),
 the registry, the record of moves and the causal graph, then each declared
-role's skill under `.claude/skills/` (H-25, `spec/roles.md`), in that order,
-from the files that did merge. The same command is run before
+role's skill under `.claude/skills/` (H-25, `spec/roles.md`), and last the
+document catalog (H-28), in that order, from the files that did merge. The
+catalog comes last because it hashes the documents the steps before it
+write, and it is rebuilt only where the project keeps one: a stored catalog,
+or `librarian.enforce` on. The same command is run before
 every commit. For the rule manifest, which is append-only, taking the other
 side and regenerating re-appends your own versions after theirs.
 
@@ -136,7 +149,12 @@ registry, the enforcers' folder, the constitution, the imported seeds and the
 project's choices about them, the CI workflow
 (`.github/workflows/intellirig.yml`), a pack's settings, the agents' own
 folders (`.claude/`, `.codex/`, `.cursor/`, `.agents/`), and any globs a
-project adds in `separation.harness`. A project whose product is itself a
+project adds in `separation.harness`. So is what an install from before
+IntelliRig was a package left behind (`rig/tools/`, `.githooks/pre-commit`,
+`.githooks/commit-msg`), and a manifest (`pyproject.toml`, `mise.toml` or `.mise.toml`, a
+top-level `requirements*.txt`) whose staged change is the IntelliRig
+requirement alone. `.gitignore` and `.gitattributes` belong to neither
+side. A project whose product is itself a
 harness turns the gate off (`separation.enforce`), as this repository does.
 
 ## Pending

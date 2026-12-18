@@ -33,7 +33,7 @@ release's proposals against its own findings and reports what moved.
 
 Exit codes: 0 PASS or OVERRIDDEN, 2 STOPPED (showstopper), 3 NOT SCANNED (an
 image, the engine or a pinned scanner was missing). A scan that did not happen
-is never a pass. `--report-only` always exits 0.
+is never a pass. `--report-only` exits 0 whatever the scan found.
 
 The scanners run from the digests in the pin file (`pins.py`), never a tag, and
 the record's `tools:` line names the exact builds that produced the verdict.

@@ -3,14 +3,17 @@
 The commit hooks are the harness's trigger on a member's machine. Since H-20
 two more run the same gates: the pre-push hook `rig join` writes, and
 `rig gates --ci <base>..<head>` on the server, which judges each commit of a
-range as its hooks would have. Reference: `core/intellirig/gates.py`,
-`core/intellirig/ci.py`.
+range as its hooks would have. Reference, all in `core/intellirig/`:
+`gates.py` (the runner), `ci.py`, `commit_msg.py`, `test_runs.py`,
+`testmap.py`, `release_artifacts.py` and `code_graph_fresh.py`, and each
+level-1 gate's own module, listed under "The level-1 gates". The manifest a
+project receives is `core/hooks/fast-gates.txt`.
 
 ## Contract
 
 1. **Two levels in one hook.** Level 1 runs on every commit: each command in
-   the gates manifest. Level 2 runs on a release: level 1, then the runs in
-   config `release.level2`.
+   the gates manifest ("The level-1 gates" lists them). Level 2 runs on a
+   release: level 1, then the runs in config `release.level2`.
 2. **A release is detected, not declared.** A commit that stages one of
    `release.trigger_paths` is a release. Setting the `release.force_env`
    variable to `1` forces level 2. The plan gate uses the same test: at a
@@ -20,7 +23,9 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
    reason on the last line. Adding one is one line in the manifest; the hook
    is never edited.
 4. **Every gate runs.** A failure does not stop the remaining gates, so one
-   commit attempt reports every failure.
+   commit attempt reports every failure. A release's level-2 runs, and its
+   harness-level runs, are the one thing a failing gate can hold back
+   (rule 25).
 5. **Every run is recorded** as one JSON line in the run log: timestamp, check,
    status, seconds, detail (the last output line), environment, runtime. A
    failing gate's detail starts with its exit code (`exit 3: ...`), and the
@@ -61,11 +66,14 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     itself prints that it was waived.
 14. **Every commit names its unit** when `commit_msg.unit` is on: the
     subject starts `H-<n>: ` or the product's `<Unit> 1.2: `, records-only
-    commits included. Merges and reverts are exempt. `RIG_NO_UNIT=1` lets
+    commits included. Merges and reverts are exempt, and so is a dependency
+    bot's commit that changes only manifests and lock files, as `rig gates
+    --ci` judges it (`spec/plans.md`). `RIG_NO_UNIT=1` lets
     one commit through and writes `Unit-waived: yes` into its message. With
     several plans open, the commit-msg gate runs the plan gate against the
     plan the subject names (`spec/plans.md`). In personal mode the check is
-    off: a member's commits keep the subjects the team writes (H-20).
+    off: a member's commits keep the subjects the team writes (H-20). The
+    gate's two other switches are under "The commit-msg gate".
 15. **An annotation in a commit message is linted** (H-18). A standalone
     `[cause:...]` line in the message is a record the causal graph reads, so
     the commit-msg gate checks it with the grammar the logs use, and a
@@ -87,7 +95,10 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     each check reads that commit's own diff, by the config and manifest
     committed before it. A merge that brings only its parents' commits, and a
     commit GitHub made on the default branch from a pull request, are not
-    judged again. Checks that need this machine stand aside: `mcp_health`
+    judged again. A repository's first commit is not judged: nothing was
+    committed to judge it by. For a new branch, or a base the clone does not
+    have, the range is the head's commits that are on no remote branch.
+    Checks that need this machine stand aside: `mcp_health`
     reports itself not applicable, and the clone's hooks are not checked.
     A project's own manifest line runs locally only once the default
     branch's manifest holds it; CI runs it on the pull request. The pre-push
@@ -124,14 +135,24 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     refusal comes before the push leaves the machine (H-24); a push to any
     other branch carries a checkpoint as before.
 21. **Personal mode keeps the harness out of the team's repository**
-    (H-20). Level 1 runs `personal --check`, which refuses a commit that
-    stages a file of the harness; it passes in project mode.
+    (H-20). Level 1 runs `personal --check`, which in personal mode refuses
+    a commit that stages a file of the harness. In project mode it checks
+    one thing: a commit that deletes `rig.config.json` passes only as the
+    complete removal `rig remove` makes, with the harness-log entry it
+    writes. `rig gates` judges such a commit by that check alone; the other
+    gates check a harness the commit takes away, and stand aside.
 22. **An ordinary commit runs the tests that cover its change** (H-23), once
     a project sets `tests.select` to true. After the level-1 gates, the run
     `tests (selected)` takes the code and test files the commit adds or
     changes, finds the test files covering each, and runs them with
-    `tests.cmd` (the files appended at its end), split among `tests.shards`
-    runs of whole files, detached as a level-2 run is. What covers a file:
+    `tests.cmd` (the files appended at its end, with the environment
+    variables in `tests.set`), split among `tests.shards`
+    runs of whole files, detached as a level-2 run is. A test file is one a
+    glob in `tests.paths` matches; a code file is one a glob in `tests.code`
+    matches that is not a test file. Both lists are empty by default, so
+    until a project fills `tests.code` no file is code to this check, and
+    with selection on the config is refused without a `tests.cmd`. What
+    covers a file:
     the globs in `tests.map`, and for a Python file, with `tests.references`
     on, every test file (`tests.paths`) that names the module dotted
     (`pkg.mod`), by file name (`mod.py`) or in an import; a changed test file
@@ -153,6 +174,20 @@ range as its hooks would have. Reference: `core/intellirig/gates.py`,
     hash of the staged change covers it. Writing it never blocks a commit: a
     failure is printed and the commit goes on. A commit whose checks failed
     writes none. `spec/self-evaluation.md` gives the line's fields.
+25. **A release run stops before its level-2 runs when a gate they rest on
+    fails** (H-28). `release.stop_before_runs` is a list of manifest lines,
+    by default the catalog gate's, `python -m intellirig.librarian --check`:
+    the tests read the document catalog, so a stale one would fail them
+    many minutes later. When a gate named there fails in a release run,
+    every level-1 gate is still run and reported, no level-2 run is started
+    (and no harness-level run, where the release also stages the harness
+    log), the run names the gate that stopped it, and each run not started
+    is recorded as failed with `not started`. Any other failing gate leaves the level-2
+    runs to start as before, and so does a gate that only reports, since it
+    does not fail. An empty list lets the runs start whatever the gates
+    said. `rig gates --ci` and `rig gates --pre-push` never stop this way:
+    they judge a commit already made, with no working tree to be stale, so
+    its runs start whatever the gate said.
 
 ### The default runs
 
@@ -164,12 +199,136 @@ what it offered.
 |---|---|---|---|
 | `mcp_health` | level 2, harness level; only with an MCP server declared | a declared server that does not start, answer or deliver its canary | `RIG_ALLOW_MCP_DOWN` |
 | `oracles --due` | level 2 | an oracle finding past its deadline | `oracles.allow_stale_env` |
-| `release_artifacts` | level 2; not written by `rig init` nor offered by `rig update`: this repository runs it, and a project adds it when it keeps audit records | a release whose entry cites no audit, without its scan record (with images to scan), its audit's tools table, a probe row when settings, an image file or a dependency manifest change, or a parallel-paths row when a `release.shared_helpers` file is added or moved; from `release.docs_sweep_from`, an audit without a whole `Documentation sweep` section (a row per document read, `current`, `updated` or `deferred D-<id>`, and a `Result:` line that agrees with them, also when no document needed a change), or one that leaves out a catalogued living document the change touches or a document `release.docs_describe` maps to a changed file | none |
+| `release_artifacts` | level 2; not written by `rig init` nor offered by `rig update`: this repository runs it, and a project adds it when it keeps audit records | a release whose entry cites no audit, without its scan record (with images to scan), its audit's tools table, a probe row when settings, an image file or a dependency manifest change, or a parallel-paths row when a `release.shared_helpers` file is added or moved; from `release.docs_sweep_from`, an audit without a whole `Documentation sweep` section (a row per document read, `current`, `updated` or `deferred D-<id>`, and a `Result:` line that agrees with them, also when no document needed a change), or one that leaves out a catalogued living document the change touches or a document `release.docs_describe` maps to a changed file; with `release.docs_cover` set, a changed file no document describes that the sweep does not answer ("The cover check", below) | none |
 | `code_graph_fresh` | level 2; only with `code_graph.files` declared | an index that disagrees with the files git tracks under `code_graph.include` | none |
 | `rig verify --harness` | harness level | a piece of the harness missing on this machine; a tool the project requires that this machine lacks is reported, not failed, since `rig join` said so and the gate that needs it refuses the work that does | none |
 
-Level 1 also runs `ratchet`: an agent's instruction file grows only in a
-commit that stages a log entry naming it. Shrinking it is free.
+### The cover check
+
+`release.docs_describe` maps a document's path to globs of the code it
+describes, and a release that changes a matched file lists the document in
+its sweep. A file in no document's globs puts no document in the sweep, so
+a module nothing describes is never read against a document. The cover
+check closes that side (H-28).
+
+`release.docs_cover` is a list of globs: the files a document must describe.
+It is empty by default, `rig init` and `rig update` write it empty, and
+while it is empty nothing is checked. With it set, a release whose sweep is
+due and that changes a file a glob matches and no `docs_describe` entry
+covers is refused. The refusal names the file and the two answers:
+
+- add the file to a document's entry in `release.docs_describe`, which puts
+  that document in this sweep;
+- or list it in the audit's `Documentation sweep` section, in a second
+  table, `| file | why no document describes it |`, with the reason.
+
+The second table is found by its header and read as a table: a file named
+elsewhere in the section answers nothing, and a row with an empty reason is
+refused. A file the release deletes is owed no document.
+
+`rig release_artifacts --cover` is the same check, standing: it lists every
+file `docs_cover` matches that no entry describes, changed or not, and exits
+1 when there is one. `--cover --json` prints the globs and the list for a
+program. The scorecard's `docs_swept` is judged by the same function
+(`spec/self-evaluation.md`).
+
+### The level-1 gates
+
+The shipped manifest holds twenty gates, each a line
+`python -m intellirig.<gate>`. `rig init` leaves the script gate's line out
+unless the person takes it, and writes the guard lint switched off in a
+project with no agent. A gate that "reports until" a switch prints what it
+found and exits 0 until the project sets that switch.
+
+| gate | what fails a commit | described in |
+|---|---|---|
+| `compiler --check` | a rule at the strike threshold that is still prose, neither promoted, decided nor planned, when its newest strike is on or after `compiler.promotion_adopted` (an older one is reported as backlog); a ruling its rule file does not show; a malformed rule file; and, with `compiler.resolve_refs` on, as `rig init` sets it, a project rule whose `enforcement.ref` names nothing that exists or whose text has no "How to apply" (for a seed rule these are reported and do not fail) | `spec/judgment-compiler.md` |
+| `causal_lint` | a log entry without its causal annotation, a strike that does not reach its rule, an audit record without its do-not-repeat lookup (from `grammar.lookup_from`) | `spec/causal-grammar.md` |
+| `causal_graph --check` | a stored causal graph that differs from a fresh build | `spec/causal-grammar.md` |
+| `surface` | a setting, hook, git hook or MCP server the declared surface does not list | `spec/surface-and-registry.md` |
+| `registry --check` | a harness tool that does not declare itself, or a registry that is not a fresh build | `spec/surface-and-registry.md` |
+| `librarian --check` | an unclassified document, a second authority for a topic, a broken link in a living document, a catalog that is not a fresh build; reports until `librarian.enforce` | `spec/librarian.md` |
+| `memory --check` | a rule whose text is not its latest manifest row, a rule file that is gone, a recall route that does not resolve; reports until `memory.enforce` | `spec/memory.md` |
+| `separation` | a commit that changes the harness's machinery and the product together, or machinery with no harness-log entry; off with `separation.enforce` false | `spec/teams.md` |
+| `constitution --check` | a constitution that is not well formed, or a ratified text that is no longer the text that was signed; a draft, or none, passes unless `constitution.enforce` is on | `spec/constitution.md` |
+| `classification --check` | an unclassified store, a data file no store or two stores claim, a bin changed without a ruling; inert until `classification.enforce` | `spec/classification.md` |
+| `enforcers --check` | a leased enforcer that fails, or runs outside its recorded delegation; passes with none leased | `spec/enforcers.md` |
+| `scorecard --check` | a committed scorecard record that differs from its row in the series; passes with nothing scored | `spec/self-evaluation.md` |
+| `seeds --check` | an imported seed that is not what its lock says; passes with no seeds imported | `spec/distribution.md` (the seed lock), `BOOTSTRAP.md` |
+| `privacy --check` | a staged file that names a term the project never names ("The naming gate", below); passes with none configured | this document |
+| `ratchet` | an agent's instruction file (`CLAUDE.md`, `AGENTS.md`) that grows in a commit staging no log entry that names it; shrinking it is free | this document |
+| `guard lint` | a session guard entry and the rule files that disagree, in either direction | `adapters/claude-code/README.md` |
+| `skills --check` | a declared role's skill that is not what the committed record compiles to; a skill folder left by a role no longer declared; passes with no roles declared | `spec/roles.md` |
+| `script_check --check` | a finding in a staged shell or PowerShell script ("The script gate", below); reports until `scripts.enforce` | this document |
+| `plan_gate` | staged code with no open, approved plan, or with what the plan still owes; inert until `plan.enforce` | `spec/plans.md` |
+| `personal --check` | in personal mode, a staged file of the harness; in project mode, a removal that is not the one `rig remove` makes (rule 21) | `spec/teams.md` |
+
+A project adds its own gates as further lines (rule 3), and a pack adds its
+own (`packs/supply-chain/README.md`).
+
+### The naming gate
+
+`python -m intellirig.privacy --check` keeps a term the project never names,
+such as a customer's or another project's name, out of what it commits
+(H-16). Reference: `core/intellirig/privacy.py`.
+
+1. **The terms are kept as hashes.** `privacy.term_hashes` is a list of
+   SHA-256 hex digests, so the config does not name what it hides. A term is
+   normalised before it is hashed, to lower-case letters and digits only:
+   "Some Name", "some-name" and "SomeName" are one term. The config is
+   refused when an item is not a digest.
+2. **What it reads.** The staged version of each file the commit adds,
+   changes or renames, as text; a binary file is skipped. It hashes every
+   word of each line, and every run of two or three words joined, and fails
+   on a match.
+3. **It names the place, never the term.** A failure prints the file and
+   the line, and the fix is to reword the line.
+4. **It passes with no hashes configured**, which is the default.
+5. **A person runs it too.** `rig privacy --hash` reads terms from its
+   input, one a line, and prints their hashes, so the person who knows a
+   term adds its hash without anyone writing the term down.
+   `rig privacy --check --tree` reads every tracked file as it is in the
+   working tree, not only what is staged.
+
+### The commit-msg gate
+
+The `commit-msg` hook runs `python -m intellirig.commit_msg` on the message
+git is about to record, and `rig gates --ci` runs it on each commit's
+message. Reference: `core/intellirig/commit_msg.py`. It has three switches
+under `commit_msg`, each `false` by default: a project chooses its own
+contribution policy.
+
+| switch | when on, a commit is refused unless | set by |
+|---|---|---|
+| `sign_off` | its message carries `Signed-off-by: <name> <email>` with the committer's email, the Developer Certificate of Origin; `git commit -s` adds the line | the project |
+| `waiver_words` | a commit made with the plan gate's waiver variable set (`plan.allow_unverified_env`, `RIG_ALLOW_UNVERIFIED`) carries a `Waived-by:` line holding the owner's words in quotes; without it the waiver is only in that machine's run log | the project |
+| `unit` | its subject starts with its unit (rule 14) | `rig init` turns it on in project mode; `rig update` offers it |
+
+**The unit label.** A unit of work has a number, and `rig units` prints
+the last one of each kind and the next (`core/intellirig/units.py`;
+`--json` for a program). There are two sequences, because the two kinds of
+change are kept apart (`spec/teams.md`):
+
+| work | label | example |
+|---|---|---|
+| product | `<Unit> MAJOR.MINOR[.PATCH]`, where `<Unit>` is the project's word for a unit of work, config `work_unit` (`phase` by default; `rig init` asks) | `Phase 3.2`, and `Phase 3.2.1` for a fix or follow-up to a unit already shipped |
+| harness | `H-N` | `H-1` is the bootstrap, `H-2` the first change after it |
+
+The label goes in the plan's file name (`phase-3.2-plan.md`, `H-7-plan.md`),
+in the plan's title, in the log entry's title and at the start of every
+commit subject of the work, followed by a colon. A number is never reused
+and never renumbered: the record refers to it. The `unit` switch, the plan
+gate's choice among several open plans (`spec/plans.md`) and the scorecard
+all read a subject's unit with the one parser in `units.py`: a unit named
+later in the subject is not the commit's unit, and the product's word is
+matched in any letter case.
+
+Like every gate, it is judged by the config committed before the commit. A
+committed config that cannot be read is judged with all three switches on.
+Whatever the switches say, the gate also checks an annotation in the
+message (rule 15), marks a checkpoint (rule 20), and with several plans
+open runs the plan gate against the plan the subject names (rule 14). It
+writes one record to the run log, under the label `commit-msg`.
 
 ### The script gate
 
@@ -182,12 +341,17 @@ and the gate sees every script a commit stages, whoever wrote it.
 
 1. **What it reads.** Each staged file that is a script: a name ending
    `.sh`, `.bash`, `.ksh`, `.zsh`, `.ps1` or `.psm1`, or a file with no
-   extension whose staged blob starts with a shell shebang. It reads the
-   blob from the index, as bytes. Shell code goes to ShellCheck
-   (`--norc --format=json1 --shell=<dialect> -`, the dialect from the
-   shebang); PowerShell code goes to the helper, which parses it with
-   PowerShell's own parser. Both take the code on standard input. Nothing of
-   a script is run. With no script staged the gate starts no child process.
+   extension whose staged blob starts with a shebang naming a shell (`sh`,
+   `bash`, `dash`, `zsh`, `ksh`, `ash`, `busybox`) or PowerShell (`pwsh`,
+   `powershell`). It reads the blob from the index, as bytes. Shell code
+   goes to ShellCheck (`--norc --format=json1 --shell=<dialect> -`);
+   PowerShell code goes to the helper, which parses it with PowerShell's
+   own parser. Both take the code on standard input. The dialect is the
+   shebang's when ShellCheck knows it (`sh`, `bash`, `dash`, `ksh`,
+   `busybox`; `ash` is read as `dash`), `ksh` for a `.ksh` file with no
+   shebang, and `bash` otherwise. Nothing of a script is run. With no
+   script staged the gate starts neither ShellCheck nor PowerShell; it only
+   asks git what is staged.
 2. **Three tiers.** Tier 1: a recursive delete whose path can come out empty
    or as the root (SC2115, SC2114; in PowerShell a path made only of
    variables and separators), a `cd` with no exit on failure in code that
@@ -235,7 +399,11 @@ and the gate sees every script a commit stages, whoever wrote it.
 ## What varies
 
 The manifest's contents, the release trigger, the level-2 runs and their
-environments, and what covers a file (`tests`). Level 1 should stay under about 30 seconds in total; the tests an ordinary commit selects take what those tests take (H-23 sets no budget).
+environments, which gates hold those runs back (`release.stop_before_runs`),
+which files a document must describe (`release.docs_cover`), the commit-msg
+gate's switches (`commit_msg`), the terms never named
+(`privacy.term_hashes`), and what is code, what is a test and what covers a
+file (`tests`). Level 1 should stay under about 30 seconds in total; the tests an ordinary commit selects take what those tests take (H-23 sets no budget).
 
 ## Guidance
 

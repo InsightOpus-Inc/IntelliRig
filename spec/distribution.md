@@ -26,7 +26,7 @@ package the project requires. Two rules, both in the constitution (Article
 | Distribution | `intellirig`, a pure-Python wheel; Python 3.10 or later; depends on `PyYAML>=6.0` only |
 | Commands | `rig`, and `intellirig` as an alias; `python -m intellirig <tool>` is the same |
 | Import package | `intellirig` (the packs are inside it: `intellirig.packs.supply_chain`) |
-| Shipped data | rules, templates, the agents' example settings and guard code, the surface fragments, `LICENSE` and `NOTICE`, under `intellirig/_shipped/`. `setup.py` copies them from the paths `product.json` lists as shipped |
+| Shipped data | the seeds (rules, templates, guard entries), the adapters (the agents' example settings and guard code, the surface fragments), the packs' example settings and surface fragments, the bootstrap skill, `core/hooks`, the two surface examples (`core/surface.example.json`, `core/surface.personal.json`), `prerequisites.json`, `rig.config.example.json`, `LICENSE` and `NOTICE`, under `intellirig/_shipped/`. `setup.py` copies them from the paths `product.json` lists as shipped, leaving out the package itself, the build files and `preflight.py` |
 | Extra | `intellirig[shellcheck]` adds `shellcheck-py>=0.11`, which puts the ShellCheck program beside Python where its package has a build (Windows x64, macOS, Linux x64). The script check looks for ShellCheck on `PATH`, then there. It is optional because it is a GPL-3.0 program run as a separate process, and because some platforms have no build; without it the session guard refuses a script run and names the install line (`spec/gates.md`, "The script gate") |
 | Package data | `ps_script_check.ps1`, the PowerShell helper of the script check, beside the module that runs it; and the status page's `*.html` |
 | Runs at install | nothing. A wheel runs no code when it is installed; only `rig join` changes a clone |
@@ -53,21 +53,20 @@ file `rig init` writes for a code suffix, a shebang and the executable bit.
 
 | What | Path |
 |---|---|
-| Configuration | `rig.config.json` (with the seed lock), `rig/surface.json`, `rig/supply-chain.json` (with the pack), `rig/guard-rules.json` (the project's own guard entries, with an agent) |
+| Configuration | `rig.config.json` (with the seed lock, and `release.docs_describe` and `release.docs_cover` empty), `rig/surface.json`, `rig/supply-chain.json` (with the pack), `rig/guard-rules.json` (the project's own guard entries, with an agent), `rig/classification.json` and `rig/data-ownership.md` (where the person took the data-classification template) |
 | The gates manifest: a list of commands | `.githooks/fast-gates.txt` |
 | Seeds, as published (CC0 1.0): rules, templates, guard entries | `rig/seeds/intellirig/`, never edited; the project's choices about them in `rig/seed-choices.json` |
 | The project's rules: overlays of seed rules, and its own | `rig/rules/<name>.md` (an overlay, `extends: intellirig/<name>@<version>`), `rig/rules/local/` |
 | The constitution | `rig/constitution.md`, from the seed template, or the bare form with no templates |
 | The two logs | `docs/history/change-log.md`, `docs/history/harness-log.md` |
 | Plans | `docs/records/plans/` |
-| Generated records | `rig/records/` (the causal graph, the registry, the rule manifest) |
+| Generated records | `rig/records/` (the causal graph, the registry, the rule manifest), and the memory index `rig/memory.md` |
 | The bootstrap record | `rig/BOOTSTRAP-RECORD.md` |
 | Agent settings: command lines only | `.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json` |
-| The requirement | one line in `pyproject.toml`, `requirements-dev.txt` or `mise.toml`, or a "Development setup" section in the README |
-| Instructions for the agent | a section in `AGENTS.md` and `CLAUDE.md` |
+| The requirement | one line in `pyproject.toml`, `requirements-dev.txt` or `mise.toml`, or a "Development setup" section in `CONTRIBUTING.md` (in `README.md` where the project has none) |
+| Instructions for the agent | a section in `CLAUDE.md` for Claude Code, in `AGENTS.md` for Codex and Cursor and where no agent was chosen; the "Development setup" section follows it there, unless that section is itself the requirement's declaration |
 | Git's bookkeeping | lines in `.gitignore` and `.gitattributes` |
-| The CI check (project mode) | `.github/workflows/intellirig.yml`: a workflow file, data to GitHub, which runs `rig gates --ci` |
-| The test-run log | `rig/records/test-runs.jsonl`: one line per release run, CI run read back and manual row settled |
+| The CI check (project mode) | `.github/workflows/intellirig.yml`: a workflow file, data to GitHub, which runs `rig gates --ci` and `rig roles --ci` |
 
 ### Two modes
 
@@ -77,20 +76,29 @@ binds the team, through CI once the team protects its default branch.
 under `rig/` (the configuration as `rig.config.json` beside it), git hides
 them in this clone only (`.git/info/exclude`), the agent's settings and
 instructions go in `.claude/settings.local.json` and `CLAUDE.local.md`, and no
-workflow is written. Nothing of it is committed, and a commit that would stage
-a harness file is refused. `rig promote --branch <name>` turns it into project
+workflow is written. It supports Claude Code only, because Codex and Cursor
+have no per-person settings file for the guard, and it declares no
+requirement. Nothing of it is committed, and a commit that would stage a
+harness file is refused. `rig promote --branch <name>` turns it into project
 mode on a branch, for the team to review as a pull request; `rig remove`
-takes either mode out (BOOTSTRAP.md's team section).
+takes either mode out (BOOTSTRAP.md's team section). `rig remove` is a
+person's command: the session guard refuses it from an agent.
 
-What the project produces afterwards stays in the same places: rulings
-(`rig/records/rulings.json`), ratifications, audits and scorecards
-(`docs/records/`), the librarian's catalogue and topics, probes and
-enforcers' delegations (`rig/probes/`, `rig/enforcers/`). All of it is
-committed.
+What the project produces afterwards stays in the same places: rulings and
+ratifications (`rig/records/rulings.json`,
+`rig/records/constitution-ratifications.json`), audits and scorecards
+(`docs/records/`), the test-run log (`rig/records/test-runs.jsonl`: one line
+per release run, CI run read back and manual row settled), the sessions
+ledger (`rig/records/sessions.jsonl`: which model did the work of each
+commit), each declared role's skill (`.claude/skills/intellirig-<role>/`,
+written by `rig regen`), the librarian's catalogue and topics (`rig regen`
+rebuilds the catalogue last, where the project keeps one or enforces the
+librarian), probes and enforcers' delegations (`rig/probes/`,
+`rig/enforcers/`). All of it is committed.
 
 Local to one clone, and never committed: `rig/reports/` (run logs, the
 guard's trace, the status page), `.mcp.json` and `.cursor/mcp.json` (absolute
-paths of this machine), and the git hooks.
+paths of this machine), and the three git hooks `rig join` writes.
 
 Seeds are copied whole, never reconciled file by file (H-12): `rig seeds
 update` replaces `rig/seeds/intellirig/` with the chosen groups of the new
@@ -104,10 +112,10 @@ which no update changes.
 | The commit gates | `.githooks/fast-gates.txt`: the commands | `.git/hooks/pre-commit`, written by `rig join`: it runs the package with the absolute path of the interpreter that has it, then an IntelliRig `rig` on PATH, and otherwise refuses the commit with the install instruction |
 | The commit-message gate | nothing | `.git/hooks/commit-msg`, written by `rig join` likewise |
 | The pre-push gate | nothing | `.git/hooks/pre-push`, written by `rig join` likewise: `rig gates --pre-push` judges the commits being pushed as the CI check will |
-| The CI check (project mode) | `.github/workflows/intellirig.yml` | GitHub, on each pull request, merge group and push to the default branch: `rig gates --ci` at the pinned version |
+| The CI check (project mode) | `.github/workflows/intellirig.yml` | GitHub, on each pull request, review of one, merge group and push to the default branch: `rig gates --ci` at the pinned version, and on a pull request or a review `rig roles --ci`, which holds the merge to each declared role's ruling |
 | The session guard | the agent's settings: `rig guard <agent>` | the package. When `rig` is not found, the Claude Code command exits 2 with the install instruction, and `onFailure: "block"` refuses the call; Codex and Cursor are registered to fail closed as their hook contracts allow |
 | The guard's registry | `rig/guard-rules.json` | read by the package |
-| The MCP servers | `mcp_servers` in `rig.config.json`: `{PYTHON} -m intellirig.graph_server {REPO}` | `rig join` writes each agent's registration for this machine |
+| The MCP servers | `mcp_servers` in `rig.config.json`: `rig-graph` (`{PYTHON} -m intellirig.graph_server {REPO}`) and `rig-docs` (`{PYTHON} -m intellirig.docs_server {REPO}`) | `rig join` writes both, for this machine, into `.mcp.json` where the project uses Claude Code and into `.cursor/mcp.json` where it uses Cursor. Codex reads neither file: the person registers each server with `codex mcp add <name> -- <python> -m intellirig.<module> <repository>` |
 
 `rig join` never sets `core.hooksPath`. It refuses to replace a hook it did
 not write, and to run while `core.hooksPath` points somewhere it did not set;
@@ -127,14 +135,17 @@ H-11: in a project that uses the package, that launcher refuses every call.
 ## Declaring the requirement
 
 `rig init` asks where the project keeps its development tools, and adds one
-line there:
+line there. What it suggests is the first row that fits, in this order:
 
 | The project has | The line goes in | Members install with |
 |---|---|---|
 | `pyproject.toml` | `[dependency-groups] harness` (PEP 735) | `uv sync --group harness`, or `pip install --group harness` (pip 25.1+) |
-| `requirements*.txt`, or Python files | `requirements-dev.txt` | `pip install -r requirements-dev.txt` |
-| `mise.toml` | `[tools] "pypi:intellirig"` | `mise install` |
-| none of these | a "Development setup" section in the README | `uv tool install intellirig==<version>`, or `pipx` |
+| `requirements*.txt` | `requirements-dev.txt` | `pip install -r requirements-dev.txt` |
+| `mise.toml` or `.mise.toml` | `[tools] "pypi:intellirig"` | `mise install` |
+| `*.py` at the root or under `src/`, and none of the above | `requirements-dev.txt` | `pip install -r requirements-dev.txt` |
+| none of these | a "Development setup" section in `CONTRIBUTING.md`, or in `README.md` where the project has none | `uv tool install intellirig==<version>`, or `pipx` |
+
+In personal mode nothing is declared.
 
 The integrity pin is the project's lockfile (`uv.lock`, or
 `pip-compile --generate-hashes`): IntelliRig adds no hash scheme of its own.
@@ -155,11 +166,16 @@ so it commits with the harness and not with the product.
 3. **Air-gapped.** A folder of wheels (`intellirig` and `PyYAML`) on a share or
    removable drive, installed with `--no-index --find-links <folder>`. The
    share is where the wheels come from, never where the code runs from.
-   A folder is one machine's path, so `rig init` never writes it into a file
-   the project shares (H-19): when the answers name one (`find_links`), it
-   tells each machine to name it in its own installer settings (for uv,
+   A folder can be one machine's path, so `rig init` never writes it into the
+   project's manifests (`pyproject.toml`, `requirements-dev.txt`,
+   `mise.toml`), where it would break every other install (H-19). When the
+   answers name one (`find_links`), it does write it into what the project
+   commits: the install line of the "Development setup" section and of the
+   harness section of the agent's instruction file ends with
+   `--find-links <folder>`. The "Development setup" section also tells each
+   machine to name the folder in its own installer settings (for uv,
    `find-links` in the user's `uv.toml`). `rig update` offers to take out a
-   folder line an earlier `rig init` wrote.
+   folder line an earlier `rig init` wrote into a manifest.
 4. **A managed fleet.** Device management installs `intellirig` into an
    environment only an administrator can write (`/opt/intellirig`,
    `C:\Program Files\IntelliRig`, `/Library/Application Support/IntelliRig`),
@@ -171,14 +187,22 @@ so it commits with the harness and not with the product.
    branch or a merge group, it also refuses a checkpoint commit (one made
    without a passing release run) that was not squashed into a tested one.
    On GitHub, `rig init` in project mode and `rig promote` write the workflow
-   `.github/workflows/intellirig.yml`: it runs on `pull_request`,
-   `merge_group` and pushes to the default branch, checks out the full
+   `.github/workflows/intellirig.yml`; `rig update` offers it to a project in
+   project mode that lacks it, and rewrites it with the new pinned version
+   where the project has it. It runs on `pull_request`,
+   `pull_request_review`, `merge_group` and pushes to the default branch,
+   with `contents: read` and `pull-requests: read`, checks out the full
    history, pins each action by its commit hash, installs `intellirig` at the
-   pinned version (`uv sync --group harness` where the requirement is in that
-   group; the hash too, when it installs a wheel) and runs the check. The
-   branch protection that makes it binding is the team's; `BOOTSTRAP.md`'s
-   team section says which settings. Elsewhere, run the same command over the
-   pull request's range:
+   pinned version and runs the check; on a pull request or a review it then
+   runs `rig roles --ci`. The install step is `uv sync --group harness` where
+   the requirement is in that group; otherwise `pip install
+   intellirig==<version>` from pip's default index, with the wheel's hash
+   (`--require-hashes`) where the IntelliRig that wrote the workflow was
+   installed from a wheel, then `pip install -r requirements-dev.txt` where
+   the requirement is declared there. The workflow names no wheel folder and
+   no index of the project's (D-H-20-9). The branch protection that makes it
+   binding is the team's; `BOOTSTRAP.md`'s team section says which settings.
+   Elsewhere, run the same command over the pull request's range:
 
    ```yaml
    # GitLab CI

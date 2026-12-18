@@ -171,3 +171,24 @@ def test_each_hook_call_logs_the_model_and_version_cursor_named_and_the_ledger_c
     assert line["calls"] == 3 and sum(line["refusals"].values()) == 1
     assert not {"context_peak", "compactions", "start_model", "effort"} & set(line)      # D-H-26-3, D-H-26-5
     assert sessions.check([line]) == []
+
+
+def _rig_form_cases():
+    """The helper the Claude Code adapter's tests keep (H-28, decision 7): strings, never run."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "adapters" / "claude-code" / "tests"))
+    import rig_form_cases
+    return rig_form_cases
+
+
+@pytest.mark.parametrize("entry,command", _rig_form_cases().thin_cases())
+def test_h28_a4_a_rig_command_is_judged_the_same_however_it_is_started(guard, project, entry, command):
+    e = _rig_form_cases().seed_entries()[entry]
+    out = shell(guard, command, project)
+    assert f"[{e['rule']}]" in json.dumps(out), (command, out)
+    assert out["permission"] == ("deny" if e["decision"] == "deny" else "ask"), (command, out)
+
+
+@pytest.mark.parametrize("command", _rig_form_cases().mentions())
+def test_h28_a4_a_mention_is_not_a_person_only_command(guard, project, command):
+    said = json.dumps(shell(guard, command, project))
+    assert "[a-person-makes-the-ruling]" not in said and "[never-bypass-a-gate]" not in said, (command, said)

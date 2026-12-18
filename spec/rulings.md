@@ -22,13 +22,14 @@ A ruling holds:
 | `words` | the owner's exact words; also kept as `ruling`, the field older readers use |
 | `at` | the time of the turn the words were typed in, UTC to the second |
 | `date` | the day of `at` |
-| `by` | the git identity of whoever recorded it |
+| `by` | the git identity of whoever recorded it; on a role's ruling, the reviewer's GitHub login |
 | `proof` | `transcript`, `unproven` where no transcript could be read, or `github-review` for a role's ruling imported by `rig roles --record` (`spec/roles.md`) |
 | `proof_detail` | where the proof was found, or why there was none |
 | `closes` | optional: an open question's id, or a deferral's `consent=` id |
 | `supersedes` | optional: the id of the ruling this one replaces |
 | `standing` | optional: true for a ruling that binds every later plan |
-| `claims`, `evidence` | optional: for a dispute between sources |
+| `claims`, `evidence` | optional: for a dispute between sources. The store keeps them when a row holds them; no flag of `rig rule` writes them (D-H-28-10) |
+| `role`, `pull_request`, `commit`, `paths`, `paths_sha256` | only on a role's ruling: the role, and what its holder approved (`spec/roles.md`) |
 
 An open question holds `id`, `question`, `asked` and `by`. It is open until
 a ruling in force `closes` it.
@@ -44,7 +45,9 @@ rule retired by adoption, `forgotten:<slug>`) keep the older form
    timestamped `at`, never an assistant turn, a tool result or an injected
    record. Words found elsewhere, or not at that time, are refused and
    nothing is written. Where the project has no transcripts on this machine
-   the ruling is recorded `unproven`, and every listing says so.
+   the ruling is recorded `unproven`. `rig rule --list` marks it so and
+   `--show` prints its `proof`; the memory index, which lists the standing
+   rulings, does not mark it (D-H-28-2).
 2. **A ruling is never edited or removed.** A later ruling `supersedes` it.
    The superseded ruling stays in the store and leaves every listing of
    rulings in force.

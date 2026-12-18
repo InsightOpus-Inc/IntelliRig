@@ -150,6 +150,31 @@ def test_a12_regen_rewrites_a_skill_after_the_graph(repo):
     assert ".claude/" in out
 
 
+def test_h28_a20_the_catalogue_holds_the_agent_file_as_regen_left_it(repo):
+    """H-28, decision 37. Regen writes the memory index into an instruction file that carries the markers, and the
+    role skills after it; the catalogue is built after both, or it would hold the file as it was before."""
+    import hashlib
+    from intellirig import librarian, memory
+    project(repo)
+    shipped = Path(__file__).resolve().parents[1] / "hooks" / "fast-gates.txt"
+    write(repo, ".githooks/fast-gates.txt", shipped.read_text(encoding="utf-8"))
+    write(repo, "AGENTS.md", f"# Agents\n\n{memory.INLINE_START}\nold\n{memory.INLINE_END}\n")
+    raw = json.loads((repo / "rig.config.json").read_text(encoding="utf-8"))
+    repo.configure(**raw, librarian={"enforce": True})
+    cfg = config.load(repo, check_requires=False)[1]
+    librarian.write(repo, cfg)
+    before = (repo / "AGENTS.md").read_text(encoding="utf-8")
+    said = []
+    assert join.regen(repo, cfg, said.append) == 0, said
+    after = (repo / "AGENTS.md").read_text(encoding="utf-8")
+    assert after != before and "# Memory index" in after                 # regen rewrote the file's section
+    assert [s.split(":")[0] for s in said][-2:] == ["role skills", "document catalogue"]
+    cards = json.loads((repo / cfg["paths"]["doc_catalog"]).read_text(encoding="utf-8"))["cards"]
+    card = cards["AGENTS.md"] if isinstance(cards, dict) else next(c for c in cards if c["path"] == "AGENTS.md")
+    assert card["digest"] == hashlib.sha256(after.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:12]
+    assert librarian.stored(repo, cfg) == librarian.to_text(librarian.build(repo, cfg))       # a fresh build, still
+
+
 def test_update_offers_the_skills_gate_and_never_adds_it_silently():
     from intellirig import update
     shipped = (Path(__file__).resolve().parents[1] / "hooks" / "fast-gates.txt").read_text(encoding="utf-8")

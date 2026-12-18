@@ -95,11 +95,15 @@ python tests/isolated/run.py container -- <pytest arguments>
 python tests/isolated/run.py sandbox -- <pytest arguments>   # Windows only
 ```
 
-The container runs with no folder mounted and no network; the repository
-reaches it as an archive. The sandbox runs with no network, the repository
-mapped read-only, and one empty results folder it can write to. The runner
-refuses to start either with more than that, and removes each when the run
-ends.
+The container runs with no folder mounted and no network; the working tree
+reaches it as an archive. The sandbox runs with no network. It is given a
+copy of the working tree and this machine's Python and Git folders, all
+read-only, and one empty results folder it can write to. It uses the
+ShellCheck beside this Python; `--shellcheck <path>` names another, whose
+folder is mapped read-only too. The runner refuses to start either with more
+than that. When the run ends it removes the container, the sandbox and the
+copy; the results folder is kept, and its path printed.
+`python tests/isolated/run.py image --remove` removes the image.
 
 | Your machine | Before the first run on it | Before the change reaches `main` |
 |---|---|---|
@@ -113,23 +117,46 @@ where a test first ran.
 
 To commit:
 
-1. Make the change. Harness tools run as `python core/intellirig <tool>`.
-2. If the change ships, add an entry at the top of
+1. Work under an open plan the owner approved. The plan gate is on here: a
+   commit that stages code is refused without one (`spec/plans.md`).
+   `python core/intellirig units` gives the next unit's number and the name
+   of its plan file. The plan names the standing rulings its work touches,
+   under `## Standing rulings`, and carries a recall refresh, which
+   `python core/intellirig memory --refresh <plan>` writes into the approved
+   plan. A draft of a later unit's plan is kept, uncommitted, under
+   `docs/records/plans/drafts/`, which the document catalog leaves out here
+   (`librarian.exclude`); it is catalogued when it becomes a plan.
+2. Make the change. Harness tools run as `python core/intellirig <tool>`.
+3. If the change ships, add an entry at the top of
    `docs/history/change-log.md`, with a `[cause:...]` annotation
-   (`spec/causal-grammar.md`).
-3. Regenerate what the change made stale: `python core/intellirig regen`.
-   Stage what it wrote under `rig/records/` and `rig/memory.md`.
-4. Commit, with a subject that starts with the unit of work, `H-<n>: `. The
-   commit-msg gate refuses a subject that names no unit. An agent's
-   `git commit` and `git push` wait for the person to confirm them. The gates
-   run. A commit that changes code or tests also runs the test files that
-   cover what it changes (`tests (selected)`, H-23), and a changed code file
-   that no test covers is refused by name: map a test to it in
-   `rig.config.json` `tests.map`, or exempt it there with a reason.
+   (`spec/causal-grammar.md`). The entry cites the unit's audit record
+   (`audit:<path>`, a file under `docs/records/audits/`). The audit holds
+   the do-not-repeat lookup, which
+   `python core/intellirig lookup --write <audit record>` writes, a "Tools
+   used" table, and a "Documentation sweep" section with a row for each
+   living document the change touches or describes (`spec/gates.md`).
+4. Regenerate what the change made stale: `python core/intellirig regen`.
+   It rebuilds the document catalog too, last of all, so run it after the
+   last edit to a document. Stage what it wrote under `rig/records/` and
+   `rig/memory.md`.
+5. Commit with `git commit -s`, with a subject that starts with the unit of
+   work, `H-<n>: `. The commit-msg gate refuses a subject that names no
+   unit, and a message without your sign-off ("Signing off", below). An
+   agent's `git commit` and `git push` wait for the person to confirm them.
+   The gates run. A commit that changes code or tests also runs the test
+   files that cover what it changes (`tests (selected)`, H-23), and a
+   changed code file that no test covers is refused by name: map a test to
+   it in `rig.config.json` `tests.map`, or exempt it there with a reason.
    `python core/intellirig testmap <path>` shows what covers a file. A commit
-   that stages the change log is a release and also runs the
-   whole test suite, which takes several minutes: it builds the wheel and
-   installs it into temporary virtual environments. The release run writes
+   that stages the change log is a release and also runs the six runs of
+   `release.level2` in `rig.config.json`: the whole test suite in four
+   shards, the guard lint, the memory health check, the MCP servers' health
+   (`RIG_ALLOW_MCP_DOWN` waives it), the oracle findings past their
+   deadline (`RIG_ALLOW_STALE_ORACLES` waives it), and the release's
+   artifacts. The suite takes several minutes: it builds the wheel and
+   installs it into temporary virtual environments. When the catalog gate
+   fails, the release run stops before any of the six starts
+   (`release.stop_before_runs`). The release run writes
    its line in `rig/records/test-runs.jsonl` and stages it into the commit it
    tests. A commit made without a passing release run is a checkpoint: the
    commit-msg hook writes `Rig-Tested: no (checkpoint)` into its message.
@@ -137,7 +164,7 @@ To commit:
    session into `rig/records/sessions.jsonl` and stages it: which model did
    the work since the session's last commit (`spec/self-evaluation.md`, "The
    sessions ledger"). You stage nothing for it.
-5. On `git push`, the `pre-push` hook runs `rig gates --pre-push` over the
+6. On `git push`, the `pre-push` hook runs `rig gates --pre-push` over the
    commits being pushed, as CI will judge them. A push to `main` refuses a
    checkpoint: make it a tested commit first (a release run, or `RIG_FULL=1`
    on the commit), or fold it into one.
@@ -161,22 +188,33 @@ passed, failed, skipped, or waiting, and only "passed" counts as passing.
 
 | tier | what it tests | where it runs | when |
 |---|---|---|---|
-| 1 | the whole suite in four shards, and the package tests | GitHub Actions, `.github/workflows/tests.yml` | Linux and Windows on every push and pull request; macOS on pull requests to `main` and nightly |
-| 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly, on demand, and before a release |
-| 3 | a real Claude Code session working under the guard | your machine | before a release |
+| 1 | the whole suite in four shards, and the package tests | GitHub Actions, `.github/workflows/tests.yml` | Linux and Windows on Python 3.10 on every push; a pull request to `main`, the nightly run and a run started by hand add Linux on the newest Python and macOS |
+| 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly and on demand; owed before the first public release |
+| 3 | a real Claude Code session working under the guard | your machine | on demand; owed before the first public release |
 
-**Tier 1 locally** is the suite, the same way the release run starts it:
+**Tier 1 locally** is the suite:
 
 ```
 python -m pytest core adapters packs tests -q
 ```
 
-The suite starts without IntelliRig's own `RIG_` variables and runs git with
-a neutral global configuration (your git name and email, empty ignore and
-attributes files, nothing else), so a variable in your shell, the rest of your
-`~/.gitconfig` and your `~/.config/git/ignore` change nothing a test sees, as
-on CI. A test that
-needs either sets it itself.
+The release run and CI start the same tests with `-p no:cacheprovider` and
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards, each with `RIG_SHARD`
+set to its share (`release.level2` in `rig.config.json`,
+`.github/workflows/tests.yml`).
+
+The suite starts without IntelliRig's own `RIG_` variables, `RIG_SHARD`
+excepted, and without `GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_REPOSITORY`, so
+no test reaches GitHub. It runs git with a neutral global configuration
+(your git name and email, empty ignore and attributes files, nothing else).
+So a variable in your shell, the rest of your `~/.gitconfig` and your
+`~/.config/git/ignore` change nothing a test sees, as on CI. A test that
+needs one of these sets it itself. Every run also loads the store guard
+(`rig_store_guard.py`): a run that changes a committed store fails, naming
+it.
+
+`.github/workflows/diagnose-windows.yml` is no tier. It is started by hand
+only, and measures a crash of the Windows runner (D-H-22-1).
 
 **Tier 2** needs the test organization and four repository secrets, which
 the owner sets: `E2E_ADMIN_TOKEN`, `E2E_FORK_TOKEN`, `E2E_APP_ID` and
@@ -229,9 +267,13 @@ its name, version and URL first; the report and the run's line then name it.
 - for tier 3, the Claude Code session ids, to find each transcript on the
   machine that ran it.
 
-Tier 3 writes its own line. Record a GitHub run with
+Tier 3 writes its own line; `python tests/live/run_log.py tier3 <report>`
+records a report whose line is missing. Record a GitHub run with
 `python tests/live/run_log.py tier1 <run id>` or `tier2 <run id>`, which
-read the run through your `gh` login. List what is on record with
+read the run through your `gh` login. `run_log.py manual <plan> <row>
+--message "<their words>" --at <UTC time>` writes a manual result's line
+alone, without proving the words or touching the row; settle a row with
+`acceptance_table --settle`, below. List what is on record with
 `python tests/live/run_log.py show [<commit>]`. A line is never rewritten.
 
 The release run (`python core/intellirig gates`, run by the commit hook)
@@ -247,7 +289,7 @@ after a failure; a fail then a pass is recorded as `flaky`, never as a pass.
 A test a person has quarantined is listed in `rig/records/quarantine.json`,
 with the reason and who decided, and its result is shown under the
 quarantine. A test joins it only by a person's words, recorded with
-`rig rule`.
+`python core/intellirig rule`.
 
 **A manual test records who passed it.** A manual acceptance row is settled
 only by the tester's own words. Record them with:
@@ -256,17 +298,19 @@ only by the tester's own words. Record them with:
 python core/intellirig acceptance_table <plan> --settle <row> --message "<their words>" --at <UTC time of their message>
 ```
 
-It proves the words against the session transcript, as `rig approve` does
-(on a machine that keeps no transcripts the line says they are unproven),
-and refuses a message queued while the agent was working, which the
-transcript does not keep as the person's turn. The line holds the plan and
+It proves the words against the session transcript, as
+`python core/intellirig rule` does (on a machine that keeps no transcripts
+the line says they are unproven), and refuses a message queued while the
+agent was working, which the transcript does not keep as the person's turn. The line holds the plan and
 the row, the tester's name and email as git has them, their words, the time
 and the commit. Nobody records a manual pass for someone else. The row's
 evidence cites the line.
 
 **Costs.** This repository is private, so tier 1's minutes count against the
 owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
-macOS runs only on pull requests to `main` and nightly. Tier 2's minutes
+a push runs Linux and Windows on one Python only, and macOS and the newest
+Python run only on pull requests to `main`, nightly and when started by
+hand. Tier 2's minutes
 count against `intellirig-e2e`'s own allowance. Tier 3 uses the logged-in
 Claude account. Each session is capped at `agent.max_turns` turns, or at the
 number its step gives. A full run of six scenarios, once each, took about two
@@ -274,20 +318,28 @@ minutes and reported USD 0.69; a run now plays every scenario three times
 with each model, so it costs that many times more. The audit of each release
 records what was used.
 
-**A release needs tiers 2 and 3 to have passed.** A release is two commits:
+**How a release is made here.** A release is one commit. It holds the work,
+the change-log entry, the audit and what `python core/intellirig regen`
+writes, and the release run in its commit hook judges it: the gates, then
+the six level-2 runs. A second commit follows the push, of records only:
+the acceptance rows that can pass only once the commit has left the
+machine, such as tier 1 green on the pushed commit, with the lines that
+record them in `rig/records/test-runs.jsonl`. Its subject names the unit
+and what it records (`H-<n>: record M1, tier 1 green on <commit>`).
 
-1. The work.
-2. The release commit, which stages only the change log, the audit and what
-   `rig regen` writes.
-
-Before you make the release commit, run tier 2 on the work commit (by
-dispatch) and tier 3 on a clean checkout of it. Then run:
+**Tiers 2 and 3 are owed before the first public release.** No release
+here waits for them today, and no tier 2 run is on record yet
+(`python tests/live/run_log.py show` lists the runs on record). Their first
+pass is planned with the publishing of the package, in a draft plan that is
+not committed yet. The check that
+holds a release to them is written, and is not part of the release run:
 
 ```
 python tests/live/release_check.py
 ```
 
-It refuses the release, naming the run or the report, unless:
+It reads `HEAD` and what is staged, and refuses, naming the run or the
+report, unless:
 
 - the newest `live.yml` run for `HEAD` succeeded (it reads this through
   your own `gh` login) and is in the test-run log;
@@ -297,7 +349,9 @@ It refuses the release, naming the run or the report, unless:
 - the staged change touches only `docs/**` and `rig/records/**`.
 
 When a run is missing from the log, the refusal gives the command that
-records it.
+records it. The third condition was written for a release made as a work
+commit and then a release commit, so a release made as one commit does not
+meet it.
 
 **Every commit that reaches `main` is a tested commit** (constitution Article
 19). The plan gate holds a release commit while any acceptance row is open,
@@ -310,9 +364,6 @@ branch, is not held for open rows; the commit-msg hook marks it
 `Rig-Tested: no (checkpoint)`, and `rig gates --ci --landing` refuses a
 checkpoint that would reach the default branch without being squashed into
 a tested commit.
-
-This check becomes part of the release run in the commit after tiers 2 and
-3 first pass.
 
 **Branch protection.** `main` requires tier 1 to pass and a review,
 administrators included. The owner sets this as a repository

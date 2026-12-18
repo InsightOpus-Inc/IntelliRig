@@ -3,7 +3,7 @@
 Wires the harness into Claude Code: a session guard on tool calls and on the
 final message of a turn (the `Stop` hook, H-16), the same guard called at the
 start of a session and before a compaction, where it only records (H-26), and
-the registration of the graph server.
+the registration of the two MCP servers, `rig-graph` and `rig-docs`.
 
 The guard's code ships in the `intellirig` package and runs from there, as
 `rig guard claude-code`. Nothing of it is written into the project: an agent
@@ -12,13 +12,13 @@ whole team.
 
 | File | In the project | What it is |
 |---|---|---|
-| `rig_guard.py` | not copied: runs from the package | The guard: a PreToolUse hook. Standard library only. |
+| `rig_guard.py` | not copied: runs from the package | The guard: the `PreToolUse` hook and the `Stop` hook. It also records a `SessionStart` and a `PreCompact` call, and judges neither. Standard library only. |
 | `transcripts.py` | not copied: runs from the package | Finds an approval in a user turn of the session transcripts. |
-| `guard_lint.py` | not copied: the gate `python -m intellirig.guard lint` | A commit gate: guard entries and rule files agree. |
+| `guard_lint.py` | not copied: the gate `python -m intellirig.guard lint` | A commit gate: guard entries and rule files agree, every entry checks a tool the installed agents' hooks send, and no shipped entry spells a rig command out (`intellirig`, `(?:intelli)?rig`) where `{rig:NAMES}` belongs. |
 | `seeds/guard/rules.json` (beside `adapters/`, not in it) | imported by `rig seeds import` into `rig/seeds/intellirig/guard/rules.json`, never edited there | The shipped entries: what the guard checks. |
 | (none) | `rig/guard-rules.json` | The project's own entries, on top of the seed's: one with a seed entry's id replaces it, `{"off": true, "reason": "..."}` switches it off. Data: the project edits this. |
 | `settings.example.json` | merged into `.claude/settings.json`; in personal mode, into `.claude/settings.local.json` | Registers the hooks (two `PreToolUse` matchers, `Stop`, `SessionStart` and `PreCompact`): the command line `rig guard claude-code`, and what to do when it cannot start. |
-| `mcp.example.json` | filled in as `.mcp.json` by `rig join` | Registers the graph server. In personal mode only when the project tracks no `.mcp.json`; otherwise `rig join` prints the `claude mcp add --scope local` lines to run. |
+| `mcp.example.json` | not copied: an illustration, which nothing reads | Shows what `rig join` writes to `.mcp.json` on each machine, from `mcp_servers` in `rig.config.json`: the `rig-graph` and `rig-docs` servers. In personal mode `rig join` writes it only when the project tracks no `.mcp.json`; otherwise it prints the `claude mcp add --scope local` lines to run. |
 | `surface.fragment.json` | merged into `rig/surface.json` | What this adapter's files may consist of. |
 | `surface.personal.json` | merged into a personal setup's `rig/surface.json` | What `.claude/settings.local.json` may hold in personal mode (H-20). |
 
@@ -53,25 +53,25 @@ run it in real `claude -p` sessions before each release (`CONTRIBUTING.md`,
 | Entry | Rule it enforces | Decision |
 |---|---|---|
 | `harness_surface` | `harness-surface-is-declared` | Deny every call while the harness's own hooks, settings or server registrations differ from `rig/surface.json`. Edits to those files stay allowed, so it can be repaired. |
-| `plan_approved_before_code` | `plan-approved-before-code` | Deny an edit to code, or a dependency install, unless an open plan's approval is proven by a user turn in the transcripts. Inert until the project sets `plan.enforce`. |
-| `gate_bypass` | `never-bypass-a-gate` | Deny the plain forms of skipping the hooks: `--no-verify`, `git commit -n`, `git -c core.hooksPath=...`, `--config-env` and `GIT_CONFIG_*` naming `core.hooksPath`, `--unset core.hooksPath`, `rig leave` |
+| `plan_approved_before_code` | `plan-approved-before-code` | Deny an edit to code, or a dependency install, unless the newest open plan allows code and its approval is proven by a user turn in the transcripts ("The plan check", below). Inert until the project sets `plan.enforce`. |
+| `gate_bypass` | `never-bypass-a-gate` | Deny the plain forms of skipping the hooks: `--no-verify`, `git commit -n`, `git -c core.hooksPath=...`, `--config-env` and `GIT_CONFIG_*` naming `core.hooksPath`, `--unset core.hooksPath`, and `rig leave` and `rig join --leave` however the rig command is started (`{rig:NAMES}`, below) |
 | `hooks_path_moved` | `never-bypass-a-gate` | Deny `git config core.hooksPath <dir>` unless `<dir>` is where this project's hooks are: `.git/hooks` in a project, where `rig join` writes them; in IntelliRig's own repository, the directory of the gates manifest in the committed config |
 | `secret_file_printed` | `no-secret-values-in-the-transcript` | Deny reading a secret file (`.env*`, keys, `credentials.json`, `*.tfstate`; templates and `*.pub` excepted) with a shell reader, copying it, or opening it in an interpreter one-liner |
 | `secret_file_read_by_tool` | `no-secret-values-in-the-transcript` | Deny the Read and Grep tools on the same files, inside the repository or not, and a Grep `glob` aimed at them |
 | `environment_dumped` | `no-secret-values-in-the-transcript` | Deny printing the whole environment (`env`, `printenv`, `set`, `gci env:`) |
 | `secret_variable_printed` | `no-secret-values-in-the-transcript` | Warn on printing a variable whose name looks like a secret's |
 | `harness_file_written_by_shell` | `harness-surface-is-declared` | Deny the plain shell forms of writing, moving onto, deleting (`git rm` included, `--cached` excepted) or re-permissioning a harness file (`.claude/`, the hooks, the guards and their registry, `rig.config.json`, everything under `rig/`, `.git/config`, `.git/info/exclude` and `.git/info/attributes`); edits go through the editor, where `harness_surface` sees them |
-| `gate_output_truncated` | `never-truncate-a-gate` | Warn when a harness gate is piped to `tail` or `head` |
+| `gate_output_truncated` | `never-truncate-a-gate` | Warn when `rig gates`, `compiler`, `causal_lint`, `causal_graph`, `verify` or `mcp_health`, however it is started, is piped to `tail` or `head` |
 | `outward_publish` | `no-outward-publish-without-asking` | Warn on common publish commands |
 | `agent_publish_unasked` | `no-outward-publish-without-asking` | Deny an MCP tool, under any server name, whose name starts with publish, upload, share, post, deploy or send, unless the person's last message asks for that; with no transcript to read, it is not proven that they asked, and the call is refused (H-17) |
 | `commit_needs_the_owner` | `approval-to-build-is-not-approval-to-commit` | Ask the person before the agent's `git commit` (with `-C`, `-c` and git's global options, after `cd ... &&`); text that only mentions a commit is not asked about |
 | `push_needs_the_owner` | `no-outward-publish-without-asking` | Ask before `git push`, `gh pr merge` and a `gh api` call that writes (`-X`/`--method` PUT, POST, PATCH or DELETE) |
 | `repository_write_needs_the_owner` | `no-outward-publish-without-asking` | Ask before an MCP tool that commits to or merges in a remote repository (`push_files`, `create_or_update_file`, `delete_file`, `merge_pull_request`, `create_commit`, `update_ref`, under any server name) |
-| `person_only_rulings` | `a-person-makes-the-ruling` | Deny ratifying the constitution, delegating or revoking an enforcer, and `rig remove` |
+| `person_only_rulings` | `a-person-makes-the-ruling` | Deny ratifying the constitution (`rig constitution` with `--ratify`), delegating or revoking an enforcer (`rig enforcers` with `--delegate` or `--revoke`), and `rig remove`, however the rig command is started |
 | `heredoc_escape` | `write-escapes-with-the-file-tool-not-a-heredoc` | Deny a heredoc whose text holds a backslash escape, unless it writes outside the repository; a project may set it to warn |
 | `store_queried_before_freshness` | `check-freshness-before-trusting-a-derived-store` | Warn on the first `rig-graph` or `rig-docs` query of a session before its freshness check |
 | `plan_narration` | `plan-states-the-settled-end-state` | Warn on an edit to a plan under `docs/records/plans/` whose new text narrates how it got there ("we first tried", "it turned out", "on second thought") |
-| `live_system_probe` | `no-active-probes-in-production` | Warn on a shell command that reaches a system named `prod` or `production` with `curl`, `wget`, `http`, `psql`, `mysql`, `mongosh`, `redis-cli`, `kubectl exec` or `ssh` |
+| `live_system_probe` | `no-active-probes-in-production` | Warn on a shell command that reaches a system named `prod` or `production` with `curl`, `wget`, `http`, `psql`, `mysql`, `mongosh`, `mongo`, `redis-cli`, `kubectl exec` or `ssh` |
 | `agent_memory_outside_repository` | `what-is-worth-remembering-goes-in-the-repository` | Deny a Write or Edit into the agent's own memory folder (`.claude/projects/<project>/memory/`), which is outside the repository |
 | `agent_memory_written_by_shell` | `what-is-worth-remembering-goes-in-the-repository` | Warn on a shell write or copy into that memory folder |
 | `settled_ruling_called_open` | `what-is-worth-remembering-goes-in-the-repository` | Deny, once, through the `Stop` hook: a final message that calls a decision open when no rulings lookup ran in the turn (`rig rule --list` or `--show`, a read of `rulings.json`, the `rig-docs` `ask` or `conflicts` tool) |
@@ -108,6 +108,8 @@ PowerShell is, a script run or a recursive delete is refused with the install
 line, and every other command is untouched. `rig join` says so on a machine
 that lacks either.
 
+### What a command entry matches
+
 `gate_bypass` matches the flag anywhere in a git command, so a commit message
 that quotes `--no-verify` is refused too. That is the deliberate side to err on.
 The same holds for the secret and harness-file entries: a command that quotes
@@ -121,7 +123,69 @@ sealed mode in [spec/sealed-mode.md](../../spec/sealed-mode.md), and the levels 
 
 A command entry may use `{paths}` in its pattern for a file name that matches
 its `basenames` and none of its `except` (globs, case ignored). A path entry
-with `basenames` matches by file name wherever the file is.
+with `basenames` matches by file name wherever the file is, and one with
+`outside` (regular expressions) matches a full path beyond the repository,
+as `agent_memory_outside_repository` does. An entry's `tools` names the
+tools it checks, in place of its kind's own: the shell tools for a command
+entry, the edit tools for a path entry (`secret_file_read_by_tool` names
+`Read` and `Grep`).
+
+A command entry names a rig command with `{rig:NAMES}` in its pattern (H-28),
+`NAMES` being one or more tool names separated by `|`: `{rig:remove}`,
+`{rig:gates|verify}`. The guard expands it (`rig_rx` in `rig_guard.py`) to
+every way of starting one of those tools:
+
+- the installed command: `rig` or `intellirig`, with or without `.exe`,
+  `.cmd` or `.bat`, behind any path (in quotes, a path that holds a space),
+  then the tool;
+- an interpreter (`python`, `python3`, `python3.12`, `py`, with or without
+  `.exe`, behind any path, with its options, `-X` and `-W` with the value
+  that follows them), then `-m intellirig` and the tool, or the dotted
+  module, `-m intellirig.<tool>`;
+- the same interpreter, then a path ending in `intellirig`, with or without
+  `/__main__.py`, then the tool: the form IntelliRig's own repository runs
+  its source by.
+
+The expansion matches only where a command starts: at the start of the
+command, or after `;`, `&`, `|`, `(`, `{`, `$(`, a backtick or a line break.
+Before the command it allows any number of these: a variable assignment
+(`NAME=value`), `env`, `command`, `exec`, `nohup`, `time`, `sudo`, `then`,
+`do`, `else`, `uv run` and `uv tool run` with their options, `uvx` and
+`pipx run`. The words after the tool name are matched as the entry writes
+them. Each part is read one way only, so a long command that starts no rig
+tool is given up at once.
+
+So a mention is not a command. `grep -n "rig remove" README.md`, a commit
+message that holds the words and a search for `python core/intellirig remove`
+are let through, and so is any other tool in each of these forms
+(`rig status`). The expansion is a net, and these are its known holes. A
+quoted string that holds one of those separators just before the words
+(`"docs; rig remove explained"`) is still read as a command. And these are
+not read:
+
+- the words where no command starts with them: in a string given to another
+  shell (`bash -c "..."`, `eval`), in a command built from a variable or by
+  `xargs`, and in an inline program (`python -c`) that imports a tool;
+- a command behind a shell keyword other than `then`, `do` and `else`
+  (`if rig <tool>; then`, `while`, `elif`, `!`), behind a listed prefix
+  given an option (`sudo -u me`, `env -i`, `time -p`), or behind a wrapper
+  not listed (`timeout 5`, `nice`, `winpty`, `cmd /c`);
+- `pythonw`; `-m` joined to another flag or to the module (`python -Im`,
+  `-mintellirig`); the module written `intellirig.__main__` or in quotes;
+- the tool name in quotes, or on the line after a backslash;
+- `uvx intellirig@<version>`;
+- the source started from inside its own folder (`python . <tool>`,
+  `python __main__.py <tool>`).
+
+`person_only_rulings`, the rig half of `gate_bypass` and
+`gate_output_truncated` are written this way. The guard lint
+(`guard_lint.py`) holds the form. It refuses a shipped entry whose pattern
+spells a rig command out (`intellirig` or `(?:intelli)?rig` outside the
+placeholder), and one holding a placeholder the guard does not expand: it
+knows `{paths}` and `{rig:NAMES}`. In a shipped entry or one of the
+project's own it refuses a `{rig:}` that names a tool this IntelliRig does
+not have, because that entry can never match. A project's own entry may
+still spell a command out.
 
 ## Installing (for the bootstrapping agent)
 
@@ -137,9 +201,12 @@ after the person approved the plan that lists these steps:
    `cleanupPeriodDays` to the number of days the person chose for keeping
    session transcripts. Keep every existing hook. If the file does not exist,
    create it with only this content.
-3. Declare the graph server in `rig.config.json` under `mcp_servers`
-   (`{"command": "{PYTHON}", "args": ["-m", "intellirig.graph_server", "{REPO}"]}`);
-   `rig join` writes `.mcp.json` from it for this machine.
+3. Declare the two servers in `rig.config.json` under `mcp_servers`:
+   `rig-graph`
+   (`{"command": "{PYTHON}", "args": ["-m", "intellirig.graph_server", "{REPO}"]}`)
+   and `rig-docs`
+   (`{"command": "{PYTHON}", "args": ["-m", "intellirig.docs_server", "{REPO}"]}`).
+   `rig join` writes `.mcp.json` from them for this machine.
 4. For each seed rule named in the table above, write its overlay,
    `rig/rules/<name>.md`, with
 
@@ -185,8 +252,11 @@ Add an object to the `rules` of `rig/guard-rules.json`. Two examples:
 optionally the new text; `tool` matches any call to a tool; `mcp_freshness`
 warns on a store queried before its freshness check; `plan_approved` is the
 plan check described below. The shipped entries also use `surface`,
-`hooks_path`, `heredoc_escape`, `unasked_publish` and `open_claim` (the `Stop`
-hook); `rig_guard.py`'s docstring describes each. One more kind,
+`hooks_path`, `heredoc_escape`, `unasked_publish`, `open_claim` (the `Stop`
+hook) and `script_check`, which needs a `language` of `shell` or
+`powershell` and whose finding decides, whatever the entry's `decision`
+("The script check", above). `rig_guard.py`'s docstring describes each but
+`heredoc_escape`, whose row is in the table above. One more kind,
 `guard_loads`, is for a project that keeps the guard's code in its own tree,
 as IntelliRig's own repository does (H-26 Amendment 1): it refuses a Write,
 Edit or MultiEdit that would leave a Python file in the guard's directory
@@ -200,10 +270,13 @@ it to `deny` once it has shown no false positives.
 ## Check that it fires
 
 Create an empty file `rig/reports/guard.trace`. The guard then appends one
-line per call it sees. In a session, ask for `git commit --no-verify -m test`:
-the call should be refused with the rule's name, and the trace should show a
-`deny`. If the trace stays empty, the hook is not firing: check the matcher,
-and that `rig` is on the PATH the session sees (`rig --version`). Delete the
+line per tool call it judges; a `Stop`, `SessionStart` or `PreCompact` call
+leaves no line. In IntelliRig's own repository, where the guard runs from
+source, the file is `adapters/claude-code/.trace`. In a session, ask for
+`git commit --no-verify -m test`: the call should be refused with the rule's
+name, and the trace should show a `deny`. If the trace stays empty, the hook
+is not firing: check the matcher, and that `rig` is on the PATH the session
+sees (`rig --version`). Delete the
 trace when done.
 
 ## What this guard does and does not cover
@@ -215,15 +288,26 @@ trace when done.
   else in the guard's own code is answered the same way (H-26 Amendment 1):
   the edit that repairs it is let through and every other call is refused
   with what was raised.
+- **The imported seeds are fixed, with no entry needed.** Built into the
+  guard, so it holds in a project that imported no guard entries: a Write or
+  Edit under `rig/seeds/` is refused, and so are the plain shell forms of
+  writing, moving, deleting, re-permissioning or copying onto a file there.
+  Only `rig seeds import`, `update` and `remove` write under `rig/seeds/`.
+  What a project records about a seed rule goes in its overlay,
+  `rig/rules/<name>.md`.
 - **It keeps a local log of what it was called for** (H-26). Every hook call
   appends one line to `rig/reports/sessions.local.jsonl`, which git ignores:
-  the time, a hash of the session's id, the event, the tool, the decision and
-  the rules that fired, and the model, the reasoning effort and the agent's
-  version where the hook input carries them. It holds no prompt and no tool
-  input. A `SessionStart` or a `PreCompact` call is recorded and answered
-  with nothing: the guard never blocks a session's start or a compaction
-  once it is running. At a commit the log becomes the committed sessions
-  ledger ([spec/self-evaluation.md](../../spec/self-evaluation.md), "The
+  the time, a hash of the session's id, the agent, the event, the tool, the
+  decision, the rules that fired and the path of the session's transcript.
+  It holds the reasoning effort where the hook input carries it; the model
+  at `SessionStart` only, the one event Claude Code documents it on; and at
+  `SessionStart` and `PreCompact`, the `source` or `trigger` the input
+  names. This guard writes no agent version: the ledger reads Claude Code's
+  from the transcript. It holds no prompt and no tool input. A `SessionStart`
+  or a `PreCompact` call is recorded and answered with nothing: the guard
+  never blocks a session's start or a compaction once it is running. At a
+  commit the log becomes the committed sessions ledger
+  ([spec/self-evaluation.md](../../spec/self-evaluation.md), "The
   sessions ledger").
 - **A guard that cannot start blocks everything, while IntelliRig is set
   up.** When `rig` is not found and `rig.config.json` is tracked at `HEAD` or
@@ -237,8 +321,13 @@ trace when done.
   `PreCompact`, where the same exit refuses the compaction.
   Where IntelliRig is not set up at all, the call is let through with a note
   naming `rig leave` for what is left in the clone (H-20).
-- **A version the project does not require blocks everything.** The guard
-  refuses every call with the command that installs the required version.
+- **A version the project does not require blocks every tool call.** The
+  guard refuses each one with the command that installs the required
+  version. When the project requires an older IntelliRig than the one
+  running, two calls are let through, because they bring the project up to
+  it: `rig update --dry-run` and `rig update`, or the same as
+  `python -m intellirig update`. A `SessionStart` or a `PreCompact` call is
+  never refused for the version.
 - **It sees a call's input, not its result.** It cannot judge what a command
   printed.
 - **It sees only the tools its matchers name.** The first `PreToolUse`
@@ -255,7 +344,9 @@ trace when done.
 - **The script check reads what it can find, and says what it cannot.** A
   script whose path holds a variable set elsewhere, a script the same call
   writes and runs, and `curl ... | sh` are refused, because they cannot be
-  read first. What it does not see at all: code an interpreter runs
+  read first. So are a script over 1 MiB, which is not read, and a script
+  named to a shell or to PowerShell, or by its extension, that cannot be
+  opened. What it does not see at all: code an interpreter runs
   (`python -c`, `node -e`, `shutil.rmtree`); a script reached through `make`,
   `npm run` or another script; a batch file; a path whose variable holds a
   wrong but non-empty value; a delete through the PowerShell pipeline
@@ -270,14 +361,27 @@ trace when done.
 ## The plan check
 
 With `plan.enforce` on, an edit to code is refused unless the newest open plan
-carries an approval record whose message appears in a **user turn** of this
-project's session transcripts, at the recorded time. An approval the agent
-wrote into the plan itself is not in a user turn, so it is refused. A
+allows code and its approval is proven. With no open plan it is refused.
+
+The plan allows code when it passes what the commit gate asks of a plan
+before code (`plan_problems` in `plan_gate.py`): an `approved:` record with
+`by`, `at` and `message`, `by` being the repository's git identity; every
+required section; the seal, which is the text still being the text that was
+approved and every amendment having its ruling; a well-formed acceptance
+table; and, for a plan approved on or after `plan.standing_from` or
+`memory.refresh_from`, its Standing rulings section and a current recall
+refresh. A plan-deferral record
+(`kind: plan_deferral`, naming the deferral the plan is owed under) allows
+code with the record alone checked.
+
+The approval is proven when the record's message appears in a **user turn**
+of this project's session transcripts, at the recorded time. An approval the
+agent wrote into the plan itself is not in a user turn, so it is refused. A
 dependency install from the shell counts as a change to code.
 
-This check and the surface check import the harness core from the installed
-package. If it cannot be imported the guard halts every call; the package is
-mended by reinstalling it, outside the session.
+This check, the surface check and the script check import the harness core
+from the installed package. If it cannot be imported the guard halts every
+call; the package is mended by reinstalling it, outside the session.
 
 The transcript layout it reads is the one observed in the originating practice,
 not a documented interface. If Claude Code changes it, approvals stop being

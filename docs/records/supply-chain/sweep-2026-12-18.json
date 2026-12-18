@@ -1,0 +1,14 @@
+{
+ "at": "2026-12-18T16:08:39Z",
+ "method": "osv-api",
+ "tool_version": "built in",
+ "lockfiles": {
+  "core/requirements.txt": "1e06f929e1914cb48df86fdd6925220ba6d459aae58bcb4a4a495badae4978ef",
+  "requirements-harness.txt": "7308dbbc6ead188139edcdb148152af30c1f9afda48242731880cf84b63ef9f9"
+ },
+ "packages": 3,
+ "not_covered": [
+  "core/requirements.txt: 1 dependency line(s) are not pinned with ==, so no version to look up"
+ ],
+ "findings": []
+}

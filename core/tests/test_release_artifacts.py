@@ -214,3 +214,82 @@ def test_a_stale_code_graph_fails_the_release_naming_the_files(repo, monkeypatch
     rows = verify.checks(*config.load(repo))
     assert ("advisory", "code-graph server declared",
             "no code-graph server is declared (config code_graph): nothing checks a code index against the tree") in rows
+
+
+# ------------------------------------------------- H-28, section B: a changed file no document describes is answered
+
+READ = table(("README.md", "current"))
+WHY = "\n| file | why no document describes it |\n|---|---|\n{rows}\n"
+
+
+def cover(release, globs, describe=None):
+    """Turn the sweep and the cover check on: `globs` are the files a document must describe."""
+    release.configure(packs=["supply-chain"], release={
+        "shared_helpers": ["src/shared/*.py"], "docs_sweep_from": "2026-12-01", "docs_describe": describe or {},
+        "docs_cover": globs})
+    put(release, "rig/records/doc-catalog.json", json.dumps({"cards": []}))
+    release.git("add", "rig.config.json", "rig/records/doc-catalog.json")
+    release.git("-c", "core.hooksPath=no-hooks", "commit", "-qm", "H-1: the cover's settings", "--allow-empty")
+
+
+def why(*rows):
+    return WHY.format(rows="\n".join(f"| `{f}` | {reason} |" for f, reason in rows))
+
+
+def test_h28_a5_a_changed_file_no_document_describes_is_refused_with_both_answers(release):
+    cover(release, ["src/a.py"])
+    (found,) = release.stage(parallel=READ)                              # every release here changes src/a.py
+    assert "this change touches `src/a.py`, which no document describes" in found
+    assert "add it to a document's entry in release.docs_describe" in found
+    assert "`| file | why no document describes it |`, with the reason" in found
+
+
+def test_h28_a5_adding_the_file_to_a_documents_entry_puts_the_document_in_the_sweep(release):
+    cover(release, ["src/a.py"], describe={"docs/guide.md": ["src/a.py"]})
+    (found,) = release.stage(parallel=READ)
+    assert "`docs/guide.md` describes `src/a.py`" in found and "no document describes" not in found
+    assert release.stage(parallel=table(("docs/guide.md", "current"))) == []
+
+
+def test_h28_a5_a_reason_in_the_sweeps_second_table_answers_it_and_an_empty_one_does_not(release):
+    cover(release, ["src/a.py"])
+    assert release.stage(parallel=READ + why(("src/a.py", "a one-line constant; nothing to say"))) == []
+    (found,) = release.stage(parallel=READ + why(("src/a.py", "")))
+    assert "lists `src/a.py` as described by no document and gives no reason" in found
+    # Read as a table: the file's name in the section's prose, or in the table of documents, answers nothing.
+    prose = READ + "\n`src/a.py` needs no document.\n"
+    assert len(release.stage(parallel=prose)) == 1
+    assert any("no document describes" in f for f in release.stage(parallel=table(("src/a.py", "current"))))
+
+
+def test_h28_a5_an_empty_cover_checks_nothing_and_a_removed_file_is_owed_no_document(release):
+    cover(release, [])
+    assert release.stage(parallel=READ) == []
+    cover(release, ["src/*"])                                            # fnmatch: the helper under src/shared too
+    release.git("rm", "-q", "src/shared/helper.py")
+    assert release.stage(parallel=READ + why(("src/a.py", "generated"))) == []
+
+
+def test_h28_a6_the_standing_check_lists_every_undescribed_file(release, monkeypatch, capsys):
+    cover(release, ["src/*.py"], describe={"README.md": ["src/shared/*"]})
+    put(release, "src/new.py", "z = 1\n")                                # not staged yet, and counted
+    monkeypatch.chdir(release)
+    assert release_artifacts.main(["--cover"]) == 1
+    out = capsys.readouterr().out
+    assert "2 file(s) no document describes" in out and "  src/a.py" in out and "  src/new.py" in out
+    assert "helper.py" not in out
+    assert release_artifacts.main(["--cover", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out) == {"docs_cover": ["src/*.py"], "undescribed": ["src/a.py", "src/new.py"]}
+    release.configure(release={"docs_cover": ["src/*.py"], "docs_describe": {"README.md": ["src/*"]}})
+    assert release_artifacts.main(["--cover"]) == 0
+    assert "every file release.docs_cover matches is described" in capsys.readouterr().out
+    release.configure()
+    assert release_artifacts.main(["--cover"]) == 0 and "docs_cover is empty" in capsys.readouterr().out
+
+
+def test_h28_a7_the_cover_is_a_list_of_globs(repo):
+    assert config.DEFAULTS["release"]["docs_cover"] == []
+    for bad in ("src/**", [""], {"src/**": True}):
+        repo.configure(release={"docs_cover": bad})
+        with pytest.raises(config.ConfigError, match="release.docs_cover is a list of globs"):
+            config.load(repo)

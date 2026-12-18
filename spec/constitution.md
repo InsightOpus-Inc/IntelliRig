@@ -25,7 +25,11 @@ below it.
    `gate:<text of a line in the gates file>`, `test:<path>`, `file:<path>`,
    or `judgment: <why nothing checks it yet>`. Each reference must exist. An
    article held by judgment alone is reported as such wherever the
-   constitution is shown.
+   constitution is shown. Each article is shown with how firmly it is held,
+   by the strongest thing that holds it: `enforced` (a gate or a test, or a
+   rule that a hook, gate, test or oracle enforces), `written rule` (only
+   rules an agent reads; nothing stops a breach) or `kept by people` (no rule
+   or check at all).
 4. **A draft binds nothing and blocks nothing.** Bootstrap writes a draft
    from the template and the agent presents it to the person. Status shows
    it as a draft until it is ratified.
@@ -53,6 +57,19 @@ below it.
 commit. It is off by default so that a project can bootstrap before its owner
 has written one.
 
+```
+rig constitution                              the articles, what holds each and how firmly, and whether it is ratified
+rig constitution --json                       the same, for programs
+rig constitution --init [--template <file>]   write a draft, when there is no constitution
+rig constitution --ratify --reason "<why>"    a person signs the text as it stands
+rig constitution --check                      the commit gate
+```
+
+`--init` starts from the file `--template` names; without it, from the
+project's own `docs/templates/constitution.md`, then from its seeds'
+`templates/constitution.md`, and where there is neither from a bare form of
+one article. It never touches a constitution that exists.
+
 ## The template
 
 `seeds/templates/constitution.md` is a seed of nine articles that hold for any
@@ -63,6 +80,10 @@ earned; who may change the constitution; every commit that reaches the shared
 branch is a tested commit. Its last section, **what this
 project will never do**, is left for the owner: it is the part no template
 can supply and the reason a project needs its own.
+
+A project that takes the data-classification template gets one more article,
+numbered after the last: added to a draft, and printed for a person where the
+constitution is ratified or not yet written (`spec/classification.md`).
 
 ## Where it came from
 

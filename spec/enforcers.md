@@ -31,10 +31,19 @@ engine and the policy. Commit both files with an entry in the harness log.
 From the next commit the gate `python -m intellirig.enforcers --check` runs it.
 
 ```
-rig enforcers                              each leased enforcer and its state
+rig enforcers                              each leased enforcer and its state; --json for programs
 rig enforcers --delegate <name> --reason   renew: after an engine update or a policy change
 rig enforcers --revoke <name> --reason     stop running it; the record is kept
+rig enforcers --check                      the commit gate: run every active enforcer
 ```
+
+`--class` may be left out when the descriptor carries `class`; `--fires
+commit|release` overrides the descriptor's `fires`. An enforcer's state is
+one of `active`, `revoked`, `refused` (the policy or the engine is not what
+was delegated), `unavailable` (the engine is not on this machine, or does not report its
+version) and `invalid` (the record is incomplete or malformed). The gate runs an active one (one that
+fires on `release`, only in a release), reports a revoked one, and fails on
+each of the others.
 
 ## The descriptor (what an authority ships)
 
@@ -60,6 +69,7 @@ rig enforcers --revoke <name> --reason     stop running it; the record is kept
 | `authority` | Who supplies the engine. |
 | `scope` | What it may judge, in words. Shown wherever it runs. |
 | `policy` | Optional. A file in this repository. The project owns it. |
+| `class` | Optional. The decision class it rules in; `--class` at delegation sets or replaces it. |
 | `fires` | `commit` (default) or `release`. |
 | `engine.run` | The command. `{ROOT}`, `{POLICY}` and `{STAGED}` are replaced. |
 | `engine.version` | A command that prints what the engine is, on its first line. |
@@ -92,8 +102,9 @@ person on the bench for that class rules, and changes the policy or the work.
    delegated, and when `engine.file` is given its hash must match. Otherwise
    the commit is refused until someone reviews the update and delegates again.
 3. **The policy is the project's.** Its hash is in the record. The project may
-   change it at any time; the change takes effect when someone delegates
-   again, which records who changed it.
+   change it at any time. A changed policy, or a missing one, puts the
+   enforcer in the state `refused`, and the gate fails every commit until
+   someone delegates again, which records who changed it.
 4. **Revocable in one command.** A revoked enforcer is reported and not run.
    Nothing is deleted.
 5. **A missing engine fails closed**, with the install instruction. There is
@@ -111,8 +122,12 @@ person on the bench for that class rules, and changes the policy or the work.
   the engine came from the authority; that needs the authority's signing key
   and a verifier.
 - **Prove a person delegated.** The record carries the git identity. Unlike a
-  plan's approval, it is not checked against a session transcript, so an
-  agent with a shell could run `--delegate`.
+  plan's approval, it is not checked against a session transcript. What
+  stands between an agent and the command is the session guard: its entry
+  `person_only_rulings` refuses `rig enforcers --delegate` and `--revoke`
+  from an agent, in each form it reads a rig command by (rule
+  `a-person-makes-the-ruling`; the guard's limits are in
+  `spec/threat-model.md`). The record itself does not show who ran it.
 - **Sandbox the engine.** It runs with the committer's permissions, like any
   gate.
 - **Hide the engine from agents.** It is a black box by agreement, not by

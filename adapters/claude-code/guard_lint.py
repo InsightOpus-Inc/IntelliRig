@@ -65,11 +65,57 @@ def rule_claims(rules_dirs) -> dict[str, tuple[str | None, str | None]]:
     return out
 
 
+# H-28, decision 6: a rig command is named through `{rig:tool}`, which the guard expands to every way of starting
+# the tool. A seed entry that spells the command out matches some of those ways and reads as if it matched all.
+_PLACEHOLDER = re.compile(r"(?<!\\)\{([a-z]+)(?::[^}]*)?\}")
+_RIG_SPELLED_OUT = re.compile(r"\(\?:intelli\)\?rig|intellirig")
+
+
+def rig_tools() -> set[str] | None:
+    """The names `rig <tool>` takes: the package's modules, its packs' tools and the dispatcher's aliases.
+    None when the package cannot be read, and then no name is judged."""
+    try:
+        rig_guard.import_core()
+        import intellirig
+        from intellirig.__main__ import ALIASES
+    except Exception:
+        return None
+    here = Path(intellirig.__file__).resolve().parent
+    found = {p.stem for g in ("*.py", "packs/*/*.py") for p in here.glob(g) if not p.stem.startswith("_")}
+    return found | set(ALIASES)
+
+
+def pattern_problems(seed: dict, registry: dict, tools: set[str] | None) -> list[str]:
+    """What is wrong with how entries name a rig command. `seed`: the shipped entries, held to the whole form;
+    `registry`: the entries in force, where a `{rig:}` must name tools that exist."""
+    out = []
+    for rid, e in sorted(seed.items()):
+        pattern = str(e.get("pattern") or "") if isinstance(e, dict) else ""
+        rest = rig_guard.RIG_PLACEHOLDER.sub("", pattern).replace("{paths}", "")
+        out += [f"guard entry {rid}: `{{{name}}}` is not a placeholder the guard expands; it knows `{{paths}}` and "
+                "`{rig:tool|tool}`" for name in sorted(set(_PLACEHOLDER.findall(rest)))]
+        if _RIG_SPELLED_OUT.search(rest):
+            out.append(f"guard entry {rid} spells the rig command out in its pattern: write `{{rig:<tool>}}`, which "
+                       "matches every way of starting the tool")
+    for rid, e in sorted({**seed, **registry}.items()):
+        pattern = str(e.get("pattern") or "") if isinstance(e, dict) else ""
+        named = {n for m in rig_guard.RIG_PLACEHOLDER.finditer(pattern) for n in m.group(1).split("|")}
+        unknown = sorted(named - tools) if tools is not None else []
+        if unknown:
+            out.append(f"guard entry {rid}: `{{rig:}}` names {', '.join(unknown)}, which is no tool of this "
+                       "IntelliRig, so the entry can never match")
+    return out
+
+
 def lint(registry_path: Path, rules_dirs) -> list[str]:
     try:
         registry = rig_guard.load_registry(registry_path)
+        seed = rig_guard._read_rules(Path(registry_path))
     except rig_guard.RegistryError as e:
         return [str(e)]
+    shape = pattern_problems(seed, registry, rig_tools())
+    if shape:
+        return shape
     claims = rule_claims(rules_dirs)
     switched_off = {}
     own = rig_guard.own_path()

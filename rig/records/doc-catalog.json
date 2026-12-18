@@ -17,12 +17,13 @@
     "What this repository is",
     "Pick your task",
     "What to ignore when bootstrapping another project",
+    "When the task is in this repository",
     "Rules that hold for every task",
     "Map of the repository"
    ],
-   "links_total": 6,
+   "links_total": 8,
    "links_broken": 0,
-   "digest": "1eeadf870452",
+   "digest": "71398aaa3d18",
    "inbound": 0
   },
   {
@@ -58,8 +59,8 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "054625b2c2e9",
-   "inbound": 4
+   "digest": "3f4046eb2895",
+   "inbound": 5
   },
   {
    "path": "CLAUDE.md",
@@ -77,7 +78,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "25d7f418e7ee",
+   "digest": "8df37c137238",
    "inbound": 0
   },
   {
@@ -138,8 +139,8 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "f2e2a298bb62",
-   "inbound": 3
+   "digest": "99f3c8a9668a",
+   "inbound": 4
   },
   {
    "path": "README.md",
@@ -163,9 +164,9 @@
     "Contributing",
     "License"
    ],
-   "links_total": 11,
+   "links_total": 12,
    "links_broken": 0,
-   "digest": "413666fd4e2a",
+   "digest": "d4781e08777f",
    "inbound": 0
   },
   {
@@ -188,7 +189,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "826f6d205afa",
+   "digest": "5ce373488baf",
    "inbound": 1
   },
   {
@@ -207,7 +208,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "db248284d9d2",
+   "digest": "dc37c9e6c869",
    "inbound": 0
   },
   {
@@ -226,7 +227,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "3e962df70543",
+   "digest": "5b733ac2d2ea",
    "inbound": 0
   },
   {
@@ -282,6 +283,33 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "e6661f626d2e",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/analysis/2026-12-17-documentation-sweep.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Documentation sweep: the living documents against IntelliRig 0.21.0, 2026-12-17",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-17",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Documentation sweep: the living documents against IntelliRig 0.21.0, 2026-12-17",
+    "Structural cause",
+    "Group D: adapters and the guard",
+    "Group B: install and update",
+    "Group E: the remaining specifications and the pack",
+    "Group A: the overview documents",
+    "Group C: contributing, gates, plans, self-evaluation and teams",
+    "Totals",
+    "Found after the sweep, 2026-12-18"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "10012a9061fa",
    "inbound": 0
   },
   {
@@ -817,6 +845,49 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "d77749598a4b",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-28-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-28: The documents say what IntelliRig ships, a release that changes code no document describes is refused, and the guard refuses a person-only rig command however it is started",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-18",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-28: The documents say what IntelliRig ships, a release that changes code no document describes is refused, and the guard refuses a person-only rig command however it is started",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Documentation read",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Parallel paths",
+    "The standard passes",
+    "The guard: the copy that was tested before each write",
+    "L4: the guard's tests in the throwaway environments",
+    "This repository's map (section C)",
+    "The 150 lines of the sweep, answered (decision 20)",
+    "Group A: README.md, spec/README.md, CLAUDE.md, AGENTS.md, SECURITY.md",
+    "Group B: BOOTSTRAP.md, spec/distribution.md, the bootstrap skill",
+    "Group C: CONTRIBUTING.md and the specifications of plans, gates, self-evaluation and teams",
+    "Group D: the adapters' documents and the specifications the guard rests on",
+    "Group E: the packs' documents and the remaining specifications",
+    "L5: the second read (decision 44)",
+    "Tests searched before an asserted line moved",
+    "Documentation sweep",
+    "Findings",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f021bb5746c4",
    "inbound": 0
   },
   {
@@ -1727,6 +1798,53 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-28-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-28: The documents say what IntelliRig ships, a release that changes code no document describes is refused, and the guard refuses a person-only rig command however it is started (0.22.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-18",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-28: The documents say what IntelliRig ships, a release that changes code no document describes is refused, and the guard refuses a person-only rig command however it is started (0.22.0)",
+    "Deferrals taken: 2 (owner)",
+    "Context",
+    "Locked decisions",
+    "A. The guard reads a rig command by how it is started",
+    "B. A release that changes code no document describes",
+    "C. This repository's map and its own checks",
+    "D. The documents",
+    "E. Text in code, and what is deferred",
+    "F. A strike the check refused is told apart from one that got through",
+    "G. A stale catalog costs seconds, not a run",
+    "H. Order of work and how it is tested",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Amendment 1: what the writers, the second read and the release run found, and two rows",
+    "Amendment 2: the heredoc rule's strike of 2026-12-18, and the two rows it leaves behind",
+    "Amendment 3: the story page draws a rule's refused attempts as one step",
+    "Amendment 4: a row for the deferral that rides with finding 28's strike",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout",
+    "Deliberately not built",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "ad86612d3897",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2162,6 +2280,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "15571c796f4b",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-28-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-28",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-18",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-28",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "b342e23dfeb3",
    "inbound": 0
   },
   {
@@ -3318,11 +3461,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 118,
+  "documents": 122,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 59
+   "record": 63
   },
   "broken_links": 0
  }

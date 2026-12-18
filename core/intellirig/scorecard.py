@@ -475,7 +475,9 @@ class Scorer:
             catalog = json.loads(raw) if raw else None
         except ValueError:
             catalog = None
-        found = ra.sweep_problems(text, audit, self.cfg, files, catalog)
+        # H-28, decision 13: an undescribed file the unit removed is owed no document.
+        gone = {f for f in ra.undescribed(self.cfg, files) if at_commit(self.root, e["sha"], f) is None}
+        found = ra.sweep_problems(text, audit, self.cfg, files, catalog, gone=gone)
         return bit("docs_swept", not found, "; ".join(found[:2]) or "the sweep is recorded")
 
     def compiled_on(self, slug: str) -> str | None:
@@ -551,12 +553,21 @@ class Scorer:
             n = nodes.get(f"rule:{slug}")
             if n:
                 compiled = self.compiled_on(slug)
+                # H-28, decision 32: a strike after the check that the check refused is counted apart: nothing
+                # recurred that day. Which strikes those are is the rule's own `refused` list, at this commit.
+                after = [str(s)[:10] for s in n["strikes"] if compiled is not None and str(s)[:10] > compiled]
+                left = [str(d)[:10] for d in n.get("refused") or []]
+                refused = 0
+                for s in after:
+                    if s in left:
+                        left.remove(s)
+                        refused += 1
                 struck.append({"rule": slug, "origin": n["origin"], "transfer": n["transfer"],
                                "enforcement": n["enforcement"], "strikes": len(n["strikes"]),
                                "recurrences_after_first": max(len(n["strikes"]) - 1, 0),
                                "compiled": compiled,
-                               "recurrences_after_compile": None if compiled is None else
-                               sum(1 for s in n["strikes"] if str(s)[:10] > compiled)})
+                               "recurrences_after_compile": None if compiled is None else len(after) - refused,
+                               "refused_after_compile": None if compiled is None else refused})
         out["rules_struck"] = struck
         deferrals = {k: n for k, n in nodes.items() if n["type"] == "deferral"}
         costly = [n for n in nodes.values() if n["type"] == "entry" and n["cause"] in sc["costly_causes"]]

@@ -3,6 +3,11 @@
 Status: implemented in `core/intellirig/scorecard.py`, `core/intellirig/oracles.py` and
 `core/intellirig/receipts.py`.
 
+The pages and the ledger described further down are, in the same folder,
+`status.py` (the status page), `story.py` with its page `story_page.html`
+(the story page), the mark both pages carry, from `mark.py`, and
+`sessions.py` (the sessions ledger).
+
 A harness that is never measured drifts into ceremony. These three tools
 measure it from its own record. Each answers a different question.
 
@@ -35,8 +40,10 @@ A variant may change the duties, the oracles and the figures. It keeps these.
    fingerprint.** The run log is local. Bits and counts taken from it are
    labelled as observed where the unit was scored, so a machine without the
    log cannot rewrite a row.
-7. **An oracle sweep never writes.** Recording first-seen dates is a separate
-   step.
+7. **A sweep that only prints never writes.** `rig oracles`, alone or with
+   `--json` or `--only`, reads. Recording first-seen dates is a separate
+   step: `--record` does it, and so do `--open`, `--due` and
+   `--acknowledge`, which count days from those dates.
 8. **An oracle that crashes is a finding.** It is never a silent zero.
 9. **A finding's clock starts when it is first seen and cannot be reset** by
    running the sweep again. A finding that disappears and returns is new.
@@ -57,6 +64,7 @@ python -m intellirig.scorecard --unit latest --write    append the row, render i
 python -m intellirig.scorecard --all --write            every entry since the baseline
 python -m intellirig.scorecard --trend                  one line per unit
 python -m intellirig.scorecard --check                  the gate
+python -m intellirig.scorecard --unit latest --json     the row, for a program
 ```
 
 `--unit` takes `latest`, an entry id, a date, or text from the title. The
@@ -70,10 +78,10 @@ series is `adherence.jsonl` in the scorecards folder (config
 | `grammar` | `cause`, `pattern`, `files`, `deferred_ids`, one per required token | The entry; the causal graph before the unit's first commit |
 | `two_strike` | Per struck rule: `rule_exists`, `entry_date_in_occurrences`, `edges_built`, `promotion_state` | The rule file and the graph at the commit |
 | `plan` | `plan_cited`, `approval_recorded`, `required_sections`, `acceptance_well_formed`, `acceptance_settled`, `deferrals_picked_up` | The cited plan at the commit; the code in every commit of the unit, against the causal graph before its first |
-| `gates` | `gates_ran_at_commit`, `release_checks_passed` | The local run log |
+| `gates` | `gates_ran_at_commit`, `release_checks_passed` | The local run log: the gate runs within `scorecard.gate_window_minutes` (10) of the commit |
 | `generated` | `graph_regenerated`, `catalog_regenerated` | The files in the commit |
 | `librarian` | `docs_classified`, `records_have_as_of`, `broken_links_not_up` | The document catalogue at the commit and its parent |
-| `record` | `audit_present`, `lookup_complete`, `rules_read_answered` (H-18), `docs_swept` (H-20) | The audit record the entry cites, at the commit: its do-not-repeat lookup covers every file the entry names, and every rule it surfaced is answered. The first three are null before `grammar.lookup_from`, or with `audit:waived`. `docs_swept` is judged by the same function the release check uses: true for a whole documentation sweep, false for a missing or wrong one, null before `release.docs_sweep_from` or with `audit:waived`; it is scored whether or not the project runs `release_artifacts` |
+| `record` | `audit_present`, `lookup_complete`, `rules_read_answered` (H-18), `docs_swept` (H-20) | The audit record the entry cites, at the commit: its do-not-repeat lookup covers every file the entry names, and every rule it surfaced is answered. The first three are null before `grammar.lookup_from`, or with `audit:waived`. `docs_swept` is judged by the same function the release check uses: true for a whole documentation sweep, false for a missing or wrong one, null before `release.docs_sweep_from` or with `audit:waived`; it is scored whether or not the project runs `release_artifacts`. With `release.docs_cover` set, a changed file no document describes that the sweep does not answer makes it false (H-28; `spec/gates.md`, "The cover check") |
 
 A unit's commits end with its own, the one that adds its entry: a unit
 builds in several commits. Since H-17 a commit belongs to the unit its
@@ -103,6 +111,17 @@ declared, resolved and open; open deferrals whose files a later costly entry
 touched; recurrence after the first strike for enforced rules and for
 prose-only rules.
 
+Each rule the entry struck is a row of `rules_struck`:
+
+| Field | Holds |
+|---|---|
+| `strikes`, `recurrences_after_first` | Every dated strike on the rule, and that count less the first |
+| `compiled` | The date of the commit that added the rule's file, renames followed; null when no commit shows it |
+| `recurrences_after_compile` | Strikes dated after `compiled` that got through |
+| `refused_after_compile` | Strikes dated after `compiled` that the rule's check refused (H-28): the rule file lists them under `refused`, each one of its `occurrences`. Nothing recurred on those days, so they are counted apart |
+
+The last two are null when `compiled` is.
+
 Compare the two recurrence figures with care. A prose-only rule has no
 detector, so its recurrences are counted only when a person records one. That
 figure is a floor.
@@ -117,12 +136,17 @@ already had recorded history.
 
 ```
 python -m intellirig.oracles                    sweep and print
+python -m intellirig.oracles --json             the findings, for a program
+python -m intellirig.oracles --only ORACLE...   sweep with these oracles alone
 python -m intellirig.oracles --open             unacknowledged findings and days left
 python -m intellirig.oracles --record           stamp first-seen dates
 python -m intellirig.oracles --due              exit 1 when a finding is past the deadline
 python -m intellirig.oracles --acknowledge KEY --reason "..."
-python -m intellirig.oracles --acks
+python -m intellirig.oracles --acks             the acknowledged findings and their reasons
 ```
+
+`--acknowledge` with no key takes every finding past the deadline. The
+deadline is `oracles.stale_after_days` (7) after a finding was first seen.
 
 | Oracle | Compares | Triage |
 |---|---|---|
@@ -146,10 +170,12 @@ product's oracles go, such as a registry in code against its documentation:
 }
 ```
 
-To hold a release on stale findings, add the deadline to the level-2 runs:
+`rig init` holds a release on stale findings by writing the deadline among
+the level-2 runs. A project set up by hand adds it under the same label,
+which is what `rig update` compares before it offers the run:
 
 ```json
-"release": {"level2": [{"label": "oracle deadline", "cmd": "python -m intellirig.oracles --due"}]}
+"release": {"level2": [{"label": "oracles due", "cmd": "python -m intellirig.oracles --due"}]}
 ```
 
 The ledger of first-seen dates is local, like the run log. Acknowledgements
@@ -169,13 +195,13 @@ python -m intellirig.receipts --json
 | releases | Change-log entries dated on or before the as-of date |
 | continuity | ISO weeks holding recorded work, over the weeks spanned since the first |
 | plans | Plan files at the as-of commit |
-| rulings | Rulings dated on or before the as-of date |
+| rulings | Rulings in the rulings store, each plan's approval and each amendment's ruling, dated on or before the as-of date |
 | rules | Rule files at the as-of commit, by origin |
 | mistakes | Every dated strike on a rule, by the rule's origin: `induced 2` is two failures the record caught and wrote a rule from |
-| corrections | The share of those on rules whose origin is in `receipts.correction_origins` |
-| discipline | Duty adherence over the last `receipts.discipline_window` scored units |
-| verification | Acceptance rows of a blocking kind recorded `PASS`, over all such rows |
-| integrity | Commits since the run log began that have a gate run beside them |
+| corrections | How many of those are on rules whose origin is in `receipts.correction_origins` (by default `ruled`): a count, not a percentage |
+| discipline | Duty adherence over the last `receipts.discipline_window` (10) scored units |
+| verification | Acceptance rows of a blocking kind recorded `PASS`, over all such rows but those reading `N/A` |
+| integrity | Commits since the run log began that have a gate run within `receipts.integrity_window_minutes` (5) of them, before or after |
 | score | The mean of the four percentages that could be measured |
 
 These are the definitions the Judgment Compiler paper's receipts use, with
@@ -197,13 +223,30 @@ the project-specific constants moved to configuration.
 ## The status page
 
 `rig status` writes one self-contained HTML page to the
-reports folder and opens it. It shows each component at the stage of the work
-it fires at (plan, edit, commit, release, learn), the last result of every
-gate on this machine, the enforcement switches, the rules and their strikes,
-both ledgers, the oracle findings, memory health, the declared surface, the
-servers and the agents, and, in a project that declares roles (H-25), each
-role's holders, paths and skill, its recorded rulings and the merged pull
-requests still owed one.
+reports folder, prints a summary, one line per fact, and the page's path,
+and opens the page. Given any flag it opens the page only with `--open`:
+`--no-open` writes it and opens nothing, and `--out <file>` writes it
+somewhere else. The page's sections, in order:
+
+| Section | Shows |
+|---|---|
+| Constitution | The articles, what holds each, and whether the text is ratified |
+| Where each component fires | Each component at the stage of the work it fires at (plan, edit, commit, release, learn) |
+| Gates | The last result of every gate on this machine |
+| Enforcement switches | Six: `grammar.adopted`, `compiler.promotion_adopted`, `plan.enforce`, `memory.enforce`, `librarian.enforce`, `separation.enforce`. The others (`scripts.enforce`, `classification.enforce`, `tests.select`, `commit_msg`) are not listed there (D-H-28-6) |
+| Plans | Every open plan, as awaiting approval, in progress or not closed |
+| Rules | The rules and their strikes, and those due for promotion |
+| Deferral ledger | The open deferrals, and the roadmap ideas |
+| Oracle findings | What two records disagree on |
+| Memory health | Each health check and its state |
+| Setup on this machine | What `rig verify` finds in this clone |
+| Declared surface | Each difference from the declared surface |
+| Servers, Agents | The MCP servers and the agents installed |
+| Leased enforcers | Each enforcer, its authority and its delegation |
+| Bench | Who can rule on what |
+| Roles | In a project that declares roles (H-25): each role's holders, paths and skill, its recorded rulings and the merged pull requests still owed one |
+| What each model cost in judgment | A row per model (rule 8) |
+| Recent changes | The newest change-log entries |
 
 1. **It reads and reports.** It runs no gate and repairs nothing.
 2. **Every state is a word as well as a colour.**
@@ -343,6 +386,30 @@ that version's day, and it became a check on the first day any version was
 held by something other than prose, the day it was written if it was written
 as a check. Dates are UTC.
 
+A rule that became a check says what has happened since (H-28). A strike
+dated after the check's day is one of two things: the mistake got through,
+or the check refused the attempt and nothing went wrong. The rule file tells
+them apart: its `refused` list names the strikes the check refused, each one
+of its `occurrences`. The row's last step reads:
+
+| Since the check | The row reads |
+|---|---|
+| no strike | "N days without a repeat" |
+| strikes the check refused, and no other | "Tried N times since: refused each time" |
+| a strike that got through | "Happened again after the check", from that day on |
+
+A strike on the day of the check counts as before it. In the rule's row a
+refused strike is drawn as a step of the check, "Tried again: the check
+refused it", never as one more time the mistake happened, and it is not
+counted when the next real occurrence is numbered; the page's totals of
+recorded mistakes still count it. Under the row, when the sessions ledger
+holds any, the page gives a second count from that other source: how often
+the session guard refused under this rule in the recorded sessions that
+ended on or after the check's day. When no rule with a check has had a strike get through, the
+sentences at the top say that none of those mistakes has got past its check
+since the check went in. The summary `rig story` prints uses the same words,
+one line per rule that became a check.
+
 Under the learning chart a band per model shows which model worked on each
 day, from the sessions ledger, with the releases and the rule changes on the
 same axis. "What each model cost in judgment" gives, for each model and in
@@ -365,5 +432,7 @@ cheaper model is a saving only if the first four did not get worse.
 
 `rig story --example` renders the same page over an invented year of work,
 labelled as invented, so a newcomer can see what a long record looks like
-before their own project has one.
+before their own project has one. `--no-open` writes the page without
+opening it, `--out <file>` writes it somewhere else, and `--json` prints
+the facts and writes nothing.
 

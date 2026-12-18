@@ -29,8 +29,15 @@ unit's plan and audit, and this run reads them:
                        touches, and every document `release.docs_describe` maps
                        to a file it touches, listed. The scorecard's `docs_swept`
                        is judged by the same function
+  * the cover          with `release.docs_cover` set (H-28): a changed file it
+                       matches and no `docs_describe` entry covers is added to
+                       a document's entry, or listed in the sweep's second
+                       table, `| file | why no document describes it |`, with
+                       a reason
 
     python -m intellirig.release_artifacts          # exit 1, naming each missing artifact
+    python -m intellirig.release_artifacts --cover  # every file docs_cover matches that no entry describes
+    python -m intellirig.release_artifacts --cover --json
 """
 from __future__ import annotations
 
@@ -218,16 +225,82 @@ def described(cfg: dict, changed: list[str]) -> list[tuple[str, str]]:
     return out
 
 
+COVER_HEAD = ("file", "why no document describes it")
+
+
+def tables(body: str) -> list[tuple[list[str], list[list[str]]]]:
+    """(header cells, data rows) of each table in `body`, in order."""
+    out, head, data, ruled = [], None, [], False
+    for line in body.splitlines() + [""]:
+        m = ROW.match(line)
+        if not m:
+            if head is not None:
+                out.append((head, data))
+            head, data, ruled = None, [], False
+            continue
+        cells = [c.strip() for c in m.group(1).split("|")]
+        if head is None:
+            head = cells
+        elif not ruled and all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+            ruled = True
+        elif ruled:
+            data.append(cells)
+    return out
+
+
+def _is_cover(head: list[str]) -> bool:
+    return tuple(c.strip("` ").lower() for c in head[:2]) == COVER_HEAD
+
+
+def cover_answers(body: str) -> dict[str, str]:
+    """{file: the reason given} from the sweep's second table, `| file | why no document describes it |`. The table
+    is found by its header and read as a table: a file's name elsewhere in the section answers nothing."""
+    out = {}
+    for head, data in tables(body):
+        if _is_cover(head):
+            for cells in data:
+                out[cells[0].strip("` ").replace("\\", "/")] = (cells[1] if len(cells) > 1 else "").strip()
+    return out
+
+
+def undescribed(cfg: dict, paths: list[str]) -> list[str]:
+    """The files among `paths` that `release.docs_cover` says a document must describe and that no entry of
+    `release.docs_describe` covers (H-28, decision 11). With no `docs_cover`, none."""
+    cover = cfg["release"].get("docs_cover") or []
+    if not cover:
+        return []
+    globs = [g for gs in (cfg["release"].get("docs_describe") or {}).values() for g in gs]
+    return sorted({p for p in paths if any(fnmatch.fnmatch(p, g) for g in cover)
+                   and not any(fnmatch.fnmatch(p, g) for g in globs)})
+
+
+def cover_problems(body: str, audit_rel: str, cfg: dict, changed: list[str]) -> list[str]:
+    out, answers = [], cover_answers(body)
+    for path in undescribed(cfg, changed):
+        if answers.get(path):
+            continue
+        if path in answers:
+            out.append(f"{audit_rel}: the sweep lists `{path}` as described by no document and gives no reason: "
+                       f"say why in the second column")
+        else:
+            out.append(f"{audit_rel}: this change touches `{path}`, which no document describes (release.docs_cover "
+                       f"matches it and no entry of release.docs_describe does). Either add it to a document's entry "
+                       f"in release.docs_describe, which puts that document in this sweep, or list it in the sweep in "
+                       f"a second table, `| {COVER_HEAD[0]} | {COVER_HEAD[1]} |`, with the reason")
+    return out
+
+
 def sweep_problems(audit_text: str, audit_rel: str, cfg: dict, changed: list[str],
-                   catalog: dict | None) -> list[str]:
+                   catalog: dict | None, gone: frozenset[str] | set[str] = frozenset()) -> list[str]:
     """What the audit's documentation sweep lacks. One function for the release check and the scorecard's
-    `docs_swept`, so the two never disagree. A sweep is recorded every unit, also when nothing changed."""
+    `docs_swept`, so the two never disagree. A sweep is recorded every unit, also when nothing changed.
+    `gone`: files the change removed, which no document is asked to describe."""
     body = section(audit_text, SWEEP)
     if body is None:
         return [f"{audit_rel} has no \"{SWEEP}\" section: read each living document the change touches or describes, "
                 f"and record each one read (`current`, `updated` or `deferred D-<id>`) and a `Result:` line, also "
                 f"when {NONE_NEEDED}"]
-    table = rows(body)
+    table = next((data for head, data in tables(body) if not _is_cover(head)), [])
     if not table:
         return [f"{audit_rel}: the \"{SWEEP}\" table has no row. A sweep that read nothing is not a sweep: list each "
                 f"document read"]
@@ -266,7 +339,19 @@ def sweep_problems(audit_text: str, audit_rel: str, cfg: dict, changed: list[str
         if doc not in listed:
             out.append(f"{audit_rel}: `{doc}` describes `{hit}`, which this change touches (release.docs_describe), "
                        f"and the sweep does not list it")
-    return out
+    return out + cover_problems(body, audit_rel, cfg, [p for p in changed if p not in gone])
+
+
+def all_files(root: Path) -> list[str]:
+    """Every file of the project git tracks or would track: a new module counts before it is staged."""
+    out = _git(root, "ls-files", "--cached", "--others", "--exclude-standard")
+    return sorted({ln.strip() for ln in out.splitlines() if ln.strip() and (root / ln.strip()).is_file()})
+
+
+def cover(root: Path, cfg: dict) -> list[str]:
+    """The standing check (H-28, decision 12): every file `release.docs_cover` matches that no entry describes,
+    changed or not."""
+    return undescribed(cfg, all_files(root))
 
 
 def _catalog(root: Path, cfg: dict) -> dict | None:
@@ -303,11 +388,13 @@ def problems(root: Path, cfg: dict) -> list[str]:
     if audit_text:
         out += parallel_problems(cfg, changes, audit_text, audit_rel)
         if sweep_due(cfg, entry):
-            out += sweep_problems(audit_text, audit_rel, cfg, [p for _, p in changes], _catalog(root, cfg))
+            out += sweep_problems(audit_text, audit_rel, cfg, [p for _, p in changes], _catalog(root, cfg),
+                                  gone={p for s, p in changes if s == "D"})
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
@@ -317,6 +404,20 @@ def main(argv: list[str] | None = None) -> int:
     except rig_config.ConfigError as e:
         print(f"release artifacts: {e}")
         return 1
+    if "--cover" in argv:
+        files = cover(root, cfg)
+        if "--json" in argv:
+            print(json.dumps({"docs_cover": cfg["release"].get("docs_cover") or [], "undescribed": files}, indent=1))
+        elif not cfg["release"].get("docs_cover"):
+            print("release artifacts: release.docs_cover is empty: no file is asked to have a document")
+        elif not files:
+            print("release artifacts: every file release.docs_cover matches is described by a document's entry")
+        else:
+            print(f"release artifacts: {len(files)} file(s) no document describes. Add each to a document's entry "
+                  "in release.docs_describe")
+            for f in files:
+                print(f"  {f}")
+        return 1 if files else 0
     found = problems(root, cfg)
     if not found:
         print("release artifacts: every artifact is on record")

@@ -24,11 +24,14 @@ declares what the files that run the harness may contain.
    the project's MCP files declare.
 4. **An MCP registration file launches only what config declares.** Each
    server must be in `rig.config.json` under `mcp_servers`, with the same
-   command and arguments.
+   command and arguments. A command declared as `{PYTHON}` is met by any
+   Python interpreter, by its name (`python`, `python3.12`, `py`, with or
+   without `.exe`), because `rig join` writes the one each machine has.
 5. **No editor task runs on folder open**, unless the surface allows it.
 6. **The surface moves only with a record.** A staged change to a file listed
-   under `record_required_for` needs a change-log entry, in the same commit,
-   that names the file. In project mode the CI workflow,
+   under `record_required_for` needs an entry that names the file, in the
+   same commit, in the harness log or the change log (`paths.harness_log`,
+   `paths.change_log`). In project mode the CI workflow,
    `.github/workflows/intellirig.yml`, is on that list (H-20).
 7. **An undeclared surface is a failure.** A missing or unreadable surface
    file refuses the commit; it is never read as "nothing to check".
@@ -67,20 +70,25 @@ RIG = {
                                    # artifacts, supply-chain, integrity, compiler
     "role": "gate",                # gate, hook, oracle, mcp-server, library, tool, report, viewer, test
     "fires": ["commit-l1"],        # plan, edit, tool-call, turn-end, commit-msg, commit-l1,
-                                   # commit-l2, release, learn, on-demand
+                                   # commit-l2, push, release, learn, on-demand
     "reads": ["rules"], "writes": ["run-log"],
     "requires": [{"tool": "docker", "unavailable": "Start the container engine, then re-commit."}],
+    "network": "what it reaches, and that the project's record is not sent",   # only a tool that opens a connection
     "summary": "one line on what it does",
 }
 ```
 
-A file that is not Python carries the same mapping as JSON on a header line:
-`# RIG: {...}`.
+A file that is not Python carries the same mapping as JSON on a header line,
+`# RIG: {...}` or `// RIG: {...}`, within its first ten lines.
 
 ### Contract
 
-1. **Every file in scope declares itself** (config `registry.scope`). A new
-   tool is refused until it says what it is.
+1. **Every file in scope declares itself.** In a project, which runs the
+   installed package, the scope is the package's own modules and those of
+   each pack the project switched on or whose gate its manifest names, plus
+   any files the globs of config `registry.scope` match. In this repository,
+   which runs from source, it is those globs alone. A new tool is refused
+   until it says what it is.
 2. **A declaration is parsed, never executed.** Reading it does not import the
    file or need its dependencies.
 3. **The registry is generated and never edited.** `--check` is a commit gate
@@ -97,6 +105,32 @@ A file that is not Python carries the same mapping as JSON on a header line:
    with its reason. A reason is required.
 6. **A registry of undeclared tools is not written.** `--write` refuses while
    any problem stands.
+7. **A tool that opens a connection says so.** A Python file in scope that
+   imports a module which opens a connection (`socket`, `urllib.request`,
+   `requests`, `httpx` and the like) declares `network`: what it reaches,
+   and that the project's record is not sent. A `network` on a file that
+   imports none is refused too.
+
+### What the registry holds
+
+`python -m intellirig.registry --write` writes it (config `paths.registry`),
+`--check` is the gate, and `--list` prints one line per tool and any
+problem. Only `tools` comes from the declarations alone; the other sections
+are read from the manifests named under `sources`, or worked out from the
+two together:
+
+| section | from |
+|---|---|
+| `tools` | each file's declaration |
+| `level1` | the gates manifest, a gate switched off included, with its reason |
+| `level1_not_taken` | the offered gates the project has not taken |
+| `level2` | config `release.level2` |
+| `mcp_servers` | config `mcp_servers`: each server's file and tools |
+| `mcp_servers_not_launched` | files that declare themselves an MCP server and that config does not launch; recorded, not refused |
+| `session_rules` | the guard entries in force, each with its rule and decision |
+| `oracles` | the built-in oracles, and the project's under config `oracles.commands` |
+| `scanner_pins` | the scanners the supply-chain pack pins, where the pack is set up |
+| `counts`, `sources` | the totals, and where each section was read from |
 
 ## What varies
 

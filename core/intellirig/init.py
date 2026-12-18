@@ -49,9 +49,9 @@ Answers (every key is optional; an unknown key is refused):
                                         on an index the project uses (a path, as the project's members see it)
     }
 
-The two policy switches are not applied by the install, because each must go
-in a commit of its own after the first one. The install prints them as next
-steps and writes them in the bootstrap record.
+The four policy answers (`plan_enforce`, `classify_documents`, `classify_data`,
+`script_gate`) are applied by the install as the person answered. For one left
+off, the install prints how to turn it on later as a next step.
 
 It never overwrites a file. If anything it would write already exists, or the
 repository already has git hooks of its own, it stops before writing anything
@@ -390,7 +390,8 @@ linter: it is required, not vendored, and the version is pinned in {pinned}.
 2. Once per clone, run `rig join`. It writes this clone's git hooks and the
    agents' server registrations; neither is committed.{wheels}
 3. Code. Until IntelliRig is installed, the agent's session guard refuses every
-   tool call with these instructions, and git refuses the commit.
+   tool call with these instructions. Git checks nothing in a clone until
+   `rig join` has written its hooks.
 """
 
 
@@ -515,6 +516,8 @@ def build_config(answers: dict, target: Path) -> dict:
     # which document describes which code starts empty, for the project to fill.
     release.setdefault("docs_sweep_from", utc_today())
     release.setdefault("docs_describe", {})
+    # H-28, decision 14: which files a document must describe starts empty too; while it is empty nothing is checked.
+    release.setdefault("docs_cover", [])
     cfg["release"] = release
     try:
         problems = rig_config.validate(rig_config.merged(cfg))
@@ -867,14 +870,15 @@ class Plan:
                     f"for yourself:  {install_line(a['find_links'])}"]
         else:
             out += ["", f"the requirement: {requirement()}, declared "
-                + {"pyproject": "in pyproject.toml's dev dependency group",
+                + {"pyproject": f"in pyproject.toml's `{GROUP}` dependency group",
                    "requirements-dev": "in requirements-dev.txt", "mise": "in mise.toml",
                    "readme": "as a Development setup section the members follow",
                    "none": "nowhere (the person declares it themselves)"}[how]
                 + (f", installed from {a['find_links']}" if a["find_links"] else "")]
         out += ["", "gates at every commit:"] + [f"  {ln}" for ln in manifest_lines(a).splitlines()
                                                   if ln.strip() and not ln.startswith("# ") or ln.startswith("# off:")]
-        out += ["", "then: rig join, which writes .git/hooks/pre-commit and commit-msg for this clone (not committed)"
+        out += ["", "then: rig join, which writes .git/hooks/pre-commit, commit-msg and pre-push for this clone "
+                "(not committed)"
                 + (" and the agents' server registrations (gitignored)" if a["agents"] and not self.personal else
                    " and the agents' server registrations, where the project does not track its own" if a["agents"]
                    else "")]
@@ -1103,7 +1107,7 @@ def apply(plan: Plan, say=print) -> int:
              + "; the harness section was added to " + ", ".join(f"`{n}`" for n in instruction_files(a))
              # H-20, decision 12: the workflow is on the surface, and a change to it is named by its entry.
              + ("" if plan.personal else f"; the CI workflow `{workflow.PATH}` runs `rig gates --ci` on every pull "
-                                         "request, merge group and push to the default branch")
+                                         "request, review of one, merge group and push to the default branch")
              + "\n")
     write_log(t / paths["harness_log"], "# Harness log\n\nOne entry per change to the harness itself: a gate, a hook, a "
               "setting, what its files may consist of. Newest first. Changes to the product go in the change log.\n\n", entry)
@@ -1166,7 +1170,8 @@ def apply(plan: Plan, say=print) -> int:
         say("verify reports something missing: fix what it names before committing")
         return 1
     if not plan.personal:
-        say(f"{workflow.PATH} runs rig gates --ci on every pull request, merge group and push to the default branch. "
+        say(f"{workflow.PATH} runs rig gates --ci on every pull request, review of one, merge group and push to the "
+            "default branch. "
             "A suggested CODEOWNERS block for the harness's files (not written: who maintains it is the team's to "
             "say; with \"Require review from Code Owners\", a pull request cannot change the check that judges it):")
         say("")
@@ -1226,8 +1231,13 @@ def next_steps(a: dict, t: Path, paths: dict, kept: list[str] = ()) -> list[str]
              "Each teammate, after cloning: install rig for their user at this project's version (the line is in "
              "the Development setup section), run  rig join,  then code"]
     if "codex" in a["agents"]:
+        # Every server, each with the arguments `mcp_servers()` declares: Codex reads no file of the project.
+        fill = {"{PYTHON}": Path(sys.executable).as_posix(), "{REPO}": Path(t).resolve().as_posix()}
+        quote = lambda s: f'"{s}"' if " " in s else s                     # noqa: E731
+        lines = [f"codex mcp add {name} -- " + " ".join(quote(fill.get(x, x)) for x in [srv["command"], *srv["args"]])
+                 for name, srv in mcp_servers().items()]
         steps.append("In Codex, review and trust the hook with /hooks, and register the servers at user level:  "
-                     f"codex mcp add rig-graph -- {Path(sys.executable).as_posix()} -m intellirig.graph_server")
+                     + ";  ".join(lines))
     if a["plan_enforce"]:
         steps.append("Plans are required, as the person chose: it is already on (plan.enforce). The bootstrap commit "
                      "itself is exempt; from the next commit, a code change needs a plan they approved")

@@ -30,12 +30,19 @@ def test_the_log_entry_examples_are_ones_the_grammar_accepts():
 
 
 def test_the_rule_template_becomes_a_well_formed_rule_once_filled():
+    """H-28, row A13: the template offers exactly the values the parser takes for `transfer`, and a rule written
+    from it with each of them is well formed."""
+    import re
     text = (TEMPLATES / "rule.md").read_text(encoding="utf-8")
-    filled = (text.replace("<practice | craft | or one of the project's own scopes>", "craft")
-              .replace("[<the date of the failure this rule was compiled from>]", "[2026-03-15]")
-              .replace("<the-rule-as-a-short-phrase>", "a-rule"))
-    meta, _ = rig_rules.parse(filled)
-    assert rig_rules.check("a-rule", meta) == []
+    offered = re.search(r"^transfer: <([^>]+)>$", text, re.M)
+    assert offered and tuple(v.strip() for v in offered.group(1).split("|")) == rig_rules.TRANSFER
+    for value in rig_rules.TRANSFER:
+        filled = (text.replace(offered.group(0), f"transfer: {value}")
+                  .replace("[<the date of the failure this rule was compiled from>]", "[2026-03-15]")
+                  .replace("<the-rule-as-a-short-phrase>", "a-rule"))
+        meta, _ = rig_rules.parse(filled)
+        assert rig_rules.check("a-rule", meta) == [], value
+    assert "`contained` (a failure found by deliberately probing the gates)" in text
 
 
 @pytest.mark.parametrize("kind", ["auto", "local", "probe", "manual", "manual-post-release", "prod"])

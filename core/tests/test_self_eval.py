@@ -831,6 +831,15 @@ def test_a61_the_scorecard_scores_the_documentation_sweep(repo, date, sweep, wan
         assert "Documentation sweep" in why or "Result:" in why
 
 
+def test_h28_a8_the_scorecard_scores_an_undescribed_changed_file_as_a_miss(repo):
+    """H-28, decision 13: `docs_swept` is judged by the release check's own function, the cover included."""
+    audit = AUDIT_BLOCK.format(more="src/b.py: none\n", answer="applied") + SWEPT
+    release = {"docs_sweep_from": "2026-03-05", "docs_cover": ["src/*.py"], "docs_describe": {"README.md": ["src/b.py"]}}
+    assert _documented_unit(repo, "2026-03-10", audit, release=release)["docs_swept"] is False
+    why = next(b["evidence"] for b in row_for(repo, "Unit one")["A"]["record"]["bits"] if b["bit"] == "docs_swept")
+    assert "this change touches `src/a.py`, which no document describes" in why
+
+
 def test_card_c_counts_recurrence_after_the_rule_was_compiled(repo):
     """A12: struck twice before its file was added, once after."""
     repo.configure(grammar={"adopted": "2026-01-01"})
@@ -846,6 +855,25 @@ def test_card_c_counts_recurrence_after_the_rule_was_compiled(repo):
     (struck,) = row_for(repo, "Guard fired")["C"]["rules_struck"]
     assert struck["compiled"] == "2026-03-15"
     assert (struck["recurrences_after_first"], struck["recurrences_after_compile"]) == (2, 1)
+    assert struck["refused_after_compile"] == 0
+
+
+def test_h28_a17_card_c_counts_a_refused_strike_apart_from_one_that_got_through(repo):
+    """H-28, decision 32: after the rule was compiled it struck twice; its check refused one of the two."""
+    repo.configure(grammar={"adopted": "2026-01-01"})
+    put(repo, "src/a.py", "x = 1\n")
+    put(repo, "docs/history/change-log.md", HEAD + E1)
+    commit(repo, "first", "2026-03-01")
+    put(repo, "rig/rules/guard-x.md", RULE.format(occ='"2026-03-02", "2026-03-10"', body="**The rule.** x"))
+    commit(repo, "the rule is compiled", "2026-03-15")
+    put(repo, "rig/rules/guard-x.md",
+        RULE.format(occ='"2026-03-02", "2026-03-10", "2026-03-18", "2026-03-20"', body="**The rule.** x")
+        .replace("occurrences:", 'refused: ["2026-03-18"]\noccurrences:'))
+    put(repo, "docs/history/change-log.md", HEAD + E2.replace("2026-03-10", "2026-03-20") + E1)
+    regen(repo)
+    commit(repo, "tried once and refused, then it got through", "2026-03-20")
+    (struck,) = row_for(repo, "Guard fired")["C"]["rules_struck"]
+    assert (struck["recurrences_after_compile"], struck["refused_after_compile"]) == (1, 1)
 
 
 def test_missed_pickup_finds_what_a_closed_unit_passed_over(repo):

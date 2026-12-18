@@ -189,3 +189,42 @@ def test_this_repository_reads_its_seeds_in_place_and_keeps_its_overlays_apart()
                for r in got.values() if r["source"] == "overlay")
     assert all(r["files"][0].startswith("seeds/rules/") for r in got.values() if r["source"] != "own")
     assert rules.lint(config.rule_folders(ROOT, cfg)) == []
+
+
+# ------------------------------------------------------- H-28, decision 30: a strike the rule's check refused
+
+def test_h28_a14_a_refused_strike_is_one_of_the_rules_strikes(repo):
+    meta = rules.parse(SEED.format(slug="plan-first"), "plan-first.md")[0]
+    ok = {**meta, "occurrences": ["2026-12-01", "2026-12-05", "2026-12-05"], "refused": ["2026-12-05"]}
+    assert rules.check("plan-first", ok) == []
+    assert rules.check("plan-first", {**ok, "refused": ["2026-12-05", "2026-12-05"]}) == []    # both of that day
+    (found,) = rules.check("plan-first", {**ok, "refused": ["2026-12-09"]})
+    assert "refused names 2026-12-09, which is not among the rule's occurrences" in found
+    (found,) = rules.check("plan-first", {**ok, "refused": ["2026-12-01", "2026-12-01"]})     # once more than it struck
+    assert "refused names 2026-12-01" in found
+    assert "refused must be a list of dates" in rules.check("plan-first", {**ok, "refused": "2026-12-05"})[0]
+    assert rules.check("plan-first", meta) == []                                               # the field is optional
+
+
+def test_h28_a14_an_overlay_may_say_which_of_its_strikes_were_refused(repo):
+    seeded(repo, "plan-first")
+    overlay(repo, "plan-first", 'occurrences:\n  - "2026-12-01"\n  - "2026-12-05"\nrefused:\n  - "2026-12-05"\n')
+    m = rules.load(folders(repo))["plan-first"]["meta"]
+    assert m["occurrences"] == ["2026-12-01", "2026-12-05"] and m["refused"] == ["2026-12-05"]
+    assert rules.lint(folders(repo)) == [] and rules.check("plan-first", m) == []
+    overlay(repo, "plan-first", 'occurrences:\n  - "2026-12-01"\nrefused:\n  - "2026-12-05"\n')
+    m = rules.load(folders(repo))["plan-first"]["meta"]                 # the joined rule is what the compiler gate checks
+    assert any("refused names 2026-12-05" in p for p in rules.check("plan-first", m))
+
+
+def test_h28_a22_the_heredoc_rule_here_records_the_attempt_its_check_refused():
+    cfg = config.load(ROOT, check_requires=False)[1]
+    slug = "write-escapes-with-the-file-tool-not-a-heredoc"
+    m = rules.load(config.rule_folders(ROOT, cfg))[slug]["meta"]
+    refused = [str(d)[:10] for d in m["refused"]]
+    strikes = [str(d)[:10] for d in m["occurrences"]]
+    assert "2026-12-16" in refused                                          # the attempt the guard refused that day
+    # H-28, Amendment 2: a later refused strike joins the list, so the test holds what stays true of it. Each
+    # refused date is still a strike, as the owner ruled it, and a day refused twice is a strike twice.
+    assert all(refused.count(d) <= strikes.count(d) for d in refused)
+    assert rules.check(slug, m) == [] and m["enforcement"]["kind"] == "hook"

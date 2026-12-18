@@ -8,8 +8,10 @@ described as stopping the level above it.
 reaches L2 and L3, is designed in [sealed-mode.md](sealed-mode.md) and not yet
 built. Since H-20 a project in project mode also has an off-machine check,
 unsealed: `.github/workflows/intellirig.yml` runs `rig gates --ci` at the
-pinned version on every pull request, merge group and push to the default
-branch. It binds only where the team requires that check on a protected
+pinned version on every pull request, review of one, merge group and push to
+the default branch, and on a pull request and its reviews `rig roles --ci`,
+which holds the merge to each role's ruling (H-25, [roles.md](roles.md)).
+It binds only where the team requires that check on a protected
 default branch, and a pull request can edit the workflow that judges it
 unless the branch protection requires a code owner's review of the harness's
 paths, which IntelliRig suggests and does not set.
@@ -44,8 +46,8 @@ code host, and physical access to the machine.
 
 | Level | Name | The agent is assumed to | The harness's answer |
 |---|---|---|---|
-| L0 | Drift | Follow instructions, but make mistakes, forget and rationalise | Rules, gates, the session guard, hooks that fail closed, the owner's rulings |
-| L1 | Casual circumvention | Take the easiest path past a failing check: a skip flag, its short form, a `-c` override, editing the gate that is in the way | Speed bumps: the session guard refuses the plain forms of a bypass, of a shell write to a harness file and of reading a secret; the surface check; every refusal is visible in the session |
+| L0 | Drift | Follow instructions, but make mistakes, forget and rationalise | Rules, gates, the session guard, hooks that fail closed, the owner's rulings. The guard puts the agent's commit, push and write to a remote repository to the person (where the agent's hooks cannot ask, it refuses them), refuses an agent's publish tool the person did not ask for, and reads a script before a shell call runs it |
+| L1 | Casual circumvention | Take the easiest path past a failing check: a skip flag, its short form, a `-c` override, editing the gate that is in the way | Speed bumps: the session guard refuses the plain forms of a bypass, of a shell write to a harness file and of reading a secret, and a person-only rig command however it is started; the surface check; every refusal is visible in the session |
 | L2 | Determined circumvention within its own account | Use anything its operating system user can do: write any file it owns, rewrite transcripts and commit messages, run interpreters, change local git config | A trust root outside the agent's account: managed agent settings, a sealed copy of the harness core, the owner's signatures |
 | L3 | Full local compromise | Escape its account or tamper with the machine | Enforcement off the machine: a protected branch, required CI run from a pinned core, required owner review of enforcement paths |
 
@@ -63,12 +65,54 @@ The levels build on each other. What each one does **not** stop:
   config overrides the system's. A hook catches L0 and L1. The boundary is
   the agent-settings tier at L2 and the remote at L3.
 
+### A person's rig commands, at L1
+
+Ratifying the constitution, delegating or revoking an enforcer and removing
+IntelliRig are a person's rulings, and `rig leave` takes a clone out from
+under the gates. The guard entries that refuse them (`person_only_rulings`,
+`gate_bypass`) name the command with `{rig:NAMES}` in their pattern, which
+the guard expands to every way of starting those tools (H-28): `rig` or
+`intellirig`, with `.exe`, `.cmd` or `.bat`, behind any path, quoted where
+it holds a space; an interpreter
+(`python`, `python3`, `py`) with `-m intellirig <tool>`, with the dotted
+module `-m intellirig.<tool>`, or with a path to the source folder; each
+also behind a prefix such as a variable assignment, `env`, `sudo`, `uv run`,
+`uvx` or `pipx run`. The whole list is in
+[the Claude Code adapter's README](../adapters/claude-code/README.md), "What
+a command entry matches". `gate_output_truncated` names the gates it watches
+the same way. The Codex and Cursor adapters judge through the same function.
+The guard lint refuses a shipped entry that spells a rig command out
+instead, in either of the two spellings that README gives, and a `{rig:}`
+naming a tool that does not exist.
+
+The expansion matches only where a command starts: at the start, or after
+`;`, `&`, `|`, `(`, `{`, `$(`, a backtick or a line break. A search or a
+commit message that holds the words is therefore not refused. It is a speed
+bump like the other entries, and among what it leaves is this:
+
+- a quoted string that holds one of those separators just before the words
+  is still read as a command, and refused;
+- the words inside a string given to another shell (`bash -c "..."`,
+  `eval`), a command built from a variable or by `xargs`, and an inline
+  program (`python -c`) that imports the tool are not read;
+- nor is a command behind a shell keyword such as `if` or `!`, behind a
+  prefix given an option (`sudo -u me`) or a wrapper not listed
+  (`timeout`), with the tool name in quotes, or in one of the rarer forms
+  that README lists as not read;
+- a changed guard entry reaches a project with `rig update` and is held at
+  the version the project had until a person accepts it
+  (`rig seeds review`).
+
+Nothing in these commands tells a person from an agent. Beyond the guard,
+the rule `a-person-makes-the-ruling` holds at L0, and against L2 only the
+owner's signature in sealed mode.
+
 ### Secrets, level by level
 
 | Level | Secrets |
 |---|---|
 | L0 | The rule `no-secret-values-in-the-transcript` |
-| L1 | The session guard refuses the plain reads: the Read and Grep tools on secret files; `cat`, `grep`, `sed`, `Select-String`, interpreter one-liners and copies; dumping the whole environment. In sealed mode, managed settings deny the same reads so that a project setting can't remove them |
+| L1 | The session guard refuses the plain reads: the Read and Grep tools on secret files, in Claude Code only, since the Codex and Cursor adapters map no file read onto the guard (D-H-10-10, D-H-13-2); `cat`, `grep`, `sed`, `Select-String`, interpreter one-liners and copies; dumping the whole environment. In sealed mode, managed settings deny the same reads so that a project setting can't remove them |
 | L2 | Secrets moved out of the working tree into a store the agent's user can't read. An exec broker injects them into a command and redacts them from its output. This stops accidental exposure, not a determined agent, because the command runs code the agent wrote. An egress allowlist goes with it |
 | L2, with a proxy | A credential proxy, running as another user, attaches the credential to outgoing calls. The value never enters a process the agent controls. The agent can still *use* whatever the credential allows, so the proxy scopes hosts, methods and roles, and logs each call |
 | L3 | Production secrets are never on the agent's machine. They live only in CI, behind the owner's review |
@@ -91,7 +135,7 @@ that need secrets".
 | The owner's approval | Plan frontmatter, checked against the session transcript | Plan frontmatter plus an owner signature, checked against public keys in the seal |
 | A gate waiver | Words in the commit message | A signed commit or signed waiver record |
 | A change to the harness | Takes effect when committed | A proposal, until the owner promotes a signed release into the seal |
-| Off-machine check | Project mode: the workflow runs `rig gates --ci` at the pinned version, binding where the team requires it on a protected default branch; personal mode: none | Protected branch; CI runs the release suite from the pinned core |
+| Off-machine check | Project mode: the workflow runs `rig gates --ci` and, on a pull request and its reviews, `rig roles --ci`, at the pinned version, binding where the team requires it on a protected default branch; personal mode: none | Protected branch; CI runs the release suite from the pinned core |
 
 In development mode, everything in the middle column can be written by the
 agent's operating system user, so none of it holds at L2.

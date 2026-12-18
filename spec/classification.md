@@ -23,7 +23,7 @@ it writes:
 |---|---|
 | `rig/classification.json` | the bins, the `inventory` of globs that hold stored data, and the `stores`, each in one bin |
 | `rig/data-ownership.md` | the guide a person decides a bin with: what each bin holds, a decision tree that ends in "ask the owner", exit and join, common misclassifications |
-| an article in the constitution | added to a draft; on a ratified constitution it is printed for a person to add and ratify, because an agent never ratifies |
+| an article in the constitution | added to a draft; where the constitution is ratified, or there is none yet, it is printed for a person to add and ratify, because an agent never ratifies |
 
 and sets `classification.enforce`.
 
@@ -45,6 +45,9 @@ the template exactly once.
 `python -m intellirig.classification --check`, a line in the gates manifest,
 passes while `classification.enforce` is off. On, it refuses a commit in which:
 
+- `rig/classification.json` does not exist, or cannot be read;
+- the file declares no `unclassified` bin;
+- a store has no bin;
 - a store is in a bin the file does not declare;
 - a store is in `unclassified`: the message names the owner role, whose call
   it is;

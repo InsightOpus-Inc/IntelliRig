@@ -37,8 +37,10 @@ A role's name is lower-case letters and hyphens; a holder is a GitHub login,
 listed once; a glob must match a tracked file. `rig roles --add
 <product|marketing|design>` writes a role with its default questions and
 checks, no holders and no paths; any other name needs `--leads-with "a; b"`.
+`--checks "a; b"` gives the role's checks in place of the default ones.
 The defaults follow published practice for each role; H-25's plan names the
-sources.
+sources. `rig roles --list` prints each declared role with its holders and
+paths.
 
 A rule names the roles it concerns in its frontmatter, `roles: [marketing]`
 (an overlay may set it on a seed rule); a deferral, with the token
@@ -102,8 +104,9 @@ With no roles declared it passes, saying so.
 ## Recording a ruling
 
 `rig roles --record <pull request>` reads the pull request's reviews with
-`GH_TOKEN` or the token `gh auth token` gives, never printed, and writes, for
-each role satisfied, one ruling to the rulings store (`spec/rulings.md`):
+the first token it finds, never printed (`GITHUB_TOKEN`, then `GH_TOKEN`,
+then the one `gh auth token` gives), and writes, for each role satisfied,
+one ruling to the rulings store (`spec/rulings.md`):
 
 | field | |
 |---|---|

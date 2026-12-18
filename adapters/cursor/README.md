@@ -39,6 +39,12 @@ call for the person with Cursor's own `ask`; where Cursor cannot ask, the call
 is refused and the reason says that the person makes it or confirms it in
 words first.
 
+Each translated call is judged by the Claude Code adapter's own function, so
+an entry reads a call as it does there. One that names a rig command with
+`{rig:NAMES}` (the person-only commands, `rig leave`, a gate piped to `tail`
+or `head`) matches it however it is started, and only where a command starts
+(`adapters/claude-code/README.md`, "What a command entry matches").
+
 The hooks are registered with `failClosed: true`, so a guard that crashes,
 times out or cannot start blocks the action. Of the three agents, this is the
 only one whose hook contract lets a failed hook block in general.
@@ -58,8 +64,11 @@ only one whose hook contract lets a failed hook block in general.
   a write under an enforced plan carries a note. The commit gate still holds.
 - **File reads do not reach the guard.** The hooks send no reads and the
   translator handles no read event, so `secret_file_read_by_tool` cannot fire
-  in Cursor; `rig guard lint` reports it (D-H-13-2). The shell forms of
-  reading a secret are still refused.
+  in Cursor; `rig guard lint` reports it (D-H-10-10, D-H-13-2). The shell
+  forms of reading a secret are still refused.
+- **There is no turn-end check.** The `Stop` hook that refuses a final message
+  calling a settled decision open (`settled_ruling_called_open`) is
+  registered for Claude Code only.
 - **An allowed call may skip Cursor's own permissions.** The guard answers
   `{"permission": "allow"}` for a call it lets through, which may skip the
   person's own Cursor permission settings, as Claude Code's `allow` did before
@@ -80,7 +89,7 @@ only one whose hook contract lets a failed hook block in general.
   (`Remove-Item "$a\$b" -Recurse`) is not read as PowerShell. A written
   script is not linted at writing: the guard sees the new text of an edit and
   not the resulting file. It is read before it runs, and at a commit when
-  the project has the script gate.
+  the project has the script gate (D-H-27-6).
 - **The sessions ledger holds the model and no tokens** (H-26). Every hook
   call's line in the local log, `rig/reports/sessions.local.jsonl`, takes
   the `model` the hook input names, which is the configured name (so "Auto"

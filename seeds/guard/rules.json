@@ -17,14 +17,14 @@
       "rule": "never-bypass-a-gate",
       "kind": "command",
       "decision": "deny",
-      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b|\\bgit\\b[^|;&]*\\bconfig\\b[^|;&]*--unset(?:-all)?\\s+core\\.hooksPath\\b|(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?(?:intelli)?rig(?:\\.cmd)?\\s+(?:leave\\b|join\\s+--leave\\b)|\\bgit(?:\\s+-[cC]\\s+\\S+|\\s+--[\\w-]+(?:=\\S+)?)*\\s+commit\\b[^|;&]*\\s-(?![-u])[A-Za-z]*n[A-Za-z]*(?=\\s|$|[;&|])|\\bgit\\b[^|;&]*\\s-c\\s*[\\\"']?(?i:core\\.hookspath)\\s*=|\\bgit\\b[^|;&]*--config-env[=\\s]+[\\\"']?(?i:core\\.hookspath)\\b|\\bGIT_CONFIG_(?:PARAMETERS|KEY_\\d+)\\b[^|;&]*?(?i:core\\.hookspath)",
+      "pattern": "\\bgit\\b[^|;&]*\\s--no-verify\\b|\\bgit\\b[^|;&]*\\bconfig\\b[^|;&]*--unset(?:-all)?\\s+core\\.hooksPath\\b|{rig:leave}|{rig:join}[^|;&]*\\s--leave\\b|\\bgit(?:\\s+-[cC]\\s+\\S+|\\s+--[\\w-]+(?:=\\S+)?)*\\s+commit\\b[^|;&]*\\s-(?![-u])[A-Za-z]*n[A-Za-z]*(?=\\s|$|[;&|])|\\bgit\\b[^|;&]*\\s-c\\s*[\\\"']?(?i:core\\.hookspath)\\s*=|\\bgit\\b[^|;&]*--config-env[=\\s]+[\\\"']?(?i:core\\.hookspath)\\b|\\bGIT_CONFIG_(?:PARAMETERS|KEY_\\d+)\\b[^|;&]*?(?i:core\\.hookspath)",
       "why": "a failing gate is fixed, or waived by the owner in words recorded in the commit message; it is never skipped with a flag. Switching the hooks off for a clone (rig leave) is the owner's to do, in a terminal. The guard refuses the plain form of a bypass; it cannot refuse every form, and a refused attempt is visible in the session"
     },
     "gate_output_truncated": {
       "rule": "never-truncate-a-gate",
       "kind": "command",
       "decision": "warn",
-      "pattern": "\\b(?:intelli)?rig(?:\\.|\\s+)(gates|compiler|causal_lint|causal_graph|verify|mcp_health)\\b(?:[^|;&]|>&\\d)*\\|\\s*(tail|head)\\b",
+      "pattern": "{rig:gates|compiler|causal_lint|causal_graph|verify|mcp_health}(?:[^|;&]|>&\\d)*\\|\\s*(tail|head)\\b",
       "why": "checks print findings first and a status line last, so a truncated read keeps the reassurance and drops the evidence; run it bare or check the exit code"
     },
     "heredoc_escape": {
@@ -124,7 +124,7 @@
       "rule": "a-person-makes-the-ruling",
       "kind": "command",
       "decision": "deny",
-      "pattern": "(?:^|[;&|]\\s*|\\bpython[\\d.]*\\s+(?:-m\\s+)?|\\bpy\\s+(?:-3\\s+)?)(?:\\S*[/\\\\])?(?:intelli)?rig(?:\\.cmd)?\\s+(?:constitution\\b[^|;&]*--ratify\\b|enforcers\\b[^|;&]*--(?:delegate|revoke)\\b|remove\\b)",
+      "pattern": "{rig:constitution}[^|;&]*--ratify\\b|{rig:enforcers}[^|;&]*--(?:delegate|revoke)\\b|{rig:remove}",
       "why": "ratifying the constitution, delegating or revoking an enforcer's authority, and removing IntelliRig from the project, are a person's rulings. State the command and the reason, and let the person run it"
     },
     "agent_memory_outside_repository": {

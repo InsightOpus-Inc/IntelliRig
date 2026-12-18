@@ -2,7 +2,8 @@
 
 No code changes without a plan the owner approved, and no code is committed
 before the person accountable has verified it. Reference:
-`core/intellirig/plan_gate.py`, `core/intellirig/acceptance_table.py`, and the templates in
+`core/intellirig/plan_gate.py`, `core/intellirig/approve.py`,
+`core/intellirig/acceptance_table.py`, and the templates in
 `seeds/templates/`.
 
 ## Contract
@@ -18,28 +19,46 @@ before the person accountable has verified it. Reference:
 4. **An approval is a record, in the plan's frontmatter:** who (`by`, the
    repository's git identity), when (`at`, UTC to the second) and the approving
    message, verbatim.
-5. **A plan deferral is the only exemption.** The owner may defer the plan for
-   one change. That is recorded the same way, with `kind: plan_deferral` and the
-   deferral under which the full plan is owed.
+5. **The owner may defer the plan for one change.** That is recorded the
+   same way, with `kind: plan_deferral` and the deferral under which the full
+   plan is owed. Two commits need no plan at all: the commit that installs
+   the harness ("What varies", below), and a dependency bot's commit that
+   changes only dependency manifests and lock files, which the supply-chain
+   checks judge. The bot is Dependabot or Renovate, known by the author
+   `rig gates --ci` names for the commit it judges; a commit made on a
+   member's machine is never the bot's.
 6. **A plan has every required section.** A section may answer with a verdict
    in its heading; it may not be absent.
 7. **Acceptance cases are enumerated** in one table with a fixed header, and
-   the status cell holds the verdict alone.
+   the status cell holds the verdict alone ("The acceptance table", below).
 8. **Approval to build is not approval to commit.** A commit that stages code
    is held while an acceptance row of a blocking kind is unsettled. The escape
-   is an environment variable, and the gate prints that it was used.
+   is an environment variable (`plan.allow_unverified_env`, by default
+   `RIG_ALLOW_UNVERIFIED`, set to `1`), and the gate prints that it was used.
 9. **A manual row is settled by its person, never for them** (H-20). `rig
    acceptance_table <plan> --settle <row> --message "<their words>" --at
-   <time>` proves the words against the session transcript, as `rig approve`
+   <time>` proves the words against the session transcript, as `rig rule`
    does, records who, when, their words and the commit tested as a line in
    the test-run log (`spec/gates.md`), and the row's evidence cites it. A
    message queued while the agent was working cannot be proven, and the tool
    says so.
-10. **Every failing check is reported in one run** (H-20). Once the plan
-    allows code at all, the commit gate runs every check (acceptance, path
-    rows, ride-along, pickup, standing rulings, amendments) and prints every
-    failure before it exits non-zero, so a missing path row shows while the
-    acceptance rows are still open.
+10. **Every failing check is reported in one run** (H-20), in two steps.
+    First the plan itself: its approval record, its required sections, the
+    seal and any amendment without a ruling, the form of its acceptance
+    table, its standing rulings and its recall refresh. A plan that fails
+    one of these does not yet allow code: the gate prints each of those
+    failures and stops there. Once the plan allows code, the commit gate
+    runs every other check (a finished plan left unclosed, acceptance,
+    pickup, path rows, ride-along, deferred amendments, the taken set,
+    settlement evidence) and prints every failure before it exits non-zero,
+    so a missing path row shows while the acceptance rows are still open.
+11. **A plan names the standing rulings its work touches, and carries the
+    rules the work needs** (H-16). A plan approved on or after
+    `plan.standing_from` has a `## Standing rulings` section, naming each
+    one or answering NONE. A plan approved on or after `memory.refresh_from`
+    carries a current recall refresh, written by `rig memory --refresh
+    <plan>` after the approval (`spec/memory.md`). Both dates are unset by
+    default, and nothing is asked until a project sets them.
 
 ## Two tiers
 
@@ -55,7 +74,12 @@ person. A project without an adapter has the commit tier alone.
 
 Whether the gate is enforced (`plan.enforce`, off by default), the not-code
 globs, the required sections, which acceptance kinds block a commit, which
-kinds may stay open through a release, and where plans live.
+kinds may stay open through a release, and where plans live. Also the day
+from which an approval must carry its seal (`plan.sealed_from`; `rig init`
+sets the day the project adopted the grammar), the days from which a plan
+carries its standing rulings and its recall refresh (rule 11), how many
+deferrals a plan owes at most (`plan.pickup_max`, 3), and the name of the
+waiver variable (`plan.allow_unverified_env`).
 
 At a release, every acceptance row must be settled, whatever its kind, except
 the kinds in `plan.post_release_kinds` (by default `auto-post-release`,
@@ -80,6 +104,35 @@ every `enforce` switch on, so the commit that repairs it can be made. The
 scorecard holds a commit to the plan duty only when plans were on both before
 it and at it.
 
+## The acceptance table
+
+```
+| id | kind | status | workspace | steps | expected | evidence |
+```
+
+| column | holds |
+|---|---|
+| `id` | a letter and a number, grouped by letter in the order A, L, P, M, others after; numbers ascending, none twice |
+| `kind` | one of `auto`, `auto-post-release`, `local`, `probe`, `manual`, `manual-post-release`, `prod` |
+| `status` | one of `PASS`, `FAIL`, `OPEN`, `N/A`, `SKIP`, `WAIVED`, and nothing else in the cell |
+| `evidence` | when, who, what was seen, why a row was reopened |
+
+A row is settled when its status is `PASS`, `N/A`, `SKIP` or `WAIVED`;
+`OPEN` and `FAIL` are not. Rows are edited with the tool, which refuses a
+status outside the list and a `|` inside a cell:
+
+```
+rig acceptance_table <plan> --check
+rig acceptance_table <plan> --set M4 PASS --evidence "<what was seen>"
+rig acceptance_table <plan> --add M9 manual --workspace "..." --steps "..." --expected "..."
+rig acceptance_table <plan> --settle M4 --message "<their words>" --at <UTC time>
+```
+
+`--check` lists what is wrong with the table's form. `--set` writes the
+verdict and appends the evidence. `--add` inserts the row in its place as
+`OPEN`, and on a plan whose ruling records its rows says that the row waits
+for an amendment. `--settle` is rule 9.
+
 ## The seal, and amendments
 
 An approval names a text. The record therefore carries a fingerprint of the
@@ -89,10 +142,13 @@ plan as it read when the owner approved it, written by `rig approve`:
 rig approve docs/records/plans/phase-3.2-plan.md --message "<the owner's words>"
 ```
 
+`--at <UTC time>` records when the owner's message was sent; without it the
+record takes the time the command runs.
+
 The fingerprint covers every section except the amendments and the sections
 filled in as the work goes (config `plan.free_sections`: the acceptance
-table, the audit, the deferral sections, the appendix). The plan gate refuses
-a plan whose sealed sections no longer match.
+table, the audit, the deferral sections, the appendix, the recall refresh).
+The plan gate refuses a plan whose sealed sections no longer match.
 
 An acceptance row is a verdict and a requirement. Its status and evidence
 are written as the work goes and stay free. Its id, kind, workspace, steps
@@ -157,6 +213,12 @@ the change belongs to the plan of the unit its commit's subject names
 the subject, so pre-commit leaves the judgement to it and says so. A subject
 that names no unit, or a unit with no open plan, is judged against the newest
 plan, and the gate says which one it chose and why.
+
+A plan's file is named for its unit: `H-<n>-plan.md` for a change to the
+harness, and for the product the project's word for a unit of work (config
+`work_unit`, `phase` by default) with its number, as in `phase-3.2-plan.md`.
+`rig units` prints the next number of each kind and the plan file's name;
+`spec/gates.md`, "The commit-msg gate", gives the label's form.
 
 The session guard sees no commit subject: it allows an edit against the
 newest open plan, as before.
@@ -229,4 +291,12 @@ fails the change-log lint.
 
 ## Pending
 
-A lint that every released unit has all of its artifacts.
+A lint that every released unit, sub-units included, has each of its
+artifacts under its own identifier. What exists today reads one release at
+a time: `rig release_artifacts` (`spec/gates.md`) checks that the release's
+entry cites an audit; that the audit holds its tools table, its
+parallel-paths row where the change calls for one, and its documentation
+sweep; that the plan's acceptance table or the runbook holds a probe row
+where the change calls for one; and, with the supply-chain pack on, the
+release's scan record. Nothing checks that a plan, an audit and a runbook
+exist for every unit by name.

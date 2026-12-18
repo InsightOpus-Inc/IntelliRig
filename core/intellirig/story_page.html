@@ -163,8 +163,10 @@ function draw(){
   if(wr.length){const r=wr[wr.length-1];say.push(`${pl(wr.length,"rule")} came from this project's own mistakes. The latest, <b>${E(r.name.replace(/-/g," "))}</b>, was written on ${nice(r.written)} after ${pl(r.strikes.filter(on).length,"occurrence")}.`)}
   else say.push(st.length?`${pl(st.length,"mistake")} has been recorded, and none has happened twice yet, so no rule has been written from this project's own experience.`:"No rule has been written from this project's own experience yet. That happens the second time the same kind of mistake occurs.");
   if(pr.length)say.push(`${pl(pr.length,"rule")} ${pr.length===1?"has":"have"} been turned into an automatic check, so that mistake is now caught before a commit.`);
-  const quiet=pr.map(r=>({r,last:r.strikes.filter(on).pop()})).filter(q=>!q.last||q.last<=q.r.promoted);
-  if(pr.length&&quiet.length===pr.length)say.push("None of those mistakes has been recorded again since its check went in.");
+  // How a rule's last step reads at T is decided in story.py (r.since): quiet, refused each time, or happened again.
+  const sinceAt=r=>(r.since||[]).filter(x=>on(x.from)).pop();
+  const quiet=pr.filter(r=>{const sn=sinceAt(r);return !sn||sn.kind!=="again"});
+  if(pr.length&&quiet.length===pr.length)say.push(E(D.words.none_through));
   if(open.length){const by={};open.forEach(x=>by[x.cat]=(by[x.cat]||0)+1);const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];const old=open.slice().sort((a,b)=>a.declared<b.declared?-1:1)[0];
     say.push(`${pl(open.length,"deferral")} ${open.length===1?"is":"are"} open. The most are in <b>${E(top[0])}</b> (${top[1]}). The oldest, ${E(old.id)}, has waited ${pl(day(T)-day(old.declared),"day")}.`)}
   else if(defs.length)say.push(`Every one of the ${pl(defs.length,"deferral")} recorded so far has been settled.`);
@@ -178,13 +180,19 @@ function draw(){
   // Each learned rule's life.
   const step=(cls,label,text)=>`<div class="step ${cls}"><b>${label}</b>${text}</div>`;
   $("lives").innerHTML=wr.length?wr.map(r=>{const s=r.strikes.filter(on), ev=[];
-    s.forEach((x,i)=>ev.push({d:x,o:0,h:step("strike",nice(x),["First","Second","Third","Fourth"][i]?["First","Second","Third","Fourth"][i]+" time it happened":"Happened again")}));
+    // A strike its check refused is drawn in the check's colour: nothing went wrong that day, and it is not
+    // counted when the next time the mistake did happen is numbered.
+    const left=(r.refused||[]).slice(), nth=["First","Second","Third","Fourth"];let happened=0;
+    s.forEach(x=>{const i=left.indexOf(x);if(i>=0){left.splice(i,1);ev.push({d:x,o:0,h:step("check",nice(x),E(D.words.refused_strike))});return}
+      ev.push({d:x,o:0,h:step("strike",nice(x),nth[happened]?nth[happened]+" time it happened":"Happened again")});happened++});
     ev.push({d:r.written,o:1,h:step("rule",nice(r.written),"Rule written")});
     if(on(r.promoted))ev.push({d:r.promoted,o:2,h:step("check",nice(r.promoted),"Became an automatic check")});
     ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
-    const last=s[s.length-1], tail=on(r.promoted)?((!last||last<=r.promoted)?step("check","Since then",pl(day(T)-day(r.promoted),"day")+" without a repeat"):step("strike","Since then","Happened again after the check"))
+    const sn=on(r.promoted)?sinceAt(r):null;
+    const tail=sn?(sn.kind==="quiet"?step("check","Since then",pl(day(T)-day(r.promoted),"day")+" "+E(sn.text)):step(sn.kind==="refused"?"check":"strike","Since then",E(sn.text)))
       :r.owed?step("owed","Owed",`A check is planned under ${E(r.owed)}`):step("owed","Today","Written guidance only; nothing checks it automatically");
-    return `<div class="life"><h3>${E(r.name.replace(/-/g," "))}</h3><div class="d">${E(r.desc)}</div><div class="steps">${ev.map(e=>e.h).join('<span class="arrow">&rarr;</span>')}<span class="arrow">&rarr;</span>${tail}</div></div>`}).join("")
+    const guard=sn&&r.ledger_refusals?`<div class="d">${E(D.words.ledger.replace("{n}",pl(r.ledger_refusals,"time")))}.</div>`:"";
+    return `<div class="life"><h3>${E(r.name.replace(/-/g," "))}</h3><div class="d">${E(r.desc)}</div><div class="steps">${ev.map(e=>e.h).join('<span class="arrow">&rarr;</span>')}<span class="arrow">&rarr;</span>${tail}</div>${guard}</div>`}).join("")
     :`<div class="empty">No rule has been written here yet. When the same kind of mistake happens a second time, the rule written from it will appear here with its dates.</div>`;
   const hit=D.rules.filter(r=>!r.learned&&r.strikes.some(on));
   if(hit.length)$("lives").innerHTML+=`<div class="life"><h3>Adopted rules that were broken here</h3><div class="d">These came with the rig. A mistake against one is recorded on it.</div>${hit.map(r=>`<div>${E(r.name.replace(/-/g," "))}${r.seed?` <span class="chip off">seed ${E(r.seed)}</span>`:""}: ${r.strikes.filter(on).map(nice).join(", ")}${r.source==="overlay"?" (recorded in this project's overlay; the seed's text is unchanged)":""}</div>`).join("")}</div>`;

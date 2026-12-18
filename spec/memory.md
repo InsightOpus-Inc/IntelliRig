@@ -11,15 +11,19 @@ needed it. This component covers both.
 ## Contract
 
 1. **Every version of every rule has a manifest row.** A row is
-   `{slug, version, sha256, written_at, supersedes}`. The hash is over the
-   rule's text with line endings normalised, so a checkout on another
-   platform hashes the same.
+   `{slug, version, sha256, written_at, supersedes}`; a seed rule's row also
+   holds `seed` and `overlay`, the seed it came from and the project's
+   overlay of it. The hash is over the rule's text with line endings
+   normalised, so a checkout on another platform hashes the same.
 2. **The manifest is append-only.** An edit appends a version. A row of the
    committed manifest that is missing or altered fails the gate.
 3. **A rule is never deleted silently.** A rule whose file is gone while the
    manifest knows it fails the gate, until a recorded ruling with the id
    `forgotten:<slug>` retires it. The retirement is then reported on every
-   health check.
+   health check. Two absences are not a loss and fail nothing: a renamed
+   rule's old name, which the rule lists under `formerly`
+   (`rig seeds rename-local`), and a seed rule that left the import, which
+   the seeds' lock accounts for.
 4. **Every rule has a recall route.** Declared in frontmatter, or resident by
    default. A declared route that cannot deliver the rule fails the gate.
 5. **Recall is proven by hash.** A delivered copy is accepted only when its
@@ -76,6 +80,11 @@ python -m intellirig.memory --replay    would each route have delivered each nee
 python -m intellirig.memory --refresh <plan>   after approval: the rules the work needs, into the plan
 ```
 
+`--for-task` takes `--files` and `--limit` (8 rules by default). `--json`
+prints the result of `--for-task` or `--replay` for a machine. In personal
+mode `--replay` runs nothing and says why: it reads the harness's history
+from git, which holds none of it there.
+
 ### Health checks
 
 | # | Check | Fails on |
@@ -85,7 +94,7 @@ python -m intellirig.memory --refresh <plan>   after approval: the rules the wor
 | 3 | completeness | A recall route that does not resolve; a resident rule with no line in the index |
 | 4 | live recall | A route that, exercised now, does not deliver the rule, or delivers a copy with the wrong hash; only rules in force are exercised, since a seed proposed or declined is meant for no session |
 | 5 | canaries | A rule the owner named as must-always-recall that is missing, altered or not delivered |
-| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`; a session given the index or the instruction file cut, read in the decoded text of each record the agent itself put into the session, one line at a time, so a pattern never spans a line break (H-17). Warns on agent memory kept outside the repository |
+| 6 | outside the repository | An agent set to delete its own session records sooner than `memory.retention_days`, or with no setting at all; a session given the index or the instruction file cut, read in the decoded text of each record the agent itself put into the session, one line at a time, so a pattern never spans a line break (H-17). Warns on agent memory kept outside the repository |
 | 7-10 | see "Health checks 7 to 10" | |
 
 Canaries are named by the owner in `rig/records/recall-canaries.json`
@@ -110,7 +119,8 @@ setting says otherwise.
    `.claude/settings.json` in project mode, `.claude/settings.local.json` in
    personal mode). Where no answer is given, a value already set is kept.
 3. **Check 6 reads the setting on every run.** A retention shorter than
-   `memory.retention_days` (default ten years) fails.
+   `memory.retention_days` (default ten years) fails, and so does no
+   setting at all, because the agent's own default is the 30 days.
 4. **Agent memory outside the repository is reported**, with where it is.
    What matters in it is compiled into a rule; the harness never reads it as
    a source. `rig harvest` (H-19) moves it in with the person deciding each
@@ -123,8 +133,10 @@ setting says otherwise.
 
 ### Replay
 
-For every change-log entry with a `pattern:` tag, each struck rule is a need.
-The replay reports, per need: whether the `file` route would have fired (the
+For every change-log entry, each rule its `pattern:` tag struck is a need,
+and so is each rule the unit's audit answers in its rules-read table (the
+entry's `audit:` record, unless waived), struck or not. The replay reports,
+per need: whether the `file` route would have fired (the
 record tied the rule to a file the commit changed), whether the `task` route
 would have (the rule ranked within `memory.replay_top` for the cited plan's
 Context section), and whether a `mechanism` existed. `task` is not judged for
@@ -193,7 +205,8 @@ while the block is missing or a hash in it is no longer the rule's current one.
 
 7. **Refresh against need.** Each unit since `refresh_from` whose entry has
    `pattern:` tags: every rule it needed was resident when it began, or in its
-   plan's refresh block.
+   plan's refresh block. Its needs are the rules those tags name; the rules
+   its audit read, which the replay also takes, are not counted here.
 8. **Route changes, with their rulings.** `--health --record` writes a dated
    record under `memory.health_records` with the routes as they stand; the
    next run names every route changed since and fails one with no ruling.
@@ -207,15 +220,17 @@ while the block is missing or a hash in it is no longer the rule's current one.
 
 ## Pending
 
-- Needs taken from an audit record's rules-read table, in addition to
-  `pattern:` tags.
+- Health check 7 taking a unit's needs from its audit record's rules-read
+  table, in addition to `pattern:` tags, as the replay does (D-H-28-11).
 
 ## Retiring a rule
 
 A rule is retired by a recorded ruling, never by deleting its file and saying
 nothing. Add `{"id": "forgotten:<rule name>", "date": "<UTC date>", "ruling":
 "<why>"}` to the rulings file (config `paths.rulings`), then delete the file,
-in one commit.
+in one commit. A rule renamed with `rig seeds rename-local` needs no ruling
+for its old name, which its `formerly` field keeps; nor does a seed rule
+that left the import.
 
 Log entries that struck the rule keep naming it. They were true when written,
 and the causal lint accepts a `pattern:` that names a retired rule.

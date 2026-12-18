@@ -30,14 +30,17 @@ The target needs Git, and Python 3.10 or later on the machine. The package
 depends on PyYAML only.
 
 The session guard reads a shell or PowerShell script before an agent runs
-it, and for that it needs ShellCheck. Install the package with its extra,
-`intellirig[shellcheck]`, which brings ShellCheck on Windows x64, macOS and
-Linux x64; on another machine install the system's package (`apt install
-shellcheck`, `brew install shellcheck`). On a Mac or Linux machine where
-PowerShell scripts are run, PowerShell 7 (`pwsh`) is needed too. While
-ShellCheck is absent, the guard refuses a script run or a recursive delete
-and names the install line; every other command is untouched. `python
-preflight.py` and `rig join` report it.
+it, and for that it needs ShellCheck. It looks for ShellCheck on `PATH`, then
+in the scripts folder of the Python that runs `rig`. Install the package with
+its extra, `intellirig[shellcheck]`, which puts ShellCheck in that folder on
+Windows x64, macOS and Linux x64; on another machine install the system's
+package (`apt install shellcheck`, `brew install shellcheck`). On a Mac or
+Linux machine where PowerShell scripts are run, PowerShell 7 (`pwsh`) is
+needed too. While ShellCheck is absent, the guard refuses a script run or a
+recursive delete and names the install line; every other command is
+untouched. `rig join` says what the machine lacks. `preflight.py`, run from a
+clone of IntelliRig, looks for ShellCheck too, though not for PowerShell 7;
+it is not in the installed package.
 
 Check whether IntelliRig is already installed: `rig --version` prints
 `intellirig <version>`. If it does not, tell the person what you will install
@@ -48,16 +51,26 @@ uv tool install intellirig            # or: pipx install intellirig
 uv tool install "intellirig[shellcheck]"   # the same, with ShellCheck for the script check
 ```
 
-IntelliRig is not on PyPI yet, so today that line needs the folder of wheels
-the person built or was given: `uv tool install intellirig --find-links
-<folder>`. Ask for the folder; never guess one. That puts `rig` in the person's own bin folder, where every terminal, editor
-and coding agent finds it, whatever the project is written in. An
-organisation that serves packages from a folder or an internal index adds
-`--find-links <folder>` or `--index-url <index>`. Never install it into the
-system Python, and do not rely on a copy only in the project's virtual
-environment: an agent started from an editor does not see that environment,
-and the session guard refuses every call. The project's declared requirement
-(step 5) pins the version; that is what CI and containers install from.
+The extra goes into the same install as the package, because the check looks
+for ShellCheck on `PATH` and then beside the Python that runs IntelliRig: with
+uv that is the second line above. The guard and `rig join` name the extra as
+`python -m pip install "intellirig[shellcheck]"`, and the install's
+script-gate question as `pip install "intellirig[shellcheck]"`; either puts
+ShellCheck where the check looks only when it runs in that same Python. The
+line the install writes for the project's members,
+`uv tool install intellirig==<version>`, names no extra.
+
+IntelliRig is not on PyPI yet, so today the install line above needs the
+folder of wheels the person built or was given: `uv tool install intellirig --find-links
+<folder>`. Ask for the folder; never guess one. That puts `rig` in the
+person's own bin folder, where every terminal, editor and coding agent finds
+it, whatever the project is written in. An organisation that serves packages
+from a folder or an internal index adds `--find-links <folder>` or
+`--index-url <index>`. Never install it into the system Python, and do not
+rely on a copy only in the project's virtual environment: an agent started
+from an editor does not see that environment, and the session guard refuses
+every call. The project's declared requirement (step 5) pins the version, and
+the CI workflow installs that version ("Making it binding" below).
 
 Then, once, add the bootstrap skill: `rig init --install-skill`. In the
 project, `/intellirig-bootstrap` (Claude Code, Cursor) or
@@ -65,11 +78,15 @@ project, `/intellirig-bootstrap` (Claude Code, Cursor) or
 
 IntelliRig is not yet published to a public index. Until it is, build the
 wheel from a clone (`python -m pip wheel --no-deps -w <folder> <clone>`) and
-install from that folder with `--find-links <folder>`. Pass the same folder
-as `find_links` in the answers file. It is one machine's path, so the install
-never writes it into a file the project commits: the "Development setup"
-section it writes tells each machine to name its own folder in its own uv
-settings file (`uv.toml`).
+install from that folder with `--find-links <folder>`. Pass the folder the
+project's members can reach as `find_links` in the answers file. The install
+keeps it out of the project's manifests (`pyproject.toml`,
+`requirements-dev.txt`, `mise.toml`), where one machine's path would break
+every other install. It does write it into files the project commits: the
+install line in the "Development setup" section and in the harness section of
+the agent's instruction file ends with `--find-links <folder>`, and the
+"Development setup" section tells each machine to name the folder in its own
+uv settings file (`uv.toml`). So give a share, or a path every machine has.
 
 After installing, `rig --version` must print the version. If the `rig`
 command is not found, the environment is not active in this shell: activate
@@ -81,7 +98,7 @@ it, or install it as a tool.
 rig init --inspect
 ```
 
-It prints JSON with four parts:
+It prints JSON with five parts:
 
 | Part | What it is |
 |---|---|
@@ -89,6 +106,7 @@ It prints JSON with four parts:
 | `blockers` | Anything that stops the scripted install: a harness already set up, a hook manager, hooks of the target's own |
 | `questions` | What to ask the person, in the words to use, each with a default |
 | `suggested_answers` | The answers file, pre-filled from what was found |
+| `for_the_agent` | How to put the questions to the person: Step 2 below, in the installer's own words |
 
 If `blockers` names a harness already set up, stop and go to "Updating".
 
@@ -101,24 +119,26 @@ generated tree), tell the person before you show a plan.
 
 Tell the person what was found, in two or three sentences, so they can
 correct a wrong reading. Then ask the `questions` from Step 1 that have no
-`kind`, as written, in one batch, offering each default. Skip a question only
-when the person has already answered it. You are one of the coding agents the
-`agents` question asks about: include yourself. The batch includes how many
-days the agent's session transcripts are kept (`retention_days`, offering
-3650): the question says what is kept, where, and what a shorter time costs.
+`kind` and no `ask_when`, as written, in one batch, offering each default.
+Skip a question only when the person has already answered it. You are one of
+the coding agents the `agents` question asks about: include yourself. The
+batch includes how many days the agent's session transcripts are kept
+(`retention_days`, offering 3650): the question says what is kept, where, and
+what a shorter time costs.
 
 Then walk the person through each question of kind `choice`, one at a time.
 These are policy decisions:
 
 - the `mode`: project (the harness is committed and binds every member) or
-  personal (one member's, in their own clone, nothing committed; see "A
-  member of a team" below);
+  personal (one member's, in their own clone, nothing committed; Claude Code
+  only, and no requirement is declared; see "A member of a team" below);
 - which seeds to take: all, chosen groups, or none;
 - where the project declares its IntelliRig requirement, so that every clone
   installs the same version: `pyproject.toml`'s `harness` dependency group,
-  `requirements-dev.txt`, `mise.toml`, a "Development setup" section in the
-  README, or nowhere; then, unless the answer is nowhere, `find_links`: where
-  members get the wheel;
+  `requirements-dev.txt`, `mise.toml`, a "Development setup" section in
+  `CONTRIBUTING.md` (in `README.md` where the project has none), or nowhere;
+  then, unless the answer is nowhere, `find_links`: where members get the
+  wheel. It is the question with `ask_when`, asked right after this one;
 - whether code needs an approved plan;
 - whether documents are classified;
 - whether the data the project stores is classified (`classify_data`);
@@ -136,9 +156,13 @@ leave off is listed again at the end of the install with how to turn it on,
 and `rig status` shows it from then on.
 
 Write the answers to a JSON file outside the target, using the keys under
-`suggested_answers`. `gates` (extra lines for the commit gates, such as the
-target's own lint and tests) and `config` (anything else for
-`rig.config.json`) are yours to add when the person asks for them.
+`suggested_answers`. Two answers have no key there: add `classify_data` and
+`script_gate` yourself, each with what the person chose. In personal mode set
+`requirement` to `none`: `suggested_answers` carries where a project would
+declare it, which personal mode refuses. `gates` (extra lines for the
+commit gates, such as the target's own lint and tests) and `config` (anything
+else for `rig.config.json`, a level-2 release run under `release.level2`
+among it) are yours to add when the person asks for them.
 
 ## Step 3. Propose
 
@@ -162,9 +186,25 @@ A plan written by hand contains:
 2. **The configuration**: the complete `rig.config.json` you will write.
    Start from `rig.config.example.json`. Set `grammar.adopted` and
    `compiler.promotion_adopted` to today's date unless the person chose
-   otherwise. `requires` holds `intellirig==<version>`.
+   otherwise. `requires` holds `intellirig==<version>`. Set what `rig init`
+   sets and the example leaves off or holds as a sample:
+   `grammar.lookup_from` (today), `compiler.resolve_refs` (true),
+   `memory.enforce` (true), `memory.baseline` (`install`) and
+   `memory.retention_days`; `plan.enforce` as the person chose, and
+   `plan.sealed_from` (the adopted date); `librarian.adopt_requested` as they chose;
+   `commit_msg.unit` (true in project mode); `packs`; both `mcp_servers`;
+   `release.docs_sweep_from` (today), with `release.docs_describe` and
+   `release.docs_cover` empty; in `release.level2` the runs `oracles due`
+   (`python -m intellirig.oracles --due`, `waiver`
+   `RIG_ALLOW_STALE_ORACLES`) and `mcp health`
+   (`python -m intellirig.mcp_health`, `waiver` `RIG_ALLOW_MCP_DOWN`), and in
+   `release.harness_runs` the runs `rig verify`
+   (`python -m intellirig.verify --harness`) and `mcp health`. With the
+   supply-chain pack, `separation.harness` lists
+   `rig/supply-chain.json`, `rig/scanner-pins.json` and
+   `rig/unpackaged-components.json`.
 3. **Files to be added**: every path, and where each comes from. Every one is
-   data (decision 4 of `spec/distribution.md`); none is code.
+   data (rule 1 of `spec/distribution.md`); none is code.
 4. **Gates**: the lines of the level-1 manifest and each level-2 run. Use the
    target's own test and lint commands. A level-2 run that executes in a
    container names a `runtime_cmd` and its `requires`.
@@ -183,7 +223,9 @@ A plan written by hand contains:
      move (from, to, why), as a separate optional part the person can decline
      without declining the harness.
    - Established target otherwise: no moves.
-8. **Existing safeguards**: how each existing hook or hook manager is kept.
+8. **Existing safeguards**: what each existing hook or hook manager runs,
+   and the line of the gates manifest that will run it from then on. The
+   hooks themselves cannot stay (step 4 of "Applying by hand").
 9. **What is not installed**, and why. Components marked pending in
    `spec/README.md` are listed here.
 
@@ -198,56 +240,86 @@ words. If they change the plan, show the changed plan and wait again.
 rig init --answers <answers.json>
 ```
 
-It writes `rig.config.json`, the constitution draft, the gates manifest, each
-chosen agent's settings, the project's own (empty) guard entries
-(`rig/guard-rules.json`), and each pack's settings; imports the seeds the
-person chose into `rig/seeds/intellirig/` (`rig seeds import`: the rules,
-templates and guard entries of this version, CC0 1.0, kept exactly as
-published and locked in `rig.config.json`); declares the harness's own
-surface; declares the requirement where the person chose; writes the number
-of days transcripts are kept into `memory.retention_days` and the agent's
+It runs `git init` where the target is not yet a repository. It writes
+`rig.config.json` (with `release.docs_describe` and `release.docs_cover`
+empty, for the project to fill), the constitution draft, the gates manifest,
+an empty `rig/rules/local/`, the plans folder, the change log where the
+target has none, each chosen agent's settings, the project's own (empty)
+guard entries (`rig/guard-rules.json`), and each pack's settings; imports the
+seeds the person chose into `rig/seeds/intellirig/` (`rig seeds import`: the
+rules, templates and guard entries of this version, CC0 1.0, kept exactly as
+published and locked in `rig.config.json`), and writes an overlay,
+`rig/rules/<name>.md`, for each seed rule a guard entry enforces; where the
+person took the data-classification template, writes `rig/classification.json`
+and `rig/data-ownership.md` and adds its article to the constitution draft;
+declares the harness's own surface; adds its lines to `.gitignore` and
+`.gitattributes`; writes the harness section into the agent's instruction
+file (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex and Cursor, and
+`AGENTS.md` where no agent was chosen), with the "Development setup" section
+after it unless that section is itself the requirement's declaration;
+declares the requirement where the person chose; writes the number of days
+transcripts are kept into `memory.retention_days` and the agent's
 `cleanupPeriodDays`; writes the first harness-log entry; builds the generated
-stores; runs `rig join`, which writes this clone's git hooks into
-`.git/hooks/`; runs the verifier; and writes `rig/BOOTSTRAP-RECORD.md`. In
-project mode it also writes the CI workflow `.github/workflows/intellirig.yml`,
-which runs `rig gates --ci` on every pull request, merge group and push to the
-default branch, and prints a suggested `CODEOWNERS` block for the harness's
-paths, which it does not write (see "Making it binding" below). In personal
-mode it declares no requirement and writes no workflow. The test-run log,
-`rig/records/test-runs.jsonl`, gets its first line from the first release
-run, and the sessions ledger, `rig/records/sessions.jsonl`, from the first
-commit an agent session worked toward: which model did the work, committed
-with the work (`spec/self-evaluation.md`). It never overwrites a file, writes no code into the tree, and does not
-commit.
+stores, the memory index `rig/memory.md` among them; runs `rig join`, which
+writes this clone's git hooks into `.git/hooks/`; runs the verifier; and
+writes `rig/BOOTSTRAP-RECORD.md`. In project mode it also writes the CI
+workflow `.github/workflows/intellirig.yml`, which runs `rig gates --ci` on
+every pull request, review of one, merge group and push to the default
+branch, and `rig roles --ci` on a pull request or a review, and prints a
+suggested `CODEOWNERS` block for the harness's paths, which it does not write
+(see "Making it binding" below). In personal mode it declares no requirement,
+writes no workflow, and lists the harness's files in `.git/info/exclude` in
+place of `.gitignore`. The test-run log, `rig/records/test-runs.jsonl`, gets
+its first line from the first release run, and the sessions ledger,
+`rig/records/sessions.jsonl`, from the first commit an agent session worked
+toward: which model did the work, committed with the work
+(`spec/self-evaluation.md`). It never overwrites a file, writes no code into
+the tree, and does not commit.
+
+Where Codex is among the agents, the closing steps print one line for each
+server, `codex mcp add <name> -- <python> -m intellirig.<module> <repository>`
+for `rig-graph` and `rig-docs`, and say to trust the hook with `/hooks`:
+Codex reads no file of the project for either.
 
 If it stops with `IN THE WAY`, or the approved plan includes something the
-answers file cannot express (folder moves, an existing hook manager, level-2
-release runs in a container), apply by hand.
+answers file cannot express (folder moves, an existing hook manager), apply
+by hand. A level-2 release run, one in a container included, goes in the
+answers file's `config`, under `release.level2`.
 
 ### Applying by hand
 
 Apply exactly the approved plan, in this order. Every file you write is data.
 
 1. Create a branch in the target if the person works with branches.
-2. Write `rig.config.json`, with `requires: ["intellirig==<version>"]`.
+2. Write `rig.config.json` as the plan holds it (Step 3, item 2), with
+   `requires: ["intellirig==<version>"]`.
 3. Import the seeds the person chose: `rig seeds import --include <groups>
    --stack <tags>` (groups: `rules/practice`, `rules/craft`, `templates`,
    `guard`; omit `--include` for all of them). It copies them into
    `rig/seeds/intellirig/` and writes the lock into `rig.config.json`. Never
    copy seed files by hand: `rig seeds --check` compares them with the lock at
    every commit. Create an empty `rig/rules/local/` for the rules this project
-   will compile itself.
+   will compile itself. Write the constitution draft: `rig constitution
+   --init` (from the seeds' template, or the bare form where no templates
+   were imported).
 4. Write the gates manifest, `.githooks/fast-gates.txt`, from the plan.
    - No existing hooks: run `rig join`. It writes `.git/hooks/pre-commit`,
      `commit-msg` and `pre-push`, each a few lines that run the installed
      package.
-   - A hook manager is present: add one hook entry to it that runs
-     `rig gates`, one for commit messages that runs `rig commit_msg "$1"`,
-     and one for pushes that runs `rig gates --pre-push`.
-     Do not change `core.hooksPath` and do not remove existing hooks.
+   - A hook manager, or hooks of the target's own: they cannot stay beside
+     IntelliRig's. `rig join` refuses while `core.hooksPath` points somewhere
+     it did not set, or while `.git/hooks` holds a `pre-commit`, `commit-msg`
+     or `pre-push` it did not write. `rig verify` reports either as missing,
+     and the surface gate refuses a commit while `core.hooksPath` is set or
+     `.git/hooks` holds a live hook `rig join` did not write. So, as the
+     approved plan says: add what the existing hooks ran as lines of the
+     gates manifest, have the person clear `core.hooksPath` in a terminal
+     and move the old hooks aside, then run `rig join`.
 5. Create the plans folder (config `paths.plans`); the templates are among
-   the seeds. Add `rig/reports/`, `.mcp.json` and
-   `.cursor/mcp.json` to `.gitignore`.
+   the seeds. Create the change log (`paths.change_log`) where the target
+   has none. Add `rig/reports/`, `__pycache__/`, `.mcp.json` and
+   `.cursor/mcp.json` to `.gitignore`, and the line
+   `.githooks/fast-gates.txt text eol=lf` to `.gitattributes`.
 6. Write `rig/surface.json` from `core/surface.example.json` in the package's
    shipped data, merging each agent's and pack's surface fragment:
    `rig surface --merge <fragment>`. Write the first harness-log entry: the
@@ -260,6 +332,15 @@ Apply exactly the approved plan, in this order. Every file you write is data.
    project's own entries, applied on top of the seed entries. Set
    `cleanupPeriodDays` in Claude Code's settings, and `memory.retention_days`
    in `rig.config.json`, to the number of days the person chose.
+
+   With the supply-chain pack, write `rig/supply-chain.json` from the pack's
+   `supply-chain.example.json` in the shipped data, with `sweep.method` as
+   the person chose. Where they chose a method, add the gate
+   `python -m intellirig.packs.supply_chain.sweep --check` to the manifest,
+   and to `requires` the machine check
+   `{"name": "<the method>", "check": "python -m intellirig.packs.supply_chain.sweep --ready"}`.
+   Where the person took the data-classification template, run
+   `rig classify --adopt`.
 8. Declare the requirement where the person chose (Step 2), and add a short
    section to the target's agent instruction file (create `AGENTS.md` if none
    exists) saying that a harness is set up, where its rules are, that gates
@@ -271,18 +352,25 @@ Apply exactly the approved plan, in this order. Every file you write is data.
    calling anything open, to record the owner's decisions with `rig rule`, to
    cite a record with its date, and to write the recall refresh into an
    approved plan before code (`rig memory --refresh <plan>`).
-9. Declare the graph server in `rig.config.json` under `mcp_servers`
-   (command `{PYTHON}`, arguments `-m intellirig.graph_server {REPO}`), and
-   the documentation server likewise if the librarian is adopted. `rig join`
-   registers both with each agent, for this machine.
+9. Declare both servers in `rig.config.json` under `mcp_servers`, as `rig
+   init` does: `rig-graph` (command `{PYTHON}`, arguments
+   `-m intellirig.graph_server {REPO}`) and `rig-docs`
+   (`-m intellirig.docs_server {REPO}`). Then run `rig join` again: the
+   join of step 4 ran before the servers were declared. It writes both, for
+   this machine, into `.mcp.json` where the target uses Claude Code and into
+   `.cursor/mcp.json` where it uses Cursor. Codex reads neither file:
+   register each server with
+   `codex mcp add <name> -- <python> -m intellirig.<module> <repository>`,
+   and trust the hook with `/hooks`.
 10. Build the generated stores: `rig regen`.
 11. Apply approved moves last, each as `git mv`, in a commit of their own.
 
 The CI workflow, `.github/workflows/intellirig.yml`, has no step here: `rig
 init` writes it, and `rig update` offers it to a project in project mode that
-lacks it. `rig init` lists it under `record_required_for` in
-`rig/surface.json`, so it changes only with a harness-log entry; a surface
-written by hand lists it the same way.
+lacks it (the update reads the bootstrap record: write it as Step 7 says).
+`rig init` lists it under `record_required_for` in `rig/surface.json`, so it
+changes only with a harness-log entry; a surface written by hand lists it the
+same way.
 
 Never overwrite an existing file. If a path in the plan already exists, stop
 and ask.
@@ -306,16 +394,19 @@ same as before the install.
 ## Step 7. Record and report
 
 The person's policy choices are applied by the install. "Plans required" is
-on from the install (the bootstrap commit itself is exempt). "Classify
-documents" needs the person: the install's closing steps say how, and
-`rig status` shows it as asked for and not yet on until it is done. Do not
-leave it undone without telling them.
+on from the install (the bootstrap commit itself is exempt), and the
+data-classification template and the script gate are in place where the
+person took them. "Classify documents" needs the person: the install's
+closing steps say how, and `rig status` shows it as asked for and not yet on
+until it is done. Do not leave it undone without telling them.
 
 If the person chose a dependency sweep method, it is written in
 `rig/supply-chain.json` and its gate is on. If this machine lacks the scanner
-they chose, the install says so under "missing": tell them what to install,
-and do not switch to another method. After the first commit, run `rig sweep`,
-show them the findings marked ANSWER, and commit the record.
+they chose, the verify output the install prints has a `MISSING` row for the
+sweep's method, and the install ends there, before its closing steps: tell
+them what to install, and do not switch to another method. After the first
+commit, run `rig sweep`, show them the findings marked ANSWER, and commit the
+record.
 
 **Present the constitution.** The install wrote a draft to
 `rig/constitution.md`. A constitution is the foundation an AI project stands
@@ -328,12 +419,15 @@ answers into the last section as articles. They ratify it; you never do:
 
 **Move the agent's own memory in.** If the installer said the agent keeps
 memory for this project outside the repository, it is unshared and unchecked.
-`rig harvest` lists it. Draft each lesson as a rule in `rig/rules/` or a log
+`rig harvest` lists it: Claude Code's memory folder for the project, the one
+agent's it reads. Draft each lesson as a rule in `rig/rules/` or a log
 entry, and let the person keep, edit or drop each one; an instruction they
 once gave becomes a ruling only from their words typed now, as an ordinary
 message (`rig rule`). `rig harvest --land <file> --into <path>` records where
-each file went, and the person deletes the files with `rig harvest --delete`
-in a terminal: it removes only what has landed.
+each file went, `rig harvest --land <file> --dropped` that the person dropped
+what is left of it, and the person deletes the files with
+`rig harvest --delete` in a terminal: it removes only what has landed or was
+dropped.
 
 If the person left plans off and wants them later, set `plan.enforce` to true
 in `rig.config.json` and commit that change on its own. A commit is judged by
@@ -347,10 +441,10 @@ gate: a commit that turns off `separation.enforce`, `librarian.enforce` or
 If the person chose to classify documents, adopt the librarian now, following
 "Adopting it in an existing project" in `spec/librarian.md`.
 
-The rule manifest was written during Step 5, so `memory.enforce` can be set to
-true at this point as well: from then on a rule cannot change or disappear
-without a manifest row or a ruling. `memory.baseline` is `install`: every rule
-the install commit holds must stay in the index or leave it by ruling.
+The install wrote the rule manifest and set `memory.enforce` to true: from
+the first commit a rule cannot change or disappear without a manifest row or
+a ruling. `memory.baseline` is `install`: every rule the install commit holds
+must stay in the index or leave it by ruling.
 
 If the person named terms the project must never mention (a former name, a
 client), ask them to hash each one themselves, `rig privacy --hash` reading
@@ -364,8 +458,12 @@ the end of a unit of work, `rig scorecard --unit latest --write` scores it;
 Complete `rig/BOOTSTRAP-RECORD.md`. The install wrote the date, the version,
 the answers, what was installed and the verify output. Add what you found in
 Step 1 and each question with the person's answer. After applying by hand,
-write the whole record yourself. Commit it only on the person's word, staging
-it by name (in personal mode it stays uncommitted, like every harness file).
+write the whole record yourself, in the form `rig update` reads: a line
+`- source: intellirig <version>`, and a section `## Answers` holding the
+answers as one fenced `json` block. Without that file, or without the
+answers in it, `rig update` stops. Commit it only on the person's word,
+staging it by name (in personal mode it stays uncommitted, like every harness
+file).
 
 Tell the person to start a new agent session. Hooks and MCP servers are
 loaded when a session starts, so the session that ran the bootstrap is not
@@ -373,11 +471,17 @@ guarded by it.
 
 Report to the person: what was installed, what was skipped and why, every
 advisory, and what they do next. Tell them the commit workflow the gates
-expect: stage the change, run `rig regen`, stage what it wrote under
-`rig/records/`, commit with a subject that starts with the unit of work
-(`H-<n>: ` for a harness change, the project's own unit label for a product
-change; not checked in personal mode). The agent's `git commit` and
-`git push` wait for the person to confirm each one.
+expect: stage the change, run `rig regen`, stage what it wrote, commit with a
+subject that starts with the unit of work (`H-<n>: ` for a harness change,
+the project's own unit label for a product change; not checked in personal
+mode). `rig regen` rebuilds every generated store: the rule manifest, the
+registry, the causal graph and the record of moves under `rig/records/`; the
+memory index `rig/memory.md`, and its copy in an instruction file that
+carries the markers (`AGENTS.md`); the `index:` line of a rule of the
+project's own that had none; each declared role's skill under
+`.claude/skills/`; and last, where the project keeps a document catalog or
+enforces the librarian, the catalog. Stage whichever of these changed. The
+agent's `git commit` and `git push` wait for the person to confirm each one.
 
 ## Joining: every other member, once per clone
 
@@ -389,15 +493,36 @@ after cloning:
    "Development setup" section the install wrote gives the exact line). An
    install only in the project's virtual environment is not enough for an
    agent started from an editor.
-2. Runs `rig join`. It writes the clone's git hooks into `.git/hooks/` and
-   registers the MCP servers with each agent, for this machine. Neither is
-   committed.
+2. Runs `rig join`. It writes the clone's git hooks into `.git/hooks/`
+   (`pre-commit`, `commit-msg` and `pre-push`) and, for this machine, the MCP
+   servers' registrations: into `.mcp.json` where the project uses Claude
+   Code, and into `.cursor/mcp.json` where it uses Cursor. Neither is
+   committed. For Codex it writes no file: the member registers each server
+   with `codex mcp add <name> -- <python> -m intellirig.<module> <repository>`
+   and trusts the hook with `/hooks`. In personal mode, where `.mcp.json` is
+   the team's own tracked file, it leaves that file alone and prints a
+   `claude mcp add --scope local` line for each server.
 
-Until then, the agent's session guard refuses every tool call with these
-instructions, and git refuses every commit. When the project moves to a newer
-version, the requirement changes in a commit; each member installs it and
-carries on. A member running another version is stopped with the command
-that installs the right one.
+Each hook is written by the package's `githooks` module and carries its mark,
+so `rig join` rewrites only its own hooks and `rig leave` removes only those.
+A hook runs the package by the absolute path of the interpreter that has it,
+then an IntelliRig `rig` on `PATH`, and otherwise refuses with the instruction
+that fixes it. Where `rig.config.json` is neither committed nor present, it
+lets the commit through.
+
+`rig join` also says which `rig` the shell finds and what the agents' hooks
+will meet, and removes the personal `rig` launcher that an IntelliRig from
+before the package installed. `rig command --where` says which `rig` the
+shell finds at any time; `rig command` removes an old launcher as well.
+
+Until `rig` is installed, the agent's session guard refuses every tool call
+with these instructions. Git checks nothing in a clone until `rig join` has
+written its hooks; the CI check judges each commit of a pull request whatever
+a clone ran. When the project moves to a newer version, the requirement
+changes in a commit; each member installs that version (`uv tool install
+--force`, with the line in the "Development setup" section) and runs
+`rig join` again. A member running another version is stopped with the
+command that installs the right one.
 
 ## A member of a team: trying it, proposing it, removing it
 
@@ -409,20 +534,31 @@ harness file goes under `rig/` and is hidden from git in this clone only
 and the instructions in `CLAUDE.local.md`, neither of which is committed.
 `git status` stays clean, and a commit that would stage a harness file is
 refused. Commit subjects stay as the team writes them: the unit check is off
-in personal mode.
+in personal mode. Personal mode supports Claude Code only, because Codex and
+Cursor have no per-person settings file for the guard, and it declares no
+requirement: an answers file that names another agent, or a `requirement`
+other than `auto` or `none`, is refused.
 
 **Back out at any time** with `rig remove` in the clone. It removes
 everything the install and `rig join` wrote, and leaves every tracked file as
 it was. Your records go with it, so it asks you to choose:
 `--keep-records <folder>` (copied outside the clone first) or
-`--discard-records`.
+`--discard-records`. `rig remove` is a person's command, run in a terminal:
+the session guard refuses it from an agent.
 
 **Propose it to the team** with `rig promote --branch <name>`. On a new
-branch it turns your personal setup into the project's: the harness files
-are no longer hidden, the guard's entries move to `.claude/settings.json`,
-the instructions to `CLAUDE.md`, and it writes the CI workflow. It commits
-nothing and shows what changed. Review that, commit it (the commit's gates
-run), push the branch and open a pull request.
+branch it turns your personal setup into the project's: it sets `mode` to
+`project` and turns the unit check on; the harness files are no longer
+hidden, and IntelliRig's lines go into `.gitignore` and `.gitattributes`; the
+guard's entries move to `.claude/settings.json` and the instructions to
+`CLAUDE.md`; it declares the requirement where `rig init` would, never with a
+wheel folder; it writes the CI workflow and the harness-log entry the commit
+needs; and it runs `rig join` and `rig verify`. The harness's files stay
+under `rig/`, where the records name them. It refuses a setup already in
+project mode, a branch that exists, a branch name it does not accept, and a
+repository with no commit yet. It commits nothing and shows what changed.
+Review that, commit it (the commit's gates run), push the branch and open a
+pull request.
 
 - **A reviewer who checks the branch out needs `rig` installed** at the
   version it requires. Without it, the guard refuses their agent's every
@@ -435,6 +571,11 @@ run), push the branch and open a pull request.
   switch hooks off, commit with `--no-verify`. The workflow
   `.github/workflows/intellirig.yml` judges each commit of every pull request
   as its commit hook would have, by the config and gates committed before it.
+  It runs on a pull request, a review of one, a merge group and a push to
+  the default branch, and reads pull requests (`pull-requests: read`): on a
+  pull request or a review it also runs `rig roles --ci`, which holds the
+  merge to each declared role's ruling and passes where no roles are
+  declared.
 
 ### Making it binding: the repository's settings
 
@@ -450,14 +591,17 @@ administrator can. These make the check binding:
   `.github/workflows/intellirig.yml` that skipped `rig gates` would still
   report the check as passed; a code owner's review is what stops it. The
   install and `rig promote` print a block to start from, with a placeholder
-  for your maintainers team; they do not write the file:
+  for your maintainers team; they do not write the file. It lists the
+  workflow, `rig.config.json`, `rig/`, the gates manifest, then each settings
+  file on the surface. For a project that uses Claude Code:
 
   ```
   /.github/workflows/intellirig.yml  @your-org/harness-maintainers
   /rig.config.json                   @your-org/harness-maintainers
   /rig/                              @your-org/harness-maintainers
-  /.claude/settings.json             @your-org/harness-maintainers
   /.githooks/fast-gates.txt          @your-org/harness-maintainers
+  /.claude/settings.json             @your-org/harness-maintainers
+  /.claude/settings.local.json       @your-org/harness-maintainers
   ```
 
 - **For an organization, a ruleset** that requires the IntelliRig workflow
@@ -473,23 +617,32 @@ administrator can. These make the check binding:
   dependency manifests and lock files needs no plan; anything else in it is
   judged as usual. A bot that pushes with the workflow's own `GITHUB_TOKEN`
   starts no check, so a bot that must be checked pushes with an app token.
-- **CI reaches the package** the way the project's setup says: with
+- **CI reaches the package** as the workflow was written: with
   `uv sync --group harness` where the requirement is in the `harness`
-  dependency group, or from the wheel or index the project names. The
-  workflow pins the version, and the hash when it installs a wheel.
+  dependency group of `pyproject.toml`; otherwise with
+  `pip install intellirig==<version>`, followed by
+  `pip install -r requirements-dev.txt` where the requirement is declared
+  there. The workflow pins the version. Where the IntelliRig that wrote it
+  was installed from a wheel, the `pip` step also pins that wheel's hash
+  (`--require-hashes`). The workflow names no wheel folder and no index of
+  the project's: the `pip` step installs from pip's default index.
 
 ### Removing it from the project
 
 Removing IntelliRig is a pull request, like adopting it, and `rig remove` is
-the only way a removal passes. Run `rig remove --branch <name>`: on a new
-branch it removes the machinery (the guard's entries, the harness section of
-the instruction files, the requirement, the workflow, the gates manifest,
-`rig.config.json` and `rig/`), keeps what the project produced (the logs,
-plans, scorecards, test-run log, sessions ledger, constitution and its own
-rules; `--all` removes those too), writes the harness-log entry the removal commit needs, and
-commits nothing. A partial or unrecorded removal is refused. While the check
-is required, the removal's pull request cannot merge until an administrator
-lifts the requirement: both are the team's acts, on the record.
+the only way a removal passes. It is a person's command, run in a terminal:
+the session guard refuses it from an agent. Run `rig remove --branch <name>`:
+on a new branch it removes the machinery (the guard's entries, the harness
+section of the instruction files, the requirement, IntelliRig's own lines in
+`.gitignore` and `.gitattributes`, the workflow, the gates manifest,
+`rig.config.json` and `rig/`), keeps what the project produced (the two
+logs, the plans, the decision notes, the scorecards, the test-run log, the
+sessions ledger, the constitution with its ratifications, and its own rules;
+`--all` removes those too, all but the harness log), writes into the harness
+log the entry the removal commit needs, and commits nothing. A partial or
+unrecorded removal is refused. While the check is required, the removal's
+pull request cannot merge until an administrator lifts the requirement: both
+are the team's acts, on the record.
 
 After the removal is merged, each member pulls and runs `rig leave` for what
 is left in their clone (the hooks and server registrations). Remove first,
@@ -505,7 +658,9 @@ IntelliRig copies no transcript and no image. Claude Code keeps every
 session of the project (what was typed, pasted text and images included) on
 each person's own machine, under their home folder, never in the repository.
 The guard reads the typed text of a person's turns there to prove that an
-approval or ruling is their own words. Claude Code deletes a session after 30
+approval or ruling is their own words. The sessions ledger takes from the
+same files which model did the work and its token counts; a line of it holds
+no prompt, no tool content and no path. Claude Code deletes a session after 30
 days by default, and an approval older than the retention can no longer be
 proven. So the install asks how many days to keep them, offering 3650, and
 writes the answer into `cleanupPeriodDays` (in `.claude/settings.json`, or
@@ -570,24 +725,33 @@ rig update --dry-run
 ```
 
 Show the person what it prints, and wait for a yes. Then run `rig update`. It
-prints what to do next; the last step is a commit on its own. `--to <version>`
+prints what to do next: a commit on its own, then each teammate installing
+this version and running `rig join`, and a new agent session. `--to <version>`
 refuses to run unless that version is the one installed; `--add-pack
 <pack>` switches on a pack at the same time.
 
+What the update offers (the list is below) is asked yes or no only of a
+person at a terminal. Run by an agent, it takes none of the offers and lists
+each as offered, not added. To take one, the person runs `rig update` in a
+terminal themselves: in place of the agent, or again once the update is
+committed.
+
 If it lists added rules that resemble one the project wrote, put each pair to
-the person and let them choose: keep both and link the local rule to the
-shipped one (the usual answer, because the local rule holds the project's own
-strikes and rulings), retire the local one by ruling, or neither. Do not
-choose for them, and do not retire a rule by deleting its file.
+the person with its three choices: keep both, linked (the usual answer,
+because the project's rule holds its own strikes and rulings; it gains
+`relates: [{to: <seed>, kind: see-also}]`); adopt the seed in its place
+(`rig seeds adopt <project rule> <seed>`); or decline the seed
+(`rig seeds decline <seed> --reason "<their words>"`). Do not choose for
+them, and do not retire a rule by deleting its file.
 
 What an update does, and never does:
 
 | | |
 |---|---|
-| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file. |
-| Added | Gates this version has and the project lacks. The project's own gate lines, and any gate it switched off, stay as they are. |
+| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file and the "Development setup" section; the CI workflow, where the project has one, with the new pinned version. The rule manifest with the memory index, the causal graph and the registry are rebuilt, and `rig join` and `rig verify` are run. |
+| Added | Gates this version has and the project lacks, but for the two that are offered and added only on a yes: the role-skills gate and the script gate. The project's own gate lines, and any gate it switched off, stay as they are. |
 | Seeds | `rig seeds update` to this version: `rig/seeds/intellirig/` and its lock are replaced with the chosen groups of this version. A new seed rule or guard entry arrives proposed, not in force, until the person accepts it (`rig seeds review`; `seeds.new: "accept"` in the lock puts new seeds in force at once). A changed rule in force is applied, and review shows its difference. A changed guard entry is held at the earlier version until accepted. Each new seed rule is compared with the project's own rules in `rig/reports/seed-update.md`. |
-| Never touched | The constitution (a draft takes an offered article only on the person's yes), both logs, the plans, the project's rules and overlays in `rig/rules/`, `rig/guard-rules.json`, every recorded strike, and every `rig.config.json` key but `requires`, `packs`, the seed lock and what the person accepts of the offers listed below. |
+| Never touched | The constitution (a draft takes an offered article only on the person's yes), both logs (but for the update's own entry in the harness log), the plans, the project's rules and overlays in `rig/rules/`, `rig/guard-rules.json`, every recorded strike, and every `rig.config.json` key but these: `requires`, `packs`, the seed lock, what the person accepts of the offers listed below, three keys under `release` added where the project lacks them (`docs_sweep_from`, set to the day of the update, and `docs_describe` and `docs_cover`, both empty), and, with the supply-chain pack on, `separation.harness`, which gains the pack's three files. A value the project set in a `release` key or in `separation.harness` is kept; `requires` is rewritten to name this version, with the project's other requirements kept. |
 
 The update stops, writing nothing, when a new seed rule would take the name
 of one of the project's rules (adopt the seed, or rename yours with
@@ -599,12 +763,13 @@ or decline it first).
 update` runs it first. It runs every migration between the project's version
 (its pinned requirement) and the installed one, oldest first. All of them
 are planned before anything is written, and the dry run lists each one's
-changes. The update refuses while the harness's own files have uncommitted
-changes, so `git` can undo it. In personal mode git does not see the
-harness's files, so it cannot undo an update there, and `rig update` says
-so. A project set up before IntelliRig 0.12.0
-(its rules planted in `rig/rules/practice/` and `rig/rules/craft/`) is moved
-this way:
+changes. While a migration is due, the update refuses to run with
+uncommitted changes in the harness's own files, so `git` can undo it; with
+none due it does not look. In project mode, any update refuses while an
+earlier one is applied and not committed. In personal mode git does not see the harness's
+files, so it cannot undo an update there, and `rig update` says so. A project
+set up before IntelliRig 0.12.0 (its rules planted in `rig/rules/practice/`
+and `rig/rules/craft/`) is moved this way:
 
 - the planted rules and templates it never changed are removed, and the
   seeds take their place;
@@ -637,19 +802,36 @@ run or a recursive delete while ShellCheck is absent. `rig update` also asks
 whether to add the script gate to the commit gates, and `rig join` says what
 the machine lacks for either.
 
-Besides the migrations, `rig update` asks yes or no, never switching on
-silently, for what this version offers and the project lacks: the unit check
-on commit subjects (not in personal mode); the lookup and rule-reference
-checks; the data-classification template; taking out a wheel-folder line an
-earlier install wrote into a shared file, and moving IntelliRig into the
-`harness` dependency group; the tested-commit article for the constitution
-(written into a draft, shown to the person to ratify when it is ratified);
-the CI workflow `.github/workflows/intellirig.yml` (project mode); the
-script gate, which lints each shell or PowerShell script a commit stages
-(0.21.0); and each
-default release run it lacks, among them `mcp health` and `oracles due`. New
-guard entries, such as the ones that ask before the agent's `git commit` and
-`git push`, arrive proposed, for `rig seeds review`.
+0.22.0 needs no migration either. `rig update` adds `release.docs_cover` to
+the configuration as an empty list, and nothing is checked against it until
+the project lists files there. The three guard entries that name a rig
+command, `guard:person_only_rulings`, `guard:gate_bypass` and
+`guard:gate_output_truncated`, now read the command however it is started. A
+changed guard entry is held at the version the project had until a person
+runs `rig seeds review` and `rig seeds accept`; until then the project keeps
+the narrower refusals. `rig regen` now rebuilds the document catalog last,
+where the project keeps one, and a release run of a project that enforces
+the librarian stops before its tests while the catalog is stale; a project
+that wants the run to go on sets `release.stop_before_runs` to an empty
+list.
+
+Besides the migrations, `rig update` offers what this version has and the
+project lacks, asking yes or no at a terminal and never switching anything on
+silently: the unit check on commit subjects (not in personal mode); the
+lookup and rule-reference checks; the data-classification template; taking
+out a wheel-folder line an earlier install wrote into a shared file, and
+moving IntelliRig into the `harness` dependency group; the tested-commit
+article for the constitution (written into a draft, shown to the person to
+ratify when it is ratified); the CI workflow
+`.github/workflows/intellirig.yml` (project mode); the role-skills gate
+(`rig skills --check`); the script gate, which lints each shell or PowerShell
+script a commit stages (0.21.0); each default release run it lacks: `mcp
+health` where the project declares an MCP server, `oracles due`, and `code
+graph fresh` where it declares a code-graph server; and each run of the
+harness level it lacks, made by a commit that stages the harness log: `rig
+verify` and `mcp health`. New guard entries, such as the ones that ask before
+the agent's `git commit` and `git push`, arrive proposed, for
+`rig seeds review`.
 
 While the installed IntelliRig is newer than the project requires, the
 session guard allows only `rig update --dry-run` and `rig update`. Run the
@@ -658,11 +840,17 @@ dry run, show the person what it prints, then run the update.
 The update writes its own entry in the harness log and a line in the bootstrap
 record. Where plans are required, it also drafts a plan for the update:
 present it to the person, record their approval in it in their own words,
-then commit. New settings take their defaults; the update does not turn
-anything on.
+then commit. A setting this version adds takes its default, and the update
+switches on nothing but the gates the table above lists. The one date it
+sets without asking, `release.docs_sweep_from`, is the day from which a release's audit
+owes a documentation sweep, checked where the project runs
+`release_artifacts`.
 
-A project that was not set up by `rig init` has no bootstrap record. Do it by
-hand: compare the folders, and apply the table above yourself.
+`rig update` reads the bootstrap record for the answers the project was set
+up with, and stops where the record is missing or holds no `## Answers`
+block. A project set up by hand updates like any other once its record is in
+the form Step 7 gives. Without one, do it by hand: compare the folders, and
+apply the table above yourself.
 
 ## Contributing back
 

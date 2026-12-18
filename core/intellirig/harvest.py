@@ -147,8 +147,8 @@ def setup_note(root: Path, home: Path | None = None) -> str | None:
     return (f"The agent keeps {len(found)} memory file(s) for this project outside the repository "
             f"({folder(root, home)}). Move them in with the person: rig harvest lists them; draft each lesson as a "
             "rule or log entry for them to keep, edit or drop, and record an instruction they gave as a ruling from "
-            "their words typed now (rig rule); rig harvest --land <file> --into <path> records where each went; then "
-            "the person runs rig harvest --delete")
+            "their words typed now (rig rule); rig harvest --land <file> --into <path> records where each went, "
+            "and --land <file> --dropped what the person dropped; then the person runs rig harvest --delete")
 
 
 def _terminal_ask():

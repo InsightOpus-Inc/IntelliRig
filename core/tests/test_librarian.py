@@ -359,3 +359,34 @@ def test_a_docs_server_running_outdated_code_refuses(installed):
         with pytest.raises(mcp_stdio.CallFailed, match="refused: SERVER CODE OUTDATED"):
             s.call("ask", {"question": "deploys"})
         assert not (repo / "rig" / "records" / "doc-catalog.json").exists()
+
+
+# ----------------------------------------------- H-28, decision 37: `rig regen` rebuilds the catalogue, last of all
+
+def _regen(repo):
+    from intellirig import join
+    said = []
+    shutil.copy(CORE / "hooks" / "fast-gates.txt", repo / ".githooks" / "fast-gates.txt")      # as rig init writes it
+    root, cfg = load(repo)
+    assert join.regen(root, cfg, said.append) == 0, said
+    return said
+
+
+def test_h28_a19_regen_rebuilds_the_catalogue_after_a_document_edit(corpus):
+    lb.write(*load(corpus))
+    p = corpus / "docs" / "deploy.md"
+    p.write_text(p.read_text() + "\nOne more sentence.\n")
+    assert run(corpus)[0] == 1
+    said = _regen(corpus)
+    assert said[-1] == "document catalogue: rebuilt; stage rig/records/doc-catalog.json"       # last of all
+    assert run(corpus)[0] == 0
+    assert _regen(corpus)[-1] == "document catalogue: current"
+
+
+def test_h28_a19_regen_creates_no_catalogue_where_none_is_kept(corpus):
+    corpus.configure(librarian={"enforce": False})
+    said = _regen(corpus)
+    assert not any(s.startswith("document catalogue") for s in said)
+    assert not (corpus / "rig" / "records" / "doc-catalog.json").exists()
+    corpus.configure(librarian={"enforce": True})                       # enforced and none yet: regen writes the first
+    assert _regen(corpus)[-1].startswith("document catalogue: rebuilt") and run(corpus)[0] == 0

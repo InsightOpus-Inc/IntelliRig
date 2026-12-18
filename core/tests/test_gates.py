@@ -442,3 +442,85 @@ def test_a1_a_release_suite_judged_for_ci_sees_no_mode_variable(repo, monkeypatc
     monkeypatch.setenv("RIG_CI", "1")
     assert judge(repo, monkeypatch, "python -c pass") == 0
     assert detail(repo, "suite")["detail"] == "ci=none full=none"
+
+
+# ---------------------------------------------------------------- H-28, decision 35: the run stops before its runs
+
+CATALOG_GATE = "python -m intellirig.librarian --check"
+TWO_RUNS = [LEVEL2, {**LEVEL2, "label": "suite 2"}]
+
+
+def _release(repo, monkeypatch, *lines, **cfg):
+    """A release run through the runner, as the hook starts it, judged by the committed `cfg`."""
+    settle(repo, **cfg)
+    monkeypatch.setenv("RIG_FULL", "1")
+    return judge(repo, monkeypatch, *lines)
+
+
+def test_h28_a18_a_failing_catalogue_gate_stops_a_release_run_before_its_runs(repo, monkeypatch, capsys):
+    (repo / "README.md").write_text("# Project\n")                       # a document, and no catalogue of it
+    code = _release(repo, monkeypatch, CATALOG_GATE, "python -c pass",
+                    librarian={"enforce": True}, release={"level2": TWO_RUNS})
+    out = capsys.readouterr().out
+    recs = log(repo)
+    assert code == 1
+    assert [(r["check"], r["status"]) for r in recs] == [(CATALOG_GATE, "fail"), ("python -c pass", "pass"),
+                                                         ("suite", "fail"), ("suite 2", "fail")]
+    for r in recs[2:]:                                                   # recorded as not started, never as a run
+        assert r["detail"] == f"not started: `{CATALOG_GATE}` failed" and r["runtime"] == "not started"
+        assert r["seconds"] == 0
+    assert f"the release run stops before its 2 run(s): `{CATALOG_GATE}` failed" in out
+    assert "3 passed" not in out and "sha256:abc" not in out             # no run's command or runtime probe ran
+    line = json.loads((repo / "rig" / "records" / "test-runs.jsonl").read_text().splitlines()[-1])
+    assert line["status"] == "failed" and line["checks"]["suite"]["status"] == "fail"
+
+
+def test_h28_a18_any_other_failing_gate_leaves_the_runs_to_start(repo, monkeypatch, capsys):
+    """At L1 the plan gate fails by design and the tests must still run."""
+    broken = 'python -c "import sys; sys.exit(3)"'
+    code = _release(repo, monkeypatch, broken, CATALOG_GATE, release={"level2": TWO_RUNS})
+    assert code == 1
+    assert detail(repo, CATALOG_GATE)["status"] == "pass"
+    assert [detail(repo, label)["detail"] for label in ("suite", "suite 2")] == ["3 passed", "3 passed"]
+    assert "stops before" not in capsys.readouterr().out
+
+
+def test_h28_a18_ci_judges_a_pushed_commit_with_its_runs_as_before(repo, monkeypatch, capsys):
+    """Decision 36: `rig gates --ci` has no working tree to be stale, so its runs start whatever the gate says."""
+    (repo / "README.md").write_text("# Project\n")
+    monkeypatch.setenv("RIG_CI", "1")
+    code = _release(repo, monkeypatch, CATALOG_GATE, librarian={"enforce": True}, release={"level2": TWO_RUNS})
+    assert code == 1 and detail(repo, CATALOG_GATE)["status"] == "fail"
+    assert [detail(repo, label)["detail"] for label in ("suite", "suite 2")] == ["3 passed", "3 passed"]
+    assert "stops before" not in capsys.readouterr().out
+
+
+def test_h28_a18_a_librarian_that_only_reports_never_stops_a_run(repo, monkeypatch, capsys):
+    (repo / "README.md").write_text("# Project\n")
+    code = _release(repo, monkeypatch, CATALOG_GATE, librarian={"enforce": False}, release={"level2": TWO_RUNS})
+    assert code == 0 and detail(repo, CATALOG_GATE)["status"] == "pass"
+    assert detail(repo, "suite 2")["detail"] == "3 passed"
+    assert "stops before" not in capsys.readouterr().out
+
+
+def test_h28_a18_the_stop_is_only_in_a_release_run_and_only_for_the_gates_named(repo, monkeypatch, capsys):
+    (repo / "README.md").write_text("# Project\n")
+    settle(repo, librarian={"enforce": True}, release={"level2": TWO_RUNS, "stop_before_runs": []})
+    monkeypatch.setenv("RIG_FULL", "1")
+    assert judge(repo, monkeypatch, CATALOG_GATE) == 1                    # no gate named: the runs start as before
+    assert detail(repo, "suite")["detail"] == "3 passed"
+    monkeypatch.delenv("RIG_FULL")
+    settle(repo, librarian={"enforce": True}, release={"level2": TWO_RUNS})
+    before = len(log(repo))
+    assert judge(repo, monkeypatch, CATALOG_GATE) == 1                    # an ordinary commit has no runs to stop
+    assert [r["check"] for r in log(repo)[before:]] == [CATALOG_GATE]
+    assert "stops before" not in capsys.readouterr().out
+
+
+def test_h28_the_stop_list_is_a_list_of_manifest_lines(repo):
+    import pytest
+    assert config.DEFAULTS["release"]["stop_before_runs"] == [CATALOG_GATE]
+    for bad in ("python -m intellirig.librarian --check", [""], [1]):
+        repo.configure(release={"stop_before_runs": bad})
+        with pytest.raises(config.ConfigError, match="release.stop_before_runs is a list of manifest lines"):
+            config.load(repo)

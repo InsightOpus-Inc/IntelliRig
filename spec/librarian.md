@@ -1,7 +1,8 @@
 # Librarian
 
 Status: implemented in `core/intellirig/librarian.py`, with an MCP server in
-`core/intellirig/docs_server.py`. Off until a project sets `librarian.enforce`.
+`core/intellirig/docs_server.py`. The gate reports only until a project sets
+`librarian.enforce`.
 
 ## The problem it answers
 
@@ -68,8 +69,30 @@ librarian:
 Unknown keys in the block fail the gate, so a misspelled `class` cannot read
 as an unclassified document that happens to pass elsewhere.
 
-Two kinds of document are classified by the harness itself: the change log is
-`living`, and every file in the plans folder is a `record`.
+Three kinds of document are classified by the harness itself, where neither
+frontmatter nor `librarian.declared` gives a class: the change log and the
+harness log are `living`, every file under the plans folder is a `record`, and
+every file under the scorecards folder is `generated`.
+
+## Configuration
+
+The `librarian` section of `rig.config.json`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enforce` | `false` | When true the gate fails; when false it prints what would fail and passes |
+| `adopt_requested` | `false` | Set by `rig init` when the person chose to classify documents. It switches nothing on: `rig status` says the adoption is owed until `enforce` is set |
+| `include` | `["docs/**/*.md", "*.md"]` | The corpus: globs from the repository root |
+| `exclude` | `[]` | Globs of documents left out of the corpus. A glob ending in `/**` covers everything under that folder |
+| `declared` | `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and `CHANGELOG.md`, each `living` | Glob to class, for a document that cannot carry frontmatter |
+| `propose` | `docs/records/**` and `docs/history/**` as `record`, `docs/templates/**` as `template` | Glob to class: what `--classify` proposes. Anything else is proposed `living` |
+| `probe_max_age_days` | `7` | A probe snapshot older than this is reported stale |
+
+An excluded document has no card: it is not classified, not searched and not
+served. `exclude` is for documents that are in the working tree and belong to
+no commit, such as a folder of untracked drafts. With them in the corpus the
+catalogue one person builds is not the one a fresh clone builds, and the gate
+fails there.
 
 ## Topic map
 
@@ -115,8 +138,15 @@ python -m intellirig.librarian --backfill      show what the reviewed proposal w
 python -m intellirig.librarian --backfill --apply
 ```
 
+`rig regen` rebuilds the catalogue as well, last, after the other generated
+stores, because it writes documents the catalogue hashes. It does so where a
+catalogue is already stored or `librarian.enforce` is on, and creates none
+elsewhere; when the catalogue changed it says to stage it. `--write` rebuilds
+the catalogue alone.
+
 `--ask` on a question about lessons or gotchas is answered from the rules,
-because compiled lessons live there and not in the documentation.
+because compiled lessons live there and not in the documentation. The rules
+are matched on their names and descriptions.
 
 `--conflicts` also lists every ruling in the store (`spec/rulings.md`), each
 with its words, what it closes and whether it is standing or superseded, and
@@ -143,6 +173,17 @@ true it fails on:
 - a broken relative link in a **living** document (records are history and
   may cite what no longer exists);
 - a stored catalogue that is missing or not a fresh build.
+
+In a release run a failing catalogue gate stops the run before its tests:
+every level-1 gate still runs and is reported, no level-2 run is started,
+each is recorded as failed with `not started`, and the run exits 1.
+`release.stop_before_runs` names the gates that stop a run this way, by their
+manifest lines. Its default is this gate's line,
+`python -m intellirig.librarian --check`; an empty list lets the runs start
+whatever the gates said. A librarian that only reports passes, so it never
+stops a run. The stop is the commit hook's alone: `rig gates --ci` and
+`rig gates --pre-push` judge a commit already made, and start its runs
+whatever this gate said (`spec/gates.md`, rule 25).
 
 ## Adopting it in an existing project
 
@@ -176,8 +217,9 @@ follows the [MCP lifecycle contract](mcp-lifecycle.md).
 | `conflicts` | Open and settled contradictions |
 
 The canary reads the most-linked document back through the query path and
-checks that every document or code authority exists. `read_doc` serves only
-catalogued paths.
+checks that the topic map is valid, that every document or code authority
+exists, and that the first topic, in name order, resolves to itself.
+`read_doc` serves only catalogued paths.
 
 ## Differences from the originating harness
 

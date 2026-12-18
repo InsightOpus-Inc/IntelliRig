@@ -4,7 +4,8 @@
 
 A member can skip the local layers: not run `rig join`, switch hooks off, commit with `--no-verify`. The server is
 the layer nobody skips: `rig gates --ci` judges each commit of a pull request as its commit hook would have. This
-module writes the workflow that runs it, on `pull_request`, `merge_group` and pushes to the default branch, with the
+module writes the workflow that runs it, on `pull_request`, `pull_request_review` (a role's ruling given as a review,
+H-25), `merge_group` and pushes to the default branch, with the
 pinned version of IntelliRig, and prints the suggested CODEOWNERS block. It never writes CODEOWNERS: who maintains
 the harness is the team's to say.
 

@@ -113,7 +113,7 @@ def promote(root: Path, branch: str, say=print) -> int:
     surface = workflow.declare(init.surface_for(a))
     init.write(root, paths["surface"], json.dumps(surface, indent=2) + "\n")
     workflow.write(root, how)
-    say(f"wrote {workflow.PATH}: rig gates --ci on pull requests, merge groups and pushes, IntelliRig pinned")
+    say(f"wrote {workflow.PATH}: rig gates --ci on pull requests, reviews of them, merge groups and pushes, IntelliRig pinned")
 
     # The guard: out of the person's settings, into the shared ones, with the retention the person chose.
     if "claude-code" in a["agents"]:

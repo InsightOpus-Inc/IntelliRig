@@ -2145,6 +2145,76 @@
    "supersedes": "64c82ded488274f26784f18fb26392a8c6a446a3ff125476b035bb2f6b31f0b6",
    "version": 4,
    "written_at": "2026-12-17T14:11:55Z"
+  },
+  {
+   "sha256": "9242ab920e1388aed5daf729729746fccc8739aba487fe7c3bbf1f751deb8255",
+   "slug": "the-catalog-is-rebuilt-after-the-last-edit",
+   "supersedes": "e3be91285bb4a06d51a31de8aa1f27c4aece1698c11de6ec974223793a3d4b1a",
+   "version": 4,
+   "written_at": "2026-12-18T16:16:21Z"
+  },
+  {
+   "overlay": "rules/local/overlays/the-documents-are-swept-at-the-end-of-every-unit.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "ae80460c522176e3e148112f8178e8c69de9e3c5a5d39f1473e893606e4be7a9",
+   "slug": "the-documents-are-swept-at-the-end-of-every-unit",
+   "supersedes": "cb995ac44a1c84d6da0b7a158dfd8b962fbc6bf626cee12abf9877b99e203e09",
+   "version": 4,
+   "written_at": "2026-12-18T16:16:21Z"
+  },
+  {
+   "overlay": "rules/local/overlays/write-escapes-with-the-file-tool-not-a-heredoc.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "c06ae1d7cf02dfe95c75e675e9bb4ecd147a5bde519dd27ec870cbfa535aad4f",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "7d061b11314bb4f0ff7e27eeceedc33faa4c35bfc34e3ebdc6049a125eb7a925",
+   "version": 17,
+   "written_at": "2026-12-18T16:16:21Z"
+  },
+  {
+   "overlay": "rules/local/overlays/a-requirement-added-after-approval-is-an-amendment.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "81cb71761ff0a8d2c2d35a7bd47954a1d275f8d5d0c8c664b5bb1270bb45f0e5",
+   "slug": "a-requirement-added-after-approval-is-an-amendment",
+   "supersedes": "e84e9609ffb77b3c204c511d0cc28235071aa8d91954132e16dc0462cb4a9ad0",
+   "version": 5,
+   "written_at": "2026-12-18T17:27:24Z"
+  },
+  {
+   "overlay": "rules/local/overlays/plan-vetted-against-the-codebase.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "a1d5c6a0683463004f767dac53e9192b394752f7ef70e8cc7a78ce1934cd9319",
+   "slug": "plan-vetted-against-the-codebase",
+   "supersedes": "0a5a5d2e83cd484a52e04fd25f78560ad0450f44104a95d7f5694828a3bbf246",
+   "version": 3,
+   "written_at": "2026-12-18T17:27:24Z"
+  },
+  {
+   "overlay": "rules/local/overlays/scan-what-ships-at-the-start.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "b10638ead1d4de4a1280a653bba1055aaf7deb1fe66293e1705392a5aa757d83",
+   "slug": "scan-what-ships-at-the-start",
+   "supersedes": "b3ab50aba19e657a5d2e3ffd3ebcd2ada7805a3fec0c85809291f41d32e7ad0c",
+   "version": 4,
+   "written_at": "2026-12-18T17:27:24Z"
+  },
+  {
+   "overlay": "rules/local/overlays/write-escapes-with-the-file-tool-not-a-heredoc.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "7e06c1a8f2c12496ca577e9a6578178682c8ad9372fd5a4fab4987e6a2476366",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "c06ae1d7cf02dfe95c75e675e9bb4ecd147a5bde519dd27ec870cbfa535aad4f",
+   "version": 18,
+   "written_at": "2026-12-18T17:27:24Z"
+  },
+  {
+   "overlay": "rules/local/overlays/an-asserted-line-moves-with-its-test.md",
+   "seed": "intellirig@0.22.0",
+   "sha256": "ef4a4cb0e727fb2c7e50d2ae09f534b021957aa66f1570a974d7c9628ea01d68",
+   "slug": "an-asserted-line-moves-with-its-test",
+   "supersedes": "e78a0f6423a72c9b8611b5ff9024e71b095189dc36b0a59c5889ca68cc77a5e0",
+   "version": 5,
+   "written_at": "2026-12-18T18:03:13Z"
   }
  ]
 }

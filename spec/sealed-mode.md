@@ -239,7 +239,8 @@ icacls "C:\Program Files\ClaudeCode\managed-settings.json"   # confirm Users hav
 The starting point is project mode's unsealed CI layer (H-20):
 `.github/workflows/intellirig.yml`, written by `rig init` and `rig promote`
 and offered by `rig update`, installs the pinned `intellirig` and runs `rig gates --ci` on
-every pull request, merge group and push to the default branch. It binds when
+every pull request, review of a pull request (a role's ruling can be given as
+one), merge group and push to the default branch. It binds when
 the team requires its check on a protected default branch. It runs the
 workflow as the pull request has it, and the version the project pins, not a
 core the seal names; the install prints a suggested `CODEOWNERS` block for the

@@ -96,7 +96,27 @@ def check(slug: str, meta: dict, declared=None) -> list[str]:
     occ = meta.get("occurrences") or []
     if not isinstance(occ, list):
         out.append(f"{slug}: occurrences must be a list of dates")
+    out += refused_problems(slug, meta.get("refused"), occ if isinstance(occ, list) else [])
     out += index_problems(slug, meta.get("index"))
+    return out
+
+
+def refused_problems(slug: str, refused, occurrences: list) -> list[str]:
+    """The optional `refused: [date, ...]` (H-28, decision 30): the strikes the rule's check refused, so nothing
+    went wrong. Each is one of the rule's strikes: a date listed here more often than in `occurrences` names a
+    strike the rule does not have."""
+    if refused is None:
+        return []
+    if not isinstance(refused, list):
+        return [f"{slug}: refused must be a list of dates, each one of the rule's occurrences"]
+    left = [str(d)[:10] for d in occurrences]
+    out = []
+    for d in (str(x)[:10] for x in refused):
+        if d in left:
+            left.remove(d)
+        else:
+            out.append(f"{slug}: refused names {d}, which is not among the rule's occurrences: a refused strike is "
+                       "a strike, listed in both")
     return out
 
 
@@ -148,7 +168,7 @@ class Folder(NamedTuple):
 
 # What an overlay may set: the project's own data about a seed rule (H-12, decision 4).
 OVERLAY_FIELDS = ("extends", "occurrences", "enforcement", "decided", "trigger", "relates", "retired", "index",
-                  "roles")
+                  "roles", "refused")
 JOINED = ("trigger", "relates")                     # lists the project adds to
 IN_THIS_PROJECT = "## In this project"
 _EXTENDS = re.compile(r"^([\w.-]+)/([\w.-]+)@([\w.+-]+)$")
@@ -177,7 +197,7 @@ def merge(seed: dict, overlay: dict) -> dict:
     for k, v in overlay.items():
         if k == "extends":
             continue
-        if k == "occurrences":
+        if k in ("occurrences", "refused"):         # H-28: the strikes its check refused are added like the strikes
             out[k] = _as_list(out.get(k)) + _as_list(v)
         elif k in JOINED:
             have = _as_list(out.get(k))
