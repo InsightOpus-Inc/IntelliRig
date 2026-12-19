@@ -24,7 +24,8 @@ pass, L3 by the owner's acceptance; M1 passes by the owner's words. Amendment
 2026-12-19T03:25:14Z, with the oracle deadline waived for D-H-10-5; the
 plan gate refused that commit for four path rows (finding 20), and
 Amendment 4, which adds them, is approved. The commit is made again on
-the same word. Finding 20 is not yet ruled a strike or not. M2 to M5
+the same word. Finding 20 was ruled a strike after the commit
+(2026-12-19T04:51:15Z). M2 to M5
 follow the commit.
 
 ## The owner's rulings during the unit
@@ -1658,6 +1659,108 @@ started again on it, and the owner is told so. Finding 20 is not ruled by
 the message and stays for the owner; a strike, if it is ruled one, is
 recorded after this commit.
 
+## After the commit
+
+The commit was started again at 2026-12-19T04:22:29Z over 63 staged files
+and landed at 04:48:39Z as 294f80a, with the session lines and the test-run
+line the hook stages: 64 files. Its release run
+(`release-e42f80154b1d-20261219T042230Z`) passed all 29 checks: the 20
+committed gates, the plan gate among them, the four shards, `guard lint`,
+`memory health`, `mcp health`, `oracles due` under the owner's waiver, and
+`release artifacts`. The hook printed the line this unit adds: "this commit
+closes H-29-plan.md. The next unit starts best in a new session".
+
+Status and health after it (2026-12-19T04:48:50Z to 04:49:15Z): `status`
+exit 0, verdict `attention`, nothing failing, the two advisories from before
+this unit (`AGENTS.md` and the code-graph server), D-H-10-5 shown as called,
+no plan open; `memory --health` exit 0, every check passing but check 5, a
+WARN, no canaries named. Nothing is pushed.
+
+Owner, 2026-12-19T04:51:15Z: "Finding 20 is a strike." It is recorded in
+`rules/local/the-path-table-is-checked-against-what-changed.md` for
+2026-12-19, the rule's third, also in its `refused`: the plan gate, which
+holds the rule, refused the commit. The rule's text gains the case: a strike
+recorded after L3 changes the path, and the plan gate itself is run before
+the commit, not its `--status`. The entry is not changed; this record and
+the rule's file hold the strike, as H-25's finding 15 was recorded.
+
+M2, in the session that made the commit. The owner resumed it at
+2026-12-19T04:53:58Z, which the guard recorded as a `SessionStart` with
+source `resume`, the first such row here (D-H-26-8). At 04:54:20Z the owner
+asked for `docs/records/plans/H-30-plan.md`. The guard answered `ask` on the
+Write at 04:54:27Z under `a-new-unit-starts-in-a-new-session` (the local
+session log). The owner declined ("done declined", 04:54:45Z), and no file
+was written. `rig status` lists the session among those that closed a unit:
+`H-29-plan.md`, closed at 04:48:37Z, 17 calls since, largest context 391,666
+tokens, 1 compaction. Asked whether the prompt showed the reminder naming
+`H-29-plan.md` and the new file, the owner answered "yes" at 05:04:45Z. The
+row was settled by that word, proven against the transcript and recorded in
+the test-run log (`manual-H-29-plan-M2-20261219T050445Z`), with what the
+records show set down in its evidence before it. M3 to M5 are open.
+
+The records commit and the push (M3). Owner, 2026-12-19T05:06:09Z: "yes
+commit the H-29 records and push". The records were committed as 481b237
+(05:06:51Z to 05:07:01Z, eight files, the 20 level-1 gates passing). No
+release run was made over it, so the commit-msg hook marked it
+`Rig-Tested: no (checkpoint)`, and a push to `main` refuses a checkpoint
+(finding 21). The scan for secrets ran at 05:07:58Z with the two scripts an
+earlier session left in its scratch folder (D-H-29-3): the self-test caught
+all ten fakes, and the scan found 0 secret-like files and 0 pattern hits in
+`origin/main..main` (2 commits, 5,892 added lines) and in all history (116
+commits, 137,582 added lines). Only the release commit was pushed, as
+`git push origin 294f80a:refs/heads/main`, started at 05:10:04Z: the
+pre-push check judged 294f80a as landing on the shared branch and passed it,
+and `94ae94c..294f80a` landed at 05:38:39Z. 481b237 stays on this machine,
+one commit ahead of `origin/main`. Status and health on it (05:38:53Z to
+05:39:50Z): `status` exit 0, verdict `attention`, the same two advisories,
+nothing failing; `memory --health` exit 0, check 5 a WARN. Tier 1 on the
+pushed commit, run 50449944537, passed all 8 jobs on the first attempt
+(ubuntu-latest and windows-latest, shards 1 to 4), ended 06:03:17Z, and is
+in the test-run log as `ci-50449944537`. M3 is marked from these records, as
+H-27's M4 and H-26's M1 were. M4 and M5 are open.
+
+Owner, 2026-12-19T15:37:10Z: "Finding 21 is a strike". It is recorded in
+`rules/local/overlays/derive-conventions-from-the-corpus.md` for 2026-12-19,
+the rule's third here. The entry is not changed; this record and the overlay
+hold the strike, as finding 20's was recorded.
+
+The nightly on the pushed commit (M4). GitHub started the run scheduled for
+06:17 UTC at 2026-12-19T12:22:44Z: run 50486853007 on 294f80a. Its first
+attempt failed (ended 12:51:01Z): 14 of 16 jobs passed, the four macOS shards
+and every Windows shard among them, and the two `ubuntu-latest` jobs of shard
+1/4 failed, on Python 3.10 and on 3.x. Three test failures in all, each with
+"`pwsh` did not answer within the check's time":
+`core/tests/test_script_check.py::test_a14_a_written_script_gets_every_finding_with_its_tier`
+in both jobs, and
+`adapters/claude-code/tests/test_script_guard.py::test_a11_a12_powershell_is_read_whichever_tool_starts_it`
+in the 3.x job. The check refused, as it is made to when PowerShell does not
+answer; the tests expect PowerShell's findings. The time is the constant of
+7 seconds that D-H-27-7 records, with one refusal in a Windows Sandbox run
+before this; this is the second. The two jobs took 15 and 17 minutes where
+the same shards took 8 to 15 in the nightlies of 2026-12-17 and 2026-12-18.
+The logs print no time per test, so the slow runner is read from those
+figures and not measured. This unit changed neither the script check nor the
+two test files (`git diff 94ae94c 294f80a` over them is empty), and tier 1
+on the same commit had passed the shard on Ubuntu with Python 3.10. Owner,
+2026-12-19T15:34:37Z: "yes re-run the two failed jobs". The second attempt
+(15:34:42Z to 15:47:43Z) passed both, so the run stands at 16 of 16. The
+test-run log holds it as `ci-50486853007`, whose line shows the second
+attempt only; the first attempt's failure is recorded here. M4 is left for
+the owner: whether a nightly that passed on a re-run settles it.
+
+Owner, 2026-12-19T15:59:19Z: "The re-run settles H-29 M4 and H-28 M2. Fold 481b237 into one tested records commit with H-28's rows M1, M2 and M4, waive D-H-10-5 for this commit, delete the draft and push."
+M4 is settled by it, proven against the transcript and recorded in the
+test-run log (`manual-H-29-plan-M4-20261219T155919Z`), with what the run
+showed set down in its evidence first. 481b237 is taken back on this machine
+(`git reset --soft 294f80a`, its files kept) and its records are committed
+again in one tested commit, a release run forced over it, with this unit's
+M3 and M4, the strike on finding 21, and H-28's rows M1, M2 and M4; the
+oracle deadline is waived for it for D-H-10-5 in these words. The draft of
+this unit's plan, `docs/records/plans/drafts/H-29-plan.md`, is deleted after
+that commit, as the owner chose on 2026-12-18; the three other drafts stay.
+M5 is open: it waits for the first commit by a session started after this
+unit's commit.
+
 ## Findings
 
 | # | finding | severity | disposition |
@@ -1683,11 +1786,12 @@ recorded after this commit.
 
 | 18 | I marked row M1 as passed with `acceptance_table --set`, from the owner's message about the story page and their answer about its second row (2026-12-19, about 02:14Z). A manual row is settled with `--settle`, by the owner's own words proven against the transcript and recorded in the test-run log (H-20, decision 17), as M5 was in H-28; and H-28's finding 30 had already shown that a message sent while the agent is working cannot be that proof. I read the earlier unit's record only when the strikes were being recorded (`derive-conventions-from-the-corpus`). The row was put back to OPEN before anything was committed, its evidence cell still holding what the owner saw; the owner is asked for the words in an ordinary message. | low | reversed, and M1 settled by the owner's words of 2026-12-19T03:25:14Z; a strike, by the owner: the second on `derive-conventions-from-the-corpus`, its check planned on D-H-29-10 |
 | 19 | While recording the strikes I sent an empty heredoc to an interpreter (`python -` with nothing in it, 2026-12-19, between 02:16Z and 02:30Z), by habit, in front of a search command. It ran nothing and wrote nothing. It is the shape the rule compiled in this unit names, after the owner had ruled findings 3 and 17 strikes and before the rule's file was written. | low | a strike, by the owner, 2026-12-19T03:25:14Z: the third on `a-one-off-script-is-a-file` |
-| 20 | The commit the owner asked for at 2026-12-19T03:25:14Z was refused by the plan gate 25 minutes into its release run: four deferrals that ride with the rules the strikes are recorded on had no row in the plan's path table (D-H-27-9, D-H-29-4, D-H-29-9, D-H-29-10). I had run `plan_gate --status` and not the gate itself after the strikes were recorded, though H-28's Amendment 4 records the same case and this repository's rule says to check the path table against what changed before the release run (`the-path-table-is-checked-against-what-changed`, held by the gate, which is what caught it). It cost a release run of 25 minutes and an amendment at commit time. | medium | Amendment 4, approved by the owner, 2026-12-19T04:15:09Z; for the owner: a strike or not |
+| 20 | The commit the owner asked for at 2026-12-19T03:25:14Z was refused by the plan gate 25 minutes into its release run: four deferrals that ride with the rules the strikes are recorded on had no row in the plan's path table (D-H-27-9, D-H-29-4, D-H-29-9, D-H-29-10). I had run `plan_gate --status` and not the gate itself after the strikes were recorded, though H-28's Amendment 4 records the same case and this repository's rule says to check the path table against what changed before the release run (`the-path-table-is-checked-against-what-changed`, held by the gate, which is what caught it). It cost a release run of 25 minutes and an amendment at commit time. | medium | Amendment 4, approved by the owner, 2026-12-19T04:15:09Z; a strike, by the owner, 2026-12-19T04:51:15Z, after the commit: the third on `the-path-table-is-checked-against-what-changed`, also in its `refused` |
+| 21 | The records commit 481b237 (2026-12-19T05:06:51Z) was made as an ordinary commit. With no release run over it the commit-msg hook marked it `Rig-Tested: no (checkpoint)`, and a push to `main` refuses a checkpoint (`CONTRIBUTING.md`, "Working under the harness", step 6; Article 19). The records-only commits before it (c7621a9, 94ae94c) carry no such mark and carry the owner's waiver for D-H-10-5: each was made as a tested commit. I read how they were made only after this one was made (`derive-conventions-from-the-corpus`). Nothing refused was pushed: the push named 294f80a alone, and 481b237 is on this machine only. It reaches `main` made again as a tested commit, or folded into the next records commit that is one. | low | a strike, by the owner, 2026-12-19T15:37:10Z, after the commit: the third on `derive-conventions-from-the-corpus`, recorded in the rule's overlay, its check still planned on D-H-29-10 |
 
 Findings: 3 fixed in this change (4, by an approved amendment, 14 and 16);
 3 deferred by the owner (5 as D-H-29-6, 15 as D-H-29-8, and the check that
 finding 4's rule now owes as D-H-29-9); 7 ruled strikes by the owner (1, 3,
 4, 16, 17, 18 and 19), and the check finding 18's rule now owes deferred as
 D-H-29-10; 1 settled by the owner as the order of two commits (13); 8
-noted; 1 for the owner (20, a strike or not; its Amendment 4 is approved).
+noted. Finding 20, left for the owner at the commit, was ruled a strike after it, the eighth. Finding 21, found at the push, was ruled a strike on 2026-12-19T15:37:10Z, the ninth; nothing is left for the owner.

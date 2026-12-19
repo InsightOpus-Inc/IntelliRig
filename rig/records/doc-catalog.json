@@ -883,11 +883,12 @@
     "Findings",
     "Release run (L1)",
     "Fresh clone (L2)",
-    "Status and health after the last change (L3)"
+    "Status and health after the last change (L3)",
+    "After the commit"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "f021bb5746c4",
+   "digest": "31437c036d57",
    "inbound": 0
   },
   {
@@ -922,11 +923,12 @@
     "Status and health after the last change (L3)",
     "What the owner's rulings of 2026-12-19 changed",
     "The commit the plan gate refused",
+    "After the commit",
     "Findings"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "f1eb41cb0619",
+   "digest": "f2a2608cb529",
    "inbound": 0
   },
   {
@@ -1880,7 +1882,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "ad86612d3897",
+   "digest": "ebd6bbf21a33",
    "inbound": 0
   },
   {
@@ -1926,7 +1928,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "062716abe722",
+   "digest": "0b15990a18f6",
    "inbound": 0
   },
   {

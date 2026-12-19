@@ -2281,6 +2281,22 @@
    "supersedes": "d5d4be8b341e3991f827bf4682238bbe23024c444aea09c5114ab889560f4f2c",
    "version": 4,
    "written_at": "2026-12-19T03:31:14Z"
+  },
+  {
+   "sha256": "294219e65f11e84946725f1eb46a28fd3b53c046ca922c36c5f4b8fb75077e6f",
+   "slug": "the-path-table-is-checked-against-what-changed",
+   "supersedes": "bfcccb50f955b094862f4f7a84728124ddc4f81b84f7dcf834d4c12082a39ffe",
+   "version": 3,
+   "written_at": "2026-12-19T04:52:35Z"
+  },
+  {
+   "overlay": "rules/local/overlays/derive-conventions-from-the-corpus.md",
+   "seed": "intellirig@0.23.0",
+   "sha256": "4f41381ab298877dcf600c5c417c73202506991b5714bdbc1b849bcd44abb633",
+   "slug": "derive-conventions-from-the-corpus",
+   "supersedes": "12628a848cf52388a5a113ddf94052d910c15bf8324ccb2390c71880ea6ba030",
+   "version": 5,
+   "written_at": "2026-12-19T15:37:48Z"
   }
  ]
 }

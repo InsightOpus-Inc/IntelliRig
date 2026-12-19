@@ -2183,3 +2183,37 @@ Deferrals this unit records:
   (finding 21).
 - D-H-28-22: the story page's layout for a rule's refused attempts
   (finding 29; Amendment 3).
+
+## After the commit
+
+Rows M1, M2 and M4, marked on 2026-12-19 in the records commit that also
+carries H-29's rows.
+
+M1. The pre-push check passed ad82aea and 94ae94c landing on `main`, and
+both were pushed at 2026-12-18T19:45:16Z (the note of the session that
+pushed, as of 20:15Z). Tier 1 run 50374697016 on 94ae94c passed all 8 jobs
+on its second attempt, ended 20:14:32Z, and is in the test-run log as
+`ci-50374697016`. On the first attempt GitHub started no job, for the
+account's Actions spending limit, which the owner then raised (the same
+note).
+
+M2. The next nightly ran on 294f80a, which holds this unit: H-29 was pushed
+at 2026-12-19T05:38:39Z, before GitHub started the run scheduled for 06:17
+UTC, at 12:22:44Z. Run 50486853007 failed on its first attempt: 14 of 16
+jobs passed, the four macOS shards among them, and the two `ubuntu-latest`
+jobs of shard 1/4 failed three tests on `pwsh` not answering within the
+script check's 7 seconds (D-H-27-7; H-29's audit names the tests). The
+owner had the two jobs re-run, and the second attempt passed both: 16 of 16
+(`ci-50486853007`). Owner, 2026-12-19T15:59:19Z: "The re-run settles H-29 M4 and H-28 M2. Fold 481b237 into one tested records commit with H-28's rows M1, M2 and M4, waive D-H-10-5 for this commit, delete the draft and push."
+The row is settled by it, proven against the transcript
+(`manual-H-28-plan-M2-20261219T155919Z`).
+
+M4. The first release run here after ad82aea was
+`release-e3b28dbfd324-20261218T184508Z`, the run of 94ae94c: all 29 checks
+passed, the catalog gate among them. The session that made it noted the
+drafts folder in place. Two of the drafts show a creation time of 19:12:04Z
+on this machine, after that run, so the session that marked the row could
+not confirm that from the files. The release runs made here after it with
+four drafts in the folder each passed the catalog gate and went on to their
+tests, H-29's `release-e42f80154b1d-20261219T042230Z` among them. The row is
+marked on those.

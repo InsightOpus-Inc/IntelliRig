@@ -16,6 +16,9 @@ relates:
 occurrences:
   - "2026-12-10"
   - "2026-12-10"
+  - "2026-12-19"
+refused:
+  - "2026-12-19"
 index: {section: "Rulings, approvals and plans", order: 108, hook: "Here, at code complete and before the release run, run the lookup on the staged change and give every open deferral on a changed file a row in the plan; a missing row found after L3 costs an amendment at commit time"}
 ---
 
@@ -33,6 +36,12 @@ along with a struck rule had no row, and the commit waited on Amendment 1.
 On 2026-12-10 (H-19) the heredoc warning needed code in the guard, a file
 the plan did not list, and its three deferrals had no row: the commit waited
 on Amendment 2. Both were found only after the owner had accepted L3.
+On 2026-12-19 (H-29) the owner ruled strikes after L3, each recorded on a
+rule whose check is planned on a deferral. Four such deferrals rode along
+with their rules and had no row. The agent ran `plan_gate --status`, which
+read "approved" and does not judge the path, and started the commit; the
+plan gate refused it 25 minutes into the release run, and the commit waited
+on Amendment 4.
 
 **How to apply.**
 
@@ -41,5 +50,9 @@ on Amendment 2. Both were found only after the owner had accepted L3.
 - For each open deferral the lookup names, find its row in the plan. A
   missing row is an amendment in gate form, put to the owner before L1.
 - A file changed that the plan did not list is a finding in the audit.
+- A strike recorded after L3 changes the path: a check planned on a
+  deferral rides along with its rule. After recording one, run the plan
+  gate itself over the staged change (`python -m intellirig.plan_gate`,
+  with `core` on `PYTHONPATH`), not `--status`, before starting the commit.
 - This rule is for this repository, where the plan gate's order is the
   one under test.

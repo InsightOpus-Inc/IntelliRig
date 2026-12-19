@@ -9750,6 +9750,7 @@
    "source": "overlay",
    "strikes": [
     "2026-12-16",
+    "2026-12-19",
     "2026-12-19"
    ],
    "transfer": "practice",
@@ -10434,11 +10435,15 @@
    "description": "Here, at code complete and before the release run, the do-not-repeat lookup runs on the staged change and every open deferral on a changed file has a row in the plan, because a file the plan did not l",
    "enforcement": "gate",
    "origin": "induced",
+   "refused": [
+    "2026-12-19"
+   ],
    "seed": null,
    "source": "own",
    "strikes": [
     "2026-12-10",
-    "2026-12-10"
+    "2026-12-10",
+    "2026-12-19"
    ],
    "transfer": "codebase",
    "type": "rule"
