@@ -16,6 +16,9 @@ and turns the verdict into what Cursor accepts. The rules, the registry
           Cursor enforces it. Before a file write Cursor accepts "ask" and does
           not enforce it, so a warning there is delivered to the agent as a
           message and the write proceeds
+  ask     {"permission": "ask"} before a shell command or an MCP call. Before
+          a file write it is refused, unless the entry holds
+          `cannot_ask: "warn"`: that one is delivered as a warning (H-29)
   allow   {"permission": "allow"}. Something must be printed: the hooks are
           registered with failClosed, under which empty output blocks
 
@@ -122,7 +125,9 @@ def evaluate(payload: dict, registry_path: Path = rig_guard.REGISTRY) -> dict:
     call, why = translate(payload)
     if call is None:
         return deny(rig_guard.halt(why)["hookSpecificOutput"]["permissionDecisionReason"]) if why else {"permission": "allow"}
-    spec = rig_guard.evaluate(call, registry_path, skip_kinds=SKIPPED)["hookSpecificOutput"]
+    # Cursor asks before a shell command or an MCP call, and not before a file write (H-29, decision 17).
+    spec = rig_guard.evaluate(call, registry_path, skip_kinds=SKIPPED, can_ask=event in ASK_ENFORCED,
+                              agent="cursor")["hookSpecificOutput"]
     if spec["permissionDecision"] == "deny":
         return deny(spec.get("permissionDecisionReason", ""))
     if spec["permissionDecision"] == "ask":

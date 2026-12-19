@@ -14,7 +14,7 @@ relates:
   - {to: read-back-what-a-tool-wrote, kind: see-also}
 occurrences:
   - "2026-12-04"
-index: {section: "Gates and commits", order: 209}
+index: {section: "Gates and commits", order: 209, hook: "A release that moves a project's harness files, or changes what they hold, ships a migration from the version before"}
 ---
 
 **The rule.** If a change moves, renames, splits or reshapes a file `rig init` writes into a project, write the migration in the same change. It goes in `core/intellirig/migrations/`, listed in `REGISTRY`, with a test that runs it on a project as the version before left one. `CONTRIBUTING.md`, "Writing a migration", says how.

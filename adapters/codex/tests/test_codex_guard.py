@@ -195,3 +195,25 @@ def test_h28_a4_a_rig_command_is_judged_the_same_however_it_is_started(guard, pr
 def test_h28_a4_a_mention_is_not_a_person_only_command(guard, project, command):
     said = json.dumps(call(guard, "Bash", command, project) or {})
     assert "[a-person-makes-the-ruling]" not in said and "[never-bypass-a-gate]" not in said, (command, said)
+
+
+NEW_PLAN = "*** Begin Patch\n*** Add File: docs/records/plans/U-2-plan.md\n+# U-2\n*** End Patch"
+
+
+def test_h29_a9_a_new_plan_in_a_session_that_closed_a_unit_gets_the_reminder_and_no_refusal(guard, project, monkeypatch):
+    """Codex has no ask (decision 17): the entry says to warn there, and every other ask stays Codex's refusal."""
+    from intellirig import sessions
+    monkeypatch.delenv("RIG_GUARD_SESSIONS", raising=False)
+    assert call(guard, "apply_patch", NEW_PLAN, project, session="closer") is None      # it has closed nothing yet
+    guard.rig_guard.record({"session_id": "closer", "tool_name": "Bash"}, agent="codex", decision="allow")
+    assert sessions.write(project, config.load(project)[1], closed=["U-1-plan.md"])     # the commit that closes U-1
+    out = call(guard, "apply_patch", NEW_PLAN, project, session="closer")["hookSpecificOutput"]
+    assert "permissionDecision" not in out                                    # let through, with the reminder
+    assert out["additionalContext"].startswith("[a-new-unit-starts-in-a-new-session] this session closed U-1-plan.md")
+    assert "docs/records/plans/U-2-plan.md would be a new plan" in out["additionalContext"]
+    assert guard.rig_guard.FIRED == [] and guard.rig_guard.BOUNDARY == []     # nobody was asked: the log names no plan
+    assert call(guard, "apply_patch", NEW_PLAN, project, session="another") is None
+    assert call(guard, "apply_patch", PATCH, project, session="closer") is None         # no new plan in it
+    out = call(guard, "Bash", "git commit -m x", project, session="closer")["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny"
+    assert out["permissionDecisionReason"].startswith("Codex cannot put this call to the person")

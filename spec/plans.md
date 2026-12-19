@@ -204,6 +204,16 @@ plans are closed from the logs in the working tree (H-20).
 3. **A unit still being verified blocks nothing.**
 4. **The status page lists every open plan** as awaiting approval, in
    progress, or not closed.
+5. **The next unit starts best in a new session** (H-29, rule
+   `a-new-unit-starts-in-a-new-session`). The commit that closes a unit says
+   so in one line, and a session that goes on to write the next plan is put
+   to the person by the session guard, once per new plan file: a `*.md`
+   directly in the plans folder that does not exist yet, not `README.md` and
+   not a file in a folder under it, such as a draft. Allowing the prompt is
+   the waiver, and nothing is typed. Nothing is refused: where an agent
+   cannot ask, it is told the reminder and the write goes on. In personal
+   mode the closing commit is not seen (D-H-29-5).
+   `spec/self-evaluation.md`, "The sessions ledger", says what is recorded.
 
 ## The plan a change belongs to (H-17)
 

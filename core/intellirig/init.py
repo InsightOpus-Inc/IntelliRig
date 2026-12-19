@@ -1024,11 +1024,8 @@ def merge_claude_settings(target: Path, retention_days: int | None = None) -> No
         settings["cleanupPeriodDays"] = retention_days
     else:
         settings.setdefault("cleanupPeriodDays", RETENTION_DEFAULT)
-    old = lambda g: any(re.search(r"rig_guard\.py|rig guard ", str(h.get("command", "")))   # noqa: E731
-                        for h in (g or {}).get("hooks", []))
-    for event, mine in ours["hooks"].items():           # PreToolUse, and Stop (H-16, decision 10)
-        groups = settings.setdefault("hooks", {}).setdefault(event, [])
-        settings["hooks"][event] = [g for g in groups if not old(g)] + mine
+    from . import personal
+    personal.merge_guard_hooks(settings, ours)          # every event the template names; one it no longer names loses the guard
     write(target, ".claude/settings.json", json.dumps(settings, indent=2) + "\n")
 
 

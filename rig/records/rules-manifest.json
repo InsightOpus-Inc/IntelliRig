@@ -2215,6 +2215,72 @@
    "supersedes": "e78a0f6423a72c9b8611b5ff9024e71b095189dc36b0a59c5889ca68cc77a5e0",
    "version": 5,
    "written_at": "2026-12-18T18:03:13Z"
+  },
+  {
+   "sha256": "9fa4b8a7b86c38b6fbc0adf99934d69e29e48eedb73b1884675e8bc766ec2b11",
+   "slug": "a-layout-change-ships-its-migration",
+   "supersedes": "f0289f2e75c931a1f1684b850f917251eccb22a119ee72c6c879edc93985ad74",
+   "version": 3,
+   "written_at": "2026-12-19T00:31:14Z"
+  },
+  {
+   "overlay": null,
+   "seed": "intellirig@0.23.0",
+   "sha256": "7453db04d6010a6a1772796528124a6b81791a42e4d9c899c8b0a1b0d9304328",
+   "slug": "a-new-unit-starts-in-a-new-session",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-19T00:31:14Z"
+  },
+  {
+   "sha256": "ada98748dd9af94330e1d054565c2fe600d5766499a67b753ab4198c691060bb",
+   "slug": "a-one-off-script-is-a-file",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-19T02:29:04Z"
+  },
+  {
+   "overlay": "rules/local/overlays/an-asserted-line-moves-with-its-test.md",
+   "seed": "intellirig@0.23.0",
+   "sha256": "2d0d8386ba9ec2f34af982a4f3e43fa6cb50767a9b049adadf642df191414965",
+   "slug": "an-asserted-line-moves-with-its-test",
+   "supersedes": "ef4a4cb0e727fb2c7e50d2ae09f534b021957aa66f1570a974d7c9628ea01d68",
+   "version": 6,
+   "written_at": "2026-12-19T02:29:04Z"
+  },
+  {
+   "overlay": "rules/local/overlays/plan-vetted-against-the-codebase.md",
+   "seed": "intellirig@0.23.0",
+   "sha256": "70abb43621a06ea63757fb6ac6d3b967ae891b232070043f39985f6058b9b84f",
+   "slug": "plan-vetted-against-the-codebase",
+   "supersedes": "a1d5c6a0683463004f767dac53e9192b394752f7ef70e8cc7a78ce1934cd9319",
+   "version": 4,
+   "written_at": "2026-12-19T02:29:04Z"
+  },
+  {
+   "overlay": "rules/local/overlays/write-escapes-with-the-file-tool-not-a-heredoc.md",
+   "seed": "intellirig@0.23.0",
+   "sha256": "85c2beb8979fa0c23babceb7af5db98e7165e7a46c0031566ba0b595d6cef9f5",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "7e06c1a8f2c12496ca577e9a6578178682c8ad9372fd5a4fab4987e6a2476366",
+   "version": 19,
+   "written_at": "2026-12-19T02:29:04Z"
+  },
+  {
+   "sha256": "f3fa7dc289b706d3093a04c37deaa8b8cb0a36b7426f7cf590a9814860072f29",
+   "slug": "a-one-off-script-is-a-file",
+   "supersedes": "ada98748dd9af94330e1d054565c2fe600d5766499a67b753ab4198c691060bb",
+   "version": 2,
+   "written_at": "2026-12-19T03:31:14Z"
+  },
+  {
+   "overlay": "rules/local/overlays/derive-conventions-from-the-corpus.md",
+   "seed": "intellirig@0.23.0",
+   "sha256": "12628a848cf52388a5a113ddf94052d910c15bf8324ccb2390c71880ea6ba030",
+   "slug": "derive-conventions-from-the-corpus",
+   "supersedes": "d5d4be8b341e3991f827bf4682238bbe23024c444aea09c5114ab889560f4f2c",
+   "version": 4,
+   "written_at": "2026-12-19T03:31:14Z"
   }
  ]
 }

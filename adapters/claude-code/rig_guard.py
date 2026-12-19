@@ -74,6 +74,17 @@ Entry kinds in guard-rules.json
                    Write, Edit or MultiEdit of a script gets its findings as a
                    warning and is never refused. Uses the harness core,
                    ShellCheck and PowerShell; a script is read, never run
+    session_boundary a Write, Edit, MultiEdit or NotebookEdit that would create
+                   a plan (a `*.md` directly in the plans folder, not README.md)
+                   in a session whose marker in the local session log says it
+                   closed a unit, with no cleared or new context since (H-29).
+                   It reads the edit tools only, never a file in a folder under
+                   the plans folder, and it answers nothing when the log or the
+                   config cannot be read: it is a reminder, and never halts
+
+An entry whose decision is `ask` may hold `cannot_ask: "warn"`: an agent that
+cannot put the call to the person then delivers it as a warning, where without
+it the call is refused (H-29, decision 17).
 """
 from __future__ import annotations
 
@@ -104,17 +115,27 @@ REGISTRY = Path(os.environ.get("RIG_GUARD_REGISTRY") or HERE.parent.parent / "se
 TRACE = Path(os.environ.get("RIG_GUARD_TRACE") or HERE / ".trace")
 OWN_ENV, CHOICES_ENV = "RIG_GUARD_OWN", "RIG_GUARD_CHOICES"
 KINDS = ("command", "path", "tool", "mcp_freshness", "plan_approved", "surface", "hooks_path", "open_claim",
-         "unasked_publish", "heredoc_escape", "guard_loads", "script_check")
+         "unasked_publish", "heredoc_escape", "guard_loads", "script_check", "session_boundary")
 DECISIONS = ("deny", "warn", "ask")
+CANNOT_ASK = ("warn", "deny")                            # what an agent that cannot ask does with an asking entry
 SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 LOAD_TOOLS = ("Write", "Edit", "MultiEdit")              # the calls `guard_loads` can work out the result of
 DISABLE_ENV = "RIG_DISABLE_GUARD"
 SESSIONS_ENV = "RIG_GUARD_SESSIONS"
-# Hook events that are recorded and never judged (H-26, decision 3): the guard allows them and prints nothing.
-RECORDED_EVENTS = ("SessionStart", "PreCompact")
+# Hook events with no call to judge (H-26, decision 3): the guard allows them and prints nothing, here and in
+# `rig guard` while the versions differ. Each is written to the session log but those in UNWRITTEN_EVENTS.
+RECORDED_EVENTS = ("SessionStart", "PostCompact", "PreCompact")
+# A compaction is recorded when it has completed, at `PostCompact` (H-29, Amendment 1). A setup whose settings still
+# register `PreCompact`, as 0.20.0 to 0.22.0 wrote them, is answered with nothing and is not counted a second time.
+UNWRITTEN_EVENTS = ("PreCompact",)
 # The rules behind the last decision `evaluate` made, for the session log: a deny's rule, or every ask's.
 FIRED: list[str] = []
+# The plan the last call would have created in a session that had closed a unit, for the session log (H-29).
+BOUNDARY: list[str] = []
+# The local session log, as the ledger writes it (intellirig.sessions WRITTEN and FRESH; a test holds them equal).
+WRITTEN_EVENT = "Written"
+FRESH_SOURCES = ("clear", "startup")                     # a SessionStart of these sources begins a new context
 
 
 class RegistryError(Exception):
@@ -194,6 +215,9 @@ def load_registry(path: Path = REGISTRY) -> dict:
             problems.append(f"{rid}: decision must be deny, warn or ask")
         if not e.get("rule") or not e.get("why"):
             problems.append(f"{rid}: needs the `rule` it enforces and a `why`")
+        if "cannot_ask" in e and e["cannot_ask"] not in CANNOT_ASK:
+            problems.append(f"{rid}: cannot_ask must be warn or deny (what an agent that cannot ask the person does "
+                            "with this entry)")
         for key in ("pattern", "content"):
             if e.get(key):
                 try:
@@ -742,9 +766,77 @@ def check_script(entry: dict, tool: str, ti: dict, session: str, payload: dict) 
     return verdict["decision"], verdict["detail"]
 
 
-def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None = None):
+def session_name(session_id: str) -> str:
+    """A session as the local log names it: by a hash, never by its id. The writer of a log row and every reader
+    of one name a session through this."""
+    return hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:16] if session_id else ""
+
+
+def closed_units(agent: str, session_id: str) -> dict | None:
+    """This agent's marker for this session in the local log, when it says the session closed a unit and no cleared
+    or new context was logged for the session after it (H-29, decision 14). None for a session with no id, no
+    marker, or one that closed nothing. Raises when the log cannot be read or holds a line that is no JSON object;
+    the one caller answers nothing then."""
+    name = session_name(session_id)
+    if not name:
+        return None
+    marker = None
+    for line in sessions_log().read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if str(row.get("agent") or "claude-code") != agent or row.get("session") != name:
+            continue
+        if row.get("event") == WRITTEN_EVENT:
+            marker = row
+        elif row.get("event") == "SessionStart" and row.get("source") in FRESH_SOURCES:
+            marker = None                                 # the context that closed the unit is gone
+    names = (marker or {}).get("closed")
+    held = isinstance(names, list) and names and all(isinstance(n, str) for n in names)
+    return marker if held and isinstance(marker.get("closed_at"), str) else None
+
+
+def check_session_boundary(tool: str, ti: dict, session: str, agent: str) -> str | None:
+    """A Write, Edit, MultiEdit or NotebookEdit that would create a plan, in a session that has already closed a
+    unit (`a-new-unit-starts-in-a-new-session`; H-29, decisions 12 to 15). A plan is what the plan gate reads as
+    one: a `*.md` directly in the committed config's plans folder, not README.md. An edit to a plan that exists, a
+    file in a folder under the plans folder (a draft) and a file anywhere else are not this check's.
+
+    It fails open: whatever goes wrong here (no log, a line that is no JSON, a config that cannot be read), it
+    answers nothing, because it is a reminder and a session must never be locked by it."""
+    try:
+        if tool not in EDIT_TOOLS:
+            return None
+        target = target_path(ti)
+        name = re.split(r"[/\\]", target.rstrip("/\\"))[-1]
+        if not fnmatch.fnmatch(name, "*.md") or name.lower() == "readme.md":
+            return None
+        rel = relative(target)
+        root = repo_root()
+        if rel is None or (root / rel).exists():
+            return None
+        import_core()
+        from intellirig import config as rig_config
+        got = rig_config.committed(root)                  # the rules in force are the committed ones, as for a plan
+        cfg = got[0] if got else rig_config.working(root)
+        plans = str(cfg["paths"]["plans"]).replace("\\", "/").strip("/")
+        if rel.rsplit("/", 1)[0] != plans:
+            return None
+        marker = closed_units(agent, session)             # the log is read only for a call that would create a plan
+        if not marker:
+            return None
+        BOUNDARY[:] = [rel]
+        return (f"this session closed {', '.join(marker['closed'])} with the commit of {marker['closed_at']}, and "
+                f"{rel} would be a new plan")
+    except Exception:
+        return None
+
+
+def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None = None, agent: str = "claude-code"):
     """The detail of a hit, or None. A `script_check` entry answers (decision, detail): its finding decides."""
     kind = entry["kind"]
+    if kind == "session_boundary":
+        return check_session_boundary(tool, ti, session, agent)
     if kind == "script_check":
         return check_script(entry, tool, ti, session, payload or {})
     if kind == "surface":
@@ -828,13 +920,20 @@ def check(entry: dict, tool: str, ti: dict, session: str, payload: dict | None =
     return None
 
 
-def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = ()) -> dict:
+def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = (), can_ask: bool = True,
+             agent: str = "claude-code") -> dict:
     """`skip_kinds` is for an adapter whose agent cannot supply what a kind
-    needs; the adapter says so in its own output, never silently."""
+    needs; the adapter says so in its own output, never silently.
+
+    `can_ask` is false for an adapter whose agent cannot put this call to the
+    person. An asking entry that holds `cannot_ask: "warn"` is then answered as
+    a warning; every other ask stays an ask, which that adapter refuses (H-29,
+    decision 17). `agent` is the adapter's name, as the session log writes it."""
     tool = str(payload.get("tool_name") or "")
     ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     session = str(payload.get("session_id") or "")
     del FIRED[:]
+    del BOUNDARY[:]
     try:
         registry = load_registry(registry_path)
     except RegistryError as e:
@@ -846,26 +945,34 @@ def evaluate(payload: dict, registry_path: Path = REGISTRY, skip_kinds: tuple = 
     if fixed:
         return _out("deny", fixed)
     warnings, asks = [], []
+    plan_asked = False                                    # a person is asked about the plan BOUNDARY names
     for rid, entry in registry.items():
         if entry["kind"] in skip_kinds:
             continue
         try:
-            detail = check(entry, tool, ti, session, payload)
+            detail = check(entry, tool, ti, session, payload, agent)
         except Exception as e:                            # a check that cannot run guards nothing
             if is_repair(tool, ti):
                 continue
+            del BOUNDARY[:]
             return halt(f"check {rid} raised {type(e).__name__}: {e}")
         if not detail:
             continue
         decision = entry["decision"]
         if isinstance(detail, tuple):                     # a script_check: the finding's tier decides
             decision, detail = detail
+        if decision == "ask" and not can_ask and entry.get("cannot_ask") == "warn":
+            decision = "warn"                             # this agent cannot ask, and the entry says to warn there
         if decision == "deny":
             FIRED[:] = [str(entry["rule"])]
+            del BOUNDARY[:]                               # refused: nobody is asked about the plan
             return _out("deny", message(rid, entry, detail))
         (asks if decision == "ask" else warnings).append(message(rid, entry, detail))
         if decision == "ask":
             FIRED.append(str(entry["rule"]))
+            plan_asked = plan_asked or entry["kind"] == "session_boundary"
+    if not plan_asked:
+        del BOUNDARY[:]                                   # a warning asks nobody: the log row names no plan
     # H-20 decision 1: an ask puts the call to the person in the agent's own interface; a deny still wins, and the
     # warnings on the same call travel with the question.
     if asks:
@@ -986,14 +1093,17 @@ def sessions_log() -> Path:
 
 def session_line(payload: dict, agent: str = "claude-code", event: str = "PreToolUse", decision: str | None = None,
                  rules: list[str] | None = None, session_id: str | None = None,
-                 agent_version: str | None = None, at: str | None = None) -> dict:
+                 agent_version: str | None = None, at: str | None = None, plan: str | None = None) -> dict:
     """One hook call as the sessions ledger reads it. The session is named by a hash; the model, the effort and the
-    agent's version are written only when the agent's own input carried them, and nothing is guessed."""
+    agent's version are written only when the agent's own input carried them, and nothing is guessed. `plan` is
+    the new plan a session that had closed a unit went to write (H-29, decision 21): the local log holds it, and
+    the ledger counts it without its name."""
     import datetime
     sid = str(session_id if session_id is not None else payload.get("session_id") or "")
     line = {"at": at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "session": hashlib.sha256(sid.encode("utf-8")).hexdigest()[:16] if sid else "",
-            "agent": agent, "event": event}
+            "session": session_name(sid), "agent": agent, "event": event}
+    if plan:
+        line["plan"] = str(plan)
     if payload.get("tool_name"):
         line["tool"] = str(payload["tool_name"])
     if decision:
@@ -1012,7 +1122,7 @@ def session_line(payload: dict, agent: str = "claude-code", event: str = "PreToo
         line["effort"] = effort["level"]
     if agent_version:
         line["agent_version"] = str(agent_version)
-    for key in ("source", "trigger"):                     # SessionStart's source, PreCompact's trigger
+    for key in ("source", "trigger"):                     # SessionStart's source, PostCompact's trigger; no summary
         if event in RECORDED_EVENTS and isinstance(payload.get(key), str) and payload[key]:
             line[key] = payload[key]
     return line
@@ -1051,8 +1161,9 @@ def for_the_hook(out: dict) -> dict | None:
 def answer(payload: dict) -> dict | None:
     """What the hook is told for one payload; None says nothing."""
     event = payload.get("hook_event_name")
-    if event in RECORDED_EVENTS:                          # recorded, never judged, and nothing is said
-        record(payload, event=event)
+    if event in RECORDED_EVENTS:                          # never judged, and nothing is said
+        if event not in UNWRITTEN_EVENTS:
+            record(payload, event=event)
         return None
     if event == "Stop":
         said = stop(payload)
@@ -1060,7 +1171,8 @@ def answer(payload: dict) -> dict | None:
         return said
     out = evaluate(payload)
     trace(payload, out)
-    record(payload, decision=out["hookSpecificOutput"]["permissionDecision"], rules=list(FIRED))
+    record(payload, decision=out["hookSpecificOutput"]["permissionDecision"], rules=list(FIRED),
+           plan=BOUNDARY[0] if BOUNDARY else None)
     return for_the_hook(out)
 
 

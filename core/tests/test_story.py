@@ -230,6 +230,119 @@ def test_h28_a16_a_rules_row_carries_the_refusals_the_sessions_ledger_counts_sin
     assert "The session guard refused under this rule 6 times in the sessions recorded since its check" in story.summary(d)
 
 
+# ------------------------------------------- a rule's refused attempts are one step (H-29, section A)
+
+def test_h29_a1_the_attempts_a_check_refused_are_listed_by_day_and_only_after_the_check():
+    after = story.attempts_after_check
+    assert after(["2026-03-04", "2026-03-12"], ["2026-03-12"], None) == []                     # no check
+    assert after(["2026-03-04", "2026-03-08"], ["2026-03-08"], "2026-03-10") == []             # before the check only
+    assert after(["2026-03-04", "2026-03-10"], ["2026-03-10"], "2026-03-10") == []             # the day of the check
+    three = ["2026-03-12", "2026-03-14", "2026-03-19"]
+    assert after(["2026-03-04", *three], three, "2026-03-10") == three
+    # Two refused, one that got through, then one more refused: the one after it is among them.
+    assert after(["2026-03-04", "2026-03-12", "2026-03-14", "2026-03-18", "2026-03-19"], three, "2026-03-10") == three
+    # A day with two strikes of which the check refused one is one attempt, not two.
+    assert after(["2026-03-12", "2026-03-12"], ["2026-03-12"], "2026-03-10") == ["2026-03-12"]
+
+
+def _folded(repo):
+    """Four rules written on 2026-03-05 and turned into a check on 2026-03-10. After the check: `quiet-rule` has no
+    strike; `once-rule` one attempt, refused; `thrice-rule` three, each refused; `through-rule` two refused and one
+    that got through between them."""
+    _seeded(repo)
+    local = repo / "rig" / "rules" / "local"
+    strikes = {"quiet-rule": "",
+               "once-rule": 'occurrences: ["2026-03-04", "2026-03-16"]\nrefused: ["2026-03-16"]\n',
+               "thrice-rule": 'occurrences: ["2026-03-04", "2026-03-12", "2026-03-14", "2026-03-19"]\n'
+                              'refused: ["2026-03-12", "2026-03-14", "2026-03-19"]\n',
+               "through-rule": 'occurrences: ["2026-03-04", "2026-03-12", "2026-03-15", "2026-03-18"]\n'
+                               'refused: ["2026-03-12", "2026-03-18"]\n'}
+    for slug in strikes:
+        (local / f"{slug}.md").write_text(_rule(slug, "induced", "prose"))
+    _commit(repo, "2026-03-05", "four rules")
+    for slug in strikes:
+        (local / f"{slug}.md").write_text(_rule(slug, "induced", "hook"))
+    _commit(repo, "2026-03-10", "each becomes a check")
+    for slug, more in strikes.items():
+        (local / f"{slug}.md").write_text(_rule(slug, "induced", "hook").replace("relates: []\n", "relates: []\n" + more))
+    _commit(repo, "2026-03-19", "what happened since")
+    return story.collect(*config.load(repo), now="2026-03-20")
+
+
+def test_h29_a2_a_rules_row_carries_its_attempts_and_the_summary_gives_their_dates(project):  # noqa: F811
+    d = _folded(project)
+    by = {r["name"]: r for r in d["rules"]}
+    assert {n: r["attempts"] for n, r in by.items()} == {
+        "quiet-rule": [], "once-rule": ["2026-03-16"], "thrice-rule": ["2026-03-12", "2026-03-14", "2026-03-19"],
+        "through-rule": ["2026-03-12", "2026-03-18"]}
+    lines = {ln.strip().split(":")[0]: ln for ln in story.summary(d).splitlines() if "a check since" in ln}
+    assert lines["quiet-rule"].endswith("Since then: 10 days without a repeat")                # as before
+    assert lines["once-rule"].endswith("Tried 1 time since: refused each time (2026-03-16)")
+    assert lines["thrice-rule"].endswith("Tried 3 times since: refused each time (2026-03-12 to 2026-03-19)")
+    assert lines["through-rule"].endswith(
+        "Happened again after the check; the check refused 2 attempts (2026-03-12 to 2026-03-18)")
+    # As of a day between the attempts, only the ones made by then are told.
+    assert story.attempts_text(by["thrice-rule"], "2026-03-13") == " (2026-03-12)"
+    assert story.attempts_text(by["through-rule"], "2026-03-16") == "; the check refused 1 attempt (2026-03-12)"
+    assert story.attempts_text(by["quiet-rule"], "2026-03-20") == ""
+    assert all(r["attempts"] == [] for r in story.example()["rules"])          # the example refuses nothing
+
+
+def test_h29_a3_the_page_draws_the_attempts_as_one_step_in_words_decided_in_story_py(project):  # noqa: F811
+    page = story.render(_folded(project))
+    assert "D.words.attempts" in page and "D.words.every_date" in page
+    for word in ("attempts", "every_date"):                             # the page words nothing of its own
+        assert json.dumps(story.WORDS[word]) in page
+    assert page.count("The check refused") == 1 and page.count("Every date") == 1            # once each: in the data
+    # A strike that is among the row's attempts gets no step: it is taken off the list and nothing is drawn.
+    assert "const j=fold.indexOf(x);if(j>=0){fold.splice(j,1);return}" in page
+    assert "fold=(r.attempts||[]).slice()" in page and "att=(r.attempts||[]).filter(on)" in page
+    # One step for them where a mistake also got through, at the first attempt's date; else the last step tells them.
+    assert 'if(sn&&sn.kind==="again"&&att.length)ev.push({d:att[0],o:3,' in page
+    assert 'sn.kind==="refused"?step("check","Since then",E(sn.text)+' in page
+    assert "a.length>2?`<details>" in page                              # the disclosure only past two attempts
+    # A strike its check refused on the check's day is still the one step it was.
+    assert 'ev.push({d:x,o:0,h:step("check",nice(x),E(D.words.refused_strike))})' in page
+
+
+# ------------------------------------------- the prompt at a new plan, as the ledger counts it (H-29, decision 23)
+
+def test_h29_a16_the_prompts_at_a_new_plan_are_counted_by_day_and_told_in_one_sentence(project):  # noqa: F811
+    _checked(project)
+    line = {"from": "2026-03-01T00:00:00Z", "to": "2026-03-08T00:00:00Z", "parent": "x", "agent": "a",
+            "agent_version": "1", "models": {}, "model_source": "transcript", "calls": 3, "asks": 0, "gate_failures": 0,
+            "refusals": {}}                                              # a line with no prompt
+    ledger = project / config.load(project)[1]["paths"]["sessions"]
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(json.dumps(line) + "\n")
+    _commit(project, "2026-03-08", "a ledger with no prompt")
+    d = story.collect(*config.load(project), now="2026-03-20")
+    assert d["boundary"] == [] and story.boundary_text(d) == ""
+    assert "went to write the next plan" not in story.summary(d)        # no sentence when the count is zero
+
+    asked = {**line, "from": "2026-03-11T00:00:00Z", "to": "2026-03-16T09:00:00Z", "asks": 2,
+             "boundary": {"asked": 2, "written": 1}}
+    later = {**asked, "to": "2026-03-17T09:00:00Z", "asks": 1, "boundary": {"asked": 1, "written": 0}}
+    broken = {**asked, "to": "2026-03-17T10:00:00Z", "boundary": {"asked": "many", "written": 1}}    # not two counts
+    ledger.write_text("".join(json.dumps(x) + "\n" for x in (line, asked, later, broken)))
+    _commit(project, "2026-03-17", "the ledger")
+    d = story.collect(*config.load(project), now="2026-03-20")
+    assert d["boundary"] == [{"date": "2026-03-16", "asked": 2, "written": 1},
+                             {"date": "2026-03-17", "asked": 1, "written": 0}]
+    sentence = ("A session that had already closed a unit went to write the next plan 3 times, and the person was "
+                "asked each time; 1 written in that session")
+    assert story.boundary_text(d) == sentence == story.WORDS["boundary"].format(n="3 times", m=1)
+    assert f"  sessions    {sentence}" in story.summary(d).splitlines()
+    assert story.WORDS["boundary"].format(n="1 time", m=0) == story.boundary_text({"boundary": d["boundary"][1:]})
+    page = story.render(d)
+    assert json.dumps(story.WORDS["boundary"]) in page and page.count("went to write the next plan") == 1
+    # The page words nothing of its own: it fills `D.words.boundary` with the counts up to the day shown, and says
+    # nothing when that count is zero.
+    assert 'const asked=(D.boundary||[]).filter(b=>on(b.date));' in page
+    assert 'if(askedN)say.push(E(D.words.boundary.replace("{n}",pl(askedN,"time"))' in page
+    assert story.example()["boundary"] == [] and "boundary" in story.example()["words"]
+
+
 def test_a3_the_story_here_counts_what_the_history_holds():
     """This repository: the summary equals a count of the same history done here, independently of `collect`."""
     root, cfg = config.load(Path(__file__).resolve().parents[2])

@@ -183,6 +183,73 @@ def test_a_memory_finding_is_headlined_by_the_line_that_raised_it(monkeypatch):
     assert any("1 file(s) of agent memory" in a for a in attn)
 
 
+# ------------------------------------------------- sessions that closed a unit (H-29, decision 22)
+
+def test_h29_a15_the_sessions_that_closed_a_unit_are_shown_and_going_on_is_a_choice_not_a_fault(repo):
+    from intellirig import sessions
+    root, cfg = repo
+    none = status.collect(root, cfg)                                       # no local log
+    assert none["sections"]["closed"] == {"rows": []}
+    assert "<h2>Sessions that closed a unit</h2>" in status.render(none)
+    assert "No session on this machine has closed a unit." in status.render(none)
+    assert "  sessions  " not in status.summary(none)
+
+    log = sessions.log_path(root)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    marker = {"at": "2026-03-02T12:00:00Z", "session": "0123456789abcdef", "agent": "claude-code",
+              "event": sessions.WRITTEN, "closed": ["U-1-plan.md", "U-2-plan.md"], "closed_at": "2026-03-02T10:00:00Z",
+              "peak": 150000, "compactions": 2}
+    other = {"at": "2026-03-02T12:00:00Z", "session": "fedcba9876543210", "agent": "codex", "event": sessions.WRITTEN}
+    put = lambda *rows: log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")   # noqa: E731
+    put(marker, other)
+    quiet = status.collect(root, cfg)                                      # it closed a unit, and no call since
+    assert quiet["sections"]["closed"]["rows"] == [
+        {"agent": "claude-code", "closed": ["U-1-plan.md", "U-2-plan.md"], "closed_at": "2026-03-02T10:00:00Z",
+         "calls": 0, "fresh": False, "peak": 150000, "compactions": 2}]
+    page, text = status.render(quiet), status.summary(quiet)
+    for shown in ("<code>U-1-plan.md</code><br><code>U-2-plan.md</code>", "2026-03-02T10:00:00Z", "150000 tokens"):
+        assert shown in page
+    assert "0123456789abcdef" not in page                                   # no session is named
+    assert "  sessions    1 session here closed a unit; 0 went on in the same context since" in text
+    assert not any("has gone on" in x for x in quiet["optional"] + quiet["attention"] + quiet["failing"])
+    assert (quiet["verdict"], quiet["attention"], quiet["failing"]) == (none["verdict"], none["attention"], none["failing"])
+
+    call = lambda decision=None: {"at": "2026-03-02T13:00:00Z", "session": marker["session"], "agent": "claude-code",   # noqa: E731
+                                  "event": "PreToolUse" if decision else "Stop", **({"decision": decision} if decision else {})}
+    put(marker, other, call("allow"), call("deny"), call(), call("ask"))
+    on = status.collect(root, cfg)                                         # the same, with calls since
+    assert on["sections"]["closed"]["rows"][0]["calls"] == 3
+    sentence = ("a session that closed U-1-plan.md and U-2-plan.md has gone on for 3 hook calls since its last commit: "
+                "the next unit starts best in a new session")
+    assert sentence in on["optional"] and sentence not in on["attention"] + on["failing"]
+    assert (on["verdict"], on["attention"], on["failing"]) == (none["verdict"], none["attention"], none["failing"])
+    page, text = status.render(on), status.summary(on)
+    assert page.index("None of these is a fault") < page.index(sentence) and f"- {sentence}" in text
+    assert "  sessions    1 session here closed a unit; 1 went on in the same context since" in text
+
+    start = {"at": "2026-03-02T14:00:00Z", "session": marker["session"], "agent": "claude-code", "event": "SessionStart",
+             "source": "clear"}
+    put(marker, other, call("allow"), start, call("allow"))
+    cleared = status.collect(root, cfg)                                    # a cleared context: that one is gone
+    assert (cleared["sections"]["closed"]["rows"][0]["calls"], cleared["sections"]["closed"]["rows"][0]["fresh"]) == (1, True)
+    assert not any("has gone on" in x for x in cleared["optional"]) and "1, in a new context" in status.render(cleared)
+
+    log.unlink()
+    log.mkdir()                                                             # a local log that cannot be read
+    unread = status.collect(root, cfg)
+    assert unread["sections"]["closed"]["rows"] == [] and unread["sections"]["closed"]["unread"].endswith("Error")
+    assert "unreadable" not in unread["sections"]["closed"]
+    assert (unread["verdict"], unread["attention"], unread["failing"]) == (none["verdict"], none["attention"], none["failing"])
+    rest = lambda st: {k: v for k, v in st["sections"].items() if k != "closed"}   # noqa: E731
+    assert rest(unread) == rest(cleared)                                   # every other section is as before
+    assert "The local session log could not be read (" in status.render(unread)
+    assert "  sessions    the local session log could not be read (" in status.summary(unread)
+    # A status built before this section reads as before.
+    old = {**none, "sections": rest(none)}
+    assert "No session on this machine has closed a unit." in status.render(old) and status.summary(old)
+    assert status.findings(old["sections"]) == status.findings(none["sections"])
+
+
 # ------------------------------------------------- a sharded release run
 
 def released(root, cfg, *records):

@@ -29,7 +29,7 @@
   "oracles": 8,
   "product_tools": 0,
   "scanner_pins": 0,
-  "session_rules": 27
+  "session_rules": 28
  },
  "level1": [
   {
@@ -236,6 +236,10 @@
   "live_system_probe": {
    "decision": "warn",
    "rule": "no-active-probes-in-production"
+  },
+  "next_plan_in_a_closed_session": {
+   "decision": "ask",
+   "rule": "a-new-unit-starts-in-a-new-session"
   },
   "outward_publish": {
    "decision": "warn",

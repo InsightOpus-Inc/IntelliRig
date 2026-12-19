@@ -130,18 +130,44 @@ def surface(agents: list[str], ours_mcp: bool) -> dict:
     return out
 
 
+def merge_guard_hooks(settings: dict, ours: dict) -> None:
+    """The guard's hooks in a settings document, as the template `ours` registers them. Under an event the template
+    names, an older guard group is replaced. Under an event it no longer names (`PreCompact`, which 0.20.0 to 0.22.0
+    registered), the guard's own hooks are taken out, a hook of the project's own is kept, and the event goes when
+    nothing is left (H-29, Amendment 1). One function for the team's settings and for a personal setup's, so an
+    update leaves the same registration in both."""
+    import re
+
+    def guards(h) -> bool:
+        return isinstance(h, dict) and bool(re.search(r"rig_guard\.py|rig guard ", str(h.get("command", ""))))
+
+    hooks = settings.setdefault("hooks", {})
+    for event in [e for e in hooks if e not in ours["hooks"]]:
+        kept = []
+        for g in hooks[event] or []:
+            inner = g.get("hooks") if isinstance(g, dict) else None
+            if isinstance(inner, list):                    # a group holding a list of hooks
+                left = [h for h in inner if not guards(h)]
+                if left:
+                    kept.append(g if len(left) == len(inner) else {**g, "hooks": left})
+            elif not guards(g):                            # the other layout: the hook itself, or what is no hook
+                kept.append(g)
+        if kept:
+            hooks[event] = kept
+        else:
+            del hooks[event]
+    for event, mine in ours["hooks"].items():
+        hooks[event] = [g for g in hooks.get(event) or []
+                        if not any(guards(h) for h in (g or {}).get("hooks", []))] + mine
+
+
 def merge_settings(root: Path, ours: dict, retention_days: int) -> None:
     """The guard and Stop hooks, and how long sessions are kept, in `.claude/settings.local.json`. The person's
     other keys are kept; an older guard entry is replaced."""
-    import re
     path = root / LOCAL_SETTINGS
     settings = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     settings["cleanupPeriodDays"] = retention_days
-    old = lambda g: any(re.search(r"rig_guard\.py|rig guard ", str(h.get("command", "")))   # noqa: E731
-                        for h in (g or {}).get("hooks", []))
-    for event, mine in ours["hooks"].items():
-        groups = settings.setdefault("hooks", {}).setdefault(event, [])
-        settings["hooks"][event] = [g for g in groups if not old(g)] + mine
+    merge_guard_hooks(settings, ours)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8", newline="\n")
 

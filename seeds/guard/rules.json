@@ -187,6 +187,13 @@
       "language": "powershell",
       "decision": "deny",
       "why": "a PowerShell script is parsed before it runs, because a recursive delete whose path is built from empty variables is the root of the drive. Fix the finding in the script"
+    },
+    "next_plan_in_a_closed_session": {
+      "rule": "a-new-unit-starts-in-a-new-session",
+      "kind": "session_boundary",
+      "decision": "ask",
+      "cannot_ask": "warn",
+      "why": "a session that goes on past the unit it closed carries that unit's history into every later call. What the next unit needs is in the repository (the plan, the change log, the memory index), so it starts best in a new session; allowing this call goes on in this one"
     }
   }
 }

@@ -275,6 +275,16 @@ def s_models(root, cfg, ctx):
                      for rec in story.model_cost_now(root, cfg, ctx.get("graph"))]}
 
 
+def s_closed(root, cfg, _):
+    """H-29, decision 22: the sessions on this machine that closed a unit, from the markers of the local session
+    log. A log that cannot be read is said here and fails nothing: the section reminds, it does not judge."""
+    from . import sessions
+    try:
+        return {"rows": sessions.closed_here(root)}
+    except (OSError, ValueError) as e:
+        return {"rows": [], "unread": e.__class__.__name__}
+
+
 def s_plans(root, cfg, _):
     """Each open plan and where it stands. A plan whose work is done and which no log entry cites is a
     unit that was never closed: it is not scored, and it goes on allowing code."""
@@ -383,7 +393,7 @@ def s_components(root, cfg, ctx):
 
 SECTIONS = (("setup", s_setup), ("gates", s_gates), ("switches", s_switches), ("rules", s_rules),
             ("ledgers", s_ledgers), ("oracles", s_oracles), ("memory", s_memory), ("surface", s_surface),
-            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("models", s_models), ("plans", s_plans), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
+            ("servers", s_servers), ("agents", s_agents), ("scorecard", s_scorecard), ("models", s_models), ("closed", s_closed), ("plans", s_plans), ("constitution", s_constitution), ("enforcers", s_enforcers), ("bench", s_bench),
             ("changes", s_changes), ("roles", s_roles),
             ("components", s_components))
 
@@ -458,6 +468,10 @@ def findings(s: dict) -> tuple[list[str], list[str], list[str]]:
     attn += [f"{r['plan']} is not closed: its work is approved and accepted, and no log entry cites it. Until one does, the "
              f"unit is not scored and the plan goes on allowing code" for r in s.get("plans", {}).get("rows", [])
              if r["state"] == "not closed"]
+    # H-29, decision 22: a session that goes on past the unit it closed is the person's choice, never a fault.
+    opt += [f"a session that closed {listed(r['closed'])} has gone on for {plural(r['calls'], 'hook call')} since its last "
+            "commit: the next unit starts best in a new session" for r in s.get("closed", {}).get("rows", [])
+            if r.get("calls") and not r.get("fresh")]
     c = s.get("constitution", {})
     fail += [f"constitution: {p}" for p in c.get("blocking", [])]
     if c.get("state") == constitution.NONE:
@@ -698,6 +712,14 @@ def render(st: dict) -> str:
             ["Open plan", "State", "Detail"], "rows",
             lambda r: [f"<code>{E(r['plan'])}</code>", chip(r["chip"], r["state"].capitalize()), E(r["detail"])],
             "No plan is open." + ("" if s["plans"].get("enforce") else " Plans are not required in this project."))),
+        section("Sessions that closed a unit", s.get("closed", {"rows": []}), lambda sec: table(
+            ["Agent", "Closed", "When (UTC)", "Hook calls since its last commit", "Largest context", "Compactions"],
+            [[E(r["agent"]), "<br>".join(f"<code>{E(p)}</code>" for p in r["closed"]), E(r["closed_at"]),
+              str(r["calls"]) + (", in a new context" if r["fresh"] else ""),
+              f"{r['peak']} tokens" if r.get("peak") is not None else "",
+              str(r["compactions"]) if r.get("compactions") is not None else ""] for r in sec.get("rows", [])],
+            f"The local session log could not be read ({sec['unread']}), so the sessions that closed a unit here are "
+            "not known." if sec.get("unread") else "No session on this machine has closed a unit.")),
         section("Rules", s["rules"], rules),
         section("Deferral ledger (work owed)", s["ledgers"], ledgers),
         section("Oracle findings", s["oracles"], simple(
@@ -797,6 +819,13 @@ def summary(st: dict) -> str:
         out.append(f"  plans       {len(ps)} open: " + ", ".join(f"{sum(1 for r in ps if r['state'] == k)} {k}"
                                                                for k in ("awaiting approval", "in progress", "not closed")
                                                                if any(r["state"] == k for r in ps)))
+    closed = s.get("closed", {})
+    if closed.get("unread"):
+        out.append(f"  sessions    the local session log could not be read ({closed['unread']})")
+    elif closed.get("rows"):
+        on = sum(1 for r in closed["rows"] if r.get("calls") and not r.get("fresh"))
+        out.append(f"  sessions    {plural(len(closed['rows']), 'session')} here closed a unit; {on} went on in the same "
+                   "context since")
     out.append(f"  adherence   {card['adherence']['k']}/{card['adherence']['n']} ({card['title']})" if card
                else "  adherence   not measured: no unit of work has been scored yet")
     for r in s.get("models", {}).get("rows", []):              # H-26: a row per model, every figure with its count

@@ -173,7 +173,12 @@ project receives is `core/hooks/fast-gates.txt`.
     the commit. It is written before a release run's line, so that line's
     hash of the staged change covers it. Writing it never blocks a commit: a
     failure is printed and the commit goes on. A commit whose checks failed
-    writes none. `spec/self-evaluation.md` gives the line's fields.
+    writes none. `spec/self-evaluation.md` gives the line's fields. A commit
+    that closes a plan, by staging a log that newly cites it, also prints one
+    line naming the plan and saying the next unit starts best in a new
+    session, and marks each session that got a line (H-29). The line is said
+    and nothing is refused; a commit that closes nothing, or that no session
+    worked on, prints none.
 25. **A release run stops before its level-2 runs when a gate they rest on
     fails** (H-28). `release.stop_before_runs` is a list of manifest lines,
     by default the catalog gate's, `python -m intellirig.librarian --check`:

@@ -815,6 +815,22 @@ the librarian stops before its tests while the catalog is stale; a project
 that wants the run to go on sets `release.stop_before_runs` to an empty
 list.
 
+0.23.0 needs no migration either. `rig update` registers the guard for
+`PostCompact` in the agent's settings and takes it out of `PreCompact`, so a
+compaction is recorded when it has completed and a guard that cannot start
+no longer refuses one. The surface allows `PostCompact` and no longer
+`PreCompact`. A hook of the project's own under `PreCompact` stays in the
+settings; as after any update, what the project added to its surface for a
+hook of its own (its command, and here the event) has to be added again.
+From the first commit after the update, a commit that closes a unit prints
+one line saying the next unit starts best in a new session, and `rig status`
+lists the sessions on the machine that closed one. The guard entry that puts
+the next plan in such a session to the person,
+`guard:next_plan_in_a_closed_session`, arrives proposed with its rule,
+`a-new-unit-starts-in-a-new-session`; `rig seeds review` shows them and
+`rig seeds accept` puts them in force. Until a person accepts them nobody is
+asked at a new plan.
+
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on
 silently: the unit check on commit subjects (not in personal mode); the

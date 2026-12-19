@@ -49,7 +49,7 @@
         ]
       }
     ],
-    "PreCompact": [
+    "PostCompact": [
       {
         "hooks": [
           {

@@ -35,6 +35,31 @@
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-09T16:36:04Z in f068e5db-0106-418a-b6bb-043bef996020.jsonl",
    "standing": true
+  },
+  {
+   "id": "one-standard-for-every-script",
+   "date": "2026-12-18",
+   "ruling": "correct the true fix is no double standards, no slacking off on one vs being rigorous on another while the slacked off script is a serious one that comes to bite.",
+   "words": "correct the true fix is no double standards, no slacking off on one vs being rigorous on another while the slacked off script is a serious one that comes to bite.",
+   "question": "Is a one-off script the agent writes held to the same standard as a script in the codebase?",
+   "at": "2026-12-18T19:30:58Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-18T19:30:58Z in f068e5db-0106-418a-b6bb-043bef996020.jsonl",
+   "standing": true
+  },
+  {
+   "id": "one-standard-throwaway-or-not",
+   "date": "2026-12-18",
+   "ruling": "one standard for every script, throwaway or not",
+   "words": "one standard for every script, throwaway or not",
+   "question": "In what short form does the ruling one-standard-for-every-script stand in the memory index, which its full sentence put 70 bytes over budget?",
+   "at": "2026-12-18T19:40:41Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-18T19:40:41Z in f068e5db-0106-418a-b6bb-043bef996020.jsonl",
+   "supersedes": "one-standard-for-every-script",
+   "standing": true
   }
  ],
  "questions": []

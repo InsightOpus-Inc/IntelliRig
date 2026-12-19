@@ -24,6 +24,7 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--mute);font-size:11p
 .life{border-top:1px solid var(--line);padding:12px 0}.life:first-child{border-top:0}.life h3{margin:0;font-size:15px}.life .d{color:var(--mute);font-size:13px;margin:2px 0 8px}
 .steps{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}.step{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;background:var(--bg)}
 .step b{display:block;font-size:12px;color:var(--mute);font-weight:600}.arrow{align-self:center;color:var(--mute)}
+.step small{display:block;font-size:12px;color:var(--mute)}.step summary{font-size:12px;color:var(--mute);cursor:pointer}.step details{font-size:12px;max-width:260px}
 .step.strike{border-color:var(--s2)}.step.rule{border-color:var(--s1)}.step.check{border-color:var(--s3)}.step.owed{border-style:dashed}
 .chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .ok{color:var(--ok);background:var(--okbg)}.attn{color:var(--attn);background:var(--attnbg)}.off{color:var(--off);background:var(--offbg)}
@@ -170,6 +171,10 @@ function draw(){
   if(open.length){const by={};open.forEach(x=>by[x.cat]=(by[x.cat]||0)+1);const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];const old=open.slice().sort((a,b)=>a.declared<b.declared?-1:1)[0];
     say.push(`${pl(open.length,"deferral")} ${open.length===1?"is":"are"} open. The most are in <b>${E(top[0])}</b> (${top[1]}). The oldest, ${E(old.id)}, has waited ${pl(day(T)-day(old.declared),"day")}.`)}
   else if(defs.length)say.push(`Every one of the ${pl(defs.length,"deferral")} recorded so far has been settled.`);
+  // The prompt at a new plan in a session that had closed a unit, as the sessions ledger counts it up to T.
+  const asked=(D.boundary||[]).filter(b=>on(b.date));
+  const askedN=asked.reduce((a,b)=>a+b.asked,0);
+  if(askedN)say.push(E(D.words.boundary.replace("{n}",pl(askedN,"time")).replace("{m}",asked.reduce((a,b)=>a+b.written,0)))+".");
   $("say").innerHTML=say.map(s=>`<p>${s}</p>`).join("");
 
   stepChart($("learn"),[{name:"Mistakes recorded",short:"mistakes",color:"var(--s2)",dates:strikes.map(s=>s.date)},
@@ -181,15 +186,22 @@ function draw(){
   const step=(cls,label,text)=>`<div class="step ${cls}"><b>${label}</b>${text}</div>`;
   $("lives").innerHTML=wr.length?wr.map(r=>{const s=r.strikes.filter(on), ev=[];
     // A strike its check refused is drawn in the check's colour: nothing went wrong that day, and it is not
-    // counted when the next time the mistake did happen is numbered.
-    const left=(r.refused||[]).slice(), nth=["First","Second","Third","Fourth"];let happened=0;
-    s.forEach(x=>{const i=left.indexOf(x);if(i>=0){left.splice(i,1);ev.push({d:x,o:0,h:step("check",nice(x),E(D.words.refused_strike))});return}
+    // counted when the next time the mistake did happen is numbered. The attempts refused after the check
+    // (r.attempts, decided in story.py) get no step each: they are one step, however many there are (H-29).
+    const left=(r.refused||[]).slice(), fold=(r.attempts||[]).slice(), att=(r.attempts||[]).filter(on), nth=["First","Second","Third","Fourth"];let happened=0;
+    const span=a=>a[0]===a[a.length-1]?nice(a[0]):nice(a[0])+" to "+nice(a[a.length-1]);
+    const every=a=>a.length>2?`<details><summary>${E(D.words.every_date)}</summary>${a.map(nice).join(", ")}</details>`:"";
+    s.forEach(x=>{const i=left.indexOf(x);if(i>=0){left.splice(i,1);const j=fold.indexOf(x);if(j>=0){fold.splice(j,1);return}
+        ev.push({d:x,o:0,h:step("check",nice(x),E(D.words.refused_strike))});return}
       ev.push({d:x,o:0,h:step("strike",nice(x),nth[happened]?nth[happened]+" time it happened":"Happened again")});happened++});
     ev.push({d:r.written,o:1,h:step("rule",nice(r.written),"Rule written")});
     if(on(r.promoted))ev.push({d:r.promoted,o:2,h:step("check",nice(r.promoted),"Became an automatic check")});
-    ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
     const sn=on(r.promoted)?sinceAt(r):null;
-    const tail=sn?(sn.kind==="quiet"?step("check","Since then",pl(day(T)-day(r.promoted),"day")+" "+E(sn.text)):step(sn.kind==="refused"?"check":"strike","Since then",E(sn.text)))
+    // Where a mistake also got through, the attempts are one step of the check, at the first attempt's date.
+    if(sn&&sn.kind==="again"&&att.length)ev.push({d:att[0],o:3,h:step("check",span(att),E(D.words.attempts.replace("{n}",pl(att.length,"attempt")))+every(att))});
+    ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
+    const tail=sn?(sn.kind==="quiet"?step("check","Since then",pl(day(T)-day(r.promoted),"day")+" "+E(sn.text))
+        :sn.kind==="refused"?step("check","Since then",E(sn.text)+(att.length?`<small>${span(att)}</small>`+every(att):"")):step("strike","Since then",E(sn.text)))
       :r.owed?step("owed","Owed",`A check is planned under ${E(r.owed)}`):step("owed","Today","Written guidance only; nothing checks it automatically");
     const guard=sn&&r.ledger_refusals?`<div class="d">${E(D.words.ledger.replace("{n}",pl(r.ledger_refusals,"time")))}.</div>`:"";
     return `<div class="life"><h3>${E(r.name.replace(/-/g," "))}</h3><div class="d">${E(r.desc)}</div><div class="steps">${ev.map(e=>e.h).join('<span class="arrow">&rarr;</span>')}<span class="arrow">&rarr;</span>${tail}</div>${guard}</div>`}).join("")

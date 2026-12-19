@@ -175,7 +175,7 @@ def entry_tools(entry: dict) -> tuple[str, ...]:
         return tuple(n for t in entry["tools"] for n in _sample_names(str(t)))
     if kind in ("command", "hooks_path", "heredoc_escape"):
         return rig_guard.SHELL_TOOLS
-    if kind in ("path", "surface", "plan_approved"):
+    if kind in ("path", "surface", "plan_approved", "session_boundary"):
         return rig_guard.EDIT_TOOLS
     if kind == "guard_loads":
         return rig_guard.LOAD_TOOLS

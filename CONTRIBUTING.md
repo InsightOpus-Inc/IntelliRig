@@ -163,7 +163,11 @@ To commit:
    When the gates pass, the commit hook also writes one line per agent
    session into `rig/records/sessions.jsonl` and stages it: which model did
    the work since the session's last commit (`spec/self-evaluation.md`, "The
-   sessions ledger"). You stage nothing for it.
+   sessions ledger"). You stage nothing for it. A commit that closes a unit,
+   by staging a log that newly cites its plan, also prints one line: the next
+   unit starts best in a new session. A session that goes on and writes the
+   next plan is asked first, by the guard, and allowing the prompt goes on
+   (rule `a-new-unit-starts-in-a-new-session`).
 6. On `git push`, the `pre-push` hook runs `rig gates --pre-push` over the
    commits being pushed, as CI will judge them. A push to `main` refuses a
    checkpoint: make it a tested commit first (a release run, or `RIG_FULL=1`

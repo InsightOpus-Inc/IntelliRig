@@ -184,7 +184,7 @@ def test_this_repository_reads_its_seeds_in_place_and_keeps_its_overlays_apart()
     cfg = config.load(ROOT, check_requires=False)[1]
     got = rules.load(config.rule_folders(ROOT, cfg))
     seeds = {s for s, r in got.items() if r["source"] != "own"}
-    assert len(seeds) == 111 and all(r["seed"].startswith("intellirig@") for s, r in got.items() if s in seeds)
+    assert len(seeds) == 112 and all(r["seed"].startswith("intellirig@") for s, r in got.items() if s in seeds)
     assert all(r["files"][-1].startswith("rules/local/overlays/") and r["paths"][-1].is_file()
                for r in got.values() if r["source"] == "overlay")
     assert all(r["files"][0].startswith("seeds/rules/") for r in got.values() if r["source"] != "own")

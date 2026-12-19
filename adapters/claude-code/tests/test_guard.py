@@ -672,7 +672,7 @@ def test_a_defect_anywhere_in_the_guard_refuses_every_call_but_its_repair(monkey
                                              "tool_input": {"command": "ls"}})["hookSpecificOutput"]
     assert halted["permissionDecision"] == "deny" and "rig guard halted" in halted["permissionDecisionReason"]
     assert "NameError" in halted["permissionDecisionReason"]
-    for event in ("Stop", "SessionStart", "PreCompact"):                      # no call to refuse: nothing is said
+    for event in ("Stop", "SessionStart", "PostCompact", "PreCompact"):       # no call to refuse: nothing is said
         assert main_says(monkeypatch, capsys, {"hook_event_name": event, "session_id": "s"}) is None
 
     def raising(tool, ti):
@@ -777,7 +777,7 @@ def test_every_hook_call_leaves_one_line_in_the_session_log(project, monkeypatch
     payloads = [
         {**base, "hook_event_name": "SessionStart", "source": "startup", "model": "model-a"},
         {**base, "hook_event_name": "SessionStart", "source": "resume"},
-        {**base, "hook_event_name": "PreCompact", "trigger": "auto"},
+        {**base, "hook_event_name": "PostCompact", "trigger": "auto"},
         call("ls", effort={"level": "high"}),
         call("git commit --no-verify -m x"),
         call("git push"),
@@ -797,7 +797,7 @@ def test_every_hook_call_leaves_one_line_in_the_session_log(project, monkeypatch
     start, resumed, compact, allowed, denied, asked, undocumented = lines
     assert (start["event"], start["model"], start["source"]) == ("SessionStart", "model-a", "startup")
     assert resumed["source"] == "resume" and "model" not in resumed
-    assert (compact["event"], compact["trigger"]) == ("PreCompact", "auto")
+    assert (compact["event"], compact["trigger"]) == ("PostCompact", "auto")
     for line in (start, resumed, compact):
         assert not {"decision", "tool", "rules"} & set(line)
     assert (allowed["event"], allowed["tool"], allowed["decision"], allowed["effort"]) == ("PreToolUse", "Bash", "allow", "high")
@@ -812,14 +812,36 @@ def test_every_hook_call_leaves_one_line_in_the_session_log(project, monkeypatch
     assert len(session_log(project)) == len(payloads)
 
 
+def test_h29_a22_a_compaction_is_recorded_when_it_has_completed_and_never_its_summary(project, monkeypatch, capsys):
+    """H-29 A22 (Amendment 1): `PostCompact` is recorded with its trigger and no part of the summary Claude Code
+    hands the hook. A `PreCompact` call, from settings 0.20.0 to 0.22.0 wrote, is answered with nothing and writes
+    no row, so its compaction is neither refused nor counted twice."""
+    monkeypatch.delenv("RIG_GUARD_SESSIONS", raising=False)
+    base = {"session_id": "the-session-id", "transcript_path": "/agent/transcripts/one.jsonl", "cwd": str(project)}
+    done = {**base, "hook_event_name": "PostCompact", "trigger": "manual",
+            "compact_summary": "the person asked for a refund and gave an address"}
+    assert main_says(monkeypatch, capsys, done) is None
+    assert main_says(monkeypatch, capsys, {**base, "hook_event_name": "PreCompact", "trigger": "manual"}) is None
+    assert main_says(monkeypatch, capsys, {**base, "hook_event_name": "PreCompact", "trigger": "auto"}) is None
+    lines = session_log(project)
+    assert [(x["event"], x["trigger"]) for x in lines] == [("PostCompact", "manual")]
+    assert set(lines[0]) <= {"at", "session", "agent", "event", "trigger", "transcript", "agent_version"}
+    assert "refund" not in json.dumps(lines) and "summary" not in json.dumps(lines)
+    assert "PostCompact" in rig_guard.RECORDED_EVENTS and rig_guard.UNWRITTEN_EVENTS == ("PreCompact",)
+    assert set(rig_guard.UNWRITTEN_EVENTS) < set(rig_guard.RECORDED_EVENTS)      # silent wherever a recorded event is
+
+
 def test_the_package_runs_the_recorded_events_and_says_nothing(project):
-    """H-26 A5, as the settings run it: SessionStart and PreCompact through `rig guard claude-code`."""
+    """H-26 A5, as the settings run it: SessionStart and PostCompact through `rig guard claude-code`, and the
+    PreCompact an older registration still sends (H-29, Amendment 1)."""
     for payload in ({"hook_event_name": "SessionStart", "session_id": "s", "source": "startup", "model": "model-a"},
-                    {"hook_event_name": "PreCompact", "session_id": "s", "trigger": "manual"}):
+                    {"hook_event_name": "PreCompact", "session_id": "s", "trigger": "manual"},
+                    {"hook_event_name": "PostCompact", "session_id": "s", "trigger": "manual",
+                     "compact_summary": "what the session did"}):
         r = rig_guard_process(payload, project)
         assert r.returncode == 0 and r.stdout == b"", r.stdout + r.stderr
     assert [(x["event"], x.get("model"), x.get("trigger")) for x in session_log(project)] == [
-        ("SessionStart", "model-a", None), ("PreCompact", None, "manual")]
+        ("SessionStart", "model-a", None), ("PostCompact", None, "manual")]
 
 
 def test_the_guard_the_package_and_the_ledger_name_the_same_log(project, monkeypatch):
@@ -832,3 +854,211 @@ def test_the_guard_the_package_and_the_ledger_name_the_same_log(project, monkeyp
     monkeypatch.setattr(sys, "path", list(sys.path))
     package_guard.prepare(project)
     assert Path(os.environ["RIG_GUARD_SESSIONS"]) == sessions.log_path(project)
+
+
+# ------------------------------------------ H-29: the next plan in a session that closed a unit
+
+PLANS = "docs/records/plans"
+BOUNDARY = "a-new-unit-starts-in-a-new-session"
+
+
+def works(monkeypatch, capsys, project, session, command="ls"):
+    """One tool call of `session`, through the guard's own entry point, so the log row is the guard's."""
+    return main_says(monkeypatch, capsys, {"session_id": session, "cwd": str(project), "hook_event_name": "PreToolUse",
+                                           "tool_name": "Bash", "tool_input": {"command": command}})
+
+
+def starts(monkeypatch, capsys, project, session, source):
+    assert main_says(monkeypatch, capsys, {"session_id": session, "cwd": str(project),
+                                           "hook_event_name": "SessionStart", "source": source}) is None
+
+
+def commits(project, closed=None) -> str:
+    """A commit's write of the ledger: the real writer leaves each session's marker. The time it wrote."""
+    from intellirig import config, sessions
+    at = sessions.now()
+    assert sessions.write(project, config.load(project)[1], at=at, closed=closed)
+    return at
+
+
+def closes_a_unit(monkeypatch, capsys, project, session="closer") -> str:
+    monkeypatch.delenv("RIG_GUARD_SESSIONS", raising=False)
+    starts(monkeypatch, capsys, project, session, "startup")
+    works(monkeypatch, capsys, project, session)
+    return commits(project, ["U-1-plan.md"])
+
+
+def plan_path(project, name="U-2-plan.md") -> str:
+    (project / PLANS).mkdir(parents=True, exist_ok=True)
+    return str(project / PLANS / name)
+
+
+def test_h29_a4_a_new_plan_in_a_session_that_closed_a_unit_is_put_to_the_person(project, monkeypatch, capsys):
+    from intellirig import sessions
+    assert (rig_guard.WRITTEN_EVENT, rig_guard.FRESH_SOURCES) == (sessions.WRITTEN, sessions.FRESH)   # the writer's names
+    at = closes_a_unit(monkeypatch, capsys, project)
+    new = {"file_path": plan_path(project), "content": "# U-2\n"}
+    decision, why = decide("Write", new, session="closer")
+    assert decision == "ask", why
+    assert why.startswith(f"[{BOUNDARY}] this session closed U-1-plan.md with the commit of {at}, and "
+                          f"{PLANS}/U-2-plan.md would be a new plan. "), why
+    assert "it starts best in a new session; allowing this call goes on in this one" in why
+    assert rig_guard.FIRED == [BOUNDARY] and rig_guard.BOUNDARY == [f"{PLANS}/U-2-plan.md"]
+    # As the hook runs it: the question is printed, and the log row names the rule and the plan asked about.
+    told = main_says(monkeypatch, capsys, {"session_id": "closer", "cwd": str(project), "hook_event_name": "PreToolUse",
+                                           "tool_name": "Write", "tool_input": new})["hookSpecificOutput"]
+    assert told["permissionDecision"] == "ask" and told["permissionDecisionReason"] == why
+    row = session_log(project)[-1]
+    assert (row["decision"], row["rules"], row["plan"]) == ("ask", [BOUNDARY], f"{PLANS}/U-2-plan.md")
+    assert not (project / PLANS / "U-2-plan.md").exists()                     # the guard wrote nothing
+
+    # A session with no marker; one whose commit closed nothing; another agent's marker for the same session id.
+    assert decide("Write", new, session="a-new-session") == ("allow", "")
+    works(monkeypatch, capsys, project, "worker")
+    commits(project)
+    assert decide("Write", new, session="worker") == ("allow", "")
+    rig_guard.record({"session_id": "codex-closer", "tool_name": "Bash"}, agent="codex", decision="allow")
+    commits(project, ["U-1-plan.md"])
+    closed = [r for r in session_log(project) if r.get("closed")]
+    assert sorted((r["agent"], r["session"]) for r in closed) == sorted(
+        [("claude-code", rig_guard.session_name("closer")), ("codex", rig_guard.session_name("codex-closer"))])
+    assert decide("Write", new, session="codex-closer") == ("allow", "")      # the marker is another agent's
+    assert rig_guard.BOUNDARY == [] and decide("Write", new, session="closer")[0] == "ask"
+
+
+def test_h29_a5_only_a_call_that_would_create_a_plan_is_asked_about(project, monkeypatch, capsys):
+    closes_a_unit(monkeypatch, capsys, project)
+    new = plan_path(project)
+    there = Path(plan_path(project, "U-1-plan.md"))
+    there.write_text("# U-1\n")
+    (project / "notes").mkdir()
+    for tool, ti in (
+            ("Edit", {"file_path": str(there), "old_string": "# U-1", "new_string": "# U-1, closed"}),  # it exists
+            ("Write", {"file_path": str(project / PLANS / "drafts" / "U-2-plan.md"), "content": "a draft"}),
+            ("Write", {"file_path": str(project / PLANS / "README.md"), "content": "about the plans"}),
+            ("Write", {"file_path": str(project / "notes" / "U-2-plan.md"), "content": "elsewhere"}),
+            ("Write", {"file_path": str(project / PLANS / "U-2-plan.txt"), "content": "no plan"}),
+            ("Read", {"file_path": new})):
+        assert decide(tool, ti, session="closer") == ("allow", ""), (tool, ti)
+    for tool, ti in (
+            ("Write", {"file_path": new, "content": "# U-2"}),
+            ("Write", {"file_path": f"{PLANS}/U-2-plan.md", "content": "# U-2"}),                # relative to the project
+            ("Edit", {"file_path": new, "old_string": "", "new_string": "# U-2"}),
+            ("MultiEdit", {"file_path": new, "edits": [{"old_string": "", "new_string": "# U-2"}]}),
+            ("NotebookEdit", {"notebook_path": new, "new_source": "# U-2"})):
+        decision, why = decide(tool, ti, session="closer")
+        assert decision == "ask" and why.startswith(f"[{BOUNDARY}]"), (tool, why)
+    # Another entry refuses the same call: the refusal wins, and the log is told that rule.
+    own = project / "rig" / "own-guard-rules.json"
+    own.write_text(json.dumps({"rules": {"no_plans": {"rule": "never-bypass-a-gate", "kind": "path", "decision": "deny",
+                                                      "paths": [f"{PLANS}/*.md"], "why": "plans are frozen"}}}))
+    monkeypatch.setenv("RIG_GUARD_OWN", str(own))
+    decision, why = decide("Write", {"file_path": new, "content": "# U-2"}, session="closer")
+    assert decision == "deny" and why.startswith("[never-bypass-a-gate]") and rig_guard.FIRED == ["never-bypass-a-gate"]
+    assert rig_guard.BOUNDARY == []                                           # refused: nobody was asked about a plan
+    # Switched off by the project, with its reason: nothing is asked.
+    own.write_text(json.dumps({"rules": {"next_plan_in_a_closed_session": {"off": True, "reason": "one long session"}}}))
+    assert decide("Write", {"file_path": new, "content": "# U-2"}, session="closer") == ("allow", "")
+
+
+def test_h29_a6_a_cleared_or_new_context_is_not_asked_and_a_resumed_or_compacted_one_is(project, monkeypatch, capsys):
+    closes_a_unit(monkeypatch, capsys, project)
+    new = {"file_path": plan_path(project), "content": "# U-2"}
+    for source in ("resume", "compact"):
+        starts(monkeypatch, capsys, project, "closer", source)
+        assert decide("Write", new, session="closer")[0] == "ask", source
+    starts(monkeypatch, capsys, project, "closer", "clear")
+    assert decide("Write", new, session="closer") == ("allow", "")
+    works(monkeypatch, capsys, project, "closer")                              # and it stays so, whatever follows
+    starts(monkeypatch, capsys, project, "closer", "resume")
+    assert decide("Write", new, session="closer") == ("allow", "")
+    closes_a_unit(monkeypatch, capsys, project, session="second")
+    assert decide("Write", new, session="second")[0] == "ask"
+    starts(monkeypatch, capsys, project, "second", "startup")
+    assert decide("Write", new, session="second") == ("allow", "")
+
+
+def test_h29_a7_the_boundary_check_fails_open_and_leaves_every_repair_open(project, monkeypatch, capsys):
+    closes_a_unit(monkeypatch, capsys, project)
+    new = {"file_path": plan_path(project), "content": "# U-2"}
+    log = project / "rig" / "reports" / "sessions.local.jsonl"
+    good = log.read_text(encoding="utf-8")
+    direct = lambda: rig_guard.check_session_boundary("Write", new, "closer", "claude-code")   # noqa: E731
+    # The entry alone, with nothing of the project's on top: what this check does to a call, whatever else is so.
+    alone = project / "rig" / "boundary-alone.json"
+    seed = json.loads((ROOT / "seeds" / "guard" / "rules.json").read_text(encoding="utf-8"))["rules"]
+    alone.write_text(json.dumps({"rules": {"next_plan_in_a_closed_session": seed["next_plan_in_a_closed_session"]}}))
+    monkeypatch.setenv("RIG_GUARD_OWN", str(project / "rig" / "no-own.json"))
+    monkeypatch.setenv("RIG_GUARD_CHOICES", str(project / "rig" / "no-choices.json"))
+    judged = lambda: decide("Write", new, session="closer", registry=alone)    # noqa: E731
+    assert direct() and judged()[0] == "ask" and decide("Write", new, session="closer")[0] == "ask"
+
+    log.write_text(good + "this line is no JSON\n", encoding="utf-8")         # a line that is no JSON
+    assert direct() is None and judged() == ("allow", "") and decide("Write", new, session="closer") == ("allow", "")
+    log.write_text(good + "[1, 2]\n", encoding="utf-8")                        # JSON, and no object
+    assert direct() is None and judged() == ("allow", "")
+    log.unlink()                                                              # no log
+    assert direct() is None and judged() == ("allow", "") and decide("Write", new, session="closer") == ("allow", "")
+    monkeypatch.setenv("RIG_GUARD_SESSIONS", str(project / "rig"))             # a folder: it cannot be read
+    assert direct() is None and judged() == ("allow", "") and decide("Write", new, session="closer") == ("allow", "")
+    monkeypatch.delenv("RIG_GUARD_SESSIONS")
+    log.write_text(good, encoding="utf-8")
+    assert direct() and judged()[0] == "ask"
+    config = project / "rig.config.json"
+    config.write_text("{broken", encoding="utf-8")                             # a config that cannot be read
+    assert direct() is None and judged() == ("allow", "")
+    config.write_text("{}", encoding="utf-8")
+    assert judged()[0] == "ask"
+
+    def boom(agent, session):
+        raise RuntimeError("a defect in the reading of the log")
+    with monkeypatch.context() as m:                                          # a defect in the check's own code
+        m.setattr(rig_guard, "closed_units", boom)
+        assert direct() is None and judged() == ("allow", "")
+
+    # With the entry in force and the session asked, the repairs are let through as before.
+    assert decide("Write", new, session="closer")[0] == "ask"
+    for tool, ti in (("Write", {"file_path": str(ADAPTER / "rig_guard.py"), "content": "x = 1\n"}),
+                     ("Write", {"file_path": str(ADAPTER / "a-new-note.md"), "content": "a note"}),
+                     ("Edit", {"file_path": str(ROOT / "core" / "intellirig" / "sessions.py"), "old_string": "a",
+                               "new_string": "b"}),
+                     ("Write", {"file_path": str(ROOT / "core" / "intellirig" / "a-new-note.md"), "content": "a note"}),
+                     ("Bash", {"command": "rig update"})):
+        assert decide(tool, ti, session="closer") == ("allow", ""), (tool, ti)
+        assert rig_guard.is_repair(tool, ti) or tool == "Bash"
+
+
+def test_h29_a8_the_registry_and_the_lint_know_the_kind_and_what_an_agent_that_cannot_ask_does(tmp_path, monkeypatch):
+    monkeypatch.setenv("RIG_GUARD_OWN", str(tmp_path / "no-own.json"))
+    monkeypatch.setenv("RIG_GUARD_CHOICES", str(tmp_path / "no-choices.json"))
+    seed = ROOT / "seeds" / "guard" / "rules.json"
+    assert guard_lint.lint(seed, [ROOT / "seeds" / "rules"]) == []
+    entry = rig_guard.load_registry(seed)["next_plan_in_a_closed_session"]
+    assert (entry["rule"], entry["kind"], entry["decision"], entry["cannot_ask"]) == (BOUNDARY, "session_boundary", "ask",
+                                                                                     "warn")
+    assert guard_lint.entry_tools(entry) == ("Write", "Edit", "MultiEdit", "NotebookEdit")
+    assert [rid for rid, e in rig_guard.load_registry(seed).items() if "cannot_ask" in e] == [
+        "next_plan_in_a_closed_session"]                                      # no other entry gains it
+    reg = tmp_path / "guard-rules.json"
+    mine = {"rule": "r", "kind": "session_boundary", "decision": "ask", "why": "w"}
+    reg.write_text(json.dumps({"rules": {"mine": mine, "refuses": {**mine, "cannot_ask": "deny"}}}))
+    assert set(rig_guard.load_registry(reg)) == {"mine", "refuses"}
+    reg.write_text(json.dumps({"rules": {"mine": {**mine, "cannot_ask": "allow"}}}))
+    with pytest.raises(rig_guard.RegistryError) as e:
+        rig_guard.load_registry(reg)
+    assert "mine: cannot_ask must be warn or deny" in str(e.value)
+
+
+def test_h29_an_agent_that_cannot_ask_is_given_the_warning_and_every_other_ask_stays_an_ask(project, monkeypatch, capsys):
+    """Decision 17, at the shared guard: what Codex and Cursor pass."""
+    closes_a_unit(monkeypatch, capsys, project)
+    new = {"tool_name": "Write", "session_id": "closer", "tool_input": {"file_path": plan_path(project), "content": "x"}}
+    out = rig_guard.evaluate(new, can_ask=False)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "allow" and out["additionalContext"].startswith(f"[{BOUNDARY}]")
+    assert rig_guard.FIRED == []                                               # nothing was put to the person
+    commit = {"tool_name": "Bash", "session_id": "closer", "tool_input": {"command": "git commit -m x"}}
+    out = rig_guard.evaluate(commit, can_ask=False)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "ask" and "approval-to-build-is-not-approval-to-commit" in rig_guard.FIRED
+    # An agent's own marker is read for that agent alone.
+    assert rig_guard.evaluate(new, can_ask=False, agent="codex")["hookSpecificOutput"]["permissionDecision"] == "allow"
+    assert "additionalContext" not in rig_guard.evaluate(new, can_ask=False, agent="codex")["hookSpecificOutput"]

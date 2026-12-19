@@ -22,7 +22,9 @@ What Codex's contract does not allow, and what this does about it
     lets the call run. A `warn` entry is therefore delivered as
     `additionalContext`: the call proceeds and the model sees the reason. An
     `ask` entry is delivered as a deny whose reason says that the person runs
-    the command, or confirms it in words first (H-20, decision 1).
+    the command, or confirms it in words first (H-20, decision 1). An `ask`
+    entry that holds `cannot_ask: "warn"` is delivered as a warning instead
+    (H-29, decision 17): a reminder is never made a refusal here.
   * An allowed call prints nothing. An explicit "allow" is never sent, so the
     guard cannot wave a call past Codex's own approval prompts.
   * A hook that errors or times out can let the call run. The guard itself
@@ -119,7 +121,9 @@ def evaluate(payload: dict, registry_path: Path = rig_guard.REGISTRY) -> dict | 
         return rig_guard.halt("an apply_patch call names no file, so what it would change cannot be checked")
     notes: list[str] = []
     for call in translated:
-        spec = rig_guard.evaluate(call, registry_path, skip_kinds=SKIPPED)["hookSpecificOutput"]
+        # Codex has no ask (H-29, decision 17): an entry that says to warn where an agent cannot ask is a warning.
+        spec = rig_guard.evaluate(call, registry_path, skip_kinds=SKIPPED, can_ask=False,
+                                  agent="codex")["hookSpecificOutput"]
         if spec["permissionDecision"] == "deny":
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                            "permissionDecisionReason": spec.get("permissionDecisionReason", "")}}

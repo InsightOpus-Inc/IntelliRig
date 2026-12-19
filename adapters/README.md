@@ -30,7 +30,10 @@ call against the guard entries, and `codex/codex_guard.py` and
 `rig_guard.py` reads and its verdict into what the agent accepts. One
 function judges for all three, so an entry means the same in each, within
 what the agent's hooks send and its contract allows; each adapter's README
-says what that leaves out.
+says what that leaves out. Where an agent cannot put a call to the person, an
+entry that asks is refused there, unless the entry says to warn instead
+(`cannot_ask`, H-29): the one shipped entry that does is the reminder at the
+next plan in a session that closed a unit.
 
 They run from the installed package, as `rig guard <agent>`
 (`core/intellirig/guard.py`): a project's agent settings hold only that

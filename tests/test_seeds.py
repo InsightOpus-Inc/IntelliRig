@@ -608,6 +608,56 @@ def test_the_commit_and_push_questions_are_in_force_on_install_and_proposed_on_u
     assert guard(project, "Bash", command=commit_cmd) == "ask"
 
 
+def test_h29_a24_the_boundary_entry_and_its_rule_arrive_proposed_and_an_older_ledger_still_passes(project, tmp_path,
+                                                                                                  monkeypatch):
+    """H-29 A24 (decision 20; in the place of A18 and A21): a project whose seeds came before the entry and its
+    rule is offered both through `rig seeds review`, never given them unasked. Taking the seeds changes no hook
+    file, setting or surface, and a ledger line written before `boundary` existed still passes. What `rig update`
+    does to the settings is held in `tests/test_remove.py`."""
+    entry, rule = "next_plan_in_a_closed_session", "a-new-unit-starts-in-a-new-session"
+    assert entry in guard_entries(project) and rule in in_force(project)         # a project set up now has both
+
+    older = tmp_path / "older-seeds"                              # the seeds as the version before published them
+    shutil.copytree(SOURCE / "seeds", older)
+    (older / "seed.json").write_text(json.dumps({"source": "intellirig", "version": NEXT, "license": "CC0-1.0"}))
+    reg = json.loads((older / "guard/rules.json").read_text())
+    del reg["rules"][entry]
+    (older / "guard/rules.json").write_text(json.dumps(reg, indent=2))
+    (older / "rules/practice" / f"{rule}.md").unlink()
+    for p in (project / "rig/rules").glob("*.md"):                 # the hook enforcement an install gave the rule:
+        if entry in p.read_text():                                 # an update stops while an overlay needs a seed
+            p.unlink()                                             # rule that the new version no longer holds
+    code, said = seeds_update(project, older, monkeypatch)
+    assert code == 0, said
+    ledger = project / cfg_of(project)["paths"]["sessions"]       # a line as the version before wrote it
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(json.dumps({
+        "from": "2026-12-01T09:00:00Z", "to": "2026-12-01T10:00:00Z", "parent": None, "agent": "claude-code",
+        "agent_version": "unknown", "models": {"unknown": {"calls": 2}}, "model_source": "unknown", "calls": 2,
+        "refusals": {}, "asks": 1, "gate_failures": 0}, sort_keys=True) + "\n")
+    c = commit(project, "H-2: Seeds before the session boundary")
+    assert c.returncode == 0, c.stdout + c.stderr
+    assert entry not in guard_entries(project) and rule not in in_force(project)
+    assert rig(project, "sessions", "--check").returncode == 0
+
+    held = [".claude/settings.json", "rig/surface.json", ".githooks/fast-gates.txt"]
+    held += sorted(p.relative_to(project).as_posix() for p in (project / ".githooks").iterdir() if p.is_file())
+    before = {rel: (project / rel).read_bytes() for rel in dict.fromkeys(held)}
+    later = next_version(tmp_path / "later")
+    (later / "seed.json").write_text(json.dumps({"source": "intellirig", "version": "0.14.0", "license": "CC0-1.0"}))
+    assert seeds_update(project, later, monkeypatch)[0] == 0
+    proposed = seeds.load_choices(project)["proposed"]
+    assert {f"guard:{entry}", rule} <= set(proposed)
+    assert entry not in guard_entries(project) and rule not in in_force(project)     # proposed, not in force
+    assert {rel: (project / rel).read_bytes() for rel in before} == before           # no hook, setting or surface
+    check = rig(project, "sessions", "--check")
+    assert check.returncode == 0 and "1 line(s), each well formed" in check.stdout, check.stdout + check.stderr
+    for key in (f"guard:{entry}", rule):
+        r = rig(project, "seeds", "accept", key)
+        assert r.returncode == 0, r.stdout + r.stderr
+    assert entry in guard_entries(project) and rule in in_force(project)
+
+
 # ------------------------------------------------------------- A9: the project's own guard entries
 
 def test_the_projects_own_guard_entries_add_replace_and_switch_off(project):

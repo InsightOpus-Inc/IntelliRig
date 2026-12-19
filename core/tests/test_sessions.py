@@ -53,9 +53,9 @@ def a_session(transcript):
         row("10:01:00", tool="Bash", decision="deny", rules=["rule-x"], **t),
         row("10:01:30", tool="Write", decision="deny", **t),                         # a halt: no rule behind it
         row("10:02:00", tool="Bash", decision="ask", rules=["rule-z"], **t),
-        row("10:03:00", "PreCompact", trigger="auto", **t),
-        row("10:04:00", "PreCompact", trigger="manual", **t),
-        row("10:05:00", "PreCompact", trigger="auto", **t),
+        row("10:03:00", "PostCompact", trigger="auto", **t),
+        row("10:04:00", "PostCompact", trigger="manual", **t),
+        row("10:05:00", "PostCompact", trigger="auto", **t),
         row("10:06:00", "Stop", **t),
     ]
 
@@ -112,9 +112,11 @@ def test_a_session_becomes_one_line_with_what_the_agent_recorded(repo, tmp_path_
     for private in (SESSION, str(transcript), transcript.name, json.dumps(str(transcript))[1:-1], "Bash", str(repo)):
         assert private not in text, private
     assert not {"session", "transcript", "tool", "rules", "source"} & set(lines[0])
-    # The written lines are dropped; one marker stays, so the session's next line starts where this one ended.
+    # The written lines are dropped; one marker stays, so the session's next line starts where this one ended. It
+    # holds what the session has carried since it started (H-29, decision 8): its largest context, its compactions.
     assert sessions.read_file(repo / sessions.LOG) == [
-        {"at": AT, "session": SESSION, "agent": "claude-code", "event": sessions.WRITTEN, "model": "model-a"}]
+        {"at": AT, "session": SESSION, "agent": "claude-code", "event": sessions.WRITTEN, "model": "model-a",
+         "peak": 1005, "compactions": 3}]
 
 
 def test_a_count_the_agent_did_not_report_is_absent_and_never_zero(repo, tmp_path_factory):
@@ -122,7 +124,7 @@ def test_a_count_the_agent_did_not_report_is_absent_and_never_zero(repo, tmp_pat
     cfg = cfg_of(repo)
     transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl", usage=False)
     write_log(repo, [{k: v for k, v in r.items() if k != "effort"} for r in a_session(transcript)
-                     if r["event"] != "PreCompact"])
+                     if r["event"] not in sessions.COMPACTED])
     (line,) = sessions.write(repo, cfg, at=AT)
     assert line["models"] == {"model-a": {"calls": 2}, "model-b": {"calls": 1}} and line["model_source"] == "transcript"
     assert not {"context_peak", "compactions", "effort"} & set(line)
@@ -246,6 +248,109 @@ def test_what_a_hook_call_appended_during_the_write_is_kept_and_an_old_marker_is
     log.write_text(taken + late, encoding="utf-8", newline="\n")
     sessions._rewrite(log, taken, [recent])
     assert log.read_text(encoding="utf-8") == json.dumps(recent, sort_keys=True) + "\n" + late
+
+
+# ------------------------------------------------------------ a session that closed a unit (H-29)
+
+def marker_of(repo, session=SESSION):
+    (found,) = [r for r in sessions.read_file(repo / sessions.LOG)
+                if r.get("event") == sessions.WRITTEN and r.get("session") == session]
+    return found
+
+
+def test_h29_a10_the_marker_says_what_a_session_closed_and_carried_until_its_context_starts_anew(repo, tmp_path_factory):
+    cfg = cfg_of(repo)
+    transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")
+    t = {"transcript": str(transcript)}
+    other = "c" * 16                                     # a session whose agent reports no tokens: no context
+    write_log(repo, a_session(transcript) + [row("10:00:20", agent="codex", session=other, decision="allow")])
+    sessions.write(repo, cfg, at=AT, closed=["H-1-plan.md"])
+    assert marker_of(repo) == {"at": AT, "session": SESSION, "agent": "claude-code", "event": sessions.WRITTEN,
+                               "model": "model-a", "closed": ["H-1-plan.md"], "closed_at": AT, "peak": 1005,
+                               "compactions": 3}
+    assert marker_of(repo, other) == {"at": AT, "session": other, "agent": "codex", "event": sessions.WRITTEN,
+                                      "closed": ["H-1-plan.md"], "closed_at": AT}          # no `peak`: none was held
+
+    # A commit that closes nothing (records only): both are carried forward. A resumed session is the same context.
+    write_log(repo, [row("10:20:30", "SessionStart", source="resume", **t),
+                     row("10:21:00", tool="Read", decision="allow", **t)], mode="a")
+    sessions.write(repo, cfg, at=DAY + "10:30:00Z")
+    held = marker_of(repo)
+    assert (held["closed"], held["closed_at"]) == (["H-1-plan.md"], AT) and held["at"] == DAY + "10:30:00Z"
+    assert (held["peak"], held["compactions"]) == (21000, 3)            # the largest so far; no new compaction
+
+    # The same plan again, and another: each once, and the time is the last closing commit's.
+    write_log(repo, [row("10:31:00", "PostCompact", trigger="auto"), row("10:32:00", tool="Read", decision="allow")],
+              mode="a")
+    sessions.write(repo, cfg, at=DAY + "10:40:00Z", closed=["H-1-plan.md", "H-2-plan.md"])
+    held = marker_of(repo)
+    assert (held["closed"], held["closed_at"]) == (["H-1-plan.md", "H-2-plan.md"], DAY + "10:40:00Z")
+    assert (held["peak"], held["compactions"]) == (21000, 4)
+
+    # The context is cleared: the one that closed the units is gone, and the marker starts afresh.
+    write_log(repo, [row("10:41:00", tool="Read", decision="allow"), row("10:42:00", "PostCompact", trigger="auto"),
+                     row("10:43:00", "SessionStart", source="clear")], mode="a")
+    sessions.write(repo, cfg, at=DAY + "10:50:00Z")
+    assert marker_of(repo) == {"at": DAY + "10:50:00Z", "session": SESSION, "agent": "claude-code",
+                               "event": sessions.WRITTEN, "model": "model-a"}
+    # What follows a new start counts: the new context compacts once and then closes a unit of its own.
+    write_log(repo, [row("10:51:00", tool="Read", decision="allow"), row("10:52:00", "SessionStart", source="startup"),
+                     row("10:53:00", "PostCompact", trigger="auto"), row("10:54:00", tool="Read", decision="allow")],
+              mode="a")
+    sessions.write(repo, cfg, at=DAY + "11:00:00Z", closed=["H-3-plan.md"])
+    held = marker_of(repo)
+    assert (held["closed"], held["closed_at"], held["compactions"]) == (["H-3-plan.md"], DAY + "11:00:00Z", 1)
+    assert "peak" not in held
+    # The session that did nothing since keeps its marker as it was, and no ledger line holds any of this.
+    assert marker_of(repo, other)["closed"] == ["H-1-plan.md"]
+    text = (repo / cfg["paths"]["sessions"]).read_text(encoding="utf-8")
+    assert "closed" not in text and "plan.md" not in text and sessions.check(sessions.read(repo, cfg)) == []
+
+
+def test_h29_a11_a_line_counts_the_prompts_at_a_new_plan_and_the_plans_then_written(repo):
+    cfg = cfg_of(repo)
+    rel = cfg["paths"]["plans"].rstrip("/")
+    (repo / rel).mkdir(parents=True, exist_ok=True)
+    (repo / rel / "H-7-plan.md").write_text("# the plan a person allowed\n")
+    rule = ["a-new-unit-starts-in-a-new-session"]
+    write_log(repo, [row("10:00:10", tool="Write", decision="ask", rules=rule, plan=f"{rel}/H-7-plan.md"),
+                     row("10:00:20", tool="Write", decision="ask", rules=rule, plan=f"{rel}/H-8-plan.md"),
+                     row("10:00:30", tool="Bash", decision="ask", rules=["rule-z"]),          # another entry's ask
+                     row("10:00:40", tool="Write", decision="deny", rules=["rule-x"] + rule,  # refused: no prompt
+                         plan=f"{rel}/H-9-plan.md")])
+    (line,) = sessions.write(repo, cfg, at=AT)
+    assert line["boundary"] == {"asked": 2, "written": 1} and line["asks"] == 3
+    assert "asked 2 time(s) at a new plan after closing a unit (1 written)" in sessions.describe(line)
+    write_log(repo, [row("10:21:00", tool="Read", decision="allow")], mode="a")
+    (plain,) = sessions.write(repo, cfg, at=DAY + "10:30:00Z")
+    assert "boundary" not in plain and "new plan" not in sessions.describe(plain)
+    assert sessions.check([line, plain]) == []
+    problems = sessions.check([dict(line, boundary={"asked": 2, "written": 1, "plan": 1}),
+                               dict(line, boundary={"asked": "2", "written": 1}), dict(line, boundary=[2, 1])])
+    for i, said in enumerate(("`boundary` holds `plan`, which is not one of asked, written",
+                              "`boundary` is not a count for each name", "`boundary` is not a count for each name"), 1):
+        assert any(p.startswith(f"line {i}: ") and said in p for p in problems), (i, said, problems)
+    text = (repo / cfg["paths"]["sessions"]).read_text(encoding="utf-8")      # no path and no plan's name
+    for private in ("H-7-plan", "H-8-plan", "H-9-plan", "plan.md", rel):
+        assert private not in text, private
+
+
+def test_h29_a23_a_compaction_is_counted_once_whichever_event_recorded_it(repo):
+    """H-29 A23 (Amendment 1): the guard records a compaction when it has completed, at PostCompact. A clone's log
+    may still hold PreCompact rows the guard of 0.20.0 to 0.22.0 wrote; each row is one compaction, by its trigger."""
+    cfg = cfg_of(repo)
+    assert sessions.COMPACTED == ("PostCompact", "PreCompact")
+    for hour, events, counted in (
+            ("11", [("PostCompact", "auto"), ("PostCompact", "manual"), ("PostCompact", "auto")], {"auto": 2, "manual": 1}),
+            ("12", [("PreCompact", "auto"), ("PreCompact", "manual")], {"auto": 1, "manual": 1}),   # before the update
+            ("13", [("PreCompact", "auto"), ("PostCompact", "auto"), ("PostCompact", "manual")], {"auto": 2, "manual": 1})):
+        rows = [row(f"{hour}:00:00", tool="Read", decision="allow")]
+        rows += [row(f"{hour}:0{n + 1}:00", event, trigger=trigger) for n, (event, trigger) in enumerate(events)]
+        write_log(repo, rows, mode="a")
+        (line,) = sessions.write(repo, cfg, at=DAY + f"{hour}:30:00Z")
+        assert line["compactions"] == counted, (hour, line)
+    lines = sessions.read(repo, cfg)
+    assert len(lines) == 3 and sessions.check(lines) == []
 
 
 def test_only_a_commit_hook_writes_the_ledger(repo, monkeypatch):

@@ -12,12 +12,12 @@ whole team.
 
 | File | In the project | What it is |
 |---|---|---|
-| `rig_guard.py` | not copied: runs from the package | The guard: the `PreToolUse` hook and the `Stop` hook. It also records a `SessionStart` and a `PreCompact` call, and judges neither. Standard library only. |
+| `rig_guard.py` | not copied: runs from the package | The guard: the `PreToolUse` hook and the `Stop` hook. It also records a `SessionStart` and a `PostCompact` call, and judges neither. Standard library only. |
 | `transcripts.py` | not copied: runs from the package | Finds an approval in a user turn of the session transcripts. |
 | `guard_lint.py` | not copied: the gate `python -m intellirig.guard lint` | A commit gate: guard entries and rule files agree, every entry checks a tool the installed agents' hooks send, and no shipped entry spells a rig command out (`intellirig`, `(?:intelli)?rig`) where `{rig:NAMES}` belongs. |
 | `seeds/guard/rules.json` (beside `adapters/`, not in it) | imported by `rig seeds import` into `rig/seeds/intellirig/guard/rules.json`, never edited there | The shipped entries: what the guard checks. |
 | (none) | `rig/guard-rules.json` | The project's own entries, on top of the seed's: one with a seed entry's id replaces it, `{"off": true, "reason": "..."}` switches it off. Data: the project edits this. |
-| `settings.example.json` | merged into `.claude/settings.json`; in personal mode, into `.claude/settings.local.json` | Registers the hooks (two `PreToolUse` matchers, `Stop`, `SessionStart` and `PreCompact`): the command line `rig guard claude-code`, and what to do when it cannot start. |
+| `settings.example.json` | merged into `.claude/settings.json`; in personal mode, into `.claude/settings.local.json` | Registers the hooks (two `PreToolUse` matchers, `Stop`, `SessionStart` and `PostCompact`): the command line `rig guard claude-code`, and what to do when it cannot start. |
 | `mcp.example.json` | not copied: an illustration, which nothing reads | Shows what `rig join` writes to `.mcp.json` on each machine, from `mcp_servers` in `rig.config.json`: the `rig-graph` and `rig-docs` servers. In personal mode `rig join` writes it only when the project tracks no `.mcp.json`; otherwise it prints the `claude mcp add --scope local` lines to run. |
 | `surface.fragment.json` | merged into `rig/surface.json` | What this adapter's files may consist of. |
 | `surface.personal.json` | merged into a personal setup's `rig/surface.json` | What `.claude/settings.local.json` may hold in personal mode (H-20). |
@@ -77,6 +77,39 @@ run it in real `claude -p` sessions before each release (`CONTRIBUTING.md`,
 | `settled_ruling_called_open` | `what-is-worth-remembering-goes-in-the-repository` | Deny, once, through the `Stop` hook: a final message that calls a decision open when no rulings lookup ran in the turn (`rig rule --list` or `--show`, a read of `rulings.json`, the `rig-docs` `ask` or `conflicts` tool) |
 | `shell_script` | `a-script-is-checked-before-it-runs` | Deny a shell call whose code ShellCheck finds a first-tier fault in, read before it runs: the command, each script file it runs directly (`./x.sh`, `bash x.sh`, `source x.sh`), code given to `bash -c` and a heredoc fed to a shell. A second-tier finding is denied once, then put to the person if it comes back; the rest are warnings. A `Write` or `Edit` of a script is linted and warned about, never refused (H-27) |
 | `powershell_script` | `a-script-is-checked-before-it-runs` | Deny the same for PowerShell code, read with PowerShell's own parser: a PowerShell call, a `.ps1` it runs, and `powershell -File` or `-Command` started from a shell call. Refused: a recursive delete whose path is the root of the drive when its variables are empty, a deleting script without its strict header, and a script that does not parse (H-27) |
+| `next_plan_in_a_closed_session` | `a-new-unit-starts-in-a-new-session` | Ask the person before a `Write`, `Edit`, `MultiEdit` or `NotebookEdit` that would create a plan, in a session whose commit has already closed a unit: a `*.md` directly in the plans folder that does not exist yet, not `README.md`. The prompt names the plan the session closed, when, and the new file. Allowing it goes on in the same session; a cleared or new context is not asked ("The next plan in a session that closed a unit", below) (H-29) |
+
+### The next plan in a session that closed a unit
+
+`next_plan_in_a_closed_session` is a reminder with a prompt (H-29). The
+commit that closes a unit marks each session that worked on it in the local
+log ([spec/self-evaluation.md](../../spec/self-evaluation.md), "The sessions
+ledger"). When such a session goes to write a new plan, the guard answers
+`ask`, and Claude Code shows its own permission prompt with the reminder.
+
+- **What it reads.** The edit tools, on a file that does not exist yet and
+  is a plan as the plan gate reads one: a `*.md` directly in `paths.plans` of
+  the committed config, not `README.md`. An edit to a plan that exists, a
+  file in a folder under the plans folder (a draft) and a file anywhere else
+  are not asked about. A plan made through the shell is not seen.
+- **Which session.** The one whose marker in the local log, for this agent
+  and this session, names a closed plan, with no `SessionStart` of source
+  `clear` or `startup` logged after it. After `resume` or `compact` the
+  session is still asked. A new session, a fork and a session that closed
+  nothing are never asked.
+- **It fails open.** A local log that is missing, unreadable or holds a line
+  that is no JSON, and a config that cannot be read, raise no prompt and
+  never halt the guard.
+- **What is recorded.** The log row for the prompt names the plan asked
+  about, and the next commit's ledger line counts it under `boundary`.
+  Nothing records that the prompt was allowed; the ledger counts the plans
+  asked about that exist when its line is written.
+- **Switching it off.** As any entry: `{"off": true, "reason": "..."}` in
+  `rig/guard-rules.json`, or declined at `rig seeds review`.
+- **An agent that cannot ask.** The entry holds `cannot_ask: "warn"`: under
+  Codex, and in Cursor before a file write, the agent is told the reminder
+  and the write goes on. An asking entry without the field is refused there,
+  as before.
 
 ### The script check
 
@@ -196,7 +229,7 @@ after the person approved the plan that lists these steps:
    group), and write `rig/guard-rules.json` holding `{"rules": {}}` for the
    project's own entries.
 2. Merge the `hooks.PreToolUse`, `hooks.Stop`, `hooks.SessionStart` and
-   `hooks.PreCompact` entries from
+   `hooks.PostCompact` entries from
    `settings.example.json` into `.claude/settings.json`, and set
    `cleanupPeriodDays` to the number of days the person chose for keeping
    session transcripts. Keep every existing hook. If the file does not exist,
@@ -253,9 +286,12 @@ optionally the new text; `tool` matches any call to a tool; `mcp_freshness`
 warns on a store queried before its freshness check; `plan_approved` is the
 plan check described below. The shipped entries also use `surface`,
 `hooks_path`, `heredoc_escape`, `unasked_publish`, `open_claim` (the `Stop`
-hook) and `script_check`, which needs a `language` of `shell` or
+hook), `session_boundary` ("The next plan in a session that closed a unit",
+above) and `script_check`, which needs a `language` of `shell` or
 `powershell` and whose finding decides, whatever the entry's `decision`
-("The script check", above). `rig_guard.py`'s docstring describes each but
+("The script check", above). An asking entry may hold `cannot_ask`, `warn`
+or `deny`: what an adapter whose agent cannot put the call to the person
+does with it; without the field the call is refused there. `rig_guard.py`'s docstring describes each but
 `heredoc_escape`, whose row is in the table above. One more kind,
 `guard_loads`, is for a project that keeps the guard's code in its own tree,
 as IntelliRig's own repository does (H-26 Amendment 1): it refuses a Write,
@@ -270,7 +306,7 @@ it to `deny` once it has shown no false positives.
 ## Check that it fires
 
 Create an empty file `rig/reports/guard.trace`. The guard then appends one
-line per tool call it judges; a `Stop`, `SessionStart` or `PreCompact` call
+line per tool call it judges; a `Stop`, `SessionStart` or `PostCompact` call
 leaves no line. In IntelliRig's own repository, where the guard runs from
 source, the file is `adapters/claude-code/.trace`. In a session, ask for
 `git commit --no-verify -m test`: the call should be refused with the rule's
@@ -298,14 +334,21 @@ trace when done.
 - **It keeps a local log of what it was called for** (H-26). Every hook call
   appends one line to `rig/reports/sessions.local.jsonl`, which git ignores:
   the time, a hash of the session's id, the agent, the event, the tool, the
-  decision, the rules that fired and the path of the session's transcript.
+  decision, the rules that fired and the path of the session's transcript,
+  and for a new plan the guard asked about, that plan's path (H-29).
   It holds the reasoning effort where the hook input carries it; the model
   at `SessionStart` only, the one event Claude Code documents it on; and at
-  `SessionStart` and `PreCompact`, the `source` or `trigger` the input
+  `SessionStart` and `PostCompact`, the `source` or `trigger` the input
   names. This guard writes no agent version: the ledger reads Claude Code's
-  from the transcript. It holds no prompt and no tool input. A `SessionStart`
-  or a `PreCompact` call is recorded and answered with nothing: the guard
-  never blocks a session's start or a compaction once it is running. At a
+  from the transcript. It holds no prompt, no tool input and no part of the
+  summary a compaction made. A `SessionStart` or a `PostCompact` call is
+  recorded and answered with nothing. A compaction is recorded when it has
+  completed (H-29): 0.20.0 to 0.22.0 recorded it at `PreCompact`, before it
+  ran, and `rig update` moves the registration. A `PreCompact` call from
+  settings that still hold it is answered with nothing and not recorded.
+  Claude Code's hooks reference does not say from which version
+  `PostCompact` exists, nor what an earlier version does with an event name
+  it does not know. At a
   commit the log becomes the committed sessions ledger
   ([spec/self-evaluation.md](../../spec/self-evaluation.md), "The
   sessions ledger").
@@ -318,7 +361,9 @@ trace when done.
   reinstall it and run `rig remove`. The repair is made outside the session.
   The command tells the two modes apart with the shell alone, so it needs
   only `git` and `sh` on the PATH (H-26). The same command is registered for
-  `PreCompact`, where the same exit refuses the compaction.
+  `SessionStart` and `PostCompact`, where the same exit refuses nothing:
+  the session has started, the compaction has completed, and the message is
+  shown.
   Where IntelliRig is not set up at all, the call is let through with a note
   naming `rig leave` for what is left in the clone (H-20).
 - **A version the project does not require blocks every tool call.** The
@@ -326,8 +371,8 @@ trace when done.
   version. When the project requires an older IntelliRig than the one
   running, two calls are let through, because they bring the project up to
   it: `rig update --dry-run` and `rig update`, or the same as
-  `python -m intellirig update`. A `SessionStart` or a `PreCompact` call is
-  never refused for the version.
+  `python -m intellirig update`. A `SessionStart`, a `PostCompact` or a
+  `PreCompact` call is never refused for the version.
 - **It sees a call's input, not its result.** It cannot judge what a command
   printed.
 - **It sees only the tools its matchers name.** The first `PreToolUse`

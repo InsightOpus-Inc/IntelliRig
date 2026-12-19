@@ -341,16 +341,22 @@ class Runner:
     def log_sessions(self) -> None:
         """One line in the sessions ledger for each session that worked since the previous commit, put into the
         commit being made (H-26, decision 5). Only a commit hook writes it, and only a commit the gates passed.
-        Whatever goes wrong here is said and never blocks the commit."""
+        Whatever goes wrong here is said and never blocks the commit.
+
+        A commit that closes a unit says so in one line, when a session's line was written in it (H-29, decision
+        9): the next unit starts best in a new session. Nothing is refused."""
         try:
             from . import sessions
-            lines, staged = sessions.at_commit(self.root, self.cfg)
+            closed = sessions.closed_by_commit(self.root, self.cfg)
+            lines, staged = sessions.at_commit(self.root, self.cfg, closed)
         except Exception as e:
             print(f"rig gates: the sessions ledger was not written ({type(e).__name__}: {e})")
             return
         for line in lines:
             print(f"rig gates: recorded in {self.cfg['paths']['sessions']}"
                   f"{', staged into this commit' if staged else ''}: {sessions.describe(line)}")
+        if lines and closed:
+            print(sessions.closing_note(closed))
 
     def log_release(self, started: str, seconds: float) -> None:
         """One line in the test-run log for this release run (H-20, decision 17). CI's runs are read back from

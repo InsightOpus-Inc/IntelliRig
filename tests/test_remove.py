@@ -308,11 +308,12 @@ def test_a_hook_command_starts_no_program_but_git_and_rig():
                       ("surface.personal.json", ".claude/settings.local.json")):
         allowed = json.loads((ADAPTER / name).read_text(encoding="utf-8"))["settings_files"][rel]
         assert allowed["allowed_commands"] == commands, name                # every template command, and no other
-        assert {"PreToolUse", "Stop", "SessionStart", "PreCompact"} <= set(allowed["allowed_events"]), name
+        # H-29 A24 (Amendment 1): a compaction is recorded when it has completed, so nothing registers PreCompact.
+        assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(allowed["allowed_events"]), name
         for command in allowed["allowed_commands"]:
             assert not EXTERNAL.search(command), (name, EXTERNAL.search(command).group(0))
     settings = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
-    assert {"PreToolUse", "Stop", "SessionStart", "PreCompact"} == set(settings["hooks"])
+    assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(settings["hooks"])
 
 
 @pytest.mark.parametrize("config, says, code", [
@@ -351,10 +352,10 @@ def test_the_fallback_reads_the_setup_with_the_shell_alone(tmp_path, config, say
 
 
 def _to_0_19_0(me: Path, settings_rel: str) -> None:
-    """Give a setup the hooks and the surface 0.19.0 wrote: the grep reading, and no SessionStart or PreCompact."""
+    """Give a setup the hooks and the surface 0.19.0 wrote: the grep reading, and no session or compaction event."""
     settings = me / settings_rel
     doc = json.loads(settings.read_text(encoding="utf-8"))
-    for event in ("SessionStart", "PreCompact"):
+    for event in ("SessionStart", "PostCompact"):
         doc["hooks"].pop(event)
     text = json.dumps(doc, indent=2).replace(json.dumps(NEW_READING)[1:-1], json.dumps(OLD_READING)[1:-1])
     assert json.dumps(OLD_READING)[1:-1] in text
@@ -362,7 +363,7 @@ def _to_0_19_0(me: Path, settings_rel: str) -> None:
     surface = me / "rig" / "surface.json"
     doc = json.loads(surface.read_text(encoding="utf-8"))
     allowed = doc["settings_files"][settings_rel]
-    allowed["allowed_events"] = [e for e in allowed["allowed_events"] if e not in ("SessionStart", "PreCompact")]
+    allowed["allowed_events"] = [e for e in allowed["allowed_events"] if e not in ("SessionStart", "PostCompact")]
     allowed["allowed_commands"] = [c.replace(NEW_READING, OLD_READING) for c in allowed["allowed_commands"]]
     surface.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
 
@@ -382,11 +383,77 @@ def test_an_update_moves_a_setup_from_the_0_19_0_hooks(tmp_path, mode, settings_
     out = rig(me, "update")
     assert out.returncode == 0, out.stdout + out.stderr
     hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
-    assert {"PreToolUse", "Stop", "SessionStart", "PreCompact"} <= set(hooks)
+    assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(hooks)
     commands = {h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]}
     assert commands == set(template_commands())                             # the new command in every hook
     allowed = json.loads((me / "rig" / "surface.json").read_text(encoding="utf-8"))["settings_files"][settings_rel]
-    assert {"SessionStart", "PreCompact"} <= set(allowed["allowed_events"])
+    assert {"SessionStart", "PostCompact"} <= set(allowed["allowed_events"])
     assert set(template_commands()) <= set(allowed["allowed_commands"])
     check = rig(me, "surface")
     assert check.returncode == 0, check.stdout + check.stderr
+
+
+def _to_0_22_0(me: Path, settings_rel: str) -> None:
+    """Give a setup the hooks and the surface 0.20.0 to 0.22.0 wrote: the guard under PreCompact, where it now
+    registers PostCompact."""
+    settings = me / settings_rel
+    doc = json.loads(settings.read_text(encoding="utf-8"))
+    doc["hooks"]["PreCompact"] = doc["hooks"].pop("PostCompact")
+    settings.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    surface = me / "rig" / "surface.json"
+    doc = json.loads(surface.read_text(encoding="utf-8"))
+    allowed = doc["settings_files"][settings_rel]
+    allowed["allowed_events"] = ["PreCompact" if e == "PostCompact" else e for e in allowed["allowed_events"]]
+    surface.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+@pytest.mark.parametrize("mode, settings_rel", [("project", ".claude/settings.json"),
+                                                ("personal", ".claude/settings.local.json")])
+def test_h29_a24_an_update_moves_the_guard_from_precompact_to_postcompact(tmp_path, mode, settings_rel):
+    """H-29 A24 (Amendments 1 and 2): no migration; `rig update` registers the guard where a compaction has
+    completed and takes it out of PreCompact, where a guard that could not start refused the compaction. In both
+    modes the update replaces what the surface says of the settings file with the adapter's fragment, so the
+    surface allows PostCompact and no longer PreCompact."""
+    me = team(tmp_path)
+    answers = {"agents": ["claude-code"]} if mode == "project" else {"agents": ["claude-code"], "mode": "personal"}
+    assert install(me, answers).returncode == 0
+    if mode == "project":
+        git(me, "add", "-A")
+        assert git(me, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
+    _to_0_22_0(me, settings_rel)
+    assert rig(me, "surface").returncode == 0                               # a consistent 0.22.0 setup
+    out = rig(me, "update")
+    assert out.returncode == 0, out.stdout + out.stderr
+    hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
+    assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(hooks)      # the guard is gone from PreCompact
+    assert [h["command"] for g in hooks["PostCompact"] for h in g["hooks"]] == template_commands()
+    allowed = json.loads((me / "rig" / "surface.json").read_text(encoding="utf-8"))["settings_files"][settings_rel]
+    assert "PostCompact" in allowed["allowed_events"] and "PreCompact" not in allowed["allowed_events"]
+    check = rig(me, "surface")
+    assert check.returncode == 0, check.stdout + check.stderr
+
+
+def test_h29_a24_the_merge_both_modes_share_keeps_a_hook_that_is_not_the_guards():
+    """H-29 A24 (Amendments 1 and 2): `personal.merge_guard_hooks`, which the team's settings and a personal
+    setup's both go through. Under an event the template no longer names, the guard's hook leaves a group and the
+    group's other hook stays; a hook written without a group stays; an event left empty goes. What the project
+    added to its surface for such a hook is not kept by an update (D-H-29-6)."""
+    from intellirig import personal
+    template = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
+    guard = {"type": "command", "command": template_commands()[0], "timeout": 10}
+    older = {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py"'}
+    theirs = {"type": "command", "command": "echo theirs"}
+    settings = {"permissions": {"allow": ["Read"]}, "hooks": {
+        "PreCompact": [{"hooks": [guard, theirs]}, {"hooks": [older]}, theirs],
+        "Notification": [{"hooks": [guard]}],
+        "SessionEnd": [{"matcher": "clear", "hooks": [theirs]}],
+        "Stop": [{"hooks": [older]}, {"hooks": [theirs]}]}}
+    personal.merge_guard_hooks(settings, template)
+    hooks = settings["hooks"]
+    assert hooks["PreCompact"] == [{"hooks": [theirs]}, theirs]
+    assert "Notification" not in hooks and hooks["SessionEnd"] == [{"matcher": "clear", "hooks": [theirs]}]
+    assert hooks["Stop"] == [{"hooks": [theirs]}] + template["hooks"]["Stop"]
+    assert set(template["hooks"]) <= set(hooks) and settings["permissions"] == {"allow": ["Read"]}
+    again = json.loads(json.dumps(settings))
+    personal.merge_guard_hooks(again, template)
+    assert again == settings                                                # a second update changes nothing

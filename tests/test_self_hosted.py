@@ -62,7 +62,7 @@ def test_its_own_rules_are_kept_apart_from_the_shipped_ones():
     local = {k: v for k, v in local.items() if v.get("source") == "own"}
     assert len(local) >= 2 and all(m["origin"] != "adopted" and m["occurrences"] for m in local.values())
     shipped = {p.stem for p in rules.files(SOURCE / "seeds" / "rules")}
-    assert not shipped & set(local) and len(shipped) == 111
+    assert not shipped & set(local) and len(shipped) == 112
     log = (SOURCE / "docs/history/change-log.md").read_text()
     assert all(slug in log for slug in local)                           # each was compiled from a recorded entry
 
@@ -136,7 +136,7 @@ def test_every_command_an_agent_template_registers_is_on_its_declared_surface():
 def test_a_rule_this_repository_ships_is_in_the_adopted_form():
     """A21: a shipped rule carries no strikes of this repository's own; a project's strikes are its own."""
     practice = rules.load_all(SOURCE / "seeds" / "rules" / "practice")
-    assert len(practice) == 63
+    assert len(practice) == 64
     m = practice["state-the-precondition-with-the-instruction"]
     assert m["origin"] == "adopted" and m["occurrences"] == [] and m.get("evidence")
     shipped = set(practice) | set(rules.load_all(SOURCE / "seeds" / "rules" / "craft"))
@@ -161,6 +161,23 @@ def test_the_session_guard_runs_from_the_adapter_and_its_lint_is_not_shipped_to_
     # The lint runs here at release; the shipped manifest gets it only from the installer, for a project with the guard.
     assert any(r["cmd"] == "python adapters/claude-code/guard_lint.py" for r in cfg["release"]["level2"])
     assert "guard_lint" not in (root / cfg["paths"]["gates_manifest"]).read_text()
+
+
+def test_h29_a20_this_repository_registers_a_sessions_start_and_its_compactions_with_its_own_guard():
+    """H-29 A20 (Amendment 1, in A17's place; D-H-26-8): without the two events this repository's ledger never held
+    a start model or counted a compaction. A compaction is recorded when it has completed, at PostCompact. Each of
+    the four events runs the one command the surface allows, and the surface holds."""
+    root, cfg = config.load(SOURCE)
+    hooks = json.loads((SOURCE / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    declared = json.loads((SOURCE / "rig" / "surface.json").read_text(encoding="utf-8"))
+    allowed = declared["settings_files"][".claude/settings.json"]
+    assert sorted(hooks) == ["PostCompact", "PreToolUse", "SessionStart", "Stop"] == sorted(allowed["allowed_events"])
+    commands = {h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]}
+    assert len(commands) == 1 and commands <= set(allowed["allowed_commands"])
+    for event in ("SessionStart", "PostCompact"):                       # as the adapter's template registers them
+        assert [[(h["type"], h["timeout"]) for h in g["hooks"]] for g in hooks[event]] == [[("command", 10)]]
+        assert all("matcher" not in g for g in hooks[event])
+    assert [p for p in surface.surface_problems(root, cfg) if "hooksPath" not in p] == []
 
 
 def test_the_guard_repair_rule_is_held_by_this_repositorys_own_guard_entry():

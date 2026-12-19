@@ -192,3 +192,23 @@ def test_h28_a4_a_rig_command_is_judged_the_same_however_it_is_started(guard, pr
 def test_h28_a4_a_mention_is_not_a_person_only_command(guard, project, command):
     said = json.dumps(shell(guard, command, project))
     assert "[a-person-makes-the-ruling]" not in said and "[never-bypass-a-gate]" not in said, (command, said)
+
+
+def test_h29_a9_a_new_plan_in_a_session_that_closed_a_unit_gets_the_reminder_and_no_refusal(guard, project, monkeypatch):
+    """Cursor does not ask before a file write (decision 17): the entry says to warn there, and the write goes on.
+    Before a shell command Cursor asks, as it did."""
+    from intellirig import sessions
+    monkeypatch.delenv("RIG_GUARD_SESSIONS", raising=False)
+    plan = {"file_path": "docs/records/plans/U-2-plan.md", "content": "# U-2"}
+    assert write(guard, project, **plan) == {"permission": "allow"}           # it has closed nothing yet
+    guard.rig_guard.record({"tool_name": "Bash"}, agent="cursor", decision="allow", session_id="c1")
+    assert sessions.write(project, config.load(project)[1], closed=["U-1-plan.md"])     # the commit that closes U-1
+    out = write(guard, project, **plan)
+    assert out["permission"] == "allow" and set(out) == {"permission", "agent_message"}
+    assert out["agent_message"].startswith("[a-new-unit-starts-in-a-new-session] this session closed U-1-plan.md")
+    assert "docs/records/plans/U-2-plan.md would be a new plan" in out["agent_message"]
+    assert guard.rig_guard.FIRED == [] and guard.rig_guard.BOUNDARY == []     # nobody was asked: the log names no plan
+    assert write(guard, project, file_path="docs/records/plans/drafts/U-2-plan.md", content="x") == {"permission": "allow"}
+    assert write(guard, project, file_path="src/app.py", content="x = 1") == {"permission": "allow"}
+    out = shell(guard, "git commit -m x", project)
+    assert out["permission"] == "ask" and out["user_message"].startswith("[approval-to-build-is-not-approval-to-commit]")

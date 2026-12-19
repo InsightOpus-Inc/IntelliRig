@@ -16,6 +16,7 @@ None.
 ## Standing rulings
 
 - 2026-12-09 `plans-progress-in-sequence`: "plans progress in sequence"
+- 2026-12-18 `one-standard-throwaway-or-not`: "one standard for every script, throwaway or not"
 
 ## Rules
 
@@ -41,6 +42,7 @@ None.
 - `state-the-precondition-with-the-instruction`: Before giving a person a command or step, list what must already be true for it to work; if any of it is not yet true, have the person complete that first and confirm, and only then give the instruction. Never give an instruction whose preconditions are known not to be met
 - `the-documents-are-swept-at-the-end-of-every-unit`: At the end of every unit, sweep the living documents the change touches or describes, and record the sweep even when nothing needed a change
 - `the-owners-dev-loop-is-handed-to-them`: Steps of the owner's own dev loop (rebuild, recreate a local service) are handed to them; wait for their word
+- `a-new-unit-starts-in-a-new-session`: After the commit that closes a unit, plan the next one in a new session
 
 ### Gates and commits
 
@@ -52,7 +54,7 @@ None.
 - `a-change-the-guard-judges-by-leaves-every-repair-open`: Before changing anything the session guard reads to decide (its own code, the config, the surface, a plan's approval), check that the change leaves at least one tool able to repair it, or the session locks and only a person can undo it
 - `required-tool-unavailable-halt`: When the harness needs a tool and the tool is missing, erroring or reporting broken, it halts and says so; it never works around the tool and continues
 - `capability-must-be-reachable`: A capability that nothing a person can touch invokes is not shipped; tests at each layer verify the capability at that layer and nothing verifies the path a person takes to it
-- `a-layout-change-ships-its-migration`: A release that changes where a project's harness files live, or what they hold, ships a migration in core/intellirig/migrations/ that moves a project set up by the version before it, because without one every project on the old version is stuck until a person moves files by hand
+- `a-layout-change-ships-its-migration`: A release that moves a project's harness files, or changes what they hold, ships a migration from the version before
 - `backup-before-structural-surgery`: Before a structural cut-and-move on a core file, write the original to a tracked backup, and make the tool that performs the surgery take the backup itself
 - `a-style-rule-lints-every-copy-surface`: A copy-style rule gets a lint covering every surface copy is written on; each restatement is a strike
 - `stage-by-the-tracked-case`: Stage by the exact case git tracks, and check the commit's file list; a wrong-case path stages nothing
@@ -102,6 +104,7 @@ None.
 - `a-new-store-is-classified-before-it-ships`: Classify a new store before it ships; an unclassified store is the owner's call, never a default bin
 - `a-script-is-checked-before-it-runs`: A script is linted when written, before it runs and at commit; a finding that can destroy data stops it
 - `a-script-handed-over-names-what-it-deletes`: Before handing a person a script that deletes or overwrites, name the paths it touches
+- `a-one-off-script-is-a-file`: A one-off script is written with the file tool, then run
 
 ### Evidence before conclusions
 

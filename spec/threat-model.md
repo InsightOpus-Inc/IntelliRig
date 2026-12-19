@@ -107,6 +107,24 @@ Nothing in these commands tells a person from an agent. Beyond the guard,
 the rule `a-person-makes-the-ruling` holds at L0, and against L2 only the
 owner's signature in sealed mode.
 
+### The next plan in a session that closed a unit, at L0
+
+The entry `next_plan_in_a_closed_session` (H-29) puts a new plan to the
+person when the session writing it has already closed a unit. It is a
+reminder with a prompt, at L0 only, and it protects nothing:
+
+- it reads the edit tools. A plan made through the shell (a move, a copy, a
+  redirect) is not seen;
+- it reads the session's marker in the local log, a file in the clone the
+  session can edit, and it answers nothing when that log or the config cannot
+  be read, so a session is never locked by it;
+- a cleared or new context is not asked, and nothing tells a context that was
+  cleared from one a person started;
+- Codex has no prompt, and Cursor has none before a file write: there the
+  agent is told the reminder and the write goes on.
+
+Beyond it the rule `a-new-unit-starts-in-a-new-session` holds, as prose.
+
 ### Secrets, level by level
 
 | Level | Secrets |

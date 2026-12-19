@@ -90,6 +90,16 @@ only one whose hook contract lets a failed hook block in general.
   script is not linted at writing: the guard sees the new text of an edit and
   not the resulting file. It is read before it runs, and at a commit when
   the project has the script gate (D-H-27-6).
+- **The next plan in a session that closed a unit is a reminder, not a
+  prompt** (H-29). In Claude Code the entry `next_plan_in_a_closed_session`
+  asks the person before a session that has closed a unit writes a new plan
+  (`adapters/claude-code/README.md`, "The next plan in a session that closed
+  a unit"). Cursor does not ask before a file write, and refusing would be a
+  refusal nobody chose, so the entry holds `cannot_ask: "warn"`: the write is
+  allowed with the reminder as the agent's message, and nobody is asked.
+  Cursor documents that message for a refused action; whether it reaches the
+  agent on an allowed write is not documented, here or for any other warning
+  on a file write. A plan made through the shell is not seen.
 - **The sessions ledger holds the model and no tokens** (H-26). Every hook
   call's line in the local log, `rig/reports/sessions.local.jsonl`, takes
   the `model` the hook input names, which is the configured name (so "Auto"

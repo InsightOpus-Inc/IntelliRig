@@ -235,6 +235,7 @@ somewhere else. The page's sections, in order:
 | Gates | The last result of every gate on this machine |
 | Enforcement switches | Six: `grammar.adopted`, `compiler.promotion_adopted`, `plan.enforce`, `memory.enforce`, `librarian.enforce`, `separation.enforce`. The others (`scripts.enforce`, `classification.enforce`, `tests.select`, `commit_msg`) are not listed there (D-H-28-6) |
 | Plans | Every open plan, as awaiting approval, in progress or not closed |
+| Sessions that closed a unit | Each session on this machine whose commit closed a plan (rule 9) |
 | Rules | The rules and their strikes, and those due for promotion |
 | Deferral ledger | The open deferrals, and the roadmap ideas |
 | Oracle findings | What two records disagree on |
@@ -271,6 +272,15 @@ somewhere else. The page's sections, in order:
 
 8. **It says what each model cost in judgment** (H-26), a row per model from
    the sessions ledger, with the same figures as the story page.
+9. **It says which sessions here closed a unit** (H-29), from the markers in
+   this machine's local session log: the agent, the plans the session closed
+   and when, the hook calls the guard has judged since its last commit, and
+   its largest context and its compactions where the marker holds them. A
+   session that has gone on in the same context gets one sentence among the
+   choices and next steps, never among what needs a look: going on is the
+   person's choice, and the verdict does not change. A local log that cannot
+   be read is said in the section and fails nothing. The summary gains one
+   line when a session here closed a unit.
 
 `--json` prints the same facts for a program.
 
@@ -286,7 +296,8 @@ one line to `rig/reports/sessions.local.jsonl`, which is ignored and never
 leaves the clone: the time, a hash of the session's id, the agent, the event,
 the tool, the guard's decision and the rules that fired, and, where the
 agent's hook input carries them, the model, the reasoning effort and the
-agent's version. At a commit, after its checks pass, `rig gates` turns those
+agent's version. A row for a new plan the guard asked about names that plan's
+path (H-29); it stays in this log. At a commit, after its checks pass, `rig gates` turns those
 lines into one ledger line per session and stages the ledger into the commit.
 In personal mode the ledger is the member's own file and nothing is staged.
 
@@ -301,10 +312,30 @@ In personal mode the ledger is the member's own file and nothing is staged.
 | `refusals`, `asks` | The guard's denials by rule, and the calls it put to the person |
 | `gate_failures` | Failing gate runs in the window, from the run log |
 | tokens per model, `context_peak` | Claude Code's transcript, when it holds them |
-| `compactions`, `effort`, `start_model` | Claude Code's PreCompact and SessionStart hooks and its hook input |
+| `compactions`, `effort`, `start_model` | Claude Code's PostCompact and SessionStart hooks and its hook input. A compaction is counted when it has completed (0.23.0); a line written before that counted one that was about to start |
+| `boundary` | `{"asked": n, "written": m}` (H-29): how often the guard put a new plan to the person in a session that had closed a unit, and how many of those plans exist when the line is written. Absent when nobody was asked |
 
 A line holds no prompt, no path, no tool input and no session id. It names no
 person: the commit that carries it names its author, as every commit does.
+
+**A session that closed a unit** (H-29). A commit closes a plan when a log it
+stages cites the plan and the committed log does not, which is the commit the
+plan gate takes as closing it. At such a commit `rig gates` prints one line
+after the ledger's: the plans the commit closes, and that the next unit starts
+best in a new session, because the plan, the change log and the memory index
+hold what it needs. Nothing is refused. Each session that got a line at that
+commit has the plans put on its marker in the local log, with the time
+(`closed`, `closed_at`), beside the largest context and the compactions the
+session has had so far (`peak`, `compactions`). A later commit carries them
+forward. A window that holds a `SessionStart` whose source is `clear` or
+`startup` starts the marker afresh: the context that closed the unit is gone.
+The marker is what the session guard reads before it asks about the next plan
+(`adapters/claude-code/README.md`, the entry `next_plan_in_a_closed_session`)
+and what `rig status` lists. When the guard asks, its log row names the plan
+asked about; the ledger line counts it under `boundary` and holds no name. A
+commit that stages no log, or a log with no new citation, closes nothing. In
+personal mode no log is committed, so a closing commit is not seen there and
+nothing is printed or marked (D-H-29-5).
 
 **What is read from where.** For Claude Code the model and the tokens of each
 call come from the session's transcript, each call counted once, and a call
@@ -409,6 +440,20 @@ ended on or after the check's day. When no rule with a check has had a strike ge
 sentences at the top say that none of those mistakes has got past its check
 since the check went in. The summary `rig story` prints uses the same words,
 one line per rule that became a check.
+
+The attempts a check refused after its day are one step, however many there
+are (H-29). Where every strike since the check was refused, the last step
+carries their dates: the one date, or the first and the last, and past two
+attempts a list of every date behind "Every date". Where a strike also got
+through, the refused attempts are one step of the check at the first
+attempt's date, "The check refused N attempts", with the same dates, and each
+strike that got through keeps its own step. The summary gives the same dates
+on the rule's line.
+
+When the sessions ledger counts any (`boundary`), the sentences at the top
+gain one: "A session that had already closed a unit went to write the next
+plan N times, and the person was asked each time; M written in that session",
+counted up to the day shown. `rig story` prints the same sentence.
 
 Under the learning chart a band per model shows which model worked on each
 day, from the sessions ledger, with the releases and the rule changes on the

@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "3f4046eb2895",
+   "digest": "3acebea179c8",
    "inbound": 5
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "99f3c8a9668a",
+   "digest": "0112fec32ea8",
    "inbound": 4
   },
   {
@@ -166,7 +166,7 @@
    ],
    "links_total": 12,
    "links_broken": 0,
-   "digest": "d4781e08777f",
+   "digest": "21c1aa4ecc71",
    "inbound": 0
   },
   {
@@ -227,7 +227,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "5b733ac2d2ea",
+   "digest": "5989ddf2e617",
    "inbound": 0
   },
   {
@@ -888,6 +888,45 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "f021bb5746c4",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-29-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-29: The story page folds a rule's refused attempts into one step, a commit that closes a unit says to start a new session, and the next plan in that session is put to the person",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-19",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-29: The story page folds a rule's refused attempts into one step, a commit that closes a unit says to start a new session, and the next plan in that session is put to the person",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "Documentation read",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Parallel paths",
+    "The standard passes",
+    "The guard: the copy that was tested before the one write",
+    "This repository's two files: the three states (decision 26)",
+    "L4: the guard's tests in the throwaway environments",
+    "The memory index's bytes (decision 27)",
+    "Tests searched before an asserted line moved",
+    "Documentation sweep",
+    "Release run (L1)",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)",
+    "What the owner's rulings of 2026-12-19 changed",
+    "The commit the plan gate refused",
+    "Findings"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f1eb41cb0619",
    "inbound": 0
   },
   {
@@ -1845,6 +1884,52 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-29-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-29: The story page folds a rule's refused attempts into one step, a commit that closes a unit says to start a new session, and the next plan in that session is put to the person (0.23.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-18",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-29: The story page folds a rule's refused attempts into one step, a commit that closes a unit says to start a new session, and the next plan in that session is put to the person (0.23.0)",
+    "Deferrals taken: 2 (owner)",
+    "Open points for the owner",
+    "Context",
+    "Locked decisions",
+    "A. The story page draws a rule's refused attempts as one step",
+    "B. A commit that closes a unit",
+    "C. The next plan in that session is put to the person",
+    "D. What is recorded and shown",
+    "E. This repository",
+    "F. Order of work and how it is tested",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Amendment 1: a compaction is counted when it has completed, at",
+    "Amendment 2: what an update does to a project's surface, and row A21",
+    "Amendment 3: a sign of work while  and  build their page, deferred",
+    "Amendment 4: rows for the deferrals that ride with the strikes",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout",
+    "Deliberately not built",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "062716abe722",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2305,6 +2390,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "b342e23dfeb3",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-29-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-29",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-19",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-29",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "468f27ee0913",
    "inbound": 0
   },
   {
@@ -3461,11 +3571,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 122,
+  "documents": 125,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 63
+   "record": 66
   },
   "broken_links": 0
  }

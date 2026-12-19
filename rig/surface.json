@@ -21,7 +21,9 @@
         "permissions"
       ],
       "allowed_events": [
+        "PostCompact",
         "PreToolUse",
+        "SessionStart",
         "Stop"
       ],
       "allowed_commands": [

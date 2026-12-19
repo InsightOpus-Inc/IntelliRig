@@ -92,6 +92,15 @@ These are limits of the hook contract as documented, not of the guard.
   `.ps1` file it runs, or `powershell`/`pwsh` with `-File` or `-Command`. On
   Windows a bare PowerShell line (`Remove-Item "$a\$b" -Recurse`) is not
   read as PowerShell (D-H-27-6).
+- **The next plan in a session that closed a unit is a reminder, not a
+  prompt** (H-29). In Claude Code the entry `next_plan_in_a_closed_session`
+  asks the person before a session that has closed a unit writes a new plan
+  (`adapters/claude-code/README.md`, "The next plan in a session that closed
+  a unit"). Codex has no ask, and refusing would be a refusal nobody chose,
+  so the entry holds `cannot_ask: "warn"`: a patch that adds a plan is let
+  through with the reminder as context, and nobody is asked. Every other
+  `ask` entry is still refused as above. A plan made through the shell is
+  not seen.
 - **The guard does not run until the person trusts the hook,** and stops
   running when the hook file changes until it is trusted again. Nothing in
   the repository can detect that from inside. After any update to
