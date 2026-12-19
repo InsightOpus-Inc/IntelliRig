@@ -1761,6 +1761,45 @@ that commit, as the owner chose on 2026-12-18; the three other drafts stay.
 M5 is open: it waits for the first commit by a session started after this
 unit's commit.
 
+The records commit and tier 1 on it. The records were committed as 1e82fa3
+(2026-12-19T16:04:24Z to 16:30:51Z, 11 files): its release run,
+`release-bddedbf51891-20261219T160425Z`, passed all 29 checks, `oracles due`
+under the owner's waiver. The draft of this unit's plan was deleted after
+it. The scan for secrets found nothing in the commit or in all history, the
+pre-push check passed 1e82fa3 landing on the shared branch, and it was
+pushed at 16:47:28Z. Tier 1 on it, run 50513118644, failed: 7 of 8 jobs
+passed, and `ubuntu-latest py3.10 shard 4/4` failed one test,
+`core/tests/test_script_check.py::test_a11_a24_powershell_deletes_under_every_powershell_here`,
+with "`pwsh` did not answer within the check's time" (ended 17:17:16Z).
+Owner, 2026-12-19T17:53:51Z: "yes re-run the failed job". The second attempt
+of that job failed the same test the same way (17:54:07Z to 18:08:26Z), so
+the run stands failed at 7 of 8. The commit holds records only, no code and
+no test. No acceptance row rests on this run.
+
+What the four failed jobs of 2026-12-19 show of D-H-27-7, the script check's
+constant of 7 seconds: three tests in all, two test files, shards 1 and 4,
+Python 3.10 and 3.x, each on `ubuntu-latest`, image `ubuntu-26.04` version
+20261214.36.1, the image of the nightly that passed on 2026-12-18. In both
+attempts of the shard 4 job the call that ran out of time was the test's
+first start of `pwsh`, on the first code of its list. That job took under 11
+minutes on its first attempt, so the reading given above for the nightly, a
+slow runner, does not hold for it: `pwsh` on that runner takes more than 7
+seconds to answer some of the time, and why it began on this date is not
+known. No job on Windows or macOS failed. Nothing of the check or its tests
+was changed here: the limit is D-H-27-7's to plan.
+
+Owner, 2026-12-19T18:29:26Z: "ok lets commit what we have with waiver for the failed test on account of this time limit on wait. we will then add the deferral to next pending plan draft and proceed".
+The failed tier 1 run on 1e82fa3 is waived by these words, on account of
+the script check's time limit; this account is committed on them, and
+D-H-27-7 then goes into the next pending plan draft, which is not a
+committed file. The words name the failed test and not D-H-10-5, the oracle
+finding past its deadline that a tested commit also needs waived, so the
+owner is asked for that waiver before the commit is made.
+
+Owner, 2026-12-19T18:31:01Z: "waive D-H-10-5 for this commit and push". The
+commit is made on these words as a tested commit, a release run forced over
+it, and pushed after a scan for secrets.
+
 ## Findings
 
 | # | finding | severity | disposition |
