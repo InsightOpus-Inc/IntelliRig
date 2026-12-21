@@ -18,6 +18,7 @@ occurrences:
   - "2026-12-19"
   - "2026-12-19"
   - "2026-12-19"
+  - "2026-12-20"
 index: {section: "Safety, secrets and publishing", order: 413, hook: "A one-off script is written with the file tool, then run"}
 ---
 

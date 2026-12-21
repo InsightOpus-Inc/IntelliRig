@@ -6,7 +6,7 @@
    "causality": 7,
    "compiler": 2,
    "gates": 10,
-   "integrity": 26,
+   "integrity": 27,
    "librarian": 2,
    "memory": 6,
    "self-eval": 9,
@@ -15,13 +15,13 @@
   "by_role": {
    "gate": 24,
    "hook": 2,
-   "library": 14,
+   "library": 15,
    "mcp-server": 2,
    "oracle": 1,
    "report": 4,
    "tool": 20
   },
-  "harness_tools": 67,
+  "harness_tools": 68,
   "level1_gates": 20,
   "level1_gates_off": 0,
   "level2_runs": 6,
@@ -1231,6 +1231,12 @@
     "surface",
     "harness-log"
    ]
+  },
+  "core/intellirig/update_journal.py": {
+   "block": "integrity",
+   "role": "library",
+   "scope": "harness",
+   "summary": "an update as one transaction: its journal in the git directory, stage, undo and restore"
   },
   "core/intellirig/verify.py": {
    "block": "integrity",

@@ -87,6 +87,33 @@ def retire(env: dict | None = None, home: Path | None = None, windows: bool | No
     return gone
 
 
+PROGRAMS = ("rig", "rig.exe")          # what uv and pipx install; the old launcher (`_ours`) is not one of them
+
+
+def installed(env: dict | None = None, home: Path | None = None, windows: bool | None = None) -> list[tuple[Path, str]]:
+    """Every IntelliRig `rig` on this machine, as (path, version): each folder on PATH and the person's own bin
+    folders, each program asked its version by the path found, with a closed stdin and a time limit (H-30,
+    decision 2). A program that is not IntelliRig, or does not answer, is left out."""
+    env = os.environ if env is None else env
+    home = home or Path.home()
+    windows = (os.name == "nt") if windows is None else windows
+    out: list[tuple[Path, str]] = []
+    for folder in folders(env, home, windows):
+        for name in PROGRAMS:
+            path = folder / name
+            if not path.is_file() or _ours(path) or any(_same(path, p) for p, _ in out):
+                continue
+            try:
+                r = subprocess.run([str(path), "--version"], capture_output=True, text=True, timeout=30,
+                                   env=dict(env), stdin=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            answer = (r.stdout or "").strip()
+            if answer.startswith("intellirig "):
+                out.append((path, answer.split(" ", 1)[1]))
+    return out
+
+
 def found(env: dict | None = None, say=print) -> str:
     """Which rig the shell finds: "this", "other-version", "other-program" or "none"; says what the agents meet."""
     env = os.environ if env is None else env

@@ -132,7 +132,10 @@ def version_problem(root: Path) -> str | None:
 
 
 # The calls that bring a project requiring an older IntelliRig up to the running one (H-12, Amendment 5).
-UPDATE_CALL = re.compile(r"^\s*(?:rig|(?:python3?|py)(?:\.exe)?\s+-m\s+intellirig)\s+update(?:\s+--dry-run)?\s*$")
+# H-30, decision 3: `--to <version>` beside `--dry-run`, in either order; a version is digits and dots, so nothing
+# can ride along after it. The update itself still refuses a version that is not the one running.
+UPDATE_CALL = re.compile(r"^\s*(?:rig|(?:python3?|py)(?:\.exe)?\s+-m\s+intellirig)\s+update"
+                         r"(?:\s+(?:--dry-run|--to(?:\s+|=)=*v?\d[\w.+-]*)){0,2}\s*$")
 
 
 def _calls(agent: str, mod, payload: dict) -> list[dict]:

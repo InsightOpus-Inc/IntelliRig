@@ -19,7 +19,7 @@ occurrences:
   - "2026-12-19"
 refused:
   - "2026-12-19"
-index: {section: "Rulings, approvals and plans", order: 108, hook: "Here, at code complete and before the release run, run the lookup on the staged change and give every open deferral on a changed file a row in the plan; a missing row found after L3 costs an amendment at commit time"}
+index: {section: "Rulings, approvals and plans", order: 108, hook: "Here, at code complete, run the lookup on the staged change and give every open deferral on a changed file a row in the plan"}
 ---
 
 **The rule.** In this repository, when a plan's build is code complete and

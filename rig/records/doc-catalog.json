@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "3acebea179c8",
+   "digest": "85f09b61c3e4",
    "inbound": 5
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "0112fec32ea8",
+   "digest": "de03d1ff1fd1",
    "inbound": 4
   },
   {
@@ -166,7 +166,7 @@
    ],
    "links_total": 12,
    "links_broken": 0,
-   "digest": "21c1aa4ecc71",
+   "digest": "67932c1fe9eb",
    "inbound": 0
   },
   {
@@ -227,7 +227,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "5989ddf2e617",
+   "digest": "a17fab5c0c2a",
    "inbound": 0
   },
   {
@@ -929,6 +929,47 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "a53f482183f8",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-30-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-30: The script check's time is the project's to set, and an update checks before it writes, sets work in progress aside only when asked, can be undone, and makes a commit its own gates pass; and here, a draft picked up as a plan leaves the drafts folder: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-20",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-30: The script check's time is the project's to set, and an update checks before it writes, sets work in progress aside only when asked, can be undone, and makes a commit its own gates pass; and here, a draft picked up as a plan leaves the drafts folder: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Section E: the script check's time (decisions 22 to 27)",
+    "L4 for section E: the throwaway environments first",
+    "Audit pass after section E",
+    "Section C: the update's commit passes the gates it meets (decisions 13 to 17)",
+    "Audit pass after section C",
+    "Sections A and B: the preflight, and the update as one transaction (decisions 1 to 12)",
+    "L4 for sections A and B: the throwaway environments first",
+    "Each exit of decision 12 and the test that holds it",
+    "Audit pass after sections A and B",
+    "Sections D and G: the documents, and here, the drafts folder (decisions 19 to 21, 32 to 35)",
+    "Documentation sweep",
+    "Amendment 3, and the config the commit is judged by",
+    "Amendment 4: what this commit is judged by",
+    "The second release run",
+    "Release run (L1), run 3",
+    "Fresh clone (L2)",
+    "Status and health after the last change (L3)"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "8cfd82633343",
    "inbound": 0
   },
   {
@@ -1932,6 +1973,54 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-30-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-30: The script check's time is the project's to set, and an update checks before it writes, sets work in progress aside only when asked, can be undone, and makes a commit its own gates pass; and here, a draft picked up as a plan leaves the drafts folder (0.24.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-20",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-30: The script check's time is the project's to set, and an update checks before it writes, sets work in progress aside only when asked, can be undone, and makes a commit its own gates pass; and here, a draft picked up as a plan leaves the drafts folder (0.24.0)",
+    "Deferrals taken: 1 (owner)",
+    "Open points for the owner",
+    "Context",
+    "Locked decisions",
+    "A. Before anything is written",
+    "B. The update is one transaction",
+    "C. The update's commit passes the gates it meets",
+    "D. What the instructions say",
+    "E. The script check's time is the project's to set",
+    "F. Order of work and how it is tested",
+    "G. Here, what the drafts folder is for",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Release",
+    "Standing rulings",
+    "Amendment 1: a  list on one line, and the separation gate",
+    "Amendment 2: rows for the deferrals that ride with the strikes",
+    "Amendment 3: the fixture rule covers data that arrives already converted",
+    "Amendment 4: what this commit is judged by",
+    "Amendment 5: rows for the deferrals on the tests the second release run fixed",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout",
+    "Deliberately not built",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "6098df693824",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2417,6 +2506,31 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "468f27ee0913",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-30-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-30",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-20",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-30",
+    "What ships",
+    "Before you start",
+    "Order of steps",
+    "Checks after release",
+    "Rollback",
+    "Afterwards"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "365e973f328b",
    "inbound": 0
   },
   {
@@ -3573,11 +3687,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 125,
+  "documents": 128,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 66
+   "record": 69
   },
   "broken_links": 0
  }

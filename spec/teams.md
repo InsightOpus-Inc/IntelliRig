@@ -18,7 +18,10 @@ version it requires (`requires` in `rig.config.json`, and the project's own
 manifest). Each member installs the `rig` command for their user, once per
 machine, at the version the project requires (`uv tool install
 intellirig==<version>`; an install only in the project's environment is not
-found by an agent started from an editor), then sets up the clone once:
+found by an agent started from an editor; to install another version over it,
+they first close every editor and agent session open on a project that uses
+IntelliRig, or on Windows the install fails with "Access is denied"), then
+sets up the clone once:
 
 ```
 rig join

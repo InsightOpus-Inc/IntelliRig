@@ -27,6 +27,11 @@ it writes:
 
 and sets `classification.enforce`.
 
+`rig/classification.json` is not code to the plan gate or the separation
+gate: a commit may stage it with the harness, as an update that takes the
+template does, or with a product change that adds a store. The
+classification gate judges every change to it either way (H-30).
+
 ## The bins
 
 | bin | the paper's classes | when a person leaves | consent |

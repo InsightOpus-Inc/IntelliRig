@@ -2297,6 +2297,111 @@
    "supersedes": "12628a848cf52388a5a113ddf94052d910c15bf8324ccb2390c71880ea6ba030",
    "version": 5,
    "written_at": "2026-12-19T15:37:48Z"
+  },
+  {
+   "sha256": "1b74869e48d666b255bc3095019f372012fff308e06fd85e6b4aa59106af3439",
+   "slug": "a-picked-up-draft-leaves-the-drafts-folder",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-20T20:14:44Z"
+  },
+  {
+   "sha256": "d00e820415dfc1873ff80673cc934825149a6eda4758547710ef618b68f1f584",
+   "slug": "a-one-off-script-is-a-file",
+   "supersedes": "f3fa7dc289b706d3093a04c37deaa8b8cb0a36b7426f7cf590a9814860072f29",
+   "version": 3,
+   "written_at": "2026-12-20T21:36:18Z"
+  },
+  {
+   "overlay": "rules/local/overlays/never-truncate-a-gate.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "ca747eeaf9325907ce573c98ed022a501bddcdb41205bed5ccda98f4d9888e3f",
+   "slug": "never-truncate-a-gate",
+   "supersedes": "ce79d1fa83d7dc0acbfe8943f9138bb20a27af961cde04d6e0db5713fd1683bd",
+   "version": 5,
+   "written_at": "2026-12-20T21:36:18Z"
+  },
+  {
+   "overlay": "rules/local/overlays/normalise-before-converting-a-fixture.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "36462a82d7811ebfbcf0197f0d5a56f266ceb532b2a4d1a1f90e0b171a1c8b3c",
+   "slug": "normalise-before-converting-a-fixture",
+   "supersedes": "69ca748508473b0f9ee2e21bce8330c32a90632dbfb0155445501ec22a244538",
+   "version": 4,
+   "written_at": "2026-12-20T21:36:18Z"
+  },
+  {
+   "overlay": "rules/local/overlays/write-escapes-with-the-file-tool-not-a-heredoc.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "a98b109dd4501759f19989bed8014ce036342afa87e7d621795dbaa2a5d31e85",
+   "slug": "write-escapes-with-the-file-tool-not-a-heredoc",
+   "supersedes": "85c2beb8979fa0c23babceb7af5db98e7165e7a46c0031566ba0b595d6cef9f5",
+   "version": 20,
+   "written_at": "2026-12-20T21:36:18Z"
+  },
+  {
+   "sha256": "51becbec12ee4c1d7d95b6a1e75f57bc32f03e44e9a7627e110d142657359a91",
+   "slug": "a-picked-up-draft-leaves-the-drafts-folder",
+   "supersedes": "1b74869e48d666b255bc3095019f372012fff308e06fd85e6b4aa59106af3439",
+   "version": 2,
+   "written_at": "2026-12-20T21:38:25Z"
+  },
+  {
+   "overlay": "rules/local/overlays/normalise-before-converting-a-fixture.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "79e79e773c75184c57810f3facaa06bab184624a1994a59137c3e3ba36d3d1d3",
+   "slug": "normalise-before-converting-a-fixture",
+   "supersedes": "36462a82d7811ebfbcf0197f0d5a56f266ceb532b2a4d1a1f90e0b171a1c8b3c",
+   "version": 5,
+   "written_at": "2026-12-20T21:58:26Z"
+  },
+  {
+   "overlay": "rules/local/overlays/plan-vetted-against-the-codebase.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "ea9d1869e42fdaddded4843d8bfc0a9ea123944c205f7f0d561917085b476979",
+   "slug": "plan-vetted-against-the-codebase",
+   "supersedes": "70abb43621a06ea63757fb6ac6d3b967ae891b232070043f39985f6058b9b84f",
+   "version": 5,
+   "written_at": "2026-12-20T22:00:59Z"
+  },
+  {
+   "sha256": "4275ff3a6811388fc1c8c7126ba5647c0cd15ec329d82ea9360c42fbc62495a6",
+   "slug": "a-mode-variable-never-reaches-the-suite",
+   "supersedes": "73e7e6c3ab6dffa1ae4abc0d06424cacc94dc8ea44eb66a43619a6491721233e",
+   "version": 4,
+   "written_at": "2026-12-20T22:11:02Z"
+  },
+  {
+   "sha256": "6fcf9f68c0fe4529fb7b6c4fe30fea374513a5956f5f536f510c84443185805f",
+   "slug": "the-path-table-is-checked-against-what-changed",
+   "supersedes": "294219e65f11e84946725f1eb46a28fd3b53c046ca922c36c5f4b8fb75077e6f",
+   "version": 4,
+   "written_at": "2026-12-20T22:11:02Z"
+  },
+  {
+   "sha256": "4a574bcac791444d66a26b669fc6822b8d4e686e5cb4e996aacf59bff0b7b71c",
+   "slug": "the-rig-checks-itself-before-green",
+   "supersedes": "b45012797f09ef396b5c8fadcef43b7a14a0542dfde73dc126062de83801805b",
+   "version": 4,
+   "written_at": "2026-12-20T22:11:02Z"
+  },
+  {
+   "overlay": "rules/local/overlays/an-asserted-line-moves-with-its-test.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "eeef40ef63bb17467f7420ee82c757ea741e0d8d74ee4111f6b800b2922b3572",
+   "slug": "an-asserted-line-moves-with-its-test",
+   "supersedes": "2d0d8386ba9ec2f34af982a4f3e43fa6cb50767a9b049adadf642df191414965",
+   "version": 7,
+   "written_at": "2026-12-20T23:10:56Z"
+  },
+  {
+   "overlay": "rules/local/overlays/never-truncate-a-gate.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "6e9b5e00236410d771f2a11a5a1253708ba86f1b1b6b553afcce51c70bd381d3",
+   "slug": "never-truncate-a-gate",
+   "supersedes": "ca747eeaf9325907ce573c98ed022a501bddcdb41205bed5ccda98f4d9888e3f",
+   "version": 6,
+   "written_at": "2026-12-20T23:10:56Z"
   }
  ]
 }

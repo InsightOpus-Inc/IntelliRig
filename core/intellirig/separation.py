@@ -76,11 +76,36 @@ REQUIREMENT_FILES = ("pyproject.toml", "mise.toml", ".mise.toml")
 _REQUIREMENT_LINE = re.compile(r"intellirig|^\s*$|^\s*\[(?:dependency-groups|tool\.uv|tools)\]\s*$|find-links", re.I)
 
 
+_REQUIREMENT_ITEM = re.compile(r'"intellirig\b[^"]*"', re.I)
+
+
+def _without_item(line: str) -> set[str]:
+    """The line with one IntelliRig item taken out, with the comma and spaces that joined it to a neighbour."""
+    out = set()
+    for m in _REQUIREMENT_ITEM.finditer(line):
+        head, tail = line[:m.start()], line[m.end():]
+        out.add(head + re.sub(r"^\s*,[ \t]*", "", tail, count=1))           # the item and the comma after it
+        out.add(re.sub(r",[ \t]*$", "", head, count=1) + tail)              # the comma before it and the item
+        out.add(head + tail)                                                # the item alone: `[x]` to `[]`
+    return out
+
+
 def requirement_only(diff: str) -> bool:
-    """True when every line a manifest's staged diff adds or removes is the IntelliRig requirement or its setting."""
-    changed = [ln[1:] for ln in diff.splitlines()
-               if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
-    return bool(changed) and all(_REQUIREMENT_LINE.search(ln) for ln in changed)
+    """True when every line a manifest's staged diff adds or removes is the IntelliRig requirement or its setting.
+    A removed line and an added line are the requirement's when the added one is the removed one with one IntelliRig
+    item taken out (H-30, Amendment 1): a `dev` list on one line loses the requirement and keeps the rest."""
+    lines = [ln for ln in diff.splitlines() if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
+    if not lines:
+        return False
+    removed = [ln[1:] for ln in lines if ln[0] == "-"]
+    for added in (ln[1:] for ln in lines if ln[0] == "+"):
+        if _REQUIREMENT_LINE.search(added):
+            continue
+        pair = next((r for r in removed if added in _without_item(r)), None)
+        if pair is None:
+            return False
+        removed.remove(pair)
+    return all(_REQUIREMENT_LINE.search(ln) for ln in removed)
 
 
 def is_requirement_file(path: str) -> bool:

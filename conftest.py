@@ -15,6 +15,8 @@ test runs, so one set in a person's shell or by the process that started the
 suite (`RIG_FULL`, `RIG_CI`) never reaches the projects the tests build. A
 test that needs one sets it itself. `GITHUB_TOKEN`, `GH_TOKEN` and
 `GITHUB_REPOSITORY` are removed too (H-25), so no test reaches GitHub.
+`RIG_COMMAND_DIR` is then set to `-` (H-30), so no test starts or retires a
+copy of `rig` that this machine holds.
 
 Every session also runs git with a neutral global configuration (H-22,
 decision 2): `GIT_CONFIG_GLOBAL` names a file in a temporary folder holding
@@ -72,6 +74,10 @@ def neutral_git_config() -> Path:
 def pytest_configure(config):
     for name in [k for k in os.environ if k.startswith("RIG_") and k not in KEEP]:
         del os.environ[name]
+    # H-30: nor the copies of `rig` this machine holds. An update run in-process asks every `rig` on PATH its version
+    # (decision 2), and a join retires an old launcher there; the suite looks in no folder, and a test of the
+    # lookup passes its own environment.
+    os.environ["RIG_COMMAND_DIR"] = "-"
     # H-25: nor a GitHub token or repository from the shell or the CI job, so no test reaches GitHub; a test of
     # `rig roles` injects its fetch.
     for name in GITHUB_VARS:

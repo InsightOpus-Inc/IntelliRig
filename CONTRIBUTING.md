@@ -123,9 +123,39 @@ To commit:
    of its plan file. The plan names the standing rulings its work touches,
    under `## Standing rulings`, and carries a recall refresh, which
    `python core/intellirig memory --refresh <plan>` writes into the approved
-   plan. A draft of a later unit's plan is kept, uncommitted, under
-   `docs/records/plans/drafts/`, which the document catalog leaves out here
-   (`librarian.exclude`); it is catalogued when it becomes a plan.
+   plan.
+
+   A draft is a plan written ahead of its turn, kept uncommitted under
+   `docs/records/plans/drafts/` until it is picked up as a unit; the
+   document catalog leaves that folder out here (`librarian.exclude`). Its
+   number is provisional: the owner may renumber drafts so one is picked up
+   first, and `units` does not read drafts. When a draft is picked up, it is
+   first brought to the current state, because time passes between a draft
+   and its plan:
+   - every file, line and function it cites is read again at the current
+     commit, for what the code does there;
+   - the do-not-repeat lookup is run again, and every open deferral it names
+     gets a row;
+   - the units, rulings and other drafts it mentions are read as they now
+     stand;
+   - what this changed goes in the plan's appendix, with the commit it was
+     checked against.
+
+   Then it leaves `drafts/` in one of three ways:
+   - **As a plan.** It is rewritten in gate form as
+     `docs/records/plans/H-<n>-plan.md`, and the draft is removed before the
+     plan is put to the owner: one plan, in one place, describing the code
+     as it is.
+   - **As a plan and a new draft.** When only part of it is picked up, the
+     rest is written as a new draft with a new number, saying which draft it
+     came from and on what date, so it can be picked up as a unit later.
+   - **Discarded.** When bringing it to the current state shows it is no
+     longer relevant (what it would fix is fixed, or the code it changes is
+     gone), the agent tells the owner what it found. The draft is discarded
+     only on the owner's word, recorded with `rule` in their words; an agent
+     never discards one on its own reading.
+
+   Rule `a-picked-up-draft-leaves-the-drafts-folder` holds this.
 2. Make the change. Harness tools run as `python core/intellirig <tool>`.
 3. If the change ships, add an entry at the top of
    `docs/history/change-log.md`, with a `[cause:...]` annotation
@@ -414,7 +444,9 @@ def plan(tree, ctx) -> list[str]:
 every migration above it and up to the installed version, oldest first, and
 then does the ordinary update. A project several versions behind runs each
 migration in turn. There are no down-migrations: the update refuses while
-the harness's own files have uncommitted changes, so `git` undoes it. In
+the harness's own files have uncommitted changes, and it keeps a journal in
+the clone's git directory, so `rig update --undo` puts back the tree it
+found until the update is committed (`update_journal.py`, H-30). In
 personal mode git does not see the harness's files, so it cannot undo an
 update there, and `rig update` says so.
 

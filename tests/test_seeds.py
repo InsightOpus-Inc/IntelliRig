@@ -13,8 +13,10 @@ import pytest
 SOURCE = Path(__file__).resolve().parents[1]
 CORE = str(SOURCE / "core")
 sys.path.insert(0, CORE)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from intellirig import __version__, config as rig_config, memory, rules as rig_rules, seeds, update  # noqa: E402
+from update_answers import in_place                                                                 # noqa: E402
 
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "RIG_COMMAND_DIR": "-",
@@ -163,10 +165,11 @@ def next_version(where: Path) -> Path:
 
 
 def seeds_update(project, nxt, monkeypatch, *args):
-    """`rig update` with the package carrying the seeds of `nxt`."""
+    """`rig update` with the package carrying the seeds of `nxt`; the project's uncommitted overlays and rules are
+    kept in place, as a person at the terminal would answer (H-30, decision 5)."""
     monkeypatch.setattr(update.inst, "SEEDS", nxt)
     said = []
-    code = update.main(["--target", str(project), *args], say=said.append)
+    code = update.main(["--target", str(project), *args], say=said.append, ask=in_place)
     return code, "\n".join(said)
 
 

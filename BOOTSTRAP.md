@@ -717,18 +717,49 @@ has removed it.
 
 ## Updating
 
-For a target whose harness is already set up. Install the newer version of
-the package first, then from the target's root:
+For a target whose harness is already set up. First close every editor and
+agent session open on a project that uses IntelliRig: they run the installed
+`rig`, and on Windows `uv tool install --force` otherwise fails with "Access
+is denied" while one of them holds it. Install the newer version of the
+package, then from the target's root:
 
 ```
-rig update --dry-run
+rig update --to <version> --dry-run
+rig update --to <version>
 ```
 
-Show the person what it prints, and wait for a yes. Then run `rig update`. It
-prints what to do next: a commit on its own, then each teammate installing
-this version and running `rig join`, and a new agent session. `--to <version>`
-refuses to run unless that version is the one installed; `--add-pack
-<pack>` switches on a pack at the same time.
+Show the person what the dry run prints, and wait for a yes before the
+second line. Name the version: a copy of `rig` in an active virtual
+environment answers before the one installed for the user, and only `--to`
+makes a copy of another version refuse. The refusal says which version is
+running, from where, and every other copy the machine holds. From 0.24.0 an
+update also stops, writing nothing, when the machine holds a newer `rig` than
+the one running, and names the command that runs the newer one by its path.
+`--add-pack <pack>` switches on a pack at the same time.
+
+Before it writes anything, the update looks at the whole working tree. With
+work not committed, a person at a terminal is asked whether to set it aside
+(`git stash`, new files included) until the update is committed, or to go on
+with it in place; with no terminal the update stops and lists the paths,
+because moving a person's work is theirs to decide. At the version already
+running, with nothing to add, it writes nothing and says so; `rig update
+--refresh` rewrites the hook settings and the harness sections anyway.
+
+The update is one transaction. It keeps a journal in the clone's git
+directory, never in the tree, of the tree it found and of every file it
+wrote (`rig-update.json`, kept by `update_journal.py`). It prints what to do
+next, and three commands finish it:
+
+| Command | What it does |
+|---|---|
+| `rig update --stage` | Stages exactly the files the update wrote. A file that already held the person's change is named and left for `git add -p`. |
+| `rig update --undo` | Before the commit: puts back the tree the update found, and the work set aside. It refuses, changing nothing, when a file it wrote has changed since, or once the update is committed (then `git revert`). |
+| `rig update --restore` | After the commit: brings back the work set aside. A generated store in conflict takes the committed copy (run `rig regen`); any other conflict is left for the person, and `rig update --restore --done` ends it. |
+
+Then each teammate closes their editors and agent sessions, installs this
+version and runs `rig join`, and everyone starts a new agent session. While a
+journal is kept, `rig update` refuses to run again and `rig verify` names the
+step that remains.
 
 What the update offers (the list is below) is asked yes or no only of a
 person at a terminal. Run by an agent, it takes none of the offers and lists
@@ -748,7 +779,7 @@ What an update does, and never does:
 
 | | |
 |---|---|
-| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file and the "Development setup" section; the CI workflow, where the project has one, with the new pinned version. The rule manifest with the memory index, the causal graph and the registry are rebuilt, and `rig join` and `rig verify` are run. |
+| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file and the "Development setup" section; the CI workflow, where the project has one, with the new pinned version. `rig join` and `rig verify` are run, and then `rig regen` rebuilds every generated store, the document catalog last, after the last file the update writes. |
 | Added | Gates this version has and the project lacks, but for the two that are offered and added only on a yes: the role-skills gate and the script gate. The project's own gate lines, and any gate it switched off, stay as they are. |
 | Seeds | `rig seeds update` to this version: `rig/seeds/intellirig/` and its lock are replaced with the chosen groups of this version. A new seed rule or guard entry arrives proposed, not in force, until the person accepts it (`rig seeds review`; `seeds.new: "accept"` in the lock puts new seeds in force at once). A changed rule in force is applied, and review shows its difference. A changed guard entry is held at the earlier version until accepted. Each new seed rule is compared with the project's own rules in `rig/reports/seed-update.md`. |
 | Never touched | The constitution (a draft takes an offered article only on the person's yes), both logs (but for the update's own entry in the harness log), the plans, the project's rules and overlays in `rig/rules/`, `rig/guard-rules.json`, every recorded strike, and every `rig.config.json` key but these: `requires`, `packs`, the seed lock, what the person accepts of the offers listed below, three keys under `release` added where the project lacks them (`docs_sweep_from`, set to the day of the update, and `docs_describe` and `docs_cover`, both empty), and, with the supply-chain pack on, `separation.harness`, which gains the pack's three files. A value the project set in a `release` key or in `separation.harness` is kept; `requires` is rewritten to name this version, with the project's other requirements kept. |
@@ -764,9 +795,9 @@ update` runs it first. It runs every migration between the project's version
 (its pinned requirement) and the installed one, oldest first. All of them
 are planned before anything is written, and the dry run lists each one's
 changes. While a migration is due, the update refuses to run with
-uncommitted changes in the harness's own files, so `git` can undo it; with
-none due it does not look. In project mode, any update refuses while an
-earlier one is applied and not committed. In personal mode git does not see the harness's
+uncommitted changes in the harness's own files, even when the person keeps
+other work in place. In project mode, any update refuses while an earlier one
+is applied and not committed, and names `rig update --undo`. In personal mode git does not see the harness's
 files, so it cannot undo an update there, and `rig update` says so. A project
 set up before IntelliRig 0.12.0 (its rules planted in `rig/rules/practice/`
 and `rig/rules/craft/`) is moved this way:
@@ -831,6 +862,16 @@ the next plan in such a session to the person,
 `rig seeds accept` puts them in force. Until a person accepts them nobody is
 asked at a new plan.
 
+0.24.0 needs no migration either. The update now writes a journal and offers
+`--stage`, `--undo` and `--restore`, as above, and asks about work not
+committed before it writes. Its own commit passes the gates it meets: the
+`dev`-list edit takes out only the requirement's line, the classification
+file is no longer counted as product code, and the stores and the document
+catalog are rebuilt after the plan draft. A project that tracks `uv.lock` is
+told to run `uv lock` and commit the lock apart. The script check's time
+limit is the project's to set (`scripts.seconds` in `rig.config.json`,
+default 7, from 1 to 120), and a refusal for time says the seconds it had.
+
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on
 silently: the unit check on commit subjects (not in personal mode); the
@@ -850,8 +891,10 @@ the agent's `git commit` and `git push`, arrive proposed, for
 `rig seeds review`.
 
 While the installed IntelliRig is newer than the project requires, the
-session guard allows only `rig update --dry-run` and `rig update`. Run the
-dry run, show the person what it prints, then run the update.
+session guard allows only `rig update`, with `--dry-run`, `--to <version>`
+or both. Run the dry run, show the person what it prints, then run the
+update. `--stage`, `--undo` and `--restore` are run once the project is
+current, or by the person.
 
 The update writes its own entry in the harness log and a line in the bootstrap
 record. Where plans are required, it also drafts a plan for the update:

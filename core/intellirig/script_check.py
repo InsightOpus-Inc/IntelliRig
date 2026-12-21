@@ -74,6 +74,7 @@ GATE = OFFERED_GATES["scripts_gate"]                        # the commit gate's 
 
 DEFAULTS = {
     "enforce": False,
+    "seconds": BUDGET_SECONDS,
     "tiers": {},
     "quoting": ["SC2086"],
     "destructive": ["rm", "rmdir", "mv", "cp", "dd", "truncate", "shred", "chmod", "chown", "rsync", "find",
@@ -129,13 +130,26 @@ def accepted(rel: str, data: bytes, pol: dict) -> bool:
 # --- the tools --------------------------------------------------------------------------------------------------------
 
 class Budget:
-    """The seconds every child process of one check shares."""
+    """The seconds every child process of one check shares. `setting` says they came from `scripts.seconds`,
+    so a refusal for time can name the setting that gives a slow machine more (H-30, decisions 22 and 23)."""
 
-    def __init__(self, seconds: float = BUDGET_SECONDS):
+    def __init__(self, seconds: float = BUDGET_SECONDS, setting: bool = False):
+        self.seconds = seconds
+        self.setting = setting
         self.end = time.monotonic() + seconds
 
     def left(self) -> float:
         return self.end - time.monotonic()
+
+    def said(self) -> str:
+        """The seconds allowed, and, where they came from the setting, how to give more."""
+        return (f"{self.seconds:g} seconds"
+                + (" (a slow machine is given more with `scripts.seconds` in rig.config.json)" if self.setting else ""))
+
+
+def budget_of(pol: dict) -> Budget:
+    """The budget of one judged call: the project's `scripts.seconds`, 7 when it sets none."""
+    return Budget(float(pol.get("seconds", BUDGET_SECONDS)), setting=True)
 
 
 def find_shellcheck() -> str | None:
@@ -191,9 +205,23 @@ def machine_advisories(root: Path, cfg: dict) -> list[str]:
     return advisories(languages, bool(policy(cfg).get("enforce")) and in_manifest)
 
 
+# PowerShell's documentation: it sends telemetry at startup unless POWERSHELL_TELEMETRY_OPTOUT is set before it
+# starts (about_Telemetry), and checks for a newer version on every start unless POWERSHELL_UPDATECHECK is Off
+# (about_Update_Notifications). The check needs neither (H-30, decision 24); this is not a diagnosis of a slow start.
+PS_ENV = {"POWERSHELL_TELEMETRY_OPTOUT": "1", "POWERSHELL_UPDATECHECK": "Off"}
+
+
+def child_env(args: list[str]) -> dict | None:
+    """The environment a child process starts with: the caller's, with PS_ENV added for PowerShell; None (the
+    caller's, unchanged) for every other program."""
+    stem = Path(args[0]).name.lower()
+    stem = stem[:-4] if stem.endswith(".exe") else stem
+    return {**os.environ, **PS_ENV} if stem in POWERSHELLS else None
+
+
 def _spawn(args: list[str], data: bytes | None, timeout: float) -> subprocess.CompletedProcess:
     return subprocess.run(args, input=data, stdin=None if data is not None else subprocess.DEVNULL,
-                          capture_output=True, timeout=timeout, shell=False, check=False)
+                          capture_output=True, timeout=timeout, shell=False, check=False, env=child_env(args))
 
 
 def allowed(args: list[str]) -> str:
@@ -228,11 +256,11 @@ def start(args: list[str], data: bytes | None, budget: Budget) -> subprocess.Com
         raise NotAllowed("git is given nothing on standard input")
     left = budget.left()
     if left <= 0:
-        raise ToolProblem(f"the check ran out of its {BUDGET_SECONDS:g} seconds before `{Path(args[0]).name}` started")
+        raise ToolProblem(f"the check ran out of its {budget.said()} before `{Path(args[0]).name}` started")
     try:
         return _spawn(list(args), data, left)
     except subprocess.TimeoutExpired:
-        raise ToolProblem(f"`{Path(args[0]).name}` did not answer within the check's time") from None
+        raise ToolProblem(f"`{Path(args[0]).name}` did not answer within the check's {budget.said()}") from None
     except OSError as e:
         raise ToolProblem(f"`{args[0]}` could not be started: {e}") from None
 
@@ -769,7 +797,7 @@ def shellcheck_comments(code: bytes, dialect: str, budget: Budget) -> list[dict]
 def judge_shell(code: bytes, *, is_file: bool, pol: dict, budget: Budget | None = None,
                 dialect: str | None = None) -> list[Finding]:
     """A shell script's or command's findings of tiers 1 to 3. An inline command gets the first tier only."""
-    budget = budget or Budget()
+    budget = budget or budget_of(pol)
     text = code.decode("utf-8", "replace")
     lines = text.split("\n")
     interpreter, flags = shebang(code) if is_file else ("", "")
@@ -827,7 +855,7 @@ def judge_powershell(code: bytes, *, is_file: bool, pol: dict, budget: Budget | 
                      program: str | None = None) -> list[Finding]:
     """A PowerShell script's or command's first-tier findings: a parse error, a delete whose path is the root
     when its variables are empty, and, in a script file, a variable-path delete before the fail-closed header."""
-    facts = powershell_facts(code, budget or Budget(), program)
+    facts = powershell_facts(code, budget or budget_of(pol), program)
     strict, stop = int(facts.get("strict") or 0), int(facts.get("stop") or 0)
     found = [Finding("PS-PARSE", int(e.get("line") or 0), "parse error: " + str(e.get("message") or ""),
                      text=str(e.get("text") or "")) for e in facts.get("errors") or []]
@@ -1078,7 +1106,7 @@ def judge_call(command: str, tool: str, cwd: Path, root: Path, cfg: dict, langua
     if not needs_check(command):
         return verdict
     pol = policy(cfg)
-    budget = budget or Budget()
+    budget = budget or budget_of(pol)
     units, refusals = read_call(command, tool, Path(cwd))
     native = "powershell" if tool == "PowerShell" else "shell"
     deny = [r for r in refusals] if language == native else []

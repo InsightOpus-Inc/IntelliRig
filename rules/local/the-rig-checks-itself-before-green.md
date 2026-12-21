@@ -14,7 +14,7 @@ relates:
   - {to: check-the-environment-the-person-runs, kind: sibling}
 occurrences:
   - "2026-12-09"
-index: {section: "Tests and verification", order: 607, hook: "Here, nothing is called green until `python core/intellirig status` and `memory --health`, run after the last change and the last manual step, pass: the harness checking this repository is the change under test"}
+index: {section: "Tests and verification", order: 607, hook: "Here, nothing is green until `python core/intellirig status` and `memory --health` pass after the last change and manual step"}
 ---
 
 **The rule.** In this repository, before the suite, the gates or a plan's

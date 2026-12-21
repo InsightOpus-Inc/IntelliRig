@@ -30,7 +30,7 @@ None.
 - `a-requirement-added-after-approval-is-an-amendment`: A requirement that arrives while an approved plan is being built is written as a numbered amendment and approved or deferred by the owner before it is built; the approved text is never edited to fit it
 - `plan-states-the-settled-end-state`: A plan states its settled end state as a specification; how it got there belongs in an appendix, because narrative leaves overturned reasoning stranded in the body
 - `plan-enumerates-its-acceptance-cases`: A plan enumerates its acceptance cases one by one, automated and manual, because a stated principle is not a test and a green suite proves almost nothing about a screen
-- `the-path-table-is-checked-against-what-changed`: Here, at code complete and before the release run, run the lookup on the staged change and give every open deferral on a changed file a row in the plan; a missing row found after L3 costs an amendment at commit time
+- `the-path-table-is-checked-against-what-changed`: Here, at code complete, run the lookup on the staged change and give every open deferral on a changed file a row in the plan
 - `plan-carries-its-audit-section`: Every plan includes a post-implementation audit section, completed before commit, listing the standard passes and which apply
 - `plan-vetted-against-the-codebase`: Every implementation plan is checked against the actual code before review: real file and line references, real signatures, existing patterns reused instead of new ones invented
 - `audit-after-every-sub-unit`: Run a fixed audit pass after each sub-unit of implementation before starting the next, covering the failure modes that recur across units
@@ -43,6 +43,7 @@ None.
 - `the-documents-are-swept-at-the-end-of-every-unit`: At the end of every unit, sweep the living documents the change touches or describes, and record the sweep even when nothing needed a change
 - `the-owners-dev-loop-is-handed-to-them`: Steps of the owner's own dev loop (rebuild, recreate a local service) are handed to them; wait for their word
 - `a-new-unit-starts-in-a-new-session`: After the commit that closes a unit, plan the next one in a new session
+- `a-picked-up-draft-leaves-the-drafts-folder`: Here, a picked-up draft is brought to the current code, then leaves `drafts/` as a plan, a plan and a new draft, or discarded on the owner's word
 
 ### Gates and commits
 
@@ -77,14 +78,14 @@ None.
 
 ### Tests and verification
 
-- `a-mode-variable-never-reaches-the-suite`: Here, nothing from the machine that starts the suite reaches it: IntelliRig's mode variables (RIG_CI, RIG_FULL, ...) are removed, and git runs with a neutral global configuration
+- `a-mode-variable-never-reaches-the-suite`: Here, nothing from the starting machine reaches the suite: the RIG_ mode variables are removed, and git runs with a neutral global config
 - `read-back-what-a-tool-wrote`: A file produced through a tool is read back before it is handed to a person, because the tool can change what was written
 - `verify-at-the-destination`: A call site proves a value was computed and passed, not that the far side accepted it; verify at the destination, especially across an adapter, a template or another service
 - `tamper-test-changes-the-decoded-value`: A negative test that tampers with encoded data must change the decoded value; flipping a character whose bits are padding leaves the data identical and the test passes or fails at random
 - `a-test-never-imports-from-conftest`: A test file never imports from conftest; a name it needs is defined in the file or in an importable module, because with several conftest files in one run the module called conftest is whichever loaded first
-- `normalise-before-converting-a-fixture`: A test that converts data to one platform's form first brings it to a known form, because the fixture may already be in the target form
+- `normalise-before-converting-a-fixture`: A test brings data to one known form before converting or comparing it, because the platform or a tool may already have put it in another
 - `write-escapes-with-the-file-tool-not-a-heredoc`: Text that carries escape sequences (a `\n` inside a Python string, a regex) is written with the file-writing tool, or to a script file first, never inlined through a shell heredoc, because the shell between can turn the escape into the character it stands for
-- `the-rig-checks-itself-before-green`: Here, nothing is called green until `python core/intellirig status` and `memory --health`, run after the last change and the last manual step, pass: the harness checking this repository is the change under test
+- `the-rig-checks-itself-before-green`: Here, nothing is green until `python core/intellirig status` and `memory --health` pass after the last change and manual step
 - `test-on-the-inputs-production-passes`: A test feeds what production feeds at that step; a test sharing the bug's assumption proves nothing
 - `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
 - `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it

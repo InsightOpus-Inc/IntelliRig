@@ -391,6 +391,7 @@ and the gate sees every script a commit stages, whoever wrote it.
    | key | default | meaning |
    |---|---|---|
    | `enforce` | `false` | the gate refuses, instead of reporting |
+   | `seconds` | `7` | the seconds the tools started for one call the guard judges share, from 1 to 120. A call whose tool has not answered by then is refused, never passed, and the refusal names this key; a slow machine raises it. The commit gate allows 300 seconds and `script_check --check <file>` 60, whatever it says. PowerShell is started with `POWERSHELL_TELEMETRY_OPTOUT=1` and `POWERSHELL_UPDATECHECK=Off`, the startup work its documentation describes and the check does not need (H-30) |
    | `tiers` | `{}` | a code moved to a tier: `{"SC2154": 2}`, or `0` to hide it. A first-tier code moves only with a reason: `{"SC2164": {"tier": 3, "reason": "..."}}` |
    | `quoting` | `["SC2086"]` | codes that count for tier 2 though ShellCheck rates them below a warning |
    | `destructive` | `rm`, `rmdir`, `mv`, `cp`, `dd`, `truncate`, `shred`, `chmod`, `chown`, `rsync`, `find`, `git clean`, `git reset` | the commands that make a line, and the code around a `cd`, destructive |

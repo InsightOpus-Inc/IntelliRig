@@ -16,6 +16,10 @@ SOURCE = Path(__file__).resolve().parents[1]
 CORE = str(SOURCE / "core")
 if CORE not in sys.path:
     sys.path.insert(0, CORE)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from update_answers import IN_PLACE, answered                                   # noqa: E402
+
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@example.com",
        "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.com", "RIG_COMMAND_DIR": "-",
        "PYTHONPATH": os.pathsep.join(x for x in (CORE, os.environ.get("PYTHONPATH", "")) if x)}
@@ -380,7 +384,7 @@ def test_an_update_moves_a_setup_from_the_0_19_0_hooks(tmp_path, mode, settings_
         assert git(me, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     _to_0_19_0(me, settings_rel)
     assert rig(me, "surface").returncode == 0                               # a consistent 0.19.0 setup
-    out = rig(me, "update")
+    out = answered(me, IN_PLACE, ENV, "--refresh")      # H-30: the old setup kept in place; rewritten at this version
     assert out.returncode == 0, out.stdout + out.stderr
     hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
     assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(hooks)
@@ -422,7 +426,7 @@ def test_h29_a24_an_update_moves_the_guard_from_precompact_to_postcompact(tmp_pa
         assert git(me, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     _to_0_22_0(me, settings_rel)
     assert rig(me, "surface").returncode == 0                               # a consistent 0.22.0 setup
-    out = rig(me, "update")
+    out = answered(me, IN_PLACE, ENV, "--refresh")      # H-30: the old setup kept in place; rewritten at this version
     assert out.returncode == 0, out.stdout + out.stderr
     hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
     assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(hooks)      # the guard is gone from PreCompact

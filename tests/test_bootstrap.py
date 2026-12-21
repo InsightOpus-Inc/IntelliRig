@@ -426,7 +426,7 @@ def test_the_skill_is_valid_for_every_agent_that_reads_the_format():
     assert "name: intellirig-bootstrap\n" in front and "description: " in front        # name matches its folder
     body = text.split("---", 2)[2]
     for needle in ("rig init --inspect", "--dry-run", "wait for the person", "--no-verify",
-                   "start a new session", "Applying by hand", "rig update --dry-run"):
+                   "start a new session", "Applying by hand", "rig update --to <version> --dry-run"):  # H-30, d. 19
         assert needle in body, needle
     assert body.index("--inspect") < body.index("--dry-run") < body.index("6. **Install**")
 

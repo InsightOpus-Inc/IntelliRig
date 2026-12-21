@@ -12,8 +12,11 @@ import pytest
 SOURCE = Path(__file__).resolve().parents[1]
 CORE = str(SOURCE / "core")
 sys.path.insert(0, CORE)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from intellirig import __version__, update                                     # noqa: E402
+import update_answers                                                          # noqa: E402
+from update_answers import IN_PLACE                                            # noqa: E402
 
 BASE = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "RIG_COMMAND_DIR": "-"}
@@ -22,12 +25,18 @@ ENV = {**BASE, "PYTHONPATH": CORE}                    # the package installed: i
 
 
 def rig(target, *args):
-    return subprocess.run([sys.executable, "-m", "intellirig", *args], cwd=target, capture_output=True, text=True, env=ENV)
+    return subprocess.run([sys.executable, "-m", "intellirig", *args], cwd=target, capture_output=True, text=True,
+                          env=ENV, stdin=subprocess.DEVNULL)          # no terminal: a question is never answered here
 
 
 def run(target, *args):
     """`rig update` for the project at target."""
     return rig(target, "update", "--target", str(target), *args)
+
+
+def answered(target, answers, *args):
+    """`rig update` for the project at target, with a person answering each question in turn (H-30, decision 5)."""
+    return update_answers.answered(target, answers, ENV, *args)
 
 
 def git(target, *args, env=ENV):
@@ -86,7 +95,7 @@ def test_the_readme_setup_section_takes_the_current_text_and_the_rest_is_kept(tm
     readme.write_text(older)                                               # the section as an earlier wheel wrote it
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
-    out = run(target)
+    out = run(target, "--refresh")                          # at the version running: H-30, decision 4
     assert out.returncode == 0, out.stdout + out.stderr
     now = readme.read_text()
     assert "Every member, once per clone" not in now
@@ -110,7 +119,7 @@ def test_an_update_keeps_what_the_project_decided(project):
     keep = {rel: (project / rel).read_bytes() for rel in ("rig/rules/local/ours.md", "rig/constitution.md",
                                                           "rig/rules/never-truncate-a-gate.md", "rig/guard-rules.json")}
     seeds_before = {p.relative_to(project).as_posix(): p.read_bytes() for p in (project / "rig/seeds").rglob("*") if p.is_file()}
-    out = run(project)
+    out = answered(project, IN_PLACE)
     assert out.returncode == 0, out.stdout + out.stderr
 
     # Gates: the missing one is added in its place; the project's own line and its switched-off gate are untouched.
@@ -161,7 +170,7 @@ def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     git(project, "add", "-A")
     on = git(project, "commit", "-m", "H-2: require plans")              # a commit may turn plans on by itself
     assert on.returncode == 0, on.stdout + on.stderr
-    out = run(project)
+    out = run(project, "--refresh")
     assert out.returncode == 0, out.stdout + out.stderr
     assert "Plans are required here" in out.stdout
     (plan,) = (project / "docs/records/plans").glob("H-*-plan.md")
@@ -176,6 +185,40 @@ def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     assert refused.returncode != 0 and "approved" in refused.stderr                      # not until the owner approves
 
 
+def test_h30_a18_the_document_catalogue_is_current_after_the_update_and_after_approve_and_regen(project):
+    """H-30, decision 16: the update rebuilds every store once, after the record and the plan draft, the catalogue
+    last; approving the draft edits a document, and `rig regen` brings the catalogue current again."""
+    from intellirig import config as rig_config, librarian
+    cfg = json.loads((project / "rig.config.json").read_text())
+    cfg["plan"] = {"enforce": True}
+    (project / "rig.config.json").write_text(json.dumps(cfg, indent=2))
+    log = project / "docs/history/harness-log.md"
+    head, rest = log.read_text().split("\n- ", 1)
+    log.write_text(f"{head}\n- **2026-05-02** H-2: Plans required\n  **Trigger:** [cause:owner] the owner turned plans on\n\n- {rest}")
+    merged = rig_config.merged(json.loads((project / "rig.config.json").read_text()))
+    librarian.write(project, merged)                                    # a project that keeps a catalogue
+    assert rig(project, "regen").returncode == 0
+    git(project, "add", "-A")
+    assert git(project, "commit", "-m", "H-2: require plans").returncode == 0
+
+    def current():
+        c = rig_config.merged(json.loads((project / "rig.config.json").read_text()))
+        return librarian.stored(project, c) == librarian.to_text(librarian.build(project, c))
+
+    assert current()
+    out = run(project, "--refresh")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert current(), "the catalogue is stale after the update"
+    assert "After the approval, run  rig regen" in out.stdout
+    (plan,) = (project / "docs/records/plans").glob("H-*-plan.md")
+    assert "then `rig update --stage`" in plan.read_text() and "`rig regen`, `rig update --stage`" in plan.read_text()
+    approved = rig(project, "approve", str(plan.relative_to(project)), "--message", "approved as written")
+    assert approved.returncode == 0, approved.stdout + approved.stderr
+    assert not current()                                                  # approving edited a document
+    assert rig(project, "regen").returncode == 0
+    assert current()
+
+
 def test_a_project_not_set_up_by_intellirig_is_told_so(tmp_path):
     (tmp_path / "rig.config.json").write_text("{}")
     out = run(tmp_path)
@@ -188,7 +231,7 @@ def test_a_project_laid_out_before_seeds_is_refused_and_told_to_set_up_again(pro
     old.mkdir(parents=True)
     (old / "never-bypass-a-gate.md").write_text("---\nname: never-bypass-a-gate\n---\nbody\n")
     before = git(project, "status", "--porcelain").stdout
-    out = run(project)
+    out = answered(project, IN_PLACE)
     assert out.returncode == 1 and "set up before IntelliRig 0.12.0" in out.stdout and "rig init" in out.stdout
     assert "Nothing was written" in out.stdout and git(project, "status", "--porcelain").stdout == before
     # The migration code is gone from the package.
@@ -204,15 +247,15 @@ def test_the_installer_dates_its_records_in_utc():
 
 
 def test_a_second_update_over_an_uncommitted_one_is_refused(project):
-    assert run(project).returncode == 0
-    again = run(project)
-    assert again.returncode == 1 and "an earlier update is applied here and not committed" in again.stdout
+    assert run(project, "--refresh").returncode == 0
+    again = run(project, "--refresh")
+    assert again.returncode == 1 and "is not settled here" in again.stdout and "rig update --stage" in again.stdout
     assert (project / "docs/history/harness-log.md").read_text().count("Harness updated from") == 1
 
 
 def test_an_update_to_a_version_that_is_not_running_is_refused(project):
     out = run(project, "--to", "0.0.1")
-    assert out.returncode != 0 and f"IntelliRig {__version__} is running, not 0.0.1" in out.stdout
+    assert out.returncode != 0 and f"IntelliRig {__version__} is running (from " in out.stdout and "not 0.0.1" in out.stdout
     assert git(project, "status", "--porcelain").stdout == ""
 
 
@@ -222,10 +265,10 @@ def test_a_pack_is_switched_on_by_an_update(project):
     cfg = json.loads((project / "rig.config.json").read_text())
     assert cfg["packs"] == ["supply-chain"] and (project / "rig/supply-chain.json").is_file()
     assert "intellirig.packs.supply_chain.pins --check" in (project / ".githooks/fast-gates.txt").read_text()
-    assert "no pack named 'nope'" in run(project, "--add-pack", "nope", "--dry-run").stdout
     git(project, "add", "-A")
     done = git(project, "commit", "-m", "H-2: Switch on the supply-chain pack")
     assert done.returncode == 0, done.stderr
+    assert "no pack named 'nope'" in run(project, "--add-pack", "nope", "--dry-run").stdout   # once it is committed
 
 
 OLD = "0.11.0"
@@ -458,12 +501,12 @@ def test_an_update_with_a_migration_due_refuses_uncommitted_harness_changes(tmp_
         path = target / rel
         saved = path.read_bytes()
         path.write_bytes(saved + b"\n")
-        out = run(target)
-        assert out.returncode == 1 and "changes not committed" in out.stdout and rel in out.stdout, rel
+        out = answered(target, IN_PLACE)                                  # H-30, A7: the work kept in place
+        assert out.returncode == 1 and "a migration is due" in out.stdout and rel in out.stdout, rel
         assert "Nothing was written" in out.stdout and (target / "rig/rules/practice").is_dir()
         path.write_bytes(saved)
     (target / "src/app.py").write_text("x = 2\n")                        # outside the harness's own files
-    out = run(target)
+    out = answered(target, IN_PLACE)
     assert out.returncode == 0, out.stdout + out.stderr
 
 
@@ -482,13 +525,17 @@ def test_the_guard_allows_only_the_update_when_the_project_requires_an_older_ver
         cfg = json.loads((project / "rig.config.json").read_text())
         cfg["requires"] = [r if not str(r).startswith("intellirig") else f"intellirig=={version}" for r in cfg["requires"]]
         (project / "rig.config.json").write_text(json.dumps(cfg, indent=2))
-    updates = ("rig update --dry-run", "rig update", "python -m intellirig update")
+    updates = ("rig update --dry-run", "rig update", "python -m intellirig update",
+               f"rig update --to {__version__} --dry-run", f"rig update --to {__version__}",     # H-30, decision 3
+               f"rig update --dry-run --to={__version__}", "rig update --to 9")
     require("0.0.1")
     for cmd in updates:
         assert guard_call(project, cmd)[0] == "allow", cmd
         assert guard_call(project, cmd, "PowerShell")[0] == "allow", cmd      # Claude Code's shell on Windows
     assert guard_call(project, "Get-Content rig.config.json", "PowerShell")[0] == "deny"
-    for cmd, tool in (("", "Read"), ("ls", "Bash"), ("rig update; ls", "Bash"), ("rig update --to 9", "Bash")):
+    for cmd, tool in (("", "Read"), ("ls", "Bash"), ("rig update; ls", "Bash"), ("rig update --undo", "Bash"),
+                      ("rig update --to 9; ls", "Bash"), ("rig update --to 9;ls", "Bash"),
+                      ("rig update --stage", "Bash"), ("rig update --to", "Bash")):
         decision, text = guard_call(project, cmd, tool)
         assert decision == "deny", (cmd, text)
         assert "rig update --dry-run" in text and "owner" in text and "then run `rig update`" in text
@@ -519,7 +566,7 @@ def test_approving_the_projects_servers_does_not_halt_the_guard(project):
     del surface["settings_files"][local_rel]["server_keys"]                         # a surface from before Amendment 6
     (project / "rig/surface.json").write_text(json.dumps(surface, indent=2))
     assert approve_and_read()[0] == "deny"
-    out = run(project)
+    out = answered(project, IN_PLACE, "--refresh")              # the surface is rewritten with the hook settings
     assert out.returncode == 0, out.stdout + out.stderr
     assert entry() == ["disabledMcpjsonServers", "enabledMcpjsonServers"]          # from rig update
     assert approve_and_read()[0] == "allow"

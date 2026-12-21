@@ -150,7 +150,15 @@ In personal mode nothing is declared.
 The integrity pin is the project's lockfile (`uv.lock`, or
 `pip-compile --generate-hashes`): IntelliRig adds no hash scheme of its own.
 A requirement-only change to one of these files counts as a harness change,
-so it commits with the harness and not with the product.
+so it commits with the harness and not with the product. That is a change
+whose every line names IntelliRig, or, in a list written on one line (`dev =
+["pytest", "intellirig==<version>"]`), a removed line and an added line that
+differ only by one IntelliRig item and the comma and spaces that joined it.
+The update's edit removes the requirement with its own line, or its own item,
+and leaves every other byte of the file as the project wrote it. The lock is
+not part of that change: an update that changes `pyproject.toml` where the
+project tracks `uv.lock` says to run `uv lock` and commit the lock apart,
+because the separation gate counts a lock file as the product's.
 
 ## Where people install it from
 
@@ -159,7 +167,14 @@ so it commits with the harness and not with the product.
    agents depend on: it puts `rig` in the person's own bin folder, where an
    agent started from any editor finds it. The project's requirement pins the
    version; a copy only in the project's environment is found only by a shell
-   or an agent started with that environment active.
+   or an agent started with that environment active. To install another
+   version over it, close every editor and agent session open on a project
+   that uses IntelliRig first: on Windows `uv tool install --force`
+   otherwise fails with "Access is denied". Then `rig update --to <version>`
+   in the project (after `--dry-run`): a copy in an active virtual
+   environment answers before the one in the person's bin folder, and only
+   `--to` makes a copy of another version refuse. An update also stops when
+   the machine holds a newer `rig` than the one running, and names it.
 2. **A team behind a proxy.** The organisation's index mirrors `intellirig`
    (Artifactory, Nexus, CodeArtifact, Azure Artifacts, Google Artifact
    Registry). The project's lockfile pins the hashes.

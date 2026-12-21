@@ -50,7 +50,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, config, init as inst, migrations, seeds as rig_seeds, shipped
+from . import __version__, command, config, init as inst, migrations, requirement, seeds as rig_seeds, shipped
+from . import update_journal
 
 RIG = {
     "scope": "harness", "block": "integrity", "role": "tool", "fires": ["on-demand"],
@@ -313,10 +314,11 @@ def tested_article_offer(target: Path, cfg: dict) -> dict | None:
                            "written into it)?" if ratified else "to the draft constitution?")}
 
 
-def apply_tested_article(target: Path, cfg: dict, say=print) -> None:
+def apply_tested_article(target: Path, cfg: dict, say=print, shown: int = 0) -> None:
+    """`shown`: the articles this run printed and did not write, numbered before this one (H-30, decision 15)."""
     from . import constitution
     st = constitution.state(target, cfg)
-    article = tested_article(cfg, len(st["articles"]) + 1)
+    article = tested_article(cfg, len(st["articles"]) + 1 + shown)
     if st["state"] == constitution.DRAFT:
         path = constitution.path_of(target, cfg)
         path.write_text(path.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + article + "\n", encoding="utf-8",
@@ -388,6 +390,26 @@ def context(target: Path) -> dict:
     return {"running": __version__, "answers": answers, "who": rig_seeds.who(target), "at": rig_seeds.utc_now()}
 
 
+def seeds_change(u: dict) -> bool:
+    s = u.get("seeds")
+    return bool(s and (s.get("added") or s.get("changed") or s.get("removed")))
+
+
+def nothing_to_update(u: dict) -> bool:
+    """H-30, decision 4: the project is at the running version and the update would add nothing."""
+    return (u["from_version"] == u["to"] and not u["gates"] and not seeds_change(u) and not u["add_pack"]
+            and not u.get("accepted") and not u.get("migrations"))
+
+
+def headline_of(u: dict, old: str, new: str) -> str:
+    """The log entry's and the draft's title: what was taken, at the same version, when only offers were taken."""
+    taken = [o["id"] for o in u.get("accepted") or []]
+    if (u["from_version"] == u["to"] and taken and not u["gates"] and not seeds_change(u) and not u["add_pack"]
+            and not u.get("migrations")):
+        return f"Harness at {new}: took {', '.join(taken)}"
+    return f"Harness updated from {old} to {new}"
+
+
 def _from(u: dict) -> str:
     return f"intellirig {u['from_version']}" if u["from_version"] else "an unrecorded version"
 
@@ -441,7 +463,7 @@ approved:
   at: null
   message: null
 ---
-# {number}: Harness update, {old} to {new}
+# {number}: {headline}
 
 ## Deferrals taken: NONE
 
@@ -470,14 +492,16 @@ and the seeds as published.
 ## A: Take the update
 
 Already applied to the working tree by `rig update`. Review it with
-`git status` and `git diff --stat`, then commit it on its own.
+`git status` and `git diff --stat`. After the approval, run `rig regen`
+(approving edits this plan, and the stores are rebuilt after the last
+document edit), then `rig update --stage`, and commit it on its own.
 
 ## Acceptance
 
 | id | kind | status | workspace | steps | expected | evidence |
 |---|---|---|---|---|---|---|
 | L1 | local | {l1} | repo root | `rig verify` | `0 missing` | {l1_evidence} |
-| L2 | local | OPEN | repo root | commit the update | every gate prints `ok` | |
+| L2 | local | OPEN | repo root | after the approval: `rig regen`, `rig update --stage`, then commit the update | every gate prints `ok` | |
 
 ## Post-implementation audit
 
@@ -493,7 +517,8 @@ def unfinished_update(target: Path, paths: dict) -> str | None:
     """An earlier update that was applied and never committed: running another on top would record it twice."""
     r = subprocess.run(["git", "-C", str(target), "diff", "HEAD", "--", paths["harness_log"]], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
-    m = re.search(r"^\+- \*\*[\d-]+\*\* ((?:H-\d+: )?Harness updated from .+? to \S+)", r.stdout, re.M)
+    m = re.search(r"^\+- \*\*[\d-]+\*\* ((?:H-\d+: )?Harness (?:updated from .+? to \S+|at \S+ \S+: took .+))",
+                  r.stdout, re.M)
     return m.group(1) if m else None
 
 
@@ -516,8 +541,9 @@ def apply(u: dict, say=print) -> int:
         return 1
     pending = unfinished_update(target, paths)
     if pending:
-        say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or discard it "
-            "(git checkout -- . and delete its drafted plan), then update again")
+        say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or take it back "
+            "with  rig update --undo  (where the version that applied it kept a journal), then update again. "
+            "Nothing was written")
         return 1
     taken = {o["id"] for o in u.get("accepted") or []} & set(OFFERED_GATES)
     if taken:
@@ -536,12 +562,14 @@ def apply(u: dict, say=print) -> int:
     if u["seeds"]:
         rig_seeds.apply_plan(target, u["seeds"], u["new"])
     cfg = config.merged(json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+    shown = 0                                   # H-30, decision 15: articles printed, not written, numbered in turn
     if any(o["id"] == "classification" for o in u.get("accepted") or []):
-        from . import classification
-        classification.adopt(target, cfg, say)
+        from . import classification, constitution
+        classification.adopt(target, cfg, say, shown=shown)
         cfg = config.merged(json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+        shown += int(constitution.state(target, cfg)["state"] != constitution.DRAFT)    # printed, not written
     if any(o["id"] == "tested_article" for o in u.get("accepted") or []):
-        apply_tested_article(target, cfg, say)
+        apply_tested_article(target, cfg, say, shown=shown)
 
     mine = answers.get("mode") == "personal"
     from . import personal
@@ -599,6 +627,7 @@ def apply(u: dict, say=print) -> int:
             say(f"took the one-machine wheel folder line out of {rel}, and declared IntelliRig in its `harness` group")
 
     old, new = _from(u), f"intellirig {u['to']}"
+    headline = headline_of(u, old, new)
     today = inst.utc_today()                              # dates on the record are UTC
     s = u["seeds"]
     ran = u.get("migrations") or []
@@ -616,7 +645,7 @@ def apply(u: dict, say=print) -> int:
     diff = subprocess.run(["git", "-C", str(target), "diff", "HEAD", "--name-only", "--", *watched], capture_output=True,
                           text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     harness_files = [ln.strip() for ln in diff.stdout.splitlines() if ln.strip()] if diff.returncode == 0 else []
-    entry = (f"- **{today}** {number}: Harness updated from {old} to {new}" + "".join(f"; {m.SUMMARY}" for m, _ in ran) + "\n"
+    entry = (f"- **{today}** {number}: {headline}" + "".join(f"; {m.SUMMARY}" for m, _ in ran) + "\n"
              f"  **Trigger:** [cause:planned{cite}] the harness was brought up to {new}, a development requirement "
              f"of this project"
              + (f"; migrations run: {', '.join(f'{m.ID} (to {m.TARGET})' for m, _ in ran)}" if ran else "")
@@ -635,11 +664,6 @@ def apply(u: dict, say=print) -> int:
 
     if u["add_pack"]:
         _rewrite_answers(target, {**answers})
-    for module in ("memory", "causal_graph", "registry"):
-        code, out = inst.run_tool(target, module, "--write")
-        if code:
-            say(f"FAILED {module} --write:\n{out}")
-            return 1
     code, joined = inst.run_tool(target, "join")
     code, verify = inst.run_tool(target, "verify")
 
@@ -665,10 +689,16 @@ def apply(u: dict, say=print) -> int:
         if s and s["new_rules"]:
             audit.append(f"The seeds this version adds are compared with the project's rules in `{rig_seeds.REPORT}`.")
         audit.append("`rig verify` was run after the update" + (": 0 missing." if ok else ", and reported something missing."))
-        inst.write(target, plan_rel, PLAN_DRAFT.format(name=Path(plan_rel).stem, old=old, new=new, number=number,
+        inst.write(target, plan_rel, PLAN_DRAFT.format(name=Path(plan_rel).stem, old=old, new=new, number=number, headline=headline,
                                                        waiting=waiting_text, audit="\n".join(audit),
                                                        l1="PASS" if ok else "OPEN",
                                                        l1_evidence=f"rig update, {today}: 0 missing" if ok else ""))
+    # H-30, decision 16: every generated store is rebuilt once, after the last file the update writes, the document
+    # catalogue last of all, as `rig regen` does; a store rebuilt before the record and the draft is stale at commit.
+    rebuilt, regen_out = inst.run_tool(target, "regen")
+    if rebuilt:
+        say(f"FAILED rig regen:\n{regen_out}")
+        return 1
     say(render(u))
     say("")
     say(joined)
@@ -702,22 +732,132 @@ def apply(u: dict, say=print) -> int:
     if cfg["plan"]["enforce"]:
         steps.append(f"Plans are required here, and this is a change to the harness. A plan was drafted at {plan_rel}: "
                      f"present it to the {cfg['owner_role']}, and record their approval in it in their own words")
-    steps += [f"Commit it on its own, as a harness change: stage the files it changed by name (git status lists them; "
-              f"not git add -A, which would stage your own work too), then  git commit -m \"{number}: Update the harness\"",
-              f"Tell each teammate: install rig for their user again at {inst.requirement()} "
-              "(uv tool install --force, with the line in the Development setup section), "
-              "then run  rig join",
+        steps.append("After the approval, run  rig regen: approving edits the plan, and the stores and the document "
+                     "catalogue are rebuilt after the last edit to a document, or the commit's gates find them stale")
+    if stale_lock(target):
+        steps.append("uv.lock no longer matches pyproject.toml, which this update changed: run  uv lock  and commit "
+                     "the lock on its own, apart from the update, because the separation gate counts a lock file as "
+                     "the product's")
+    steps += [f"Commit it on its own, as a harness change: run  rig update --stage, which stages exactly the files "
+              f"the update wrote (not git add -A, which would stage your own work too), then  "
+              f"git commit -m \"{number}: Update the harness\"",
+              f"Tell each teammate: close every editor and agent session open on a project that uses IntelliRig "
+              f"(on Windows the install otherwise fails with \"Access is denied\"), install rig for their user "
+              f"again at {inst.requirement()} (uv tool install --force, with the line in the Development setup "
+              "section), then run  rig join",
               "Tell the person to start a new agent session NOW, before any more work. The rig's servers in this "
               "session are still running the code from before the update: they will report themselves broken "
               "(SERVER CODE OUTDATED) and refuse to answer until the session, or each server, is restarted"]
+    if u.get("set_aside"):
+        steps.append("After the update's commit, bring back the work you set aside:  rig update --restore")
     for i, step in enumerate(steps, 1):
         say(f"  {i}. {step}")
     return 0
 
 
+def stale_lock(target: Path) -> bool:
+    """H-30, decision 17: the update changed pyproject.toml and the project tracks a uv.lock, which then no longer
+    matches it. The update runs no package manager; it says so."""
+    def git(*args: str) -> str:
+        r = subprocess.run(["git", "-C", str(target), *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", stdin=subprocess.DEVNULL)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    return bool(git("ls-files", "--", "uv.lock")) and bool(git("diff", "HEAD", "--name-only", "--", "pyproject.toml"))
+
+
 def _terminal_ask():
     """input, when a person is at a terminal to answer; None otherwise."""
     return input if sys.stdin is not None and sys.stdin.isatty() else None
+
+
+NOTHING = (f"This project is at intellirig {__version__}, the version running, and the update would add nothing: no "
+           "gate, no seed change, no pack, no offer taken. `rig update --refresh` would still rewrite the agents' hook "
+           "settings and the harness sections of the instruction files.")
+
+UNDO_HINT = ("The update stopped after it began to write. rig update --undo puts back the tree it found"
+             " (and the work set aside, if any); or fix what it names and run the step again")
+
+
+def generated_stores(target: Path) -> set[str]:
+    """The files `rig regen` writes, which a conflict on restore settles by the committed copy (decision 11)."""
+    try:
+        cfg = config.merged(json.loads((target / "rig.config.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError, config.ConfigError):
+        return set()
+    p = cfg["paths"]
+    return {p["causal_graph"], p["moves"], p["registry"], p["doc_catalog"], cfg["memory"]["index"]}
+
+
+def _running_from() -> str:
+    return str(Path(sys.executable).parent)
+
+
+def newer_rigs(found: list[tuple[Path, str]]) -> list[tuple[Path, str]]:
+    return [(p, v) for p, v in found if requirement.newer(v, __version__)]
+
+
+def _personal(target: Path) -> bool:
+    try:
+        return recorded(target)[0].get("mode") == "personal"
+    except UpdateError:
+        return False
+
+
+def preflight(target: Path, a, asker, say=print) -> tuple[int | None, bool]:
+    """H-30, section A: every check that can stop the update, before anything is written. (a code to stop with,
+    or None; whether the person set their work aside)."""
+    try:
+        update_journal.settle_if_done(target)
+        doc = update_journal.load(target)
+    except update_journal.JournalError:
+        doc = None                                          # not a git clone: there is nothing to journal in
+    if doc is not None:
+        say(f"update: an update from {doc.get('from')} to {doc.get('to')}, applied {doc.get('at')}, is not settled "
+            f"here. Next: {update_journal.pending_step(doc, target)}. Nothing was written")
+        return 1, False
+    newer = newer_rigs(command.installed())
+    if newer:
+        say(f"update: IntelliRig {__version__} is running (from {_running_from()}), and this machine holds a newer "
+            "one:" + "".join(f"\n  {v} at {p}" for p, v in newer)
+            + "\nA copy in an active virtual environment answers first. Run the newer one by its path, as "
+            f"{newer[0][0]} update --to {newer[0][1]}, or leave the environment. Nothing was written")
+        return 1, False
+    if _personal(target):
+        return None, False
+    try:
+        dirty = update_journal.uncommitted(target)
+    except update_journal.JournalError:
+        dirty = []                                          # not a git clone: the migrations' own check speaks
+    if not dirty:
+        return None, False
+    shown = "".join(f"\n  {p}" for p in dirty[:10]) + (f"\n  ... and {len(dirty) - 10} more" if len(dirty) > 10 else "")
+    said = (f"update: {len(dirty)} path(s) here have changes not committed:{shown}\nThe update's commit is judged "
+            "with the working tree as it stands, so a gate that reads the tree may refuse it while this work is "
+            "in place.")
+    if a.dry_run:
+        say(said + "\nA real run asks whether to set this work aside (git stash, new files included) until the "
+            "update is committed, and with no terminal it stops.")
+        return None, False
+    if asker is None:
+        say(said + "\nNo terminal to answer, and setting a person's work aside is theirs to decide: a person runs "
+            "rig update in a terminal, or commits or stashes the work first. Nothing was written")
+        return 1, False
+    say(said)
+
+    def yes(question: str) -> bool:
+        try:
+            return asker(question).strip().lower() in ("y", "yes")
+        except EOFError:
+            return False
+
+    if yes("Set this work aside until the update is committed (git stash, new files included)? "
+           "`rig update --restore` brings it back. [y/N] "):
+        return None, True
+    if yes("Go on with this work in place? A gate that reads the working tree may refuse the update's commit "
+           "until the work is set aside. [y/N] "):
+        return None, False
+    say("update: stopped. Nothing was written")
+    return 1, False
 
 
 def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
@@ -726,6 +866,12 @@ def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
     ap.add_argument("--dry-run", action="store_true", help="print what would change and write nothing")
     ap.add_argument("--to", help="the version meant; it must be the one running")
     ap.add_argument("--add-pack", help="switch on a pack this package holds")
+    ap.add_argument("--refresh", action="store_true",
+                    help="at the version running, rewrite the hook settings and harness sections anyway")
+    ap.add_argument("--stage", action="store_true", help="stage exactly the files the update wrote")
+    ap.add_argument("--undo", action="store_true", help="put back the tree the update found, and the work set aside")
+    ap.add_argument("--restore", action="store_true", help="after the update's commit, bring back the work set aside")
+    ap.add_argument("--done", action="store_true", help="with --restore: a conflict was settled by hand")
     a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     if a.target:
         target = Path(a.target).resolve()
@@ -734,13 +880,50 @@ def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
             target = config.find_root()
         except config.ConfigError:
             target = Path.cwd().resolve()
+    asker = _terminal_ask() if ask == "terminal" else ask
+    if a.stage or a.undo or a.restore:
+        try:
+            if a.stage:
+                return update_journal.stage(target, say)
+            if a.undo:
+                return update_journal.undo(target, generated_stores(target), asker, say)
+            return update_journal.restore(target, generated_stores(target), a.done, say)
+        except update_journal.JournalError as e:
+            say(f"update: {e}")
+            return 1
     if a.to and a.to.lstrip("=v") != __version__:
-        say(f"update: IntelliRig {__version__} is running, not {a.to}. Install it first "
-            f"(pip install \"intellirig=={a.to.lstrip('=v')}\", or raise the project's requirement and install the dev "
-            "requirements), then run rig update again")
+        others = command.installed()
+        say(f"update: IntelliRig {__version__} is running (from {_running_from()}), not {a.to}. "
+            + ("This machine holds:" + "".join(f"\n  {v} at {p}" for p, v in others) + "\nRun the one you mean by "
+               "its path. " if others else "")
+            + f"Or install it first (pip install \"intellirig=={a.to.lstrip('=v')}\", or raise the project's "
+              "requirement and install the dev requirements), then run rig update again")
         return 1
     errors = (UpdateError, inst.InstallError, rig_seeds.SeedError, config.ConfigError, migrations.MigrationError,
               OSError, json.JSONDecodeError)
+    code, set_aside = preflight(target, a, asker, say)
+    if code is not None:
+        return code
+    began = False
+
+    def begin() -> None:
+        nonlocal began
+        if not _personal(target):
+            try:
+                pinned = migrations.project_version(json.loads((target / "rig.config.json").read_text(
+                    encoding="utf-8")).get("requires"))
+                update_journal.begin(target, pinned, __version__, set_aside)
+                began = True
+            except update_journal.JournalError as e:
+                raise UpdateError(f"{e}. Nothing was written") from None
+
+    def settle() -> None:
+        if began:
+            try:
+                update_journal.finish(target)
+            except update_journal.JournalError as e:
+                say(f"update: the journal could not record what was written ({e})")
+
     try:
         chain = migrations_due(target)
         if chain:
@@ -758,7 +941,7 @@ def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
                     "(run rig update --dry-run again after the migrations to see it in full).")
                 say("\nDry run: nothing was written.")
                 return 0
-            dirty = migrations.uncommitted(target)
+            dirty = [] if set_aside else migrations.uncommitted(target)
             if dirty:
                 say("update: the harness's own files have changes not committed, and a migration is due. Commit them, "
                     "or set them aside (git stash), so the update's changes are the update alone and git can undo "
@@ -767,23 +950,56 @@ def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
             pending = unfinished_update(target, config.merged(json.loads(
                 (target / "rig.config.json").read_text(encoding="utf-8")))["paths"])
             if pending:
-                say(f"update: an earlier update is applied here and not committed ({pending}). Nothing was written")
+                say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or take it "
+                    "back with  rig update --undo  (where the version that applied it kept a journal). Nothing was "
+                    "written")
                 return 1
+            begin()
             tree.write_out()
         u = plan_update(target, a.add_pack)
     except errors as e:
+        settle()
         say(f"update: {e}")
+        if began:
+            say(UNDO_HINT)
         return 1
     if chain:
         u["migrations"], u["migrations_text"], u["migrated_paths"] = done, text, sorted(tree.ops)
     stopped = bool(u["seeds"] and u["seeds"]["stops"])
     if a.dry_run or stopped:
         say(render(u))
+        if a.dry_run and not stopped and nothing_to_update(u) and not a.refresh:
+            say(f"\n{NOTHING}")
         say("\nDry run: nothing was written." if not stopped else
-            "\nSTOPPED: nothing was written. Settle each STOP with the owner, then update again.")
+            "\nSTOPPED: nothing more was written. Settle each STOP with the owner, then update again.")
+        if stopped and began:
+            settle()
+            say(UNDO_HINT)
         return 1 if stopped else 0
-    u["accepted"] = ask_offers(u, _terminal_ask() if ask == "terminal" else ask, say)
-    return apply(u, say)
+    u["accepted"] = ask_offers(u, asker, say)
+    if nothing_to_update(u) and not a.refresh:
+        say(f"update: {NOTHING} Nothing was written.")
+        return 0
+    u["set_aside"] = set_aside
+    if not began:                                 # decision 1: every check that can stop it runs before the first write
+        pending = unfinished_update(target, u["cfg"]["paths"])
+        if pending:
+            say(f"update: an earlier update is applied here and not committed ({pending}). Commit it, or take it "
+                "back with  rig update --undo  (where the version that applied it kept a journal). Nothing was "
+                "written")
+            return 1
+    try:
+        if not began:
+            begin()
+        code = apply(u, say)
+    except Exception:
+        settle()
+        say(UNDO_HINT)
+        raise
+    settle()
+    if code and began:
+        say(UNDO_HINT)
+    return code
 
 
 if __name__ == "__main__":

@@ -60,6 +60,17 @@
    "proof_detail": "user turn at 2026-12-18T19:40:41Z in f068e5db-0106-418a-b6bb-043bef996020.jsonl",
    "supersedes": "one-standard-for-every-script",
    "standing": true
+  },
+  {
+   "id": "what-the-drafts-folder-is-for",
+   "date": "2026-12-20",
+   "ruling": "typically drafts get written until it gets picked up for a phase. there is a good possibility drafts get re numbered to get picked up first in sequence etc. this is the purpose of drafts folder. say for some reason a drafted plan is not fully picked up for implementation, it can divide and provide new plan and leave behind some but with new numbering in drafts folder so it can be picked up as unit of work later.",
+   "words": "typically drafts get written until it gets picked up for a phase. there is a good possibility drafts get re numbered to get picked up first in sequence etc. this is the purpose of drafts folder. say for some reason a drafted plan is not fully picked up for implementation, it can divide and provide new plan and leave behind some but with new numbering in drafts folder so it can be picked up as unit of work later.",
+   "question": "What is the drafts folder for, and what happens to a draft when it is picked up as a unit?",
+   "at": "2026-12-20T18:43:29Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-20T18:43:29Z in ec709090-ccfa-4014-96ae-3737514177b4.jsonl"
   }
  ],
  "questions": []

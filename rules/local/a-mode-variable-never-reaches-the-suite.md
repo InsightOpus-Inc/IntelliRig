@@ -18,7 +18,7 @@ occurrences:
   - "2026-12-11"
   - "2026-12-11"
   - "2026-12-12"
-index: {section: "Tests and verification", order: 312, hook: "Here, nothing from the machine that starts the suite reaches it: IntelliRig's mode variables (RIG_CI, RIG_FULL, ...) are removed, and git runs with a neutral global configuration"}
+index: {section: "Tests and verification", order: 312, hook: "Here, nothing from the starting machine reaches the suite: the RIG_ mode variables are removed, and git runs with a neutral global config"}
 ---
 
 **The rule.** In this repository, nothing from the machine that starts a test

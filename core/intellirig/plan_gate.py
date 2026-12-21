@@ -97,8 +97,13 @@ def relative(path: str, root: Path) -> str | None:
 
 
 def is_code(rel_path: str, cfg: dict) -> bool:
-    """Everything is code unless a not_code glob matches it."""
+    """Everything is code unless a not_code glob matches it. The classification file is not code (H-30, decision
+    14): it travels with the harness or with a product change, and the classification gate judges every change to
+    it."""
     rel = norm(rel_path)
+    stores = (cfg.get("classification") or {}).get("file")
+    if stores and rel == norm(stores):
+        return False
     for glob in cfg["code"]["not_code"]:
         if fnmatch.fnmatch(rel, glob) or (glob.endswith("/**") and rel.startswith(glob[:-2])):
             return False

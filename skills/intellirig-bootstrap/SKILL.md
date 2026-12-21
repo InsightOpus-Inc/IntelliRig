@@ -154,8 +154,18 @@ project before step 6.
    write. The team section of `BOOTSTRAP.md` has the settings.
 
 **If the project already has a harness** (step 2 says `rig.config.json`
-exists), do not install. Offer an update instead: `rig update --dry-run`,
-show the person what it prints, and on their yes run `rig update`. It keeps
+exists), do not install. Offer an update instead. Before the person installs
+the newer version, have them close every editor and agent session open on a
+project that uses IntelliRig: on Windows the install otherwise fails with
+"Access is denied". Then run `rig update --to <version> --dry-run`, show the
+person what it prints, and on their yes run `rig update --to <version>`.
+Name the version: a copy in an active virtual environment answers first, and
+only `--to` makes a copy of another version refuse. With work not committed
+the update stops and lists it, because whether to set it aside is the
+person's call: they run `rig update` in a terminal, or commit or stash first.
+Afterwards `rig update --stage` stages exactly what it wrote, `rig update
+--undo` puts back the tree it found, and after the commit `rig update
+--restore` brings back work the person set aside. It keeps
 everything the project decided. What it offers (a gate, a check, a release
 run this version has and the project lacks) is asked yes or no only of a
 person at a terminal: run by you, it takes none and lists each as offered,
@@ -168,11 +178,13 @@ notes to run `rig join` in each clone for the new `pre-push` hook and to
 require the CI workflow's check). The dry run lists every change they make.
 While a migration is due, commit the harness's own files first: the update
 then refuses while they have uncommitted changes. In project mode, any
-update refuses while an earlier one is applied and not committed. In personal mode git does not
+update refuses while an earlier one is applied and not committed, and says
+which of `--stage`, `--undo` and `--restore` applies. In personal mode git does not
 see the harness's files, so there is nothing to commit and git cannot undo
 the update; `rig update` says so. If the guard refuses every call because
 the installed IntelliRig is newer than the project requires, the update
-calls are still allowed. Run the dry run, show the person, then update.
+calls are still allowed, with `--dry-run`, `--to <version>` or both. Run the
+dry run, show the person, then update.
 
 When an update adds seed rules it writes `rig/reports/seed-update.md`: each
 new seed with the project's three nearest rules. Read it, judge each new seed

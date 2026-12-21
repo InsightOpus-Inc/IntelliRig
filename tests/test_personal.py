@@ -225,7 +225,7 @@ def test_agents_md_alone_is_named_and_a_teams_hooks_path_is_refused(tmp_path):
 def test_update_in_personal_mode_says_git_cannot_undo_it(personal):
     """A15."""
     me = personal
-    r = rig(me, "update")
+    r = rig(me, "update", "--refresh")                                  # at the version running (H-30, decision 4)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "git cannot undo" in r.stdout
     assert git(me, "status", "--porcelain").stdout.strip() == ""

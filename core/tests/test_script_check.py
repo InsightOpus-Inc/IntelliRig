@@ -39,9 +39,21 @@ def fenced(monkeypatch, tmp_path):
     fence.alive(canary)
 
 
+def roomy(cfg=None) -> dict:
+    """A config whose `scripts.seconds` is 60, as `--check <file>` allows (H-30, decision 26): a test about
+    findings still starts the real tool, but no longer races a shared runner's start-up time. The tests about the
+    limit itself set their own budget."""
+    cfg = json.loads(json.dumps(cfg or {}))
+    cfg.setdefault("scripts", {}).setdefault("seconds", 60)
+    return cfg
+
+
+ROOMY = roomy()
+
+
 def call(command, tmp_path, tool="Bash", language=None, cfg=None, seen=None, cwd=None):
     language = language or ("powershell" if tool == "PowerShell" else "shell")
-    return sc.judge_call(command, tool, cwd or tmp_path, tmp_path, cfg or {}, language, seen)
+    return sc.judge_call(command, tool, cwd or tmp_path, tmp_path, roomy(cfg), language, seen)
 
 
 def incident(tmp_path) -> list[str]:
@@ -344,7 +356,7 @@ PS_ALLOWED = ("Write-Output 'Remove-Item \"$a\\$b\" -Recurse'", "Remove-Item -Li
 
 
 def test_a11_a24_powershell_deletes_under_every_powershell_here(tmp_path):
-    pol = sc.policy({})
+    pol = sc.policy(ROOMY)
     for program in powershells():
         for code in PS_REFUSED:
             found = sc.judge_powershell(code.encode("utf-8"), is_file=False, pol=pol, program=program)
@@ -370,7 +382,7 @@ def test_a12_a24_a_powershell_file_needs_its_header_on_every_route(tmp_path):
     write_script(tmp_path, "late.ps1", delete + header)
     write_script(tmp_path, "fixed.ps1", ["Remove-Item out -Recurse -Force"])
     write_script(tmp_path, "broken.ps1", ["if ($true) {", "  Write-Output 'yes'"])
-    pol = sc.policy({})
+    pol = sc.policy(ROOMY)
     verdicts = {}
     for program in powershells():
         for name in ("bare.ps1", "safe.ps1", "late.ps1", "fixed.ps1", "broken.ps1"):
@@ -418,7 +430,7 @@ def test_a13_a_missing_or_broken_tool_refuses_the_run_and_nothing_else(tmp_path,
     assert sysconfig.get_path("scripts") in v["detail"]
     for command in ("ls -la", "git status", "python -m pytest"):
         assert call(command, tmp_path)["decision"] is None
-    assert "was not checked" in sc.judge_write("x.sh", "echo hello\n", {})
+    assert "was not checked" in sc.judge_write("x.sh", "echo hello\n", ROOMY)
     monkeypatch.setattr(sc, "find_shellcheck", real)
 
     def slow(args, data, timeout):
@@ -438,6 +450,76 @@ def test_a13_a_missing_or_broken_tool_refuses_the_run_and_nothing_else(tmp_path,
         sc.start(["shellcheck", "--version"], None, sc.Budget(0.0))     # the budget is spent before anything starts
 
 
+# --- H-30, section E: the check's time is the project's to set ----------------------------------------------------------
+
+def test_h30_a22_scripts_seconds_is_checked_and_reaches_every_judged_call(tmp_path, monkeypatch):
+    from intellirig.config import scripts_problems
+    assert scripts_problems({}) == [] and scripts_problems({"seconds": 20}) == []
+    assert scripts_problems({"seconds": 1}) == [] and scripts_problems({"seconds": 120}) == []
+    for bad in (0, 121, "x", True, None):
+        assert scripts_problems({"seconds": bad}) == ["scripts.seconds: a number of seconds from 1 to 120"], bad
+    write_script(tmp_path, "x.sh", ["echo hello"])
+    write_script(tmp_path, "x.ps1", ["Write-Output 'hello'"])
+    given = []
+
+    def answer(args, data, timeout):
+        given.append(timeout)
+        out = b'{"comments": []}' if "shellcheck" in Path(args[0]).name.lower() else b'{"deletes": [], "errors": []}'
+        return subprocess.CompletedProcess(args, 0, out, b"")
+
+    monkeypatch.setattr(sc, "_spawn", answer)
+    monkeypatch.setattr(sc, "find_shellcheck", lambda: "shellcheck")
+    monkeypatch.setattr(sc, "find_powershells", lambda: ["pwsh"])
+    for cfg, most in (({}, 7), ({"scripts": {"seconds": 20}}, 20)):
+        for command, tool in (("./x.sh", "Bash"), ("./x.ps1", "PowerShell")):
+            given.clear()
+            assert sc.judge_call(command, tool, tmp_path, tmp_path, cfg, "powershell" if tool == "PowerShell"
+                                 else "shell")["decision"] is None
+            assert given and most - 1 < given[0] <= most, (cfg, command, given)
+        given.clear()
+        sc.judge_write("y.sh", "#!/bin/sh\necho hello\n", cfg)
+        assert given and most - 1 < given[0] <= most, (cfg, given)
+
+
+def test_h30_a23_a_refusal_for_time_says_the_seconds_it_had_and_names_the_setting(monkeypatch):
+    with pytest.raises(sc.ToolProblem) as spent:
+        sc.start(["shellcheck", "--version"], None, sc.Budget(0.0, setting=True))
+    assert "ran out of its 0 seconds" in str(spent.value) and "`scripts.seconds` in rig.config.json" in str(spent.value)
+
+    def slow(args, data, timeout):
+        raise subprocess.TimeoutExpired(args, timeout)
+
+    monkeypatch.setattr(sc, "_spawn", slow)
+    with pytest.raises(sc.ToolProblem) as late:
+        sc.start(["pwsh", *sc.PS_FLAGS, str(sc.HELPER)], b"", sc.budget_of(sc.policy({"scripts": {"seconds": 20}})))
+    text = str(late.value)
+    assert "did not answer within the check's 20 seconds" in text and "`scripts.seconds`" in text, text
+    with pytest.raises(sc.ToolProblem) as gate:
+        sc.start(["shellcheck", "--version"], None, sc.Budget(300.0))     # the commit gate's own budget
+    text = str(gate.value)
+    assert "300 seconds" in text and "7 seconds" not in text and "scripts.seconds" not in text, text
+
+
+def test_h30_a24_powershell_alone_starts_without_telemetry_and_the_update_check(monkeypatch):
+    monkeypatch.setenv("H30_MARKER", "kept")
+    for program in ("pwsh", "/usr/bin/pwsh", "C:/Program Files/PowerShell/7/pwsh.exe", "powershell.exe"):
+        env = sc.child_env([program, *sc.PS_FLAGS, str(sc.HELPER)])
+        assert env["POWERSHELL_TELEMETRY_OPTOUT"] == "1" and env["POWERSHELL_UPDATECHECK"] == "Off", program
+        assert env["H30_MARKER"] == "kept" and env["PATH"] == os.environ["PATH"], program
+    assert sc.child_env(["shellcheck", "--version"]) is None
+    assert sc.child_env(["git", "-C", ".", "rev-parse", "HEAD"]) is None
+    seen = {}
+
+    def run(args, **kw):
+        seen[Path(args[0]).stem.lower()] = kw.get("env")
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    monkeypatch.setattr(sc.subprocess, "run", run)
+    sc._spawn(["pwsh", *sc.PS_FLAGS, str(sc.HELPER)], b"", 5)
+    sc._spawn(["shellcheck", "--version"], None, 5)
+    assert seen["pwsh"]["POWERSHELL_UPDATECHECK"] == "Off" and seen["shellcheck"] is None
+
+
 def test_a13_shellcheck_is_found_beside_the_running_python(tmp_path, monkeypatch):
     scripts = tmp_path / "Scripts"
     scripts.mkdir()
@@ -453,13 +535,13 @@ def test_a13_shellcheck_is_found_beside_the_running_python(tmp_path, monkeypatch
 
 def test_a14_a_written_script_gets_every_finding_with_its_tier(tmp_path):
     text = "#!/bin/bash\nunused=1\nrm -rf \"$HELP_DIR/$IMG_DIR/$name\"\n"      # a string; never a file
-    note = sc.judge_write("x.sh", text, {})
+    note = sc.judge_write("x.sh", text, ROOMY)
     assert "SC2115 (tier 1)" in note and "SC2034 (tier 3)" in note and "RIG-HEADER (tier 1)" in note
-    note = sc.judge_write("x.ps1", 'Remove-Item "$a\\$b" -Recurse\n', {})
+    note = sc.judge_write("x.ps1", 'Remove-Item "$a\\$b" -Recurse\n', ROOMY)
     assert "PS-PATH (tier 1)" in note and "PS-HEADER (tier 1)" in note
-    assert sc.judge_write("notes.md", "rm -rf \"$A/$B\"\n", {}) == ""
-    assert sc.judge_write("clean.sh", "#!/bin/sh\necho hello\n", {}) == ""
-    assert "SC2115" in sc.judge_write("hook", "#!/bin/sh\nrm -rf \"$A/$B\"\n", {})
+    assert sc.judge_write("notes.md", "rm -rf \"$A/$B\"\n", ROOMY) == ""
+    assert sc.judge_write("clean.sh", "#!/bin/sh\necho hello\n", ROOMY) == ""
+    assert "SC2115" in sc.judge_write("hook", "#!/bin/sh\nrm -rf \"$A/$B\"\n", ROOMY)
 
 
 # --- A16 to A19: the commit gate --------------------------------------------------------------------------------------
@@ -562,7 +644,7 @@ def test_a19_one_verdict_whoever_asks(tmp_path, repo):
         "second.sh": [f'f="{absent(tmp_path)}/one file"', "rm -f $f"],
         "third.sh": ["unused=1", "echo hello"],
     }
-    pol = sc.policy({})
+    pol = sc.policy(ROOMY)
     for name, rows in cases.items():
         path = write_script(tmp_path, name, rows)
         data = path.read_bytes()

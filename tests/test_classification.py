@@ -1,6 +1,7 @@
 """H-19, section D: the data-classification template a project may take, and its gate. A4 to A10."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -272,3 +273,57 @@ def test_a10_the_dry_run_lists_the_new_seeds_with_the_shipped_local_rules(older,
     out = capsys.readouterr().out
     for name in new:
         assert name in out
+
+
+def test_h30_a16_the_classification_file_travels_with_the_harness_or_the_product(tmp_path):
+    """H-30, decision 14: the classification file is not product code, so the separation gate lets it travel with a
+    harness change (an update, `rig classify --adopt`) or with a product change that adds a store."""
+    from intellirig import plan_gate, separation
+    root, cfg = project(tmp_path, DRAFT)
+    stores = cfg["classification"]["file"]
+    assert not plan_gate.is_code(stores, cfg) and not plan_gate.is_code("./" + stores, cfg)
+    assert plan_gate.is_code("src/app.py", cfg)
+    entry = "- **2026-12-20** H-2: Update the harness"
+    assert separation.problems(["rig.config.json", stores], entry, cfg) == []               # the update's commit
+    assert separation.problems(["src/store.py", stores], "", cfg) == []                     # a product change
+    assert classification.adopt(root, cfg, lambda s: None) == 0
+    adopted = ["rig.config.json", stores, "rig/data-ownership.md", "rig/constitution.md"]
+    assert separation.problems(adopted, entry, cfg) == []                                   # after rig classify --adopt
+    refused = separation.problems(["rig.config.json", stores, "src/app.py"], entry, cfg)
+    assert refused and "src/app.py" in refused[0] and stores not in refused[0]               # product is still product
+
+
+def _without_tested_article(target):
+    """The project's constitution without the tested-commit article, so an update offers it; committed."""
+    path = target / "rig/constitution.md"
+    text = path.read_text(encoding="utf-8")
+    cut = re.sub(r"^## Article \d+: " + re.escape(update.TESTED_TITLE) + r"\n.*?(?=^## |\Z)", "", text,
+                 flags=re.M | re.S)
+    path.write_text(cut, encoding="utf-8")
+    git(target, "commit", "-qam", "H-1: the constitution as this project wrote it")
+    cfg = config._merge(config.DEFAULTS, json.loads((target / "rig.config.json").read_text()))
+    return len(constitution.state(target, cfg)["articles"])
+
+
+@pytest.mark.parametrize("ratified", [True, False])
+def test_h30_a17_two_articles_in_one_update_are_numbered_in_turn(older, capsys, monkeypatch, ratified):
+    """H-30, decision 15: the classification article and the tested-commit article, offered and taken in one run,
+    are N+1 and N+2, printed for a ratified constitution and written into a draft one."""
+    n = _without_tested_article(older)
+    if ratified:
+        real = constitution.state
+        monkeypatch.setattr(constitution, "state", lambda r, c: {**real(r, c), "state": constitution.RATIFIED})
+    asked = []
+
+    def ask(question):
+        asked.append(question)
+        return "y" if "data-classification template" in question or "tested commit" in question else "n"
+
+    assert update.main(["--target", str(older)], say=print, ask=ask) == 0
+    out = capsys.readouterr().out
+    assert sum("tested commit" in q for q in asked) == 1, asked
+    where = out if ratified else (older / "rig/constitution.md").read_text(encoding="utf-8")
+    first = re.search(r"^## Article (\d+): What is stored is classified", where, re.M)
+    second = re.search(r"^## Article (\d+): " + re.escape(update.TESTED_TITLE), where, re.M)
+    assert first and second, where
+    assert (int(first.group(1)), int(second.group(1))) == (n + 1, n + 2)

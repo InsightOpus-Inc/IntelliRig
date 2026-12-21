@@ -12,6 +12,10 @@ import pytest
 
 SOURCE = Path(__file__).resolve().parents[1]
 CORE = str(SOURCE / "core")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from update_answers import IN_PLACE, answered                                   # noqa: E402
+
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "RIG_COMMAND_DIR": "-",
        "PYTHONPATH": CORE}
@@ -105,7 +109,7 @@ def test_an_update_brings_the_hooks_up_to_date_and_keeps_the_projects_own(tmp_pa
     # Not committed: with this package the gates refuse the old hooks (the lint above), which is the point.
     lint = rig(p, "guard", "lint")
     assert lint.returncode == 1 and "rig update" in lint.stdout
-    out = rig(p, "update", "--target", p)
+    out = answered(p, IN_PLACE, ENV, "--refresh")      # H-30: the old hooks kept in place; rewritten at this version
     assert out.returncode == 0, out.stdout + out.stderr
     got = json.loads(settings.read_text())["hooks"]["PreToolUse"]
     assert NEW_MATCHER in [g.get("matcher") for g in got] and OLD_MATCHER not in [g.get("matcher") for g in got]

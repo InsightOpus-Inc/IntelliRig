@@ -1,6 +1,7 @@
 """H-21, decision 2 (D-H-20-12): this repository's suite starts without IntelliRig's own variables, whoever started it.
 
-The root conftest removes every `RIG_` variable but `RIG_SHARD` when a session starts. The probe holds that in every
+The root conftest removes every `RIG_` variable but `RIG_SHARD` when a session starts, then sets `RIG_COMMAND_DIR` to
+`-` (H-30), so no test finds a copy of `rig` this machine holds. The probe holds that in every
 run of the suite; A3 starts the suite on the probe with the variables set, as a shell or `rig gates --ci` would."""
 import os
 import subprocess
@@ -12,7 +13,10 @@ MODE = ("RIG_CI", "RIG_FULL", "RIG_JUDGED_AUTHOR", "RIG_JUDGE_COMMITTED")
 
 
 def test_no_rig_variable_but_the_shard_reaches_a_test():
-    assert [k for k in os.environ if k.startswith("RIG_") and k != "RIG_SHARD"] == []
+    assert [k for k in os.environ if k.startswith("RIG_") and k not in ("RIG_SHARD", "RIG_COMMAND_DIR")] == []
+    # H-30: the root conftest sets this one itself, after the removal, so that no test finds a copy of `rig` this
+    # machine holds; nothing of the machine's reaches a test through it
+    assert os.environ.get("RIG_COMMAND_DIR") == "-"
 
 
 def test_a3_the_suite_clears_the_variables_a_shell_or_a_judgment_set():

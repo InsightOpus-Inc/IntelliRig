@@ -379,6 +379,9 @@ DEFAULTS: dict = {
     # until `enforce` is true (`rig update` offers it).
     "scripts": {
         "enforce": False,
+        # The seconds the tools started for one call the guard judges share, 1 to 120 (H-30). A call that runs out
+        # is refused, never passed; a slow machine raises it. The commit gate allows 300 and `--check <file>` 60.
+        "seconds": 7,
         # A code moved to another tier: {"SC2154": 3}, 0 for not shown. A first-tier code moves only with a reason:
         # {"SC2115": {"tier": 3, "reason": "..."}}.
         "tiers": {},
@@ -672,6 +675,9 @@ def scripts_problems(scripts) -> list[str]:
     out = []
     if not isinstance(scripts.get("enforce", False), bool):
         out.append("scripts.enforce is true or false")
+    seconds = scripts.get("seconds", 7)
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not 1 <= seconds <= 120:
+        out.append("scripts.seconds: a number of seconds from 1 to 120")
     for key in ("quoting", "destructive"):
         v = scripts.get(key, [])
         if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):

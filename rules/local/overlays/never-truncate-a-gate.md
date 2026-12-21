@@ -3,6 +3,9 @@ extends: intellirig/never-truncate-a-gate@0.17.0
 occurrences:
 - '2026-12-11'
 - '2026-12-13'
+- '2026-12-20'
+- '2026-12-20'
+- '2026-12-20'
 enforcement:
   planned: D-H-23-1
 ---

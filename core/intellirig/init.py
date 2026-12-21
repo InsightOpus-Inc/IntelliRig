@@ -324,16 +324,25 @@ def without_shared_wheel_folder(target: Path, folder: str | None) -> list[tuple[
         text = py.read_text(encoding="utf-8")
         new = text
         if folder:
+            before = new
             new = re.sub(rf'^find-links\s*=\s*\[\s*"{re.escape(folder)}"\s*\]\s*\n?', "", new, flags=re.M)
             new = re.sub(r"^\[tool\.uv\]\s*\n(?=\s*(?:\[|\Z))", "", new, flags=re.M)
+            if new != before:                   # only blank lines its own removal left; the separation gate
+                new = re.sub(r"\n{3,}", "\n\n", new)    # counts a blank line as part of the requirement
         dev = re.search(r"^dev\s*=\s*\[[^\]]*\]", new, re.M)
         req = re.search(r'"intellirig\b[^"]*"', dev.group(0)) if dev else None
         if dev and req:
-            inner = re.sub(rf'\s*{re.escape(req.group(0))}\s*,?', "", dev.group(0), count=1)
-            inner = re.sub(r",\s*\]", "]", inner.replace("[ ", "["))
+            block = dev.group(0)
+            # H-30, decision 13: on a line of its own, the requirement goes with its line and every other byte of
+            # the list stays as the project wrote it. A comma left on the item before is valid TOML and is kept.
+            own = re.search(rf'^[ \t]*{re.escape(req.group(0))}[ \t]*,?[ \t]*(?:#[^\n]*)?\r?\n', block, re.M)
+            if own:
+                inner = block[:own.start()] + block[own.end():]
+            else:
+                inner = re.sub(rf'\s*{re.escape(req.group(0))}\s*,?', "", block, count=1)
+                inner = re.sub(r",\s*\]", "]", inner.replace("[ ", "["))
             new = new[:dev.start()] + inner + new[dev.end():]
             new = _add_to_group(new, req.group(0).strip('"'))
-        new = re.sub(r"\n{3,}", "\n\n", new)
         if new != text:
             out.append(("pyproject.toml", new if new.endswith("\n") else new + "\n"))
     rd = target / "requirements-dev.txt"
@@ -387,6 +396,9 @@ linter: it is required, not vendored, and the version is pinned in {pinned}.
    only in the project's virtual environment is not enough: an agent started
    from an editor does not see that environment, and its session guard
    refuses every call. CI and containers install it with {ci}.
+   To install another version over it, first close every editor and agent
+   session open on a project that uses IntelliRig: on Windows the install
+   otherwise fails with "Access is denied".
 2. Once per clone, run `rig join`. It writes this clone's git hooks and the
    agents' server registrations; neither is committed.{wheels}
 3. Code. Until IntelliRig is installed, the agent's session guard refuses every

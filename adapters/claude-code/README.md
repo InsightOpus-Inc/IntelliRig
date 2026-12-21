@@ -125,7 +125,9 @@ what they find. The guard starts nothing else for them.
 
 An inline command gets the first tier only, and only when it holds a deleting
 command. A call with nothing to read (`ls`, `git status`) starts no checker.
-The checks for one call share a budget of seven seconds.
+The checks for one call share a budget of seven seconds by default; a project
+on a slow machine raises it with `scripts.seconds` (1 to 120), and a call
+whose tool has not answered in time is refused, naming the setting.
 
 A project sets its own policy under `scripts` in `rig.config.json`
 ([spec/gates.md](../../spec/gates.md), "The script gate"): `tiers` moves a
@@ -370,8 +372,10 @@ trace when done.
   guard refuses each one with the command that installs the required
   version. When the project requires an older IntelliRig than the one
   running, two calls are let through, because they bring the project up to
-  it: `rig update --dry-run` and `rig update`, or the same as
-  `python -m intellirig update`. A `SessionStart`, a `PostCompact` or a
+  it: `rig update`, alone or with `--dry-run`, `--to <version>` or both, or
+  the same as `python -m intellirig update`. A version is digits and dots,
+  so nothing rides along after it; the update itself refuses a version that
+  is not the one running. A `SessionStart`, a `PostCompact` or a
   `PreCompact` call is never refused for the version.
 - **It sees a call's input, not its result.** It cannot judge what a command
   printed.

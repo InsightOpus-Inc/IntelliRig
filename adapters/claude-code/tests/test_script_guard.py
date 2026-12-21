@@ -47,11 +47,17 @@ def fenced(monkeypatch, tmp_path, project):
 
 @pytest.fixture
 def registry(project):
-    """The project's own registry with the two entries this unit ships."""
+    """The project's own registry with the two entries this unit ships, in a project whose `scripts.seconds` is 60
+    (H-30, decision 26): the guard still starts the real tools, without racing a shared runner's start-up time, and
+    the setting is shown to reach the guard."""
     path = project / "rig" / "guard-rules.json"
     doc = json.loads(path.read_text(encoding="utf-8"))
     doc["rules"].update(ENTRIES)
     path.write_text(json.dumps(doc), encoding="utf-8")
+    config = project / "rig.config.json"
+    cfg = json.loads(config.read_text(encoding="utf-8"))
+    cfg.setdefault("scripts", {})["seconds"] = 60
+    config.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
     return path
 
 

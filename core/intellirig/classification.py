@@ -170,9 +170,11 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def adopt(root: Path, cfg: dict, say=print) -> int:
+def adopt(root: Path, cfg: dict, say=print, shown: int = 0) -> int:
     """Write the classification file and the guide, switch the gate on, and add the article to a draft
-    constitution. A ratified constitution is not touched: the article is printed for a person to add and sign."""
+    constitution. A ratified constitution is not touched: the article is printed for a person to add and sign.
+    `shown` counts the articles the same run printed and did not write, so each is numbered after them (H-30,
+    decision 15)."""
     from . import constitution
     path = path_of(root, cfg)
     if path.exists():
@@ -192,7 +194,7 @@ def adopt(root: Path, cfg: dict, say=print) -> int:
         f"List each store the project keeps, in `{UNCLASSIFIED}` until the {doc['owner']} decides its bin")
     st = constitution.state(root, cfg)
     article = template(root, cfg, "classification-article.md").read_text(encoding="utf-8")
-    article = article.replace("{n}", str(len(st["articles"]) + 1))
+    article = article.replace("{n}", str(len(st["articles"]) + 1 + shown))
     if st["state"] == constitution.DRAFT:
         cpath = constitution.path_of(root, cfg)
         text = cpath.read_text(encoding="utf-8").rstrip("\n")

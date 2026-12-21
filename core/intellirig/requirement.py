@@ -47,6 +47,12 @@ def _release(v: str) -> tuple[int, ...]:
     return tuple(out)
 
 
+def newer(a: str, b: str) -> bool:
+    """Is version a a later release than version b? (H-30, decision 2)"""
+    x, y = _pad(_release(a), _release(b))
+    return x > y
+
+
 def _pad(a: tuple, b: tuple) -> tuple[tuple, tuple]:
     n = max(len(a), len(b))
     return a + (0,) * (n - len(a)), b + (0,) * (n - len(b))

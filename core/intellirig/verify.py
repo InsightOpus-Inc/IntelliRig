@@ -161,6 +161,19 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
     row(bool(cfg["code_graph"]["files"]), "code-graph server declared",
         "no code-graph server is declared (config code_graph): nothing checks a code index against the tree",
         advisory=True)
+    # H-30, decision 12: an update not yet settled, and the work it set aside, are named where a person looks.
+    from . import update_journal
+    try:
+        doc = update_journal.load(root)
+    except update_journal.JournalError:
+        doc = None
+    # A committed update with no work set aside is done; the next `rig update` removes its journal.
+    done = doc is not None and not doc.get("stash") and doc.get("head") != update_journal.head(root)
+    if doc is not None and not done:
+        row(False, "an update is settled",
+            (f"work was set aside by the update to {doc.get('to')} (stash {str(doc['stash'])[:12]}); "
+             if doc.get("stash") else f"the update to {doc.get('to')} is not settled; ")
+            + f"next: {update_journal.pending_step(doc, root)}", advisory=True)
     return rows
 
 

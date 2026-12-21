@@ -142,7 +142,7 @@ def test_a60_a_new_project_owes_the_sweep_from_its_install_day_with_an_empty_map
     (target / "rig.config.json").write_text(json.dumps(cfg, indent=2))
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
-    r = rig(target, "update", "--target", str(target))
+    r = rig(target, "update", "--target", str(target), "--refresh")      # at the version running (H-30)
     assert r.returncode == 0, r.stdout + r.stderr
     release = json.loads((target / "rig.config.json").read_text())["release"]
     assert release["docs_sweep_from"] == init.utc_today() and release["docs_describe"] == {}
@@ -153,7 +153,7 @@ def test_a60_a_new_project_owes_the_sweep_from_its_install_day_with_an_empty_map
     (target / "rig.config.json").write_text(json.dumps(cfg, indent=2))
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "H-2: Map the README").returncode == 0
-    r = rig(target, "update", "--target", str(target))
+    r = rig(target, "update", "--target", str(target), "--refresh")      # at the version running (H-30)
     assert r.returncode == 0, r.stdout + r.stderr
     release = json.loads((target / "rig.config.json").read_text())["release"]
     assert release["docs_sweep_from"] == "2026-01-01" and release["docs_describe"] == {"README.md": ["src/*.py"]}
@@ -176,7 +176,7 @@ def test_h28_a7_a_new_project_has_an_empty_cover_and_an_update_adds_it_and_keeps
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
     manifest = (target / ".githooks" / "fast-gates.txt").read_text()
-    r = rig(target, "update", "--target", str(target))
+    r = rig(target, "update", "--target", str(target), "--refresh")      # at the version running (H-30)
     assert r.returncode == 0, r.stdout + r.stderr
     after = json.loads((target / "rig.config.json").read_text())
     assert after["release"]["docs_cover"] == []
@@ -188,7 +188,7 @@ def test_h28_a7_a_new_project_has_an_empty_cover_and_an_update_adds_it_and_keeps
     (target / "rig.config.json").write_text(json.dumps(after, indent=2))
     git(target, "add", "-A")
     assert git(target, "commit", "-m", "H-2: Ask for documents").returncode == 0
-    r = rig(target, "update", "--target", str(target))
+    r = rig(target, "update", "--target", str(target), "--refresh")      # at the version running (H-30)
     assert r.returncode == 0, r.stdout + r.stderr
     assert json.loads((target / "rig.config.json").read_text())["release"]["docs_cover"] == ["src/**"]
 
