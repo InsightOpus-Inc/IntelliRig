@@ -313,6 +313,36 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/analysis/2026-12-21-paper-gap-register.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Gap register: the paper against IntelliRig, 2026-12-21",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-21",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Gap register: the paper against IntelliRig, 2026-12-21",
+    "Summary",
+    "1. Data classification",
+    "2. The deterministic boundary and escalation",
+    "3. What counts as code, and who changes judgment",
+    "4. The causal record and memory",
+    "5. Duties and deferrals",
+    "6. Where the paper states as built what is not true here",
+    "7. Conflicts: the implementation does the opposite",
+    "8. New gaps, not in the earlier register",
+    "9. Ahead of the paper",
+    "How to read the order"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "0deabf91ec71",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/audits/H-10-audit.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -3687,11 +3717,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 128,
+  "documents": 129,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 69
+   "record": 70
   },
   "broken_links": 0
  }

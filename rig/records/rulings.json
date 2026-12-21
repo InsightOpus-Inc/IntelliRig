@@ -71,6 +71,39 @@
    "by": "balajilx <balajilx@gmail.com>",
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-20T18:43:29Z in ec709090-ccfa-4014-96ae-3737514177b4.jsonl"
+  },
+  {
+   "id": "a-title-is-a-start-trust-needs-proof",
+   "date": "2026-12-21",
+   "ruling": "everyone has to start somewhere in title/position, i wouldnt hold that against axiom but if truly the code starts trusting that without proof it becomes a conflict",
+   "words": "everyone has to start somewhere in title/position, i wouldnt hold that against axiom but if truly the code starts trusting that without proof it becomes a conflict",
+   "question": "Does a role or title a project declares, such as a role holder listed in config, conflict with Axiom 14?",
+   "at": "2026-12-21T00:51:43Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-21T00:51:43Z in 48ed6324-0b0f-47b5-85d5-0aaa62d0431c.jsonl"
+  },
+  {
+   "id": "a-conflict-with-the-paper-is-raised-not-retrofitted",
+   "date": "2026-12-21",
+   "ruling": "paper 0.8 has been reviewed, like i said before implementation can be narrower which is ok, we cannot take implementation and retrofit paper into it. conflicts need to be brought up like today to discuss and resolve.",
+   "words": "paper 0.8 has been reviewed, like i said before implementation can be narrower which is ok, we cannot take implementation and retrofit paper into it. conflicts need to be brought up like today to discuss and resolve.",
+   "question": "When the implementation does the opposite of what paper 0.8 says, which side changes?",
+   "at": "2026-12-21T00:55:32Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-21T00:55:32Z in 48ed6324-0b0f-47b5-85d5-0aaa62d0431c.jsonl"
+  },
+  {
+   "id": "implementation-may-be-narrower-than-the-paper",
+   "date": "2026-12-21",
+   "ruling": "in general paper is allowed to keep broad terms while implementation can choose narrow version of definition on paper",
+   "words": "in general paper is allowed to keep broad terms while implementation can choose narrow version of definition on paper",
+   "question": "May the implementation adopt a narrower definition of a term than the paper gives, without that being a conflict with the paper?",
+   "at": "2026-12-21T02:08:30Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-21T02:08:30Z in 48ed6324-0b0f-47b5-85d5-0aaa62d0431c.jsonl"
   }
  ],
  "questions": []
