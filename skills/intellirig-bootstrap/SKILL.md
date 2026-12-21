@@ -18,9 +18,10 @@ project before step 6.
 1. **Check the machine.** `rig --version` must print the IntelliRig version.
    If `rig` is not found, it is not installed for this person. Tell them, and
    with their yes install it for their user, once per machine:
-   `uv tool install intellirig` (or `pipx install intellirig`). IntelliRig is
-   not on PyPI yet, so today that needs the folder of wheels the person built
-   or was given: ask for it, never guess one, and add `--find-links <folder>`. That puts
+   `uv tool install intellirig` (or `pipx install intellirig`), from PyPI.
+   Where the machine cannot reach an index, it needs the folder of wheels the
+   person built or was given: ask for it, never guess one, and add
+   `--find-links <folder>`. That puts
    `rig` where every terminal, editor and agent finds it, including the
    session guard you are about to register. Do not install it only into the
    project's virtual environment: an agent started from an editor never sees

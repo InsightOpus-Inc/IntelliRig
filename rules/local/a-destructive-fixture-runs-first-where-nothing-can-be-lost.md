@@ -46,10 +46,14 @@ found a defect the Windows runs could not: on Linux, a PowerShell call written
   mounted and no network; the sandbox has no network and one empty results
   folder it can write to.
 - **Mac or Linux:** the container, before the first run on the machine; and
-  the Windows jobs of the test workflow on a branch, pushed before the change
-  reaches main. A push to any branch runs Ubuntu and Windows.
-- **No Docker, or no Windows Sandbox:** the jobs on a branch stand in for the
-  one that is missing. GitHub's runners are discarded after each job.
+  the Windows jobs of the test workflow on a branch's pull request to main,
+  opened (as a draft, if the work is not ready) before the change reaches
+  main. A pull request runs Ubuntu and Windows; a pushed branch alone starts
+  no run. `gh workflow run tests.yml --ref <branch>` runs the same jobs
+  without a pull request.
+- **No Docker, or no Windows Sandbox:** the jobs on a branch's pull request
+  stand in for the one that is missing. GitHub's runners are discarded after
+  each job.
 - The image is built once with `python tests/isolated/run.py image` and kept;
   each run's container or sandbox is removed when the run ends.
 - A unit that does this work carries a `local` acceptance row for it, and its

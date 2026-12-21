@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "85f09b61c3e4",
+   "digest": "e748c4e7705a",
    "inbound": 5
   },
   {
@@ -108,7 +108,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "94c0cff694f7",
+   "digest": "114bc8ff8ba2",
    "inbound": 1
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "de03d1ff1fd1",
+   "digest": "825dcb0b7bf5",
    "inbound": 4
   },
   {
@@ -164,9 +164,9 @@
     "Contributing",
     "License"
    ],
-   "links_total": 12,
+   "links_total": 14,
    "links_broken": 0,
-   "digest": "67932c1fe9eb",
+   "digest": "dc928f5df730",
    "inbound": 0
   },
   {
@@ -184,13 +184,14 @@
     "Security policy",
     "Reporting a vulnerability",
     "Disclosure",
+    "Verifying a release",
     "Supported versions",
     "Dependencies"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "5ce373488baf",
-   "inbound": 1
+   "digest": "d3991df1e827",
+   "inbound": 2
   },
   {
    "path": "docs/brand/README.md",
@@ -227,7 +228,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "a17fab5c0c2a",
+   "digest": "1de61dcec658",
    "inbound": 0
   },
   {
@@ -1000,6 +1001,44 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "8cfd82633343",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-31-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-31: A version tag the owner pushes and approves puts IntelliRig on PyPI with its provenance, and nothing reaches main except through a pull request that passed the suite, reviewed by a code owner when it is not the owner's own (0.25.0): audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-21",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-31: A version tag the owner pushes and approves puts IntelliRig on PyPI with its provenance, and nothing reaches main except through a pull request that passed the suite, reviewed by a code owner when it is not the owner's own (0.25.0): audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "What the documentation says, and what a rehearsal settles",
+    "Every action, its tag and its hash",
+    "Sections A and B: , and the code owners (decisions 1 to 7)",
+    "Audit pass after sections A and B",
+    "Section C: the publication (decisions 8 to 14)",
+    "Audit pass after section C",
+    "Sections D and E: tags, releases and the documents (decisions 15 to 21)",
+    "Amendment 1: a branch's Windows jobs run on its pull request",
+    "Amendment 2: the row for D-H-27-8",
+    "Release run 1, and Amendment 3",
+    "L1 to L3",
+    "Documentation sweep",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "923a05d721e1",
    "inbound": 0
   },
   {
@@ -2051,6 +2090,50 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-31-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-31: A version tag the owner pushes and approves puts IntelliRig on PyPI with its provenance, and nothing reaches main except through a pull request that passed the suite, reviewed by a code owner when it is not the owner's own (0.25.0)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-21",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-31: A version tag the owner pushes and approves puts IntelliRig on PyPI with its provenance, and nothing reaches main except through a pull request that passed the suite, reviewed by a code owner when it is not the owner's own (0.25.0)",
+    "Deferrals taken: 2 (owner)",
+    "Context",
+    "Decisions the owner made",
+    "Locked decisions",
+    "A:  takes a change only through a pull request that passed tier 1",
+    "B: The code owners",
+    "C: The publication",
+    "D: Tags and releases",
+    "E: The documents",
+    "Release",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "Standing rulings",
+    "Amendment 1: a branch's Windows jobs run on its pull request",
+    "Amendment 2: a row for the deferral on the test runner Amendment 1 changed",
+    "Amendment 3: the deferrals the owner's steps settle, and the row for the strike carried in",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout",
+    "Deliberately not built",
+    "Recall refresh",
+    "Deferred",
+    "Appendix: decision history"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "4b92d10f055f",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2561,6 +2644,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "365e973f328b",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-31-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-31",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-21",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-31",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "e26182ef2ed8",
    "inbound": 0
   },
   {
@@ -3717,11 +3823,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 129,
+  "documents": 132,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 70
+   "record": 73
   },
   "broken_links": 0
  }

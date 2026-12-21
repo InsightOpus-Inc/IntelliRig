@@ -169,14 +169,30 @@ def test_identity_and_visibility_settings_say_nothing_of_the_owner():
     assert CFG["visibility"] == "private" and CFG["bot"]["email"].endswith(".invalid")
 
 
-@pytest.mark.parametrize("text", [
-    (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"),
-    (ROOT / ".github/workflows/live.yml").read_text(encoding="utf-8"),
-    DEMO_WORKFLOW,
-], ids=["tests.yml", "live.yml", "demo"])
-def test_every_action_is_pinned_by_its_full_hash(text):
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+def unpinned(text: str) -> list:
+    """Every `uses:` of a workflow that does not name its action by a full 40-character commit hash."""
     uses = re.findall(r"uses:\s*(\S+)", text)
-    assert uses and all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u) for u in uses), uses
+    return [u for u in uses if not re.fullmatch(r"[\w.-]+/[\w.-]+(?:/[\w./-]+)?@[0-9a-f]{40}", u)]
+
+
+@pytest.mark.parametrize("text", [p.read_text(encoding="utf-8") for p in WORKFLOWS] + [DEMO_WORKFLOW],
+                         ids=[p.name for p in WORKFLOWS] + ["demo"])
+def test_every_action_is_pinned_by_its_full_hash(text):
+    """H-31 A1: every workflow under .github/workflows/, found by a glob, so one added later cannot escape."""
+    assert re.findall(r"uses:\s*(\S+)", text) and not unpinned(text), unpinned(text)
+
+
+def test_the_pin_check_finds_every_workflow_and_refuses_an_action_named_by_a_tag():
+    """H-31 A1: the glob finds the workflows this repository holds, and an action named by a tag or a branch fails."""
+    assert {"tests.yml", "live.yml", "diagnose-windows.yml"} <= {p.name for p in WORKFLOWS}
+    fixture = ("steps:\n"
+               "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1\n"
+               "  - uses: actions/setup-python@v7.1.0\n"
+               "  - uses: pypa/gh-action-pypi-publish@release/v1\n")
+    assert unpinned(fixture) == ["actions/setup-python@v7.1.0", "pypa/gh-action-pypi-publish@release/v1"]
 
 
 def test_the_demo_workflow_installs_the_wheel_by_hash_and_runs_on_the_runner_a_scenario_names():

@@ -60,6 +60,7 @@ None.
 - `a-style-rule-lints-every-copy-surface`: A copy-style rule gets a lint covering every surface copy is written on; each restatement is a strike
 - `stage-by-the-tracked-case`: Stage by the exact case git tracks, and check the commit's file list; a wrong-case path stages nothing
 - `the-catalog-is-rebuilt-after-the-last-edit`: Here, run `rig regen` and stage what it wrote after the last document edit, row marks and audit lines included, before a release run
+- `a-records-commit-is-a-tested-commit`: Here, a records commit is tested: read the last one's message, waive due oracles first, commit with RIG_FULL=1
 
 ### Memory, records and documents
 

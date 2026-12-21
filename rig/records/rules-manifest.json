@@ -2402,6 +2402,52 @@
    "supersedes": "ca747eeaf9325907ce573c98ed022a501bddcdb41205bed5ccda98f4d9888e3f",
    "version": 6,
    "written_at": "2026-12-20T23:10:56Z"
+  },
+  {
+   "sha256": "2aacde880ea57733b7a54818121953d6199d18b8e18c487195715ed2462951c6",
+   "slug": "a-records-commit-is-a-tested-commit",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-21T03:20:45Z"
+  },
+  {
+   "overlay": "rules/local/overlays/derive-conventions-from-the-corpus.md",
+   "seed": "intellirig@0.24.0",
+   "sha256": "b991c14da65386f771d5d7cf5ccd9a07b9699dc22244a1d5bb97f0e60a9cbdad",
+   "slug": "derive-conventions-from-the-corpus",
+   "supersedes": "4f41381ab298877dcf600c5c417c73202506991b5714bdbc1b849bcd44abb633",
+   "version": 6,
+   "written_at": "2026-12-21T03:20:45Z"
+  },
+  {
+   "sha256": "f0d4f61e120ccc802ec837a7035da2f5cdf452c92249faf48022bf47fb1ea0e6",
+   "slug": "a-records-commit-is-a-tested-commit",
+   "supersedes": "2aacde880ea57733b7a54818121953d6199d18b8e18c487195715ed2462951c6",
+   "version": 2,
+   "written_at": "2026-12-21T03:21:07Z"
+  },
+  {
+   "sha256": "96d739da617090210169bc038db1d3946f98951091abfac9699c12c82f76b91e",
+   "slug": "a-records-commit-is-a-tested-commit",
+   "supersedes": "f0d4f61e120ccc802ec837a7035da2f5cdf452c92249faf48022bf47fb1ea0e6",
+   "version": 3,
+   "written_at": "2026-12-21T04:01:04Z"
+  },
+  {
+   "sha256": "9c74e8d1c0058e0f502e0809edfd5022d81229404f61c55ec744ed1c92797fee",
+   "slug": "a-destructive-fixture-runs-first-where-nothing-can-be-lost",
+   "supersedes": "2ad35e8344946dd27cbd5e1cd3523dbdf30380156a8357e63fdfe568a0f12702",
+   "version": 2,
+   "written_at": "2026-12-21T06:34:17Z"
+  },
+  {
+   "overlay": "rules/local/overlays/the-plan-is-in-its-gate-form-before-the-owner-rules.md",
+   "seed": "intellirig@0.25.0",
+   "sha256": "fa1a2ed35e7881890af647e6aaa3711175200395f6beb7417c6987b11835bf22",
+   "slug": "the-plan-is-in-its-gate-form-before-the-owner-rules",
+   "supersedes": "b345fb96b9b36371b643460de6a0d654337bf1f127ba9778350f585ab431bec0",
+   "version": 6,
+   "written_at": "2026-12-21T06:34:17Z"
   }
  ]
 }

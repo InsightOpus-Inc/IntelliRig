@@ -130,7 +130,8 @@ def check_container_args(args: list[str], image: str) -> None:
 
 def run_container(pytest_args: list[str], image: str = IMAGE) -> int:
     if shutil.which("docker") is None:
-        raise Refused("docker is not on PATH; without it, tier 1's jobs on a pushed branch stand in (CONTRIBUTING.md)")
+        raise Refused("docker is not on PATH; without it, tier 1's jobs on the branch's pull request stand in "
+                      "(CONTRIBUTING.md)")
     if start(["docker", "image", "inspect", image], timeout=120).returncode != 0:
         raise Refused(f"the image `{image}` is not built: run `python tests/isolated/run.py image` "
                       "(it downloads packages, so here it waits for the owner's word)")
@@ -244,8 +245,8 @@ def sandbox_folders(staging: Path, results: Path, shellcheck: Path | None) -> li
 
 def run_sandbox(pytest_args: list[str], shellcheck: Path | None = None) -> int:
     if sys.platform != "win32" or shutil.which("wsb") is None:
-        raise Refused("Windows Sandbox's `wsb` is not here; without it, tier 1's Windows jobs on a pushed "
-                      "branch stand in (CONTRIBUTING.md)")
+        raise Refused("Windows Sandbox's `wsb` is not here; without it, tier 1's Windows jobs on the branch's "
+                      "pull request stand in (CONTRIBUTING.md)")
     results = Path(tempfile.mkdtemp(prefix=RESULTS_PREFIX))
     staging = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX))
     sandbox = None

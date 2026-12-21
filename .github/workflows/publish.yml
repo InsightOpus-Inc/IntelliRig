@@ -1,0 +1,178 @@
+# Publishes intellirig's wheel (H-31, section C). PyPI registers this file's
+# name for the trusted publisher: renaming it breaks the publisher.
+#
+# A tag vMAJOR.MINOR.PATCH, pushed by the owner (.github/rulesets/release-tags.json
+# lets nobody else create one), publishes to PyPI once the owner approves the
+# job on the environment `pypi`. A run started by hand on main publishes to
+# TestPyPI through the environment `testpypi`: the rehearsal.
+#
+# No secret is read: PyPI trusts this workflow's identity. The jobs that hold
+# `id-token: write` never check out the repository and never run its code; the
+# job that runs setup.py holds no identity. `attest` runs only while the
+# repository is public, and the publication follows it, so nothing is
+# published from a private repository (decision O1).
+#
+# Every action is pinned by its full commit hash; the comment names the tag.
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Refuse before anything is built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/publish/check.py
+
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Install the harness's requirements
+        run: python -m pip install -r requirements-harness.txt "setuptools>=77"
+      - name: Build the wheel as tier 1 builds the one it tests
+        run: python -m pip wheel --no-deps --no-build-isolation -q -w dist .
+      - name: Install it into a fresh environment and compare the version it reports
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            expected="$(python -c 'import re, pathlib; print(re.search(r"__version__ = \"([^\"]+)\"", pathlib.Path("core/intellirig/__init__.py").read_text()).group(1))')"
+          fi
+          python -m venv "$RUNNER_TEMP/fresh"
+          "$RUNNER_TEMP/fresh/bin/python" -m pip install -q --no-deps dist/*.whl
+          reported="$(cd "$RUNNER_TEMP" && "$RUNNER_TEMP/fresh/bin/python" -c 'import intellirig; print(intellirig.__version__)')"
+          echo "expected $expected, the installed wheel reports $reported"
+          test "$reported" = "$expected"
+      - name: Write the checksums
+        run: |
+          mkdir sums
+          (cd dist && sha256sum ./*.whl) > sums/SHA256SUMS
+          cat sums/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: wheel
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sums
+          path: sums/
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheel
+          path: dist/
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: dist/*.whl
+
+  publish-pypi:
+    needs: attest
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/p/intellirig
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheel
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+
+  publish-testpypi:
+    needs: attest
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/intellirig
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheel
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  release:
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: wheel
+          path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: sums
+          path: sums/
+      - name: Make the GitHub release, or complete the one a run before this left
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          state="$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          if [ "$state" = "false" ]; then
+            echo "the release $TAG is already published; it is immutable and complete"
+            exit 0
+          fi
+          if [ "$state" = "none" ]; then
+            gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" \
+              --notes "intellirig $TAG: the wheel PyPI holds, and its SHA-256. Verify it as SECURITY.md says."
+          fi
+          gh release upload "$TAG" dist/*.whl sums/SHA256SUMS --repo "$REPO" --clobber
+          gh release edit "$TAG" --repo "$REPO" --draft=false

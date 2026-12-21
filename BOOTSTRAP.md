@@ -60,10 +60,10 @@ ShellCheck where the check looks only when it runs in that same Python. The
 line the install writes for the project's members,
 `uv tool install intellirig==<version>`, names no extra.
 
-IntelliRig is not on PyPI yet, so today the install line above needs the
-folder of wheels the person built or was given: `uv tool install intellirig --find-links
-<folder>`. Ask for the folder; never guess one. That puts `rig` in the
-person's own bin folder, where every terminal, editor and coding agent finds
+The install line above installs from PyPI. Where the machine cannot reach an
+index, it needs the folder of wheels the person built or was given:
+`uv tool install intellirig --find-links <folder>`. Ask for the folder; never
+guess one. That puts `rig` in the person's own bin folder, where every terminal, editor and coding agent finds
 it, whatever the project is written in. An organisation that serves packages
 from a folder or an internal index adds `--find-links <folder>` or
 `--index-url <index>`. Never install it into the system Python, and do not
@@ -76,9 +76,10 @@ Then, once, add the bootstrap skill: `rig init --install-skill`. In the
 project, `/intellirig-bootstrap` (Claude Code, Cursor) or
 `$intellirig-bootstrap` (Codex) runs the steps below.
 
-IntelliRig is not yet published to a public index. Until it is, build the
-wheel from a clone (`python -m pip wheel --no-deps -w <folder> <clone>`) and
-install from that folder with `--find-links <folder>`. Pass the folder the
+IntelliRig is on PyPI from 0.25.0. Where the project's members cannot reach
+an index, build the wheel from a clone (`python -m pip wheel --no-deps -w
+<folder> <clone>`) and install from that folder with `--find-links <folder>`.
+Pass the folder the
 project's members can reach as `find_links` in the answers file. The install
 keeps it out of the project's manifests (`pyproject.toml`,
 `requirements-dev.txt`, `mise.toml`), where one machine's path would break
@@ -670,14 +671,15 @@ data-retention policy before adopting IntelliRig.
 
 ## Try it on a test project
 
-A sequence to see the whole path on one machine, with IntelliRig built from a
-clone. `<clone>` is your clone of IntelliRig; `<wheels>` is any empty folder.
-The commands work in PowerShell and in Git Bash.
+A sequence to see the whole path on one machine. It installs IntelliRig from
+PyPI; to try a build of your own clone instead, build the wheel into any
+empty folder `<wheels>` (`python -m pip wheel --no-deps -w <wheels> <clone>`)
+and add `--find-links <wheels>` to each install line. The commands work in
+PowerShell and in Git Bash.
 
 ```
-# 1. Build the wheel from the clone, then install rig for your user and add the skill
-python -m pip wheel --no-deps -w <wheels> <clone>
-uv tool install intellirig --find-links <wheels>
+# 1. Install rig for your user and add the skill
+uv tool install intellirig
 rig --version                     # intellirig <version>
 rig init --install-skill
 
@@ -692,18 +694,19 @@ git commit -m "the product so far"
 
 3. Open `demo` in your coding agent and type `/intellirig-bootstrap`
    (`$intellirig-bootstrap` in Codex). The agent inspects the project, asks
-   its questions (the wheel folder among them, with `<wheels>` offered), shows
+   its questions (the wheel folder among them: none, or `<wheels>` for a
+   build of your own), shows
    the plan, and installs only when you say yes. It then shows you what the
    install added and asks before it commits; on your word it stages those
    files by name and makes the bootstrap commit, which runs every gate through
    `.git/hooks`.
 4. Start a new agent session. The session guard is now active.
 
-A teammate, on another machine or user account, with the wheel at the same
-path:
+A teammate, on another machine or user account (with `--find-links <wheels>`
+and the wheel at the same path, for a build of your own):
 
 ```
-uv tool install intellirig==<version> --find-links <wheels>
+uv tool install intellirig==<version>
 git clone <demo> demo-clone
 cd demo-clone
 rig join
@@ -871,6 +874,10 @@ catalog are rebuilt after the plan draft. A project that tracks `uv.lock` is
 told to run `uv lock` and commit the lock apart. The script check's time
 limit is the project's to set (`scripts.seconds` in `rig.config.json`,
 default 7, from 1 to 120), and a refusal for time says the seconds it had.
+
+0.25.0 needs no migration either, and changes nothing a project holds. It is
+the first version on PyPI: from it, `uv tool install intellirig==<version>`
+works without a folder of wheels.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

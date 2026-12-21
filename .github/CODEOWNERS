@@ -1,0 +1,18 @@
+* @balajilx
+
+# What judges a change, what the wheel is built from, and the records (H-31
+# decision 7). Each line names the owner again, so the intent survives when the
+# first line later goes to a team.
+/core/ @balajilx
+/adapters/ @balajilx
+/seeds/ @balajilx
+/packs/ @balajilx
+/skills/ @balajilx
+/rules/ @balajilx
+/rig/ @balajilx
+/.claude/ @balajilx
+/.github/ @balajilx
+/rig.config.json @balajilx
+/product.json @balajilx
+/pyproject.toml @balajilx
+/setup.py @balajilx

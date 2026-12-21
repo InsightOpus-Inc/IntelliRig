@@ -1,19 +1,23 @@
 # Tier 1 (H-13): this repository's own suite, in the shards the release run
 # uses, on GitHub-hosted runners.
 #
-# While the repository is private, its minutes count against InsightOpus-Inc's
-# Team plan (Linux x1, Windows x2, macOS x10), so a push runs Linux and Windows
-# on the oldest supported Python, and a pull request to main, the nightly run
-# and a run started by hand add Linux on the newest Python and macOS.
-# WHEN THE REPOSITORY IS PUBLIC, where hosted runners are free: make `push` use
-# the full matrix too (replace the `matrix.config` expression's push branch
-# with the full list), as H-13 decision 14 says.
+# A push runs only for main: a branch is tested once, as its pull request, and
+# a tag starts no run (H-31 decision 2). While the repository is private, its
+# minutes count against InsightOpus-Inc's Team plan (Linux x1, Windows x2,
+# macOS x10), so a push runs Linux and Windows on the oldest supported Python.
+# A pull request to main, the nightly run, a run started by hand, and every
+# push once the repository is public, add Linux on the newest Python and macOS
+# (H-31 decision 3): nothing is edited on the day it becomes public.
+#
+# The job `tier 1` passes only when every shard passed. It is the one check
+# the rulesets under .github/rulesets/ require (H-31 decision 1).
 #
 # Every action is pinned by its full commit hash; the comment names the tag.
 name: tests
 
 on:
   push:
+    branches: [main]
   pull_request:
     branches: [main]
   schedule:
@@ -23,9 +27,10 @@ on:
 permissions:
   contents: read
 
+# A run on main is never cancelled by a newer one: publish.yml reads it.
 concurrency:
   group: tests-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   suite:
@@ -36,7 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-        config: ${{ fromJSON(github.event_name == 'push'
+        config: ${{ fromJSON(github.event_name == 'push' && github.event.repository.private
           && '[{"os":"ubuntu-latest","python":"3.10"},{"os":"windows-latest","python":"3.10"}]'
           || '[{"os":"ubuntu-latest","python":"3.10"},{"os":"windows-latest","python":"3.10"},{"os":"ubuntu-latest","python":"3.x"},{"os":"macos-latest","python":"3.x"}]') }}
     env:
@@ -60,3 +65,17 @@ jobs:
           git config --global user.email "ci@users.noreply.github.com"
       - name: Run this shard of the suite
         run: python -m pytest core adapters packs tests -q -p no:cacheprovider
+
+  tier-1:
+    name: tier 1
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard of the suite passed
+        env:
+          SUITE: ${{ needs.suite.result }}
+        run: |
+          echo "the suite's result: $SUITE"
+          test "$SUITE" = "success"

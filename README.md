@@ -3,6 +3,8 @@
   <img src="docs/brand/intellirig-mark-on-light.svg" alt="IntelliRig" width="96" height="96">
 </picture>
 
+[![License: Apache-2.0 AND CC0-1.0](https://img.shields.io/badge/license-Apache--2.0%20AND%20CC0--1.0-blue)](https://github.com/InsightOpus-Inc/IntelliRig/blob/main/LICENSE)
+
 # intellirig
 
 A harness for AI-assisted software development that any repository can
@@ -33,18 +35,17 @@ rig init --install-skill      # once: your agent learns the bootstrap
 /intellirig-bootstrap         # in your agent, in the project: inspect, ask, plan, set up, commit
 ```
 
-**IntelliRig is not on PyPI yet.** Until it is, `uv tool install intellirig`
-on its own finds nothing. Build the wheel from a clone and install from that
-folder instead:
+IntelliRig is on PyPI from 0.25.0. Each file there carries PyPI's
+attestation and GitHub's build provenance; [`SECURITY.md`](SECURITY.md) says
+how to verify one. Where a machine cannot reach an index, build the wheel from
+a clone and install from that folder, as the air-gapped route of
+[`spec/distribution.md`](spec/distribution.md) describes:
 
 ```
 git clone https://github.com/InsightOpus-Inc/IntelliRig
 python -m pip wheel --no-deps -w <wheels> IntelliRig
-uv tool install intellirig --find-links <wheels>
+uv tool install intellirig --no-index --find-links <wheels>
 ```
-
-Everywhere below, read `uv tool install intellirig` as that last line until
-the package is published.
 
 A teammate installs the version the project names (`uv tool install
 intellirig==<version>`), clones, and runs `rig join` once. Until IntelliRig is
@@ -76,7 +77,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Causal graph: generated from the change log and rules, with a per-file lookup of past entries, open deferrals and rules | Implemented |
 | MCP lifecycle contract, health probe, and a server offering the graph and rules as query tools | Implemented |
 | Install verifier | Implemented |
-| The `intellirig` package: `rig init` writes only data into a project, declares the requirement where the project keeps its development tools, and `rig join` writes each clone's git hooks; a project that requires another version is stopped with the command that installs it | Implemented; built and installed from a wheel, offline and by hash, in the test suite on Linux and Windows, and on macOS for pull requests to `main` and nightly; not yet published to an index |
+| The `intellirig` package: `rig init` writes only data into a project, declares the requirement where the project keeps its development tools, and `rig join` writes each clone's git hooks; a project that requires another version is stopped with the command that installs it | Implemented; built and installed from a wheel, offline and by hash, in the test suite on Linux and Windows, and on macOS for pull requests to `main` and nightly; published to PyPI by `.github/workflows/publish.yml`, from a tag the owner pushes and approves, with its provenance |
 | Adoptable rules | 112: 64 practice, 48 craft |
 | Script check: a shell or PowerShell script is linted before an agent runs it and at a commit, and also when the agent writes it in Claude Code or adds it with a patch in Codex (ShellCheck, PowerShell's own parser); a delete that an empty variable would aim at the root is refused, other findings go to the agent to fix or to a person | Implemented. The commit gate is offered at install and by `rig update`, and the default is not to take it; where taken, it reports only until the project sets `scripts.enforce` |
 | The Judgment Compiler paper, v0.8, as Markdown with a generated Word copy | In `paper/` |
@@ -95,7 +96,7 @@ also has a sequence to try the whole path on a throwaway project.
 | Instruction-file ratchet: an agent's instruction file, read by every session, grows only with a log entry naming it | Implemented |
 | Codex adapter (`adapters/codex`): the same session guard under Codex's hook contract | Implemented against the documented hook contract; not yet run in a live session. File reads do not yet reach the guard (D-H-10-10) |
 | Cursor adapter (`adapters/cursor`): the same session guard under Cursor's shell, MCP and tool-call hooks | Implemented against the documented hook contract; not yet run in a live session. File reads do not yet reach the guard (D-H-13-2); `rig guard lint` says so |
-| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; eight rules of its own so far, in `rules/local/`, and eighteen overlays holding its own strikes on rules it ships, in `rules/local/overlays/` |
+| Self-hosting: this repository runs its own gates from its source in `core/`, with a declared boundary between what is shipped and what is its own (`product.json`) | Implemented; nine rules of its own so far, in `rules/local/`, and eighteen overlays holding its own strikes on rules it ships, in `rules/local/overlays/` |
 | Teams: one command to set up a fresh clone (`rig join`), one to rebuild every generated store, ending with the document catalog where the project keeps one (`rig regen`), a gate that keeps harness changes and product changes in separate commits and separate logs, and a commit-message check that every subject names its unit of work | Implemented |
 | Personal mode: one member uses IntelliRig in their own clone, with nothing of it committed and the team's files untouched; `rig promote` turns it into the project's on a branch, for a pull request; `rig remove` takes IntelliRig out again, in either mode, and is the only way a removal passes | Implemented (0.17.0); personal mode for Claude Code only |
 | CI binding: `rig gates --ci <base>..<head>` judges each commit of a pull request as its commit hook would have. The install writes `.github/workflows/intellirig.yml` to run it on every pull request, review of one, merge group and push to the default branch, and `rig join` writes a `pre-push` hook that runs the same check | Implemented (0.17.0); binding once the team's branch protection requires the check (`BOOTSTRAP.md`, the team section) |
@@ -195,9 +196,10 @@ Whichever way it starts, `rig init` does the work: it inspects the project,
 lists the questions, prints the plan and sets up. The agent relays; it does
 not decide what to look for or what to ask.
 
-Until IntelliRig is published, step 1 is the build-and-install from a
-folder shown under "How it is installed", and a teammate needs the same
-folder (`--find-links <wheels>`). `BOOTSTRAP.md` has the full sequence.
+Step 1 installs from PyPI. Where a machine cannot reach an index, it is the
+build-and-install from a folder shown under "How it is installed", and a
+teammate needs the same folder (`--find-links <wheels>`). `BOOTSTRAP.md` has
+the full sequence.
 
 ## Requirements
 

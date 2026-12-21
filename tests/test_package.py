@@ -142,6 +142,7 @@ def test_the_wheel_carries_what_its_index_page_shows(wheel):
     readme = (SOURCE / "README.md").read_text(encoding="utf-8")
     assert meta["Description-Content-Type"] == "text/markdown"
     assert " ".join(meta.get_payload().split()) == " ".join(readme.split()) and "\n# intellirig\n" in readme
+    assert "not on PyPI" not in meta.get_payload() and "not yet published" not in meta.get_payload()   # H-31, 18
     repo = "https://github.com/InsightOpus-Inc/IntelliRig"
     urls = meta.get_all("Project-URL")
     for label in ("Homepage", "Documentation", "Source", "Issues", "Changelog"):

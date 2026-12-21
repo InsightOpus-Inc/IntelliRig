@@ -108,8 +108,8 @@ copy; the results folder is kept, and its path printed.
 | Your machine | Before the first run on it | Before the change reaches `main` |
 |---|---|---|
 | Windows | the container and Windows Sandbox | nothing more |
-| Mac or Linux | the container | the Windows jobs on a branch: a push to any branch runs Ubuntu and Windows |
-| No Docker, or no Windows Sandbox | the jobs on a branch stand in for the one that is missing | the same |
+| Mac or Linux | the container | the Windows jobs on a branch's pull request to `main` (a draft will do): a pull request runs Ubuntu and Windows, a pushed branch alone starts no run; or `gh workflow run tests.yml --ref <branch>` |
+| No Docker, or no Windows Sandbox | the jobs on a branch's pull request stand in for the one that is missing | the same |
 
 A unit that does this work carries a `local` acceptance row for it and
 records each run in its audit. Nothing checks the rule: no gate can tell
@@ -202,11 +202,19 @@ To commit:
    commits being pushed, as CI will judge them. A push to `main` refuses a
    checkpoint: make it a tested commit first (a release run, or `RIG_FULL=1`
    on the commit), or fold it into one.
+7. Push the unit's branch, named for the unit (`h-31`), never `main`, and
+   open a pull request to `main` (`gh pr create`). Tier 1 runs on it, and
+   `main` takes it only once the check `tier 1` passed. The owner merges it
+   with a merge commit, so every commit keeps its hash, its sign-off and its
+   `Rig-Tested` line, and the records that cite a commit stay true; squash and
+   rebase merges are refused on `main`. From the moment the owner applies the
+   rulesets in `.github/rulesets/`, `git push origin main` is refused for
+   everyone (H-31, "Branch protection" below).
 
 To build the package: `python -m pip wheel --no-deps -w dist .` The wheel holds
 `core/intellirig` and, under `intellirig/_shipped/`, every shipped path of
-`product.json` that is data. Publishing it to an index is the owner's
-decision.
+`product.json` that is data. Publishing it is the owner's decision, each
+time: "Publishing a version" below.
 
 A gate that fails is fixed. It is never skipped with `--no-verify`.
 
@@ -222,7 +230,7 @@ passed, failed, skipped, or waiting, and only "passed" counts as passing.
 
 | tier | what it tests | where it runs | when |
 |---|---|---|---|
-| 1 | the whole suite in four shards, and the package tests | GitHub Actions, `.github/workflows/tests.yml` | Linux and Windows on Python 3.10 on every push; a pull request to `main`, the nightly run and a run started by hand add Linux on the newest Python and macOS |
+| 1 | the whole suite in four shards, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Linux and Windows on Python 3.10, and Linux on the newest Python and macOS on all but a push while the repository is private |
 | 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly and on demand; owed before the first public release |
 | 3 | a real Claude Code session working under the guard | your machine | on demand; owed before the first public release |
 
@@ -340,11 +348,13 @@ the row, the tester's name and email as git has them, their words, the time
 and the commit. Nobody records a manual pass for someone else. The row's
 evidence cites the line.
 
-**Costs.** This repository is private, so tier 1's minutes count against the
-owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
-a push runs Linux and Windows on one Python only, and macOS and the newest
-Python run only on pull requests to `main`, nightly and when started by
-hand. Tier 2's minutes
+**Costs.** While this repository is private, tier 1's minutes count against
+the owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
+a push to `main` runs Linux and Windows on one Python only, and macOS and the
+newest Python run only on pull requests to `main`, nightly and when started
+by hand. Once the repository is public, hosted runners are free and a push
+runs the full list too, with nothing edited (`tests.yml` reads whether the
+repository is private). Tier 2's minutes
 count against `intellirig-e2e`'s own allowance. Tier 3 uses the logged-in
 Claude account. Each session is capped at `agent.max_turns` turns, or at the
 number its step gives. A full run of six scenarios, once each, took about two
@@ -359,13 +369,50 @@ the six level-2 runs. A second commit follows the push, of records only:
 the acceptance rows that can pass only once the commit has left the
 machine, such as tier 1 green on the pushed commit, with the lines that
 record them in `rig/records/test-runs.jsonl`. Its subject names the unit
-and what it records (`H-<n>: record M1, tier 1 green on <commit>`).
+and what it records (`H-<n>: record M1, tier 1 green on <commit>`). Both
+commits reach `main` through the unit's pull request (step 7 of "To
+commit"); the records commit through a pull request of its own when the
+first is already merged.
+
+**Publishing a version.** A release is not a publication: a version reaches
+PyPI only when the owner tags it. After the pull request that carries the
+version's release is merged, and tier 1 has passed on the push of its merge
+commit to `main`, the owner tags that merge commit `vMAJOR.MINOR.PATCH`
+(the version the change log's newest entry names) and pushes the tag.
+`.github/workflows/publish.yml` then runs:
+
+1. `verify` refuses, before anything is built, unless the tag is
+   `vMAJOR.MINOR.PATCH` in full, it equals `intellirig.__version__`,
+   `seeds/seed.json` and the version `rig.config.example.json` requires, the
+   change log's newest entry names it, the commit is on `main`, and the
+   newest tier 1 run started by that commit's push finished and succeeded
+   (`python .github/publish/check.py`).
+2. `build` builds the wheel with the command the package tests use, installs
+   it into a fresh environment, compares the version it reports with the tag,
+   and writes `SHA256SUMS`.
+3. `attest` makes GitHub's build provenance for the wheel. It runs only while
+   the repository is public, and nothing after it runs otherwise.
+4. `publish-pypi` waits on the environment `pypi` until the owner approves
+   it, then uploads the wheel with PyPI's attestation. No token is stored:
+   PyPI trusts the workflow.
+5. `release` makes the GitHub release for the tag, with the wheel and
+   `SHA256SUMS`, and publishes it; from then on its tag and files cannot
+   change.
+
+The same workflow started by hand on `main` publishes to TestPyPI, through
+the environment `testpypi`: the rehearsal. Only the owner can create a `v*`
+tag (`.github/rulesets/release-tags.json`). A refusal by `verify` built
+nothing: fix what it names, and for a tag on the wrong commit the owner
+deletes the tag and pushes it again. A version is spent once its file is on
+PyPI: a fault found afterwards is fixed by yanking the release and publishing
+the next patch version; nothing is deleted. The release's runbook says what
+to do when a later step fails.
 
 **Tiers 2 and 3 are owed before the first public release.** No release
 here waits for them today, and no tier 2 run is on record yet
 (`python tests/live/run_log.py show` lists the runs on record). Their first
-pass is planned with the publishing of the package, in a draft plan that is
-not committed yet. The check that
+pass comes before the first version is published to PyPI (H-31, decision
+O4). The check that
 holds a release to them is written, and is not part of the release run:
 
 ```
@@ -399,9 +446,24 @@ branch, is not held for open rows; the commit-msg hook marks it
 checkpoint that would reach the default branch without being squashed into
 a tested commit.
 
-**Branch protection.** `main` requires tier 1 to pass and a review,
-administrators included. The owner sets this as a repository
-administrator. Code and agents never change it.
+**Branch protection.** Three rulesets, committed under `.github/rulesets/`
+and applied by the owner (H-31), hold `main` and the release tags. Until the
+owner applies them, `main` has no protection on GitHub.
+
+- `main.json`, which nobody bypasses: a change reaches `main` only through a
+  pull request, merged with a merge commit, whose check `tier 1` passed on a
+  branch up to date with `main`; `main` is never force-pushed or deleted.
+- `main-review.json`: one approving review, from a code owner
+  (`.github/CODEOWNERS`), dismissed by a new push and never by whoever pushed
+  last. The owner, as an organization administrator, bypasses it on their
+  own pull request, since an author cannot approve their own; GitHub records
+  each bypass. When a second maintainer joins, the bypass is removed.
+- `release-tags.json`: only the owner creates, moves or deletes a `v*` tag.
+
+An organization owner can change or delete a ruleset; code and agents never
+do. The agent works with the owner's login, so what holds it is the session
+guard's question before `git push`, `gh pr merge` and a write through
+`gh api`.
 
 ## Writing a migration
 

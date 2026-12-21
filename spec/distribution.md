@@ -2,8 +2,10 @@
 
 Status: implemented in H-11 (`core/intellirig/init.py`, `join.py`,
 `githooks.py`, `guard.py`, `requirement.py`, `update.py`, `shipped.py`;
-`pyproject.toml` and `setup.py` at the root). Publishing to a public index is
-not done yet (D-H-11-1). Since then: seeds (`seeds.py`, H-12), migrations
+`pyproject.toml` and `setup.py` at the root). Published to PyPI from 0.25.0
+(H-31): `.github/workflows/publish.yml` builds the wheel, and only the wheel,
+from a tag the owner pushes and approves, with PyPI's attestation and GitHub's
+build provenance. Since then: seeds (`seeds.py`, H-12), migrations
 (`migrations/`, one per layout change), and, in H-20, personal mode, promotion,
 removal, the CI check and the test-run log (`personal.py`, `promote.py`,
 `remove.py`, `ci.py`, `workflow.py`, `test_runs.py`).
@@ -162,8 +164,10 @@ because the separation gate counts a lock file as the product's.
 
 ## Where people install it from
 
-1. **Every developer.** `uv tool install intellirig==<version>` (or `pipx`),
-   once per machine, then `rig join` once per clone. This is the install the
+1. **Every developer.** `uv tool install intellirig==<version>` (or `pipx`)
+   from PyPI, once per machine, then `rig join` once per clone. pip and uv
+   check a file's hash, not its attestation; `SECURITY.md` says how to verify
+   one by hand. This is the install the
    agents depend on: it puts `rig` in the person's own bin folder, where an
    agent started from any editor finds it. The project's requirement pins the
    version; a copy only in the project's environment is found only by a shell
