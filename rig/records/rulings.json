@@ -104,6 +104,17 @@
    "by": "balajilx <balajilx@gmail.com>",
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-21T02:08:30Z in 48ed6324-0b0f-47b5-85d5-0aaa62d0431c.jsonl"
+  },
+  {
+   "id": "demo-repositories-stay-private",
+   "date": "2026-12-22",
+   "ruling": "lets proceed with keeping private and no issues with traceability of fork account",
+   "words": "lets proceed with keeping private and no issues with traceability of fork account",
+   "question": "With IntelliRig public since 2026-12-22, H-13 decision 4 (2026-12-07) makes tier 2's demo repositories in intellirig-e2e public too. Do they go public, or stay private; and may the fork account's login be committed in tests/live/settings.json, tying its handle publicly to IntelliRig? Private: GitHub deletes a private fork with its parent, so no fork outlives a run; the fork account takes a paid seat, the Team plan stays and the merge-queue scenario (D-H-20-8) keeps waiting. Public: free minutes and no seat, but public forks survive their parent's deletion.",
+   "at": "2026-12-22T18:21:33Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-22T18:21:33Z in 17ebfd7a-5013-45be-8097-949d5e3d8950.jsonl"
   }
  ],
  "questions": []
