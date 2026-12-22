@@ -60,7 +60,7 @@
    "links_total": 1,
    "links_broken": 0,
    "digest": "e748c4e7705a",
-   "inbound": 5
+   "inbound": 4
   },
   {
    "path": "CLAUDE.md",
@@ -140,7 +140,7 @@
    "links_total": 7,
    "links_broken": 0,
    "digest": "825dcb0b7bf5",
-   "inbound": 4
+   "inbound": 2
   },
   {
    "path": "README.md",
@@ -155,18 +155,26 @@
    "unknown_keys": [],
    "headings": [
     "intellirig",
-    "How it is installed",
-    "Bootstrap a harness with your agent",
-    "What you get today",
+    "Why IntelliRig",
+    "What it looks like",
+    "Highlights",
+    "What builds up over time",
+    "Engineering know-how, shared with everyone",
+    "What it measures, and where it stays",
     "Quick start",
-    "Requirements",
-    "Run the tests",
-    "Contributing",
+    "See it work on a throwaway project",
+    "Try it on your team's repository, just for you",
+    "Set it up for a project",
+    "Join a project that already uses it",
+    "Updating, removing, and machines without internet",
+    "Project status",
+    "Documentation",
+    "Contributing to IntelliRig",
     "License"
    ],
-   "links_total": 14,
+   "links_total": 0,
    "links_broken": 0,
-   "digest": "dc928f5df730",
+   "digest": "dc9a73050bfa",
    "inbound": 0
   },
   {
@@ -191,7 +199,7 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "d3991df1e827",
-   "inbound": 2
+   "inbound": 1
   },
   {
    "path": "docs/brand/README.md",
@@ -209,7 +217,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "dc37c9e6c869",
+   "digest": "b8f82440447d",
    "inbound": 0
   },
   {
@@ -1032,13 +1040,18 @@
     "Amendment 2: the row for D-H-27-8",
     "Release run 1, and Amendment 3",
     "L1 to L3",
+    "After the commit",
+    "M1: the rehearsal of the rulesets",
+    "M2: as an account that is not an administrator",
+    "M3: this repository's settings, then public",
+    "The README, rewritten before the repository is public",
     "Documentation sweep",
     "Findings",
     "What surprised us"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "923a05d721e1",
+   "digest": "7241eef35391",
    "inbound": 0
   },
   {
@@ -2130,7 +2143,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "4b92d10f055f",
+   "digest": "4d86238ab503",
    "inbound": 0
   },
   {
@@ -2666,7 +2679,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "e26182ef2ed8",
+   "digest": "d235a20e704f",
    "inbound": 0
   },
   {
