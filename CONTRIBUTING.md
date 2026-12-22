@@ -260,7 +260,11 @@ only, and measures a crash of the Windows runner (D-H-22-1).
 
 **Tier 2** needs the test organization and four repository secrets, which
 the owner sets: `E2E_ADMIN_TOKEN`, `E2E_FORK_TOKEN`, `E2E_APP_ID` and
-`E2E_APP_PRIVATE_KEY`. It writes only inside `intellirig-e2e` and deletes
+`E2E_APP_PRIVATE_KEY`. Its fork scenario also needs the fork account's login,
+in `fork_account` (`tests/live/settings.json`), and, while the demo
+repositories are private, a paid seat in `intellirig-e2e` for that account:
+the runner adds it to each demo repository as an outside collaborator, and
+GitHub refuses that without a free seat. It writes only inside `intellirig-e2e` and deletes
 what it created, even when a run fails or is cancelled. Repositories from a
 failed run are kept for `keep_days` (`tests/live/settings.json`) so you can
 look at them. Start a run with `gh workflow run live.yml --ref <branch>`. Its

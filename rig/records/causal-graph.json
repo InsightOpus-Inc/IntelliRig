@@ -1272,6 +1272,11 @@
    "t": "D-H-9-1"
   },
   {
+   "f": "entry:2026-12-22-2843b3",
+   "kind": "declares",
+   "t": "D-H-32-1"
+  },
+  {
    "f": "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "kind": "relates:see-also",
    "t": "rule:read-back-what-a-tool-wrote"
@@ -2099,6 +2104,7 @@
    "entry:2026-12-19-07efbc",
    "entry:2026-12-20-80904b",
    "entry:2026-12-21-4bd584",
+   "entry:2026-12-22-2843b3",
    "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "rule:a-destructive-fixture-runs-first-where-nothing-can-be-lost",
    "rule:a-layout-change-ships-its-migration",
@@ -3164,6 +3170,7 @@
    "D-H-22-2",
    "D-H-29-9",
    "D-H-31-5",
+   "D-H-32-1",
    "D-H-4-12",
    "D-H-4-26",
    "D-H-4-30",
@@ -3523,6 +3530,7 @@
   ],
   "core/intellirig/testmap.py": [
    "D-H-27-9",
+   "D-H-32-1",
    "entry:2026-12-13-985895",
    "rule:consult-the-operations-manual-first",
    "rule:never-truncate-a-gate",
@@ -3970,6 +3978,9 @@
    "rule:derive-conventions-from-the-corpus",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules"
   ],
+  "docs/records/supply-chain/sweep-2026-12-22.json": [
+   "entry:2026-12-22-2843b3"
+  ],
   "packs/README.md": [
    "entry:2026-12-18-3e11b8",
    "rule:a-requirement-added-after-approval-is-an-amendment",
@@ -4162,6 +4173,9 @@
   ],
   "rig/records/moves.json": [
    "entry:2026-12-03-2b231d"
+  ],
+  "rig/records/rulings.json": [
+   "entry:2026-12-22-2843b3"
   ],
   "rig/records/test-runs.jsonl": [
    "entry:2026-12-07-41cf65",
@@ -5236,6 +5250,7 @@
    "D-H-26-1",
    "entry:2026-12-07-41cf65",
    "entry:2026-12-15-41c757",
+   "entry:2026-12-22-2843b3",
    "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
@@ -7479,6 +7494,20 @@
    "files": [
     "core/intellirig/approve.py",
     "core/intellirig/plan_gate.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-32-1": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-22",
+   "declared_by": "entry:2026-12-22-2843b3",
+   "files": [
+    "core/intellirig/plan_gate.py",
+    "core/intellirig/testmap.py"
    ],
    "open": true,
    "ref": null,
@@ -10016,6 +10045,19 @@
    ],
    "plan": "docs/records/plans/H-31-plan.md",
    "title": "H-31: A version tag the owner pushes and approves puts IntelliRig on PyPI with its provenance, and nothing reaches main except through a pull request that passe",
+   "type": "entry"
+  },
+  "entry:2026-12-22-2843b3": {
+   "cause": "owner",
+   "date": "2026-12-22",
+   "files": [
+    "CONTRIBUTING.md",
+    "docs/records/supply-chain/sweep-2026-12-22.json",
+    "rig/records/rulings.json",
+    "tests/live/settings.json"
+   ],
+   "plan": "docs/records/plans/H-32-plan.md",
+   "title": "H-32: Tier 2 names the fork account, so its fork scenario can run against private demo repositories",
    "type": "entry"
   },
   "rule:a-change-the-guard-judges-by-leaves-every-repair-open": {

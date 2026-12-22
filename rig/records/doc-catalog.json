@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "825dcb0b7bf5",
+   "digest": "5942f7848fff",
    "inbound": 2
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "1de61dcec658",
+   "digest": "00e2f8c465b0",
    "inbound": 0
   },
   {
@@ -1052,6 +1052,36 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "7241eef35391",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-32-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-32: Tier 2 names the fork account, so its fork scenario can run against private demo repositories: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-22",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-32: Tier 2 names the fork account, so its fork scenario can run against private demo repositories: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The worktree",
+    "A1",
+    "L1",
+    "Documentation sweep",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "a3c64c31c575",
    "inbound": 0
   },
   {
@@ -2147,6 +2177,45 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-32-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-32: Tier 2 names the fork account, so its fork scenario can run against private demo repositories",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-22",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-32: Tier 2 names the fork account, so its fork scenario can run against private demo repositories",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The fork account's login",
+    "B: The ruling",
+    "C: The drafts",
+    "D: The release",
+    "Amendment 1: a row for the deferral on the document the sweep changed",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Recall refresh",
+    "Deferred",
+    "Appendix: decision history"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "5bc111311cd1",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2680,6 +2749,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "d235a20e704f",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-32-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-32",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-22",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-32",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f8e06bd7ebdb",
    "inbound": 0
   },
   {
@@ -3836,11 +3928,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 132,
+  "documents": 135,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 73
+   "record": 76
   },
   "broken_links": 0
  }

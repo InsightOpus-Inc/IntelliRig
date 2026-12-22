@@ -1,7 +1,7 @@
 {
   "_about": "Tier 2 and 3 settings (H-13 decisions 4, 5, 7 and 15). Nothing here is secret: the tokens are the owner's, set as this repository's secrets and read by name (E2E_ADMIN_TOKEN, E2E_FORK_TOKEN; the App's token is made in the workflow from E2E_APP_ID and E2E_APP_PRIVATE_KEY).",
   "organization": "intellirig-e2e",
-  "fork_account": null,
+  "fork_account": "chetakbalaji",
   "prefix": "e2e-",
   "visibility": "private",
   "keep_days": 7,
