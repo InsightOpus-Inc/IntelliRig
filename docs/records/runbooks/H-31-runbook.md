@@ -81,8 +81,8 @@ and the owner decides the name.
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | Tier 1 on GitHub after the push | every job passes, `tier 1` among them | |
-| P2 | probe | `gh ruleset list` and `gh ruleset check main`, then `gh api repos/{owner}/{repo}/rulesets/<id>` for each | three active rulesets whose rules and bypass lists equal the committed files | |
+| P1 | probe | Tier 1 on GitHub after the push | every job passes, `tier 1` among them | run 50883321062 on the push of `bf33e91`, 2026-12-21T19:42:23Z to 20:12:00Z: success; the eight shards (ubuntu-latest and windows-latest, py3.10, 1/4 to 4/4) each success, then `tier 1` success at 20:11:57Z |
+| P2 | probe | `gh ruleset list` and `gh ruleset check main`, then `gh api repos/{owner}/{repo}/rulesets/<id>` for each | three active rulesets whose rules and bypass lists equal the committed files | 2026-12-22, after the owner applied them: 30171489, 30171491, 30171494, active; every name, target, condition, bypass list and rule type equal to the files, every parameter the files set equal but one, the tag rule `update` read back with no parameters where the file sets `update_allows_fetch_and_merge: false`; GitHub adds defaults the files do not set (audit, M3); `gh ruleset check main` lists the five rules from the two branch rulesets |
 | P3 | probe | `gh api repos/{owner}/{repo}/environments/pypi` and `.../testpypi` | the owner as the one reviewer, no administrator bypass, the tag or branch policy of decision 11 | |
 | P4 | probe | PyPI's page for the project and the file | the version, the wheel, and its provenance naming this repository and `publish.yml` | |
 | P5 | probe | The next nightly run | every job passes | |

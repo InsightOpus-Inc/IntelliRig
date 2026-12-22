@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 870" width="1180" height="870" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>IntelliRig: the stages of work, what enforces each, and the judgment that builds up</title>
+  <defs>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e6edf3"/></marker>
+    <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2dd4bf"/></marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a78bfa"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0883e"/></marker>
+    <symbol id="hitl" viewBox="-12 -12 24 24" width="24" height="24" overflow="visible">
+      <polygon points="-4.6,-11 4.6,-11 11,-4.6 11,4.6 4.6,11 -4.6,11 -11,4.6 -11,-4.6" fill="#da3633" stroke="#ffb3ad" stroke-width="1"/>
+      <text x="0" y="3" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">HITL</text>
+    </symbol>
+    <style>
+      .box { fill: #161b22; stroke: #8b949e; stroke-width: 1.2; }
+      .state { fill: #0d1117; stroke: #8b949e; stroke-width: 1; stroke-dasharray: 4 3; }
+      .title { fill: #e6edf3; font-size: 14px; font-weight: 600; }
+      .big { fill: #e6edf3; font-size: 22px; font-weight: 600; }
+      .mono { fill: #c9d1d9; font-family: Consolas, Menlo, monospace; font-size: 11px; }
+      .kicker { fill: #8b949e; font-family: Consolas, Menlo, monospace; font-size: 9.5px; letter-spacing: 1.5px; }
+      .lbl { fill: #c9d1d9; font-size: 10.5px; }
+      .tl { fill: #2dd4bf; font-size: 10.5px; }
+      .pl { fill: #a78bfa; font-size: 10.5px; }
+      .ol { fill: #f0883e; font-size: 10.5px; }
+      .rl { fill: #ff7b72; font-size: 10.5px; font-weight: 600; }
+      .row { fill: #6e7681; font-family: Consolas, Menlo, monospace; font-size: 10px; letter-spacing: 2px; }
+      .badge { font-family: Consolas, Menlo, monospace; font-size: 11px; font-weight: 700; }
+      .w { stroke: #e6edf3; stroke-width: 1.3; fill: none; }
+      .t { stroke: #2dd4bf; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+      .p { stroke: #a78bfa; stroke-width: 1.5; fill: none; }
+      .o { stroke: #f0883e; stroke-width: 1.5; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1180" height="870" fill="#0d1117"/>
+
+  <!-- row labels -->
+  <g class="row" text-anchor="middle">
+    <text transform="translate(52,78) rotate(-90)">LEDGER</text>
+    <text transform="translate(52,202) rotate(-90)">STAGES</text>
+    <text transform="translate(52,326) rotate(-90)">ENFORCE</text>
+    <text transform="translate(52,406) rotate(-90)">STATE</text>
+    <text transform="translate(52,515) rotate(-90)">KNOWLEDGE</text>
+    <text transform="translate(52,712) rotate(-90)">COMPILER</text>
+  </g>
+  <line x1="80" y1="138" x2="1160" y2="138" stroke="#21262d"/>
+  <line x1="80" y1="262" x2="1160" y2="262" stroke="#21262d"/>
+  <line x1="80" y1="372" x2="1160" y2="372" stroke="#21262d"/>
+  <line x1="80" y1="610" x2="1160" y2="610" stroke="#21262d"/>
+
+  <!-- ledger -->
+  <rect x="430" y="34" width="400" height="76" rx="6" fill="#161b22" stroke="#d29922" stroke-width="1.6"/>
+  <text x="630" y="58" text-anchor="middle" class="title">Deferral ledger · what is still owed</text>
+  <text x="630" y="78" text-anchor="middle" class="mono">[D-…] blocked_by · files · settled by a later change</text>
+  <text x="630" y="98" text-anchor="middle" class="badge" fill="#2dd4bf">MCP: rig-graph · open deferrals</text>
+  <use href="#hitl" x="818" y="22"/>
+  <text x="808" y="20" text-anchor="end" class="rl">you leave one, in words</text>
+  <path class="t" d="M430,72 H225 V166" marker-end="url(#at)"/>
+  <text x="240" y="66" class="tl">a plan takes what is owed on its files</text>
+  <path class="p" d="M1045,170 V72 H832" marker-end="url(#ap)"/>
+  <text x="860" y="66" class="pl">declares what is owed</text>
+
+  <!-- stages -->
+  <g>
+    <rect x="130" y="170" width="190" height="64" rx="6" class="box" stroke="#c9d1d9"/>
+    <text x="225" y="190" text-anchor="middle" class="kicker">DESIGN</text>
+    <text x="225" y="220" text-anchor="middle" class="big">Plan</text>
+    <use href="#hitl" x="308" y="158"/>
+    <text x="298" y="160" text-anchor="end" class="rl">approve the plan</text>
+
+    <rect x="335" y="170" width="190" height="64" rx="6" class="box" stroke="#c9d1d9"/>
+    <text x="430" y="190" text-anchor="middle" class="kicker">BUILD</text>
+    <text x="430" y="220" text-anchor="middle" class="big">Code</text>
+    <use href="#hitl" x="513" y="158"/>
+    <text x="503" y="160" text-anchor="end" class="rl">answer the guard's ask</text>
+
+    <rect x="540" y="170" width="190" height="64" rx="6" class="box" stroke="#c9d1d9"/>
+    <text x="635" y="190" text-anchor="middle" class="kicker">VERIFY</text>
+    <text x="635" y="220" text-anchor="middle" class="big">Commit</text>
+    <use href="#hitl" x="718" y="158"/>
+    <text x="708" y="160" text-anchor="end" class="rl">approve the commit</text>
+
+    <rect x="745" y="170" width="190" height="64" rx="6" class="box" stroke="#c9d1d9"/>
+    <text x="840" y="190" text-anchor="middle" class="kicker">DEPLOY</text>
+    <text x="840" y="220" text-anchor="middle" class="big">Release</text>
+    <use href="#hitl" x="923" y="158"/>
+    <text x="913" y="160" text-anchor="end" class="rl">settle manual checks</text>
+
+    <rect x="950" y="170" width="190" height="64" rx="6" class="box" stroke="#c9d1d9"/>
+    <text x="1045" y="190" text-anchor="middle" class="kicker">LEARN</text>
+    <text x="1045" y="220" text-anchor="middle" class="big">Learn</text>
+    <use href="#hitl" x="1128" y="158"/>
+    <text x="1118" y="160" text-anchor="end" class="rl">rule in your words</text>
+
+    <path class="w" d="M320,202 H333" marker-end="url(#aw)"/>
+    <path class="w" d="M525,202 H538" marker-end="url(#aw)"/>
+    <path class="w" d="M730,202 H743" marker-end="url(#aw)"/>
+    <path class="w" d="M935,202 H948" marker-end="url(#aw)"/>
+  </g>
+
+  <!-- enforcement -->
+  <g>
+    <rect x="150" y="300" width="150" height="52" rx="5" class="box"/>
+    <text x="225" y="322" text-anchor="middle" class="title">Plan gate</text>
+    <text x="225" y="340" text-anchor="middle" class="mono">approved · rows settled</text>
+    <path class="w" d="M225,300 V237" marker-end="url(#aw)"/>
+    <text x="231" y="258" class="lbl">holds the code</text>
+
+    <rect x="355" y="300" width="150" height="52" rx="5" class="box"/>
+    <text x="430" y="322" text-anchor="middle" class="title">Session guard</text>
+    <text x="430" y="340" text-anchor="middle" class="mono">every agent tool call</text>
+    <path class="w" d="M430,300 V237" marker-end="url(#aw)"/>
+    <text x="436" y="258" class="lbl">allow · ask · deny</text>
+
+    <rect x="560" y="300" width="150" height="52" rx="5" class="box"/>
+    <text x="635" y="322" text-anchor="middle" class="title">Gates + CI check</text>
+    <text x="635" y="340" text-anchor="middle" class="mono">fast · message · release</text>
+    <path class="w" d="M635,300 V237" marker-end="url(#aw)"/>
+    <text x="641" y="258" class="lbl">refuse the commit</text>
+
+    <rect x="765" y="300" width="150" height="52" rx="5" class="box"/>
+    <text x="840" y="322" text-anchor="middle" class="title">Release run</text>
+    <text x="840" y="340" text-anchor="middle" class="mono">whole suite · scans</text>
+    <path class="w" d="M840,300 V237" marker-end="url(#aw)"/>
+    <text x="846" y="258" class="lbl">stop the release</text>
+
+    <rect x="970" y="300" width="150" height="52" rx="5" class="box"/>
+    <text x="1045" y="322" text-anchor="middle" class="title">Oracles + scorecard</text>
+    <text x="1045" y="340" text-anchor="middle" class="mono">deadlines · duties</text>
+    <path class="w" d="M1045,300 V237" marker-end="url(#aw)"/>
+    <text x="1051" y="258" class="lbl">past due: blocks</text>
+  </g>
+
+  <!-- state -->
+  <g>
+    <rect x="150" y="384" width="150" height="42" rx="5" class="state"/>
+    <text x="225" y="401" text-anchor="middle" class="title" font-size="12.5">Approval record</text>
+    <text x="225" y="417" text-anchor="middle" class="mono">your words · sealed</text>
+    <path class="t" d="M225,384 V355" marker-end="url(#at)"/>
+
+    <rect x="355" y="384" width="150" height="42" rx="5" class="state"/>
+    <text x="430" y="401" text-anchor="middle" class="title" font-size="12.5">Harness surface</text>
+    <text x="430" y="417" text-anchor="middle" class="mono">settings · hooks</text>
+    <path class="t" d="M430,384 V355" marker-end="url(#at)"/>
+
+    <rect x="560" y="384" width="150" height="42" rx="5" class="state"/>
+    <text x="635" y="401" text-anchor="middle" class="title" font-size="12.5">Test-run log</text>
+    <text x="635" y="417" text-anchor="middle" class="mono">every run, by commit</text>
+    <path class="p" d="M635,352 V381" marker-end="url(#ap)"/>
+
+    <rect x="970" y="384" width="150" height="42" rx="5" class="state"/>
+    <text x="1045" y="401" text-anchor="middle" class="title" font-size="12.5">Sessions ledger</text>
+    <text x="1045" y="417" text-anchor="middle" class="mono">which model did it</text>
+    <path class="t" d="M1045,384 V355" marker-end="url(#at)"/>
+  </g>
+
+  <!-- read bus -->
+  <path class="t" d="M110,458 H1160"/>
+  <text x="128" y="451" class="tl">read bus: given back to every session · the memory index · rules for the task · MCP</text>
+  <path class="t" d="M140,458 V237" marker-end="url(#at)"/>
+  <path class="t" d="M345,458 V237" marker-end="url(#at)"/>
+  <path class="t" d="M550,458 V237" marker-end="url(#at)"/>
+  <path class="t" d="M755,458 V237" marker-end="url(#at)"/>
+  <path class="t" d="M960,458 V237" marker-end="url(#at)"/>
+
+  <!-- knowledge -->
+  <g>
+    <rect x="140" y="482" width="170" height="72" rx="6" fill="#161b22" stroke="#a78bfa" stroke-width="1.6"/>
+    <text x="225" y="503" text-anchor="middle" class="title">Memory</text>
+    <text x="225" y="521" text-anchor="middle" class="mono">rules · index · hashes</text>
+    <text x="225" y="542" text-anchor="middle" class="badge" fill="#a78bfa">rig-graph</text>
+
+    <rect x="345" y="482" width="170" height="72" rx="6" fill="#161b22" stroke="#a78bfa" stroke-width="1.6"/>
+    <text x="430" y="503" text-anchor="middle" class="title">Causal graph</text>
+    <text x="430" y="521" text-anchor="middle" class="mono">change · cause · strike</text>
+    <text x="430" y="542" text-anchor="middle" class="badge" fill="#a78bfa">rig-graph</text>
+
+    <rect x="550" y="482" width="170" height="72" rx="6" fill="#161b22" stroke="#2dd4bf" stroke-width="1.6"/>
+    <text x="635" y="503" text-anchor="middle" class="title">Librarian</text>
+    <text x="635" y="521" text-anchor="middle" class="mono">one authority per topic</text>
+    <text x="635" y="542" text-anchor="middle" class="badge" fill="#2dd4bf">rig-docs</text>
+
+    <rect x="755" y="482" width="170" height="72" rx="6" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+    <text x="840" y="503" text-anchor="middle" class="title">Rulings</text>
+    <text x="840" y="521" text-anchor="middle" class="mono">your words · never re-asked</text>
+    <text x="840" y="542" text-anchor="middle" class="badge" fill="#58a6ff">rig rule</text>
+
+    <rect x="960" y="482" width="170" height="72" rx="6" fill="#161b22" stroke="#d29922" stroke-width="1.6"/>
+    <text x="1045" y="503" text-anchor="middle" class="title">Records</text>
+    <text x="1045" y="521" text-anchor="middle" class="mono">plans · audits · scores</text>
+    <text x="1045" y="542" text-anchor="middle" class="badge" fill="#d29922">rig story</text>
+
+    <path class="t" d="M225,482 V460"/>
+    <path class="t" d="M430,482 V460"/>
+    <path class="t" d="M635,482 V460"/>
+    <path class="t" d="M840,482 V460"/>
+    <path class="t" d="M1045,482 V460"/>
+  </g>
+
+  <!-- deposit bus -->
+  <path class="p" d="M110,590 H1160"/>
+  <text x="128" y="604" class="pl">deposit bus: every stage files its record · rig regen rebuilds every store from it · the commit gate refuses a stale one</text>
+  <path class="p" d="M310,234 V587" marker-end="url(#ap)"/>
+  <path class="p" d="M515,234 V587" marker-end="url(#ap)"/>
+  <path class="p" d="M720,234 V587" marker-end="url(#ap)"/>
+  <path class="p" d="M925,234 V587" marker-end="url(#ap)"/>
+  <path class="p" d="M1130,234 V587" marker-end="url(#ap)"/>
+  <path class="p" d="M225,590 V557" marker-end="url(#ap)"/>
+  <path class="p" d="M430,590 V557" marker-end="url(#ap)"/>
+  <path class="p" d="M635,590 V557" marker-end="url(#ap)"/>
+  <path class="p" d="M840,590 V557" marker-end="url(#ap)"/>
+  <path class="p" d="M1045,590 V557" marker-end="url(#ap)"/>
+
+  <!-- judgment compiler -->
+  <rect x="110" y="624" width="1050" height="176" rx="10" fill="#1b1838" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="635" y="650" text-anchor="middle" fill="#c4b5fd" font-size="15" font-weight="700">JUDGMENT COMPILER · your judgment, captured over time</text>
+  <g>
+    <rect x="135" y="684" width="175" height="62" rx="6" fill="#161b22" stroke="#a78bfa"/>
+    <text x="222" y="707" text-anchor="middle" class="title">1 · Rule file</text>
+    <text x="222" y="726" text-anchor="middle" class="mono">fact · why · how to apply</text>
+
+    <rect x="340" y="684" width="175" height="62" rx="6" fill="#161b22" stroke="#a78bfa"/>
+    <text x="427" y="707" text-anchor="middle" class="title">2 · Strike</text>
+    <text x="427" y="726" text-anchor="middle" class="mono">each repeat, on record</text>
+
+    <rect x="545" y="684" width="175" height="62" rx="6" fill="#161b22" stroke="#a78bfa"/>
+    <text x="632" y="707" text-anchor="middle" class="title">3 · Two strikes</text>
+    <text x="632" y="726" text-anchor="middle" class="mono">the rule is compiled</text>
+
+    <rect x="750" y="684" width="175" height="62" rx="6" fill="#161b22" stroke="#a78bfa"/>
+    <text x="837" y="707" text-anchor="middle" class="title">4 · Promote</text>
+    <text x="837" y="726" text-anchor="middle" class="mono">gate · hook · oracle · test</text>
+    <use href="#hitl" x="913" y="672"/>
+    <text x="903" y="676" text-anchor="end" class="rl">you decide</text>
+
+    <rect x="955" y="684" width="175" height="62" rx="6" fill="#161b22" stroke="#a78bfa"/>
+    <text x="1042" y="707" text-anchor="middle" class="title">5 · Runs alone</text>
+    <text x="1042" y="726" text-anchor="middle" class="mono">fires without a person</text>
+
+    <path class="p" d="M310,715 H338" marker-end="url(#ap)"/>
+    <path class="p" d="M515,715 H543" marker-end="url(#ap)"/>
+    <path class="p" d="M720,715 H748" marker-end="url(#ap)"/>
+    <path class="p" d="M925,715 H953" marker-end="url(#ap)"/>
+  </g>
+  <path class="o" d="M200,590 V681" marker-end="url(#ao)"/>
+  <text x="206" y="672" class="ol">IN: your correction</text>
+  <path class="o" d="M405,590 V681" marker-end="url(#ao)"/>
+  <text x="411" y="672" class="ol">IN: a repeat, found at Learn</text>
+  <path class="p" d="M1130,746 V770 H1168 V326 H1123" marker-end="url(#ap)"/>
+  <text x="1125" y="788" text-anchor="end" class="pl">OUT: a new check in the enforcement row</text>
+  <text x="135" y="788" class="lbl" fill="#8b949e">A mistake becomes a rule the agent is given, then a check that runs without anyone remembering it.</text>
+
+  <!-- legend -->
+  <g transform="translate(110,830)">
+    <path class="w" d="M0,0 H36" marker-end="url(#aw)"/><text x="44" y="4" class="lbl">enforces the stage</text>
+    <path class="t" d="M190,0 H226" marker-end="url(#at)"/><text x="234" y="4" class="lbl">read, given back</text>
+    <path class="p" d="M370,0 H406" marker-end="url(#ap)"/><text x="414" y="4" class="lbl">written, deposited</text>
+    <path class="o" d="M560,0 H596" marker-end="url(#ao)"/><text x="604" y="4" class="lbl">what the compiler takes in</text>
+    <use href="#hitl" x="780" y="-12"/><text x="810" y="4" class="lbl">the flow waits for a person</text>
+  </g>
+</svg>

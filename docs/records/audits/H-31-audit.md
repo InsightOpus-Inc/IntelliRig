@@ -685,6 +685,148 @@ Amendment 3 leaves those two and D-H-29-10 to the owner; decision 20 already sai
   H-30 also changed), the benches with no one to rule, and this plan, open until its entry is committed. Nothing
   failing that this unit made.
 
+## After the commit
+
+- 2026-12-21T18:28:29Z: "L3 accepted, commit H-31 with that message". Committed as `bf33e91`; its release run
+  passed (release-8c4ae04ae5df-20261221T182917Z).
+- "yes, push main to GitHub": the pre-push gate passed the commit; `817e035..bf33e91` pushed. Tier 1, run
+  50883321062, passed, `tier 1` among its jobs (P1). A push to the private repository ran both systems on py3.10.
+- The owner, on how this unit's records are committed: "yes, one records commit after M5". Each result below is
+  written here as it happens and committed once, after M5; earlier only if H-32 must commit first. (Since: those up
+  to M2 went in with the README, on the owner's word; see "The README, rewritten before the repository is public".)
+
+## M1: the rehearsal of the rulesets
+
+In `intellirig-e2e/h31-rulesets-rehearsal`, private, on the Team plan, the owner an active admin. Its content: a
+one-step suite that fails when a file `FAIL` is at the root, `tests.yml`'s `tier 1` job as it is, this repository's
+`CODEOWNERS`, and the three committed ruleset files, applied with `gh api .../rulesets --method POST --input`.
+
+- A miss, recorded where it happened: the steps were first handed to the owner in bash, on a Windows machine whose
+  shell is PowerShell 5.1. The owner: "ok i am on windows. need powershell equivalents. you should know by now".
+  They were given again in PowerShell. A second occurrence compiles a rule.
+- Step 3, the owner pushing straight to `main` after the rulesets: refused. GitHub answered `GH013: Repository rule
+  violations found for refs/heads/main`, naming "Changes must be made through a pull request." and "Required
+  status check "tier 1" is expected."; `! [remote rejected] main -> main (push declined due to repository rule
+  violations)`.
+- Step 4, pull request 1, whose suite fails (run 50924590683: `suite` fail, `tier 1` fail). Tried first while the
+  check had not yet reported (`gh pr checks --watch` started before the run was registered): `gh pr merge --merge`
+  answered "is not mergeable: the base branch policy prohibits the merge."; with `--admin`, "Repository rule
+  violations found / Required status check "tier 1" is expected.". Tried again once it had failed: the same
+  refusal without `--admin`; with `--admin`, "Required status check "tier 1" is failing.". Refused either way, the
+  bypass included.
+- Step 5, pull request 2, whose suite passes (run 50925030244: `suite` and `tier 1` success). `gh pr merge --merge`:
+  "is not mergeable: the base branch policy prohibits the merge." (no code owner's review); with `--admin`:
+  "Merged pull request ... #2". On GitHub: merged 2026-12-21T23:27:27Z by the owner as `b6d51b7`, "Merge pull
+  request #2 from intellirig-e2e/m1-pass", two parents, so a merge commit. The rule suites of `refs/heads/main`:
+  5999437000 at 23:27:26Z `bypass`, the merge; 5999403223, 5999380697 and 5999358277 `fail`, the refusals of
+  steps 4 and 3.
+- Step 6, the owner pushing `v0.0.1` on `b6d51b7`: created. Its rule suite, 5999458932 at 23:28:43Z on
+  `refs/tags/v0.0.1`, is `bypass`: `release-tags.json`'s pattern `refs/tags/v*`, which the REST page does not
+  document, applies to the tag, and the owner passed by the bypass list, not by the rule being absent. This settles
+  what the documentation left open.
+
+## M2: as an account that is not an administrator
+
+The fork account of H-13's setup for tier 2, created by the owner on 2026-12-21, two-factor on, added to the
+rehearsal repository as a direct collaborator with `write`, not a member of the organization. On the Team plan an
+outside collaborator on a private repository takes a paid seat; the owner made the throwaway repository public for
+M2 rather than buy one, its content (the rehearsal workflow, `CODEOWNERS`, the three ruleset files) all public at M3
+anyway. The rulesets were unchanged (30167865, 30167866, 30167867, active). M2 was played in the browser, as the fork
+account in a private window, so that no second credential was stored on the machine this repository is worked from.
+
+- Step 2: the fork account edited `README.md` on a new branch `m2-pass` and opened pull request 3. Its merge box:
+  "Review required / Code owner review required by reviewers with write access." and "Merging is blocked / Waiting
+  on code owner review from balajilx.", the merge button disabled. GitHub had requested the owner's review as a code
+  owner. Once both checks had passed ("All checks have passed", `tests / tier 1` marked Required), the merge was
+  still blocked, on the review alone.
+- Step 3: the owner approved pull request 3 from their own session. The merge box: "Changes approved", "All checks
+  have passed", "No conflicts with base branch", the merge button enabled for the fork account.
+- Step 4: the fork account merged it, 2026-12-21T23:59:35Z, as `725d0ff`, two parents (`b6d51b7`, `8d99c7e`), so a
+  merge commit. Its rule suite on `refs/heads/main`, 5999975368, is `pass`: no bypass, every rule met.
+- Step 5: the fork account, through "Draft a new release" with a new tag `v0.0.2` on `main`: refused. GitHub
+  answered "Tag could not be created. Pre-receive hooks failed. Repository rule violations found / Cannot create ref
+  due to creations being restricted." and, on the form, "published releases must have a valid tag". Its rule suite,
+  6000006486 on `refs/tags/v0.0.2`, is `fail`; the repository's only tag is `v0.0.1`.
+- The owner deleted the rehearsal repository, with it the fork account's access; GitHub no longer resolves it. The
+  fork account is kept for tier 2. 2026-12-22T00:15:26Z: "repo deleted, M1 and M2 passed"; M1 and M2 settled.
+
+## M3: this repository's settings, then public
+
+- The scan of all history for secrets, 2026-12-22T00:16:31Z, with `HEAD` and `origin/main` at `bf33e91`: the script
+  an earlier session left in its scratch folder (D-H-29-3), read whole before it ran; it reports where and what kind,
+  never the matched text. 120 commits, 147,772 added lines: 0 secret-like files, 0 pattern hits. Its self-test is
+  gone with that session, so it was written again: a new repository in this session's scratch folder with one fake
+  of each of the 11 kinds and a `.env`; the scan found 11 of 11 and the file.
+- A miss, recorded where it happened: H-29 scanned before each push, and the push of `bf33e91` went without that
+  scan. The scan above covers that commit and found nothing. A tool for it is D-H-29-3, the owner's.
+- The plan's own reading of GitHub says that on the Team plan required reviewers on an environment work on public
+  repositories only, and M3 orders the environments before the repository is made public. While private they
+  cannot hold their reviewer. The owner, 2026-12-22T00:29:30Z: "yes, set environments after making it public". M3
+  runs: the rulesets, the repository public, the environments, the security settings. The window between is
+  harmless: no publisher is registered on either index before M4 and M5, and only the owner can create a `v*` tag.
+  The approved text is unchanged; what M3 expects is the same.
+- The owner applied the three files: 30171489 (`main.json`), 30171491 (`main-review.json`), 30171494
+  (`release-tags.json`), all active. P2, each read back and compared field by field with its file: names, targets,
+  enforcement, conditions, bypass lists and rule types equal; every parameter the files set equal, but one. Two
+  things the files do not say:
+  - GitHub holds three `pull_request` parameters the files do not set: `required_reviewers: []`,
+    `dismissal_restriction` off, and `require_extra_approval_for_unattributed_changes: true`. The last is documented
+    (docs.github.com/en/rest/repos/rules, read 2026-12-22): "When Copilot opens a pull request without a human
+    collaborator, require one more approving review if a non-zero approval count is required."; the rules page:
+    "is enabled by default, for both new and existing rulesets" and "This setting has no effect if the ruleset
+    requires zero approvals". So it does nothing in `main.json` (0 approvals) and asks two approvals of a pull
+    request Copilot opens on its own under `main-review.json`. A public preview; stricter, never looser.
+  - The tag rule `update` reads back as `{"type":"update"}`, without the `update_allows_fetch_and_merge: false`
+    the file sets, which the REST schema marks required. The documentation does not say what its absence means.
+    Moving a tag was not rehearsed in M1 or M2. Nobody but the owner can create a `v*` tag (M2), so nobody else has
+    one to move.
+
+## The README, rewritten before the repository is public
+
+With the rulesets applied and before the step that makes the repository public, the owner held that step:
+"hmm i think it needs a tuneup on readme before it is live" (2026-12-22T00:33:52Z). The README is the project's
+front page on GitHub and, as the wheel's long description, on PyPI. It was drafted outside the repository and
+reworked with the owner until they agreed the layout, then written in.
+
+- What changed, in order on the page: the opening says what IntelliRig is for in plain words, a short story told
+  as a GIF (one instruction becoming a rule, then a check, and `rig story` counting the drift it still catches), with
+  the same story as text under it; why it matters; a real refusal; highlights; a map of the stages of work, what
+  enforces each and the judgment that builds up; how the record spreads engineering know-how to people in every
+  role; what is measured and what stays on the team's machines; the four ways in (try it, try it alone, set it up,
+  join), once per machine and once per project; project status in three honest lines; links to the rest. The
+  54-row table "What is built today" left the README: no README of the eight popular projects compared keeps one,
+  and the same map is `spec/README.md`, linked.
+- No code and no test changed. The draft was made to pass the tests that read the README as they stand: the title
+  stays `# intellirig`; the section holding the install, the skill and the bootstrap in that order is still
+  `## Quick start`; the rule counts stand in a two-row table; the questions sentence keeps its words. Those tests,
+  150, passed against the draft in a worktree of `bf33e91` before it was written in: `test_bootstrap.py`'s quick
+  start, `test_docs_sweep.py` a57 and H-28 A11, `test_docs_cover.py`, `test_publish.py` and `test_package.py`'s
+  index page.
+- A miss, recorded where it happened: that search for the tests reading the README covered `tests/` and not
+  `core/tests/`. The commit's release run, release-706422d387f4-20261222T022543Z (2026-12-22T02:25Z to 02:59Z),
+  passed every gate and three shards and failed one test in shard 4, 890 passed:
+  `core/tests/test_mark.py::test_the_readme_opens_with_the_mark_for_each_theme`, which holds the logo at the
+  top of the README to its relative paths under `docs/brand/`. The draft had pointed the logo at its full address.
+  The logo is back on its relative paths, as before this change; the GIF and the map keep their full addresses,
+  which no test reads. Every test folder was then searched (`tests/`, `core/tests/`, the adapters' and the pack's),
+  and the 161 tests that read this repository's README passed against it. The commit was made again over a
+  second release run. Finding 6.
+- What a reader is told that is storyboard and not a recording: the GIF's conversation, rule text and test. Its
+  memory-index line is in the format IntelliRig writes, its gate lines are the gates' words, and its year frame is
+  `rig story --example`, an invented year, shortened; the text under it says so. Every claim in the measures and
+  privacy section was read against the code: the network declaration `registry.py` requires, and the three tools
+  that reach the network (the dependency sweep, the supply-chain pack, roles).
+- Two images join `docs/brand/`, `intellirig-hero.gif` and `intellirig-map.svg`, each linked by its full address
+  so that it shows on PyPI too; `docs/brand/README.md` lists them. The program that draws the GIF's frames stays out
+  of the repository: it is code, and no test covers it. Until a unit brings it in, the GIF is rebuilt from the
+  owner's copy or redrawn.
+- The PyPI version and Python badges show "not found" until the first publication (M5).
+- The owner, on carrying this unit's records: "yes, include the H-31 records in the README commit"
+  (2026-12-22T02:23:45Z). This commit carries the records written since `bf33e91` (M1, M2, P1, P2 and this audit's
+  sections since the commit), so they are committed before the repository is public; the records commit after M5
+  carries M3 to M5. It goes in as a pull request under the rulesets, the first here, which the owner merges with
+  the bypass.
+
 ## Documentation sweep
 
 Each living document decision 17 names, each the map ties to a changed file, read against 0.25.0.
@@ -717,7 +859,9 @@ document `release.docs_describe` ties to `.github/workflows/*`. `AGENTS.md` name
 | 4 | The approval recorded without `--at` carried the tool's time | process | corrected by hand to the owner's message's time; the seal held |
 | 5 | The plan took two deferrals the owner's steps after the push complete, and missed the row for a deferral riding with a rule the carried-in overlay strikes; only the release run's plan gate named both | plan | fixed by Amendment 3 |
 
-Findings: 5 fixed in this change, 0 awaiting the owner.
+| 6 | After the release, the README's rewrite was said to change no test after a search of `tests/` only; `core/tests/test_mark.py` holds the logo's paths, and a release run of half an hour failed on it | process | fixed: the logo's paths restored, every test folder searched; a strike on `an-asserted-line-moves-with-its-test` ("search the tests before saying none change"), to be recorded on its overlay by the records commit after M5 |
+
+Findings: 5 fixed in this change, 0 awaiting the owner. Finding 6, after the release: fixed in the README commit.
 
 ## What surprised us
 
