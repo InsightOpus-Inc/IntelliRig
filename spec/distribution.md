@@ -2,7 +2,7 @@
 
 Status: implemented in H-11 (`core/intellirig/init.py`, `join.py`,
 `githooks.py`, `guard.py`, `requirement.py`, `update.py`, `shipped.py`;
-`pyproject.toml` and `setup.py` at the root). Published to PyPI from 0.25.1
+`pyproject.toml` and `setup.py` at the root). Published to PyPI from 0.25.2
 (H-31): `.github/workflows/publish.yml` builds the wheel, and only the wheel,
 from a tag the owner pushes and approves, with PyPI's attestation and GitHub's
 build provenance. Since then: seeds (`seeds.py`, H-12), migrations

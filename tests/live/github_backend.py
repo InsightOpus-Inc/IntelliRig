@@ -62,6 +62,7 @@ jobs:
       - run: rig join
       - run: rig verify
       - name: Judge each commit as its commit hook would have
+        shell: bash
         env:
           PR_BASE: ${{{{ github.event.pull_request.base.sha }}}}
           PR_HEAD: ${{{{ github.event.pull_request.head.sha }}}}
@@ -366,7 +367,8 @@ class GitHubBackend(LocalBackend):
         got = self.commit("Phase 1.0: a change pushed to main", verify=True)
         if got.verdict != "pass":
             return got
-        return self.outcome(self.git_as("admin", "push", "-q", "origin", "main"))
+        # H-34: past the local hooks, as a person who skips them; branch protection is there for that push
+        return self.outcome(self.git_as("admin", "push", "-q", "--no-verify", "origin", "main"))
 
     def do_fork_pr(self, step) -> Outcome:
         fork = self.need(self.s.fork, "fork token")
@@ -432,7 +434,7 @@ class GitHubBackend(LocalBackend):
             if e.status != 404:
                 raise
             text, sha = "", None
-        body = {"message": "A change by the App", "branch": "from-app",
+        body = {"message": "Phase 1.0: a change by the App", "branch": "from-app",
                 "content": base64.b64encode((text + "\nA line from the App.\n").encode()).decode()}
         if sha:
             body["sha"] = sha
@@ -446,14 +448,17 @@ class GitHubBackend(LocalBackend):
         return Outcome("pass", f"{got.text} commit by {login or author.get('name', '')}")
 
     def do_identity(self, step) -> Outcome:
-        """Every commit on main is the bot's, the App's, or GitHub's own (decision 15)."""
+        """Every commit on main is the bot's, the App's, GitHub's own (decision 15), or the fork account's: GitHub
+        credits the squash of a fork's pull request to its author (H-34 decision 5)."""
         bot = self.s.settings["bot"]["email"]
+        fork = (self.s.settings.get("fork_account") or "").lower()
         bad = []
         for c in self.s.admin.pages(f"/repos/{self.repo}/commits?sha=main"):
             for role in ("author", "committer"):
                 who = c["commit"][role]
-                login = (c.get(role) or {}).get("login", "")
-                if who["email"] == bot or login.endswith("[bot]") or who["email"] == "noreply@github.com":
+                login = (c.get(role) or {}).get("login") or ""
+                if who["email"] == bot or login.endswith("[bot]") or who["email"] == "noreply@github.com" \
+                        or (fork and login.lower() == fork):
                     continue
                 bad.append(f"{c['sha'][:10]} {role} {who['name']}")
         return Outcome("refused" if bad else "pass", "; ".join(bad) or "every commit is the bot's or the App's")

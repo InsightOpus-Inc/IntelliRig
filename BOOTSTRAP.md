@@ -76,7 +76,7 @@ Then, once, add the bootstrap skill: `rig init --install-skill`. In the
 project, `/intellirig-bootstrap` (Claude Code, Cursor) or
 `$intellirig-bootstrap` (Codex) runs the steps below.
 
-IntelliRig is on PyPI from 0.25.1. Where the project's members cannot reach
+IntelliRig is on PyPI from 0.25.2. Where the project's members cannot reach
 an index, build the wheel from a clone (`python -m pip wheel --no-deps -w
 <folder> <clone>`) and install from that folder with `--find-links <folder>`.
 Pass the folder the
@@ -877,8 +877,10 @@ default 7, from 1 to 120), and a refusal for time says the seconds it had.
 
 0.25.0 needs no migration either, and changes nothing a project holds. It was
 never published. 0.25.1 needs no migration either: `rig gates --ci` judges an
-approved plan on a machine with no git identity. It is the first version on
-PyPI: from it, `uv tool install intellirig==<version>` works without a folder
+approved plan on a machine with no git identity. It was never published.
+0.25.2 needs no migration either: the CI workflow is valid YAML when IntelliRig
+was installed by version, and `rig update` rewrites a project's workflow for
+the new version. It is the first version on PyPI: from it, `uv tool install intellirig==<version>` works without a folder
 of wheels.
 
 Besides the migrations, `rig update` offers what this version has and the
