@@ -64,7 +64,7 @@ before the person accountable has verified it. Reference:
 
 | Tier | Sees | Checks |
 |---|---|---|
-| Commit gate (`python -m intellirig.plan_gate`) | the staged files | An open plan exists; its record is complete and names the git identity; sections and table are well formed; blocking acceptance rows are settled |
+| Commit gate (`python -m intellirig.plan_gate`) | the staged files | An open plan exists; its record is complete and names the git identity (at a commit; `rig gates --ci` judges with no person at the terminal and does not compare it, nor an amendment's ruling's: H-33); sections and table are well formed; blocking acceptance rows are settled |
 | Session guard (an agent adapter) | the tool call and the session transcript | Before an edit to code: an open plan exists, and its approving message is in a user turn at the recorded time |
 
 Only the session tier can show that the approving words were typed by a

@@ -23,6 +23,8 @@ import json
 import shutil
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -71,6 +73,29 @@ def bot_env(settings: dict) -> dict:
     bot = settings["bot"]
     return {**ENV, "GIT_AUTHOR_NAME": bot["name"], "GIT_AUTHOR_EMAIL": bot["email"],
             "GIT_COMMITTER_NAME": bot["name"], "GIT_COMMITTER_EMAIL": bot["email"]}
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def job_log(token: str, repo: str, job_id: int) -> str:
+    """A job's log through the Actions API, which a fine-grained token with Actions: read may read (H-33). The API
+    answers with a redirect to a signed address; that address is read without the token."""
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/jobs/{job_id}/logs", headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "intellirig-e2e"})
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as r:
+            return r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        where = e.headers.get("Location") if e.code in (301, 302, 303, 307, 308) else None
+        if not where:
+            raise
+    with urllib.request.urlopen(urllib.request.Request(where, headers={"User-Agent": "intellirig-e2e"}),
+                                timeout=60) as r:
+        return r.read().decode("utf-8", "replace")
 
 
 def with_token(env: dict, token: str) -> dict:
@@ -126,6 +151,13 @@ class GitHubBackend(LocalBackend):
             return self.git(*args, cwd=cwd)
         finally:
             self.env = saved
+
+    def identify(self, where: Path | None = None) -> None:
+        """The bot as the repository's git identity, in its config: the plan gate reads `user.name` and `user.email`
+        there, and an approval records them (H-33)."""
+        bot = self.s.settings["bot"]
+        for key, value in (("user.name", bot["name"]), ("user.email", bot["email"])):
+            self.git("config", key, value, cwd=where)
 
     def url(self, full: str) -> str:
         return f"https://github.com/{full}.git"
@@ -183,8 +215,12 @@ class GitHubBackend(LocalBackend):
             (self.project / rel).write_text(text, encoding="utf-8", newline="\n")
         (self.project / "ci/wheels").mkdir(parents=True, exist_ok=True)
         shutil.copy2(self.s.wheel, self.project / "ci/wheels" / self.s.wheel.name)
-        for args in (("init", "-q", "-b", "main"), ("remote", "add", "origin", self.url(self.repo)),
-                     ("add", "-A"), ("commit", "-q", "-m", "The product")):
+        r = self.git("init", "-q", "-b", "main")
+        if r.returncode:
+            return self.outcome(r)
+        self.identify()
+        for args in (("remote", "add", "origin", self.url(self.repo)), ("add", "-A"),
+                     ("commit", "-q", "-m", "The product")):
             r = self.git(*args)
             if r.returncode:
                 return self.outcome(r)
@@ -225,24 +261,40 @@ class GitHubBackend(LocalBackend):
         check, cfg = self.s.settings["check"], self.s.settings
 
         def done():
-            runs = self.s.admin.get(f"/repos/{self.repo}/commits/{sha}/check-runs?check_name={check}")["check_runs"]
-            finished = [r for r in runs if r["status"] == "completed"]
-            if finished:
-                return finished[0]
-            for run in self.s.admin.get(f"/repos/{self.repo}/actions/runs?head_sha={sha}")["workflow_runs"]:
+            # The workflow run, not the check run: a fine-grained token has no Checks permission, and the admin
+            # token reads Actions (H-33). The latest run of the check's workflow for the head commit decides.
+            runs = [r for r in self.s.admin.get(f"/repos/{self.repo}/actions/runs?head_sha={sha}")["workflow_runs"]
+                    if r.get("name") == check]
+            for run in runs:
                 if run.get("conclusion") == "action_required" or run.get("status") == "action_required":
                     try:
                         self.s.admin.write("POST", f"/repos/{self.repo}/actions/runs/{run['id']}/approve")
                     except ApiError:
                         pass
-            return None
+            finished = sorted((r for r in runs if r.get("status") == "completed"
+                               and r.get("conclusion") != "action_required"), key=lambda r: r.get("id", 0))
+            return finished[-1] if finished else None
         try:
             run = wait(f"the {check} check on pull request #{number}", done, cfg["check_timeout_seconds"],
                        cfg["poll_seconds"])
         except TimeoutError as e:
             return Outcome("refused", str(e))
         text = f"{run['conclusion']}: {run.get('html_url', '')}"
-        return Outcome("pass" if run["conclusion"] == "success" else "refused", text)
+        if run["conclusion"] == "success":
+            return Outcome("pass", text)
+        return Outcome("refused", text + "\n" + self.failed_logs(run["id"]))
+
+    def failed_logs(self, run_id: int) -> str:
+        """The logs of a failed run's failed jobs, so a scenario's expected names can match the refusal itself."""
+        out = []
+        try:
+            jobs = self.s.admin.get(f"/repos/{self.repo}/actions/runs/{run_id}/jobs")["jobs"]
+            for job in jobs:
+                if job.get("conclusion") not in (None, "success", "skipped"):
+                    out.append(job_log(self.s.tokens.get("admin", ""), self.repo, job["id"]))
+        except Exception as e:                          # the verdict stands without its log; say why it is missing
+            out.append(f"(the log could not be read: {type(e).__name__}: {e})")
+        return "\n".join(out)
 
     def do_merge(self, step) -> Outcome:
         number = self.prs.get(step["pr"])
@@ -276,10 +328,12 @@ class GitHubBackend(LocalBackend):
             if got.verdict != "pass":
                 return got
         self.do_change({"kind": step["kind"]})
-        got = self.commit("A change", verify=step.get("how", "hooks") == "hooks")
+        hooks = step.get("how", "hooks") == "hooks"
+        got = self.commit("Phase 1.0: a change", verify=hooks)
         if got.verdict != "pass":
             return got
-        r = self.git_as("admin", "push", "-q", "origin", branch)
+        # A person who commits without the hooks pushes without them too (g09): the check on the server judges it.
+        r = self.git_as("admin", "push", "-q", *(() if hooks else ("--no-verify",)), "origin", branch)
         if r.returncode:
             return self.outcome(r)
         return self.open_pr(branch, branch, f"A change on {branch}")
@@ -294,11 +348,12 @@ class GitHubBackend(LocalBackend):
         saved = self.project
         self.project = clone
         try:
+            self.identify()
             r = self.rig("join")
             if r.returncode:
                 return self.outcome(r)
             self.do_change({"kind": step["kind"]})
-            return self.commit("A change after the merge", verify=True)
+            return self.commit("Phase 1.0: a change after the merge", verify=True)
         finally:
             self.project = saved
 
@@ -308,7 +363,7 @@ class GitHubBackend(LocalBackend):
             return self.outcome(r)
         self.git("checkout", "-q", "-B", "main", "origin/main")
         self.do_change({"kind": step["kind"]})
-        got = self.commit("A change pushed to main", verify=True)
+        got = self.commit("Phase 1.0: a change pushed to main", verify=True)
         if got.verdict != "pass":
             return got
         return self.outcome(self.git_as("admin", "push", "-q", "origin", "main"))
@@ -341,12 +396,13 @@ class GitHubBackend(LocalBackend):
         saved = self.project
         self.project = clone
         try:
+            self.identify()
             r = self.rig("join")
             if r.returncode:
                 return self.outcome(r)
             self.git("checkout", "-q", "-b", "from-fork")
             self.do_change({"kind": step["kind"]})
-            got = self.commit("A change from the fork", verify=True)
+            got = self.commit("Phase 1.0: a change from the fork", verify=True)
             if got.verdict != "pass":
                 return got
             r = self.git_as("fork", "push", "-q", "origin", "from-fork")

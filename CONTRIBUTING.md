@@ -260,7 +260,12 @@ only, and measures a crash of the Windows runner (D-H-22-1).
 
 **Tier 2** needs the test organization and four repository secrets, which
 the owner sets: `E2E_ADMIN_TOKEN`, `E2E_FORK_TOKEN`, `E2E_APP_ID` and
-`E2E_APP_PRIVATE_KEY`. Its fork scenario also needs the fork account's login,
+`E2E_APP_PRIVATE_KEY`. `E2E_ADMIN_TOKEN` is a fine-grained token of an owner
+of `intellirig-e2e`, for all its repositories: Administration, Contents,
+Pull requests, Workflows and Variables read and write, Actions and Metadata
+read, and the organization's Administration read and write. A fine-grained
+token has no Checks permission, so the runner reads a demo repository's
+check from its workflow run. Its fork scenario also needs the fork account's login,
 in `fork_account` (`tests/live/settings.json`), and, while the demo
 repositories are private, a paid seat in `intellirig-e2e` for that account:
 the runner adds it to each demo repository as an outside collaborator, and
