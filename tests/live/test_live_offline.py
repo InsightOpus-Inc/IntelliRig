@@ -165,6 +165,92 @@ def test_a_waiting_step_is_reported_as_waiting_never_as_passed(tmp_path):
     assert rep.status == "waiting" and [r.status for r in rep.results] == ["waiting"]
 
 
+def test_h33_every_subject_the_backend_commits_under_the_hooks_names_a_unit():
+    """H-33 A2: the commit-msg gate refuses a subject with no unit; the demo plan's unit is `Phase 1.0`."""
+    import ast
+    import copy
+    from intellirig import commit_msg, config
+    cfg = copy.deepcopy(config.DEFAULTS)
+    cfg["commit_msg"]["unit"] = True
+    assert commit_msg.unit_problem("A change", cfg)                          # the check would refuse the old ones
+    tree = ast.parse((Path(live.HERE) / "github_backend.py").read_text(encoding="utf-8"))
+    subjects = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Attribute) and n.func.attr == "commit"
+                and n.args and isinstance(n.args[0], ast.Constant)]
+    assert len(subjects) == 4, subjects
+    assert [s for s in subjects if commit_msg.unit_problem(s, cfg)] == []
+
+
+def test_h33_the_backend_gives_a_demo_repository_the_bots_git_identity(tmp_path):
+    import subprocess
+    import types
+    from github_backend import bot_env
+    backend = GitHubBackend.__new__(GitHubBackend)
+    backend.s, backend.env, backend.project = types.SimpleNamespace(settings=CFG), bot_env(CFG), tmp_path
+    assert backend.git("init", "-q").returncode == 0
+    backend.identify()
+    got = [subprocess.run(["git", "config", k], cwd=tmp_path, capture_output=True, text=True).stdout.strip()
+           for k in ("user.name", "user.email")]
+    assert got == [CFG["bot"]["name"], CFG["bot"]["email"]]
+
+
+class Actions:
+    """A fake GitHub for the check: a pull request, its workflow runs as the polls see them, and their jobs."""
+
+    def __init__(self, polls: list, jobs: list):
+        self.polls, self.jobs, self.calls = polls, jobs, []
+
+    def __call__(self, method, url, headers, body):
+        path = url.replace(github_api.API, "")
+        self.calls.append((method, path))
+        if path == f"/repos/{ORG}/e2e-x":
+            return 200, {}, json.dumps(repo(ORG, "e2e-x")).encode()
+        if path.endswith("/pulls/7"):
+            return 200, {}, json.dumps({"head": {"sha": "abc"}}).encode()
+        if "/actions/runs?head_sha=abc" in path:
+            runs = self.polls.pop(0) if len(self.polls) > 1 else self.polls[0]
+            return 200, {}, json.dumps({"workflow_runs": runs}).encode()
+        if path.endswith("/jobs"):
+            return 200, {}, json.dumps({"jobs": self.jobs}).encode()
+        if method == "POST" and path.endswith("/approve"):
+            return 201, {}, b"{}"
+        return 404, {}, b'{"message": "Not Found"}'
+
+
+def checked(monkeypatch, fake, log="FAIL: docs/records/plans/x.md: there is no open plan"):
+    import types
+    import github_backend
+    monkeypatch.setattr(github_backend, "job_log", lambda token, full, job: log)
+    backend = GitHubBackend.__new__(GitHubBackend)
+    backend.s = types.SimpleNamespace(settings={**CFG, "poll_seconds": 0, "check_timeout_seconds": 5},
+                                      admin=Fence(Client("t", transport=fake), ORG), tokens={"admin": "t"})
+    backend.repo, backend.prs = f"{ORG}/e2e-x", {"work": 7}
+    return backend.do_wait_check({"pr": "work"})
+
+
+def run_of(check, status, conclusion, rid=1):
+    return {"id": rid, "name": check, "status": status, "conclusion": conclusion, "html_url": f"https://x/{rid}"}
+
+
+def test_h33_the_check_is_read_from_the_workflow_run_never_from_check_runs(monkeypatch):
+    check = CFG["check"]
+    waiting = [run_of(check, "completed", "action_required", 1)]
+    fake = Actions([waiting, [run_of(check, "completed", "success", 2), run_of("other", "completed", "failure", 3)]],
+                   jobs=[])
+    got = checked(monkeypatch, fake)
+    assert got.verdict == "pass" and "https://x/2" in got.text
+    assert ("POST", f"/repos/{ORG}/e2e-x/actions/runs/1/approve") in fake.calls
+    assert not [c for c in fake.calls if "check-runs" in c[1]]
+
+
+def test_h33_a_failed_check_is_refused_with_its_log(monkeypatch):
+    check = CFG["check"]
+    fake = Actions([[run_of(check, "completed", "failure", 4)]],
+                   jobs=[{"id": 9, "conclusion": "failure"}, {"id": 10, "conclusion": "success"}])
+    got = checked(monkeypatch, fake)
+    assert got.verdict == "refused" and "there is no open plan" in got.text and "failure: https://x/4" in got.text
+
+
 def test_identity_and_visibility_settings_say_nothing_of_the_owner():
     assert CFG["visibility"] == "private" and CFG["bot"]["email"].endswith(".invalid")
 

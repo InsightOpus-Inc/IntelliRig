@@ -370,7 +370,7 @@ elsewhere install your system's package. `rig join` says what a machine lacks.
 
 ## Project status
 
-IntelliRig is young, at version 0.25.0, and is developed under its own
+IntelliRig is young, at version 0.25.1, and is developed under its own
 harness: every change to this repository passes its own gates.
 
 | Rules | Count |

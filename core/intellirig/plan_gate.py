@@ -205,6 +205,25 @@ def git_identity(root: Path) -> str:
     return f"{_git(root, 'config', 'user.name')} <{_git(root, 'config', 'user.email')}>"
 
 
+NO_IDENTITY = ("this repository has no git identity (`user.name` and `user.email` are unset), so the approval cannot "
+               "be matched to the person committing")
+
+
+def identity_problems(by: str, root: Path) -> list[str]:
+    """Is the approver the person at this terminal? Judged by `rig gates --ci` (RIG_CI=1) there is no such person:
+    a runner has no git identity, or one of its own, so the comparison stands aside there, as the other local-only
+    checks do (H-33, decision 3). The record and its seal are still judged, and each amendment's ruling and seal
+    (`approve.problems`, which stands its own identity comparison aside the same way: Amendment 1)."""
+    if os.environ.get("RIG_CI") == "1":
+        return []
+    identity = git_identity(root).strip()
+    if identity == "<>":
+        return [NO_IDENTITY]
+    if str(by).strip() != identity:
+        return [f"`approved.by` is {by!r}, but the repository's git identity is {identity!r}"]
+    return []
+
+
 def section_problems(plan_text: str, required: list[str]) -> list[str]:
     """A required heading may carry a verdict ("## Rollout: NONE"); it may not be
     absent, because an absent section looks the same as one nobody considered."""
@@ -219,8 +238,8 @@ def plan_problems(plan: Path, root: Path, cfg: dict) -> tuple[list[str], dict | 
     text = plan.read_text(encoding="utf-8", errors="replace")
     rec = approval_record(text)
     out = record_problems(rec)
-    if not out and rec["by"].strip() != git_identity(root):
-        out.append(f"`approved.by` is {rec['by']!r}, but the repository's git identity is {git_identity(root)!r}")
+    if not out:
+        out += identity_problems(rec["by"], root)
     if rec and rec.get("kind") == "plan_deferral":
         return out, rec                      # the plan itself is owed; nothing else to check yet
     out += section_problems(text, cfg["plan"]["required_sections"])

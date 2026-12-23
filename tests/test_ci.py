@@ -167,6 +167,26 @@ def test_ci_judges_a_commit_by_the_approval_committed_before_it(project):
     assert out.returncode == 0, out.stdout
 
 
+def test_h33_ci_judges_an_approved_plan_on_a_machine_with_no_git_identity(project, tmp_path):
+    """H-33 A1: a GitHub runner has no `user.name`. The plan approved at the owner's terminal still lets its code
+    through `rig gates --ci` there, as it did through the owner's commit hook."""
+    me = project
+    base = head(me)
+    git(me, "config", "user.name", "Owner")
+    git(me, "config", "user.email", "owner@example.com")
+    plan_and_approve(me)
+    commit(me, "Phase 1.1: Plan the greeting fix")
+    (me / "app.py").write_text("print(2)\n")
+    commit(me, "Phase 1.1: Fix the greeting", "app.py")
+    git(me, "config", "--unset", "user.name")
+    git(me, "config", "--unset", "user.email")
+    (tmp_path / "empty-global").write_text("")
+    runner = {**ENV, "GIT_CONFIG_GLOBAL": str(tmp_path / "empty-global"), "GIT_CONFIG_NOSYSTEM": "1"}
+    assert git(me, "config", "user.name", env=runner).stdout.strip() == ""
+    out = rig(me, "gates", "--ci", f"{base}..{head(me)}", env=runner)
+    assert out.returncode == 0, out.stdout + out.stderr
+
+
 def test_init_writes_the_workflow_on_the_surface(project):
     """A21 for init, and A39."""
     me = project

@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -239,7 +240,8 @@ def problems(text: str, root: Path, rel: str, cfg: dict, identity: str) -> list[
         elif a["fingerprint"] != digest:
             out.append(f"Amendment {aid} changed after the {owner} ruled on it. Restore it, and put the change in a "
                        "new amendment")
-        elif str(a["by"]).strip() != identity:
+        elif os.environ.get("RIG_CI") != "1" and str(a["by"]).strip() != identity.strip():
+            # Judged by `rig gates --ci` there is no person at the terminal to compare (H-33 Amendment 1).
             out.append(f"Amendment {aid}: its ruling is by {a['by']!r}, but the repository's git identity is {identity!r}")
         if a.get("kind") not in (None, "approval", "deferred"):
             out.append(f"Amendment {aid}: kind {a.get('kind')!r} is not `approval` or `deferred`")

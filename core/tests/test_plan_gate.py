@@ -108,6 +108,47 @@ def test_an_incomplete_approval_record_is_refused(project, kwargs, needle):
     assert any(needle in f for f in failures), failures
 
 
+def test_a_repository_with_no_git_identity_is_named_as_such(project, monkeypatch):
+    monkeypatch.delenv("RIG_CI", raising=False)
+    project.write_plan(plan_text())
+    project.git("config", "--unset", "user.name")
+    project.git("config", "--unset", "user.email")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(project / "no-global-config"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    failures, _ = decide(project)
+    assert failures == [f"docs/records/plans/unit-7-plan.md does not yet allow code: {plan_gate.NO_IDENTITY}"]
+
+
+def test_judged_in_ci_the_approver_is_not_compared_with_the_machine_and_the_seal_still_is(project, monkeypatch):
+    from intellirig import approve
+    root, cfg = config.load(project)
+    project.write_plan(plan_text(by="null", at_="null", message="null"))
+    plan = project / "docs" / "records" / "plans" / "unit-7-plan.md"
+    approve.record(plan, root, cfg, "yes, build it", "2026-03-01T10:00:00Z", None, None, "someone else <x@y.z>")
+    assert any("but the repository's git identity is 't <t@example.com>'" in f for f in decide(project)[0])
+    monkeypatch.setenv("RIG_CI", "1")
+    assert decide(project)[0] == []
+    plan.write_text(plan.read_text().replace("## A: the change\nx\n", "## A: the change\ny\n"))
+    assert any("the plan changed after it was approved" in f for f in decide(project)[0])
+
+
+def test_judged_in_ci_an_amendments_ruling_is_not_compared_with_the_machine_and_its_seal_still_is(project, monkeypatch):
+    """H-33 Amendment 1."""
+    from intellirig import approve
+    monkeypatch.delenv("RIG_CI", raising=False)
+    root, cfg = config.load(project)
+    project.write_plan(plan_text(by="null", at_="null", message="null"))
+    plan = project / "docs" / "records" / "plans" / "unit-7-plan.md"
+    approve.record(plan, root, cfg, "yes, build it", "2026-03-01T10:00:00Z", None, None, "t <t@example.com>")
+    plan.write_text(plan.read_text().replace("## Acceptance", "## Amendment 1: one more line\n\nx\n\n## Acceptance"))
+    approve.record(plan, root, cfg, "amendment 1 approved", "2026-03-02T10:00:00Z", "1", None, "someone else <x@y.z>")
+    assert any("Amendment 1: its ruling is by 'someone else <x@y.z>'" in f for f in decide(project)[0])
+    monkeypatch.setenv("RIG_CI", "1")
+    assert decide(project)[0] == []
+    plan.write_text(plan.read_text().replace("## Amendment 1: one more line\n\nx\n", "## Amendment 1: one more line\n\ny\n"))
+    assert any("Amendment 1 changed after" in f for f in decide(project)[0])
+
+
 def test_a_plan_with_no_record_or_a_missing_section_is_refused(project):
     project.write_plan("# a plan with no frontmatter\n")
     assert "no approval record" in decide(project)[0][0]

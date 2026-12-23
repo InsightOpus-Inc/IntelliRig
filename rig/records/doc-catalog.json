@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "e748c4e7705a",
+   "digest": "d182de3b98d7",
    "inbound": 4
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "5942f7848fff",
+   "digest": "d7fd6e53d080",
    "inbound": 2
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "dc9a73050bfa",
+   "digest": "5cecddd52feb",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "00e2f8c465b0",
+   "digest": "c312b992d9d3",
    "inbound": 0
   },
   {
@@ -1082,6 +1082,39 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "a3c64c31c575",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-33-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-33: Tier 2's runner keeps up with the gates it plays, and  judges an approved plan on a machine with no git identity: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-22",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-33: Tier 2's runner keeps up with the gates it plays, and  judges an approved plan on a machine with no git identity: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The worktree",
+    "What the code check found before the plan",
+    "A1",
+    "A2 and A4",
+    "L1",
+    "Documentation sweep",
+    "The standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "7c02dd3f4840",
    "inbound": 0
   },
   {
@@ -2216,6 +2249,47 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-33-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-33: Tier 2's runner keeps up with the gates it plays, and  judges an approved plan on a machine with no git identity (0.25.1)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-22",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-33: Tier 2's runner keeps up with the gates it plays, and  judges an approved plan on a machine with no git identity (0.25.1)",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The plan gate in CI, and an empty identity",
+    "B: The runner",
+    "C: Its offline tests",
+    "D: Documents",
+    "E: The release",
+    "Amendment 1: an amendment's ruling in CI, and where the CI test lives",
+    "Amendment 2: the version's other carriers, and the two specs the sweep must read",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred: NONE",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "b42d94d1cf23",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2772,6 +2846,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "f8e06bd7ebdb",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-33-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-33",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-22",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-33",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "f0680aa3c5e7",
    "inbound": 0
   },
   {
@@ -3928,11 +4025,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 135,
+  "documents": 138,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 76
+   "record": 79
   },
   "broken_links": 0
  }
