@@ -208,6 +208,21 @@ def test_init_writes_the_workflow_on_the_surface(project):
     assert out.returncode == 1 and ".github/workflows/intellirig.yml" in out.stdout, out.stdout
 
 
+def test_h34_the_workflow_parses_as_yaml_for_every_install_method():
+    """H-34 A1: GitHub rejects a workflow that is not valid YAML, and then the check never runs. The written text is
+    parsed for every way a project declares IntelliRig, with a hash and without one (an install from an index)."""
+    import yaml
+    from intellirig import init, workflow
+    hows = [h for h in init.REQUIREMENT_HOW if h != "auto"]
+    assert hows
+    for how in hows:
+        for sha in (None, "ab" * 32):
+            doc = yaml.safe_load(workflow.text(how, "main", sha))
+            assert isinstance(doc, dict), (how, sha)
+            for job in doc["jobs"].values():
+                assert job["steps"] and all(isinstance(s, dict) for s in job["steps"]), (how, sha)
+
+
 def test_ci_judges_a_removal_by_its_entry(project, tmp_path):
     """A22."""
     me = project

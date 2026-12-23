@@ -58,7 +58,7 @@ def _install(how: str, sha256: str | None = None) -> list[str]:
                  f"          echo '{pinned} --hash=sha256:{sha256}' > \"$RUNNER_TEMP/intellirig.txt\"",
                  "          python -m pip install --require-hashes -r \"$RUNNER_TEMP/intellirig.txt\""]
     else:
-        steps = ["      - name: Install the pinned IntelliRig (by version: it was not installed from a wheel here, "
+        steps = ["      - name: Install the pinned IntelliRig by version (it was not installed from a wheel here, "
                  "so there is no hash to pin)",
                  f"        run: python -m pip install \"{pinned}\""]
     if how == "requirements-dev":                    # the hashed IntelliRig first, so the file's line is met by it

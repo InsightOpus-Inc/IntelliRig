@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "d182de3b98d7",
+   "digest": "6d21304da457",
    "inbound": 4
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "5cecddd52feb",
+   "digest": "f36c3b938907",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "c312b992d9d3",
+   "digest": "a01d1540bc58",
    "inbound": 0
   },
   {
@@ -1115,6 +1115,39 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "7c02dd3f4840",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-34-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-34: The CI workflow  writes is valid YAML whichever way IntelliRig was installed, and tier 2's runner plays the fork, the App, the direct push and the Windows check as they run: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-34: The CI workflow  writes is valid YAML whichever way IntelliRig was installed, and tier 2's runner plays the fork, the App, the direct push and the Windows check as they run: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The worktree",
+    "What reading the demo repositories found",
+    "A1",
+    "A2",
+    "L1",
+    "Documentation sweep",
+    "The standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "d7347260d7f2",
    "inbound": 0
   },
   {
@@ -2290,6 +2323,45 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-34-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-34: The CI workflow  writes is valid YAML whichever way IntelliRig was installed, and tier 2's runner plays the fork, the App, the direct push and the Windows check as they run (0.25.2)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-34: The CI workflow  writes is valid YAML whichever way IntelliRig was installed, and tier 2's runner plays the fork, the App, the direct push and the Windows check as they run (0.25.2)",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The workflow's install step",
+    "B: The runner",
+    "C: Its offline tests",
+    "D: Documents",
+    "E: The release",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "7c618f440188",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2869,6 +2941,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "f0680aa3c5e7",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-34-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-34",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-34",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "1ce402786d56",
    "inbound": 0
   },
   {
@@ -4025,11 +4120,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 138,
+  "documents": 141,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 79
+   "record": 82
   },
   "broken_links": 0
  }

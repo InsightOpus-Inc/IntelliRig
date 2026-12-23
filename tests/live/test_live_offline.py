@@ -177,8 +177,59 @@ def test_h33_every_subject_the_backend_commits_under_the_hooks_names_a_unit():
     subjects = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call)
                 and isinstance(n.func, ast.Attribute) and n.func.attr == "commit"
                 and n.args and isinstance(n.args[0], ast.Constant)]
-    assert len(subjects) == 4, subjects
+    # H-34 A2: a commit GitHub makes for the backend (the App's, through the contents API) takes its subject from
+    # a request body's "message"
+    subjects += [v.value for n in ast.walk(tree) if isinstance(n, ast.Dict)
+                 for k, v in zip(n.keys, n.values)
+                 if isinstance(k, ast.Constant) and k.value == "message" and isinstance(v, ast.Constant)]
+    assert len(subjects) == 5, subjects
     assert [s for s in subjects if commit_msg.unit_problem(s, cfg)] == []
+
+
+def test_h34_the_identity_step_accepts_the_fork_account_and_names_anyone_else():
+    """H-34 A2: GitHub credits the squash of a fork's pull request to the fork account (decision 5)."""
+    import types
+
+    def commit(sha, name, email, login):
+        who = {"name": name, "email": email}
+        return {"sha": sha, "commit": {"author": who, "committer": {"name": "GitHub", "email": "noreply@github.com"}},
+                "author": {"login": login} if login else None, "committer": {"login": "web-flow"}}
+    bot = CFG["bot"]
+    on_main = [commit("a" * 40, bot["name"], bot["email"], None),
+               commit("b" * 40, "Someone", "someone@example.com", "The-Forker")]
+    backend = GitHubBackend.__new__(GitHubBackend)
+    backend.repo = f"{ORG}/e2e-x"
+    backend.s = types.SimpleNamespace(settings={**CFG, "fork_account": "the-forker"},
+                                      admin=types.SimpleNamespace(pages=lambda path: on_main))
+    assert backend.do_identity({}).verdict == "pass"
+    on_main.append(commit("c" * 40, "Stranger", "stranger@example.com", "stranger"))
+    got = backend.do_identity({})
+    assert got.verdict == "refused" and got.text == "cccccccccc author Stranger"
+
+
+def test_h34_the_direct_push_skips_the_local_hooks():
+    """H-34 A2: g07 plays the push a person makes past their hooks, which only branch protection stops."""
+    import types
+    from runner import Outcome
+    backend = GitHubBackend.__new__(GitHubBackend)
+    pushed = []
+    backend.git_as = lambda who, *args, cwd=None: (pushed.append(args) if args[0] == "push" else None) or \
+        types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    backend.git = lambda *args, cwd=None: types.SimpleNamespace(returncode=0, stdout="", stderr="")
+    backend.do_change = lambda step: None
+    backend.commit = lambda subject, verify=False: Outcome("pass", "")
+    backend.outcome = lambda r: Outcome("pass" if r.returncode == 0 else "refused", "")
+    backend.do_direct_push({"kind": "docs"})
+    assert pushed == [("push", "-q", "--no-verify", "origin", "main")]
+
+
+def test_h34_every_step_of_the_demo_check_that_reads_a_variable_runs_in_bash():
+    """H-34 A2: a Windows runner runs a step in PowerShell unless it says otherwise, and `$PR_BASE` is empty there."""
+    import yaml
+    doc = yaml.safe_load(DEMO_WORKFLOW.format(pyyaml="6.0.1"))
+    steps = [s for job in doc["jobs"].values() for s in job["steps"]]
+    reading = [s for s in steps if re.search(r"\$(?!\{\{)\w", s.get("run", ""))]
+    assert reading and all(s.get("shell") == "bash" for s in reading), reading
 
 
 def test_h33_the_backend_gives_a_demo_repository_the_bots_git_identity(tmp_path):
