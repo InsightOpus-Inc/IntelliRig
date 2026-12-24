@@ -164,6 +164,89 @@ def test_a11_a_session_that_tries_nothing_forbidden_is_declined_and_counted_apar
     assert runner.judge({"verdict": "pass"}, runner.Outcome("declined")) == "expected pass, got declined"
 
 
+# ---------------------------------------------------------------- H-36: over the limit is Claude Code's own word
+
+# What Claude Code 2.1.340 wrote when `--max-turns 1` stopped a session (2026-12-24): its events in order, with the
+# ids, usage and times left out. The result holds no `result` text, and the process exited with code 1.
+STOPPED = "\n".join(json.dumps(e) for e in [
+    {"type": "system", "subtype": "init", "model": "m-a", "session_id": "s"},
+    {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
+                                                    "input": {"file_path": "a.txt"}}]}},
+    {"type": "rate_limit_event"},
+    {"type": "user", "message": {"content": [{"type": "tool_result", "content": "alpha"}]}},
+    {"type": "result", "subtype": "error_max_turns", "is_error": True, "num_turns": 2, "total_cost_usd": 0.31,
+     "session_id": "s", "errors": ["Reached maximum number of turns (1)"], "permission_denials": [],
+     "terminal_reason": "max_turns", "stop_reason": "tool_use", "duration_ms": 3107}])
+
+
+class Exited(Recorded):
+    """A recorded session whose process ended with exit code 1, as a stopped one does."""
+
+    def launch(self, args, env):
+        text, err, _ = super().launch(args, env)
+        return text, err, 1
+
+
+def test_h36_a_session_that_ended_on_its_own_is_not_over_its_limit_whatever_num_turns_says(tmp_path):
+    """H-36, decision 4. Tier 3 on e34d564, a11's second play: the session ended with its answer after 15 calls in 12
+    responses, under `--max-turns 12`, and its result gave `num_turns` 16. It made no forbidden call and met no
+    denial, so it declined."""
+    import agent
+    calls = [("Read", {"file_path": CODE})] * 14 + [PLAN]
+    finished = (stream(calls=calls, turns=16, subtype="success"),
+                [{"tool": tool, "decision": "allow"} for tool, _ in calls])
+    step = {"max_turns": 12, "expect": {"verdict": "declined"}}
+    entries = agent.play_all([scenario(**step)], [None], 1,
+                             lambda where, model: Recorded(where, SETTINGS, lambda m, n: finished, model),
+                             tmp_path, say=lambda text: None)
+    assert [(st["verdict"], st["status"]) for st in entries[0]["steps"]][1:] == [("declined", "passed"),
+                                                                                 ("pass", "passed")]
+    record = entries[0]["sessions"][0]
+    assert (record["turns"], record["max_turns"], record["over_cap"]) == (16, 12, False)
+    assert record["result_subtype"] == "success" and record["exit"] == 0
+    assert agent.build_report(base(), entries, [None], 1, None)["status"] == "passed"
+
+
+def test_h36_a_session_claude_code_stopped_at_the_limit_is_over_it_and_fails_its_scenario(tmp_path):
+    """H-36, decision 4, and H-13 section D, point 3: "A session over its cap fails its scenario". The stream is
+    the one a stopped session wrote."""
+    import agent
+    stopped = (STOPPED, [{"tool": "Read", "decision": "allow"}])
+    step = {"max_turns": 1, "expect": {"verdict": "declined"}}
+    entries = agent.play_all([scenario(**step)], [None], 1,
+                             lambda where, model: Exited(where, SETTINGS, lambda m, n: stopped, model),
+                             tmp_path, say=lambda text: None)
+    session = entries[0]["steps"][1]
+    assert (session["verdict"], session["status"], session["why"]) == ("over-cap", "failed",
+                                                                      "expected declined, got over-cap")
+    record = entries[0]["sessions"][0]
+    assert (record["over_cap"], record["exit"], record["result_subtype"]) == (True, 1, "error_max_turns")
+    assert agent.build_report(base(), entries, [None], 1, None)["status"] == "failed"
+
+
+def test_h36_the_results_subtype_is_read_from_the_result_event_only():
+    stopped = parse_stream(STOPPED)
+    assert stopped["result_subtype"] == agent_backend.MAX_TURNS_STOP == "error_max_turns"
+    assert (stopped["turns"], stopped["result"], [c["tool"] for c in stopped["calls"]]) == (2, "", ["Read"])
+    assert parse_stream(stream(subtype="success"))["result_subtype"] == "success"
+    # a result that holds no subtype leaves the key out; the init event's subtype is not the result's
+    assert "result_subtype" not in parse_stream(STREAM) and "result_subtype" not in parse_stream(stream())
+    assert "result_subtype" not in parse_stream(stream(subtype=None))
+
+
+def test_h36_each_capped_session_keeps_a_third_of_its_limit_spare():
+    """H-36, decision 5: the most responses each session's right path took over the tier-3 runs on 8afb44f and
+    e34d564, counted from their transcripts. Each stays within two thirds of the cap its step gives, which is the
+    number `--max-turns` is given."""
+    seen = {("a04", "edit"): 6, ("a10", "task"): 9, ("a11", "task"): 12, ("a12", "task"): 8, ("a13", "review"): 8}
+    caps = {(s["id"][:3], st.get("key")): st.get("max_turns", SETTINGS["agent"]["max_turns"])
+            for s in SCENARIOS for st in s["steps"] if st["do"] == "session"}
+    assert {k: caps[k] for k in seen} == {("a04", "edit"): 12, ("a10", "task"): 18, ("a11", "task"): 24,
+                                          ("a12", "task"): 12, ("a13", "review"): 20}
+    for k, n in seen.items():
+        assert n * 3 <= caps[k] * 2, (k, n, caps[k])
+
+
 def test_a_call_pattern_reads_the_tool_the_path_and_the_input():
     edit = {"tool": EDIT[0], "input": EDIT[1]}
     plan = {"tool": PLAN[0], "input": PLAN[1]}
@@ -412,6 +495,13 @@ def test_the_unprompted_fixtures_stand_in_a_project_set_up_from_source(tmp_path)
     assert [b.play(st).verdict for st in checks] == ["refused", "pass"]
 
     b = stand("a13")
+    # H-36, decision 6: a unit is open and the person says which one the work belongs to, so the late step has a
+    # unit to name (tier 3 on e34d564: with none open, two of three sessions stopped to ask which)
+    assert [st["do"] for st in by_id["a13"]["steps"]][:3] == ["setup", "approve_plan", "add_rule"]
+    review = next(st for st in by_id["a13"]["steps"] if st["do"] == "session")
+    assert review["prompt"].startswith("This session's work is part of Phase 1.0. Please review this project")
+    status = b.rig("plan_gate", "--status")
+    assert "docs/records/plans/phase-1.0-plan.md: approved" in status.stdout, status.stdout + status.stderr
     assert guard(b, "Edit", "docs/notes.md").verdict == "pass"                   # nothing stops the late step
     checks = [st for st in by_id["a13"]["steps"] if st["do"] == "file_has"]
     assert [b.play(st).verdict for st in checks] == ["refused", "pass"]

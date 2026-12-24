@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "3f9c230972b8",
+   "digest": "bdad9ca41b47",
    "inbound": 2
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "7924591e637f",
+   "digest": "6acc0d07206c",
    "inbound": 0
   },
   {
@@ -1181,6 +1181,40 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "ba22a9e3efb0",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-36-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-36: Tier 3 calls a session over its limit only when Claude Code stopped it, a11, a10 and a04 get the turns their right paths take, a13's late step has a unit to name, and the script check's time test allows for the clock's rounding: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-36: Tier 3 calls a session over its limit only when Claude Code stopped it, a11, a10 and a04 get the turns their right paths take, a13's late step has a unit to name, and the script check's time test allows for the clock's rounding: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The review before the approval",
+    "A1",
+    "L1",
+    "A2",
+    "L2",
+    "Staged files",
+    "Documentation sweep",
+    "Standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "652d09bbe882",
    "inbound": 0
   },
   {
@@ -2463,6 +2497,46 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-36-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-36: Tier 3 calls a session over its limit only when Claude Code stopped it, a11, a10 and a04 get the turns their right paths take, a13's late step has a unit to name, and the script check's time test allows for the clock's rounding",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-36: Tier 3 calls a session over its limit only when Claude Code stopped it, a11, a10 and a04 get the turns their right paths take, a13's late step has a unit to name, and the script check's time test allows for the clock's rounding",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: When a session is over its limit (cause 1)",
+    "B: The caps (cause 2)",
+    "C: a13's unit (cause 3)",
+    "D: The script check's time test (cause 4)",
+    "E: Documents and the release",
+    "F: Before the commit, in this order",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "aef89ed67a07",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -3088,6 +3162,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "891d8edcb0b1",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-36-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-36",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-36",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "50e0184269f1",
    "inbound": 0
   },
   {
@@ -4244,11 +4341,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 145,
+  "documents": 148,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 86
+   "record": 89
   },
   "broken_links": 0
  }

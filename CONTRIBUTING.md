@@ -366,7 +366,10 @@ runs the full list too, with nothing edited (`tests.yml` reads whether the
 repository is private). Tier 2's minutes
 count against `intellirig-e2e`'s own allowance. Tier 3 uses the logged-in
 Claude account. Each session is capped at `agent.max_turns` turns, or at the
-number its step gives. A full run of six scenarios, once each, took about two
+number its step gives. A session is over its cap when Claude Code's own
+result says it stopped there (`error_max_turns`); the turns a report records
+are the count that result gives, which counts each tool call and can be
+higher than the cap. A full run of six scenarios, once each, took about two
 minutes and reported USD 0.69; a run now plays every scenario three times
 with each model, so it costs that many times more. The audit of each release
 records what was used.
