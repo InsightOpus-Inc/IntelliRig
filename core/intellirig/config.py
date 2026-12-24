@@ -374,6 +374,13 @@ DEFAULTS: dict = {
         # RIG_NO_UNIT=1 lets one commit through, recorded in its message (H-17). `rig init` turns it on.
         "unit": False,
     },
+    # `rig gates --ci` (intellirig.ci). `judged_after` (H-35, decision 9): for history made before a first push, the
+    # commit judging starts after, `{"commit": "<sha>", "ruled": "<ruling id>"}`. That commit and its ancestors are
+    # listed as not judged, naming the ruling; a checkpoint landing on the shared branch is still refused. Set only
+    # in a commit of its own, under a ruling, naming a commit no remote has (`personal --check`). null = not set.
+    "ci": {
+        "judged_after": None,
+    },
     # The script check (H-27, intellirig.script_check): a shell or PowerShell script is linted before it runs and
     # before it is committed. The guard's part is on wherever its seed entries are; the commit gate reports only
     # until `enforce` is true (`rig update` offers it).
@@ -605,7 +612,19 @@ def validate(cfg: dict, tracked: list[str] | None = None) -> list[str]:
     out += tests_problems(cfg["tests"])
     out += roles_problems(cfg.get("roles", {}), tracked)
     out += scripts_problems(cfg.get("scripts", {}))
+    out += judged_after_problems((cfg.get("ci") or {}).get("judged_after"))
     return out
+
+
+def judged_after_problems(value) -> list[str]:
+    """`ci.judged_after` is null, or names a whole commit id and the ruling that set it (H-35, decision 9)."""
+    if value is None:
+        return []
+    if (not isinstance(value, dict) or set(value) != {"commit", "ruled"}
+            or not (isinstance(value["commit"], str) and re.fullmatch(r"[0-9a-f]{40}", value["commit"]))
+            or not (isinstance(value["ruled"], str) and value["ruled"].strip())):
+        return ["ci.judged_after: null, or {\"commit\": \"<the 40-character id>\", \"ruled\": \"<ruling id>\"}"]
+    return []
 
 
 ROLE_FIELDS = ("holders", "paths", "leads_with", "checks", "channel")

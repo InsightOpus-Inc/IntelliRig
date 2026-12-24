@@ -77,11 +77,32 @@ def tier_1_job() -> dict:
 
 def test_a6_the_job_tier_1_passes_only_when_every_shard_passed():
     job = tier_1_job()
-    assert job["needs"] == "suite"
+    assert job["needs"] == ["suite", "suite-windows"]              # H-35 Amendment 3: Windows is a job of its own
     assert "always()" in job["if"]
     (step,) = job["steps"]
-    assert step["env"] == {"SUITE": "${{ needs.suite.result }}"}
+    assert step["env"] == {"SUITE": "${{ needs.suite.result }}",
+                           "SUITE_WINDOWS": "${{ needs.suite-windows.result }}"}
     assert re.search(r'^test "\$SUITE" = "success"$', step["run"], re.M), step["run"]
+    assert re.search(r'^test "\$SUITE_WINDOWS" = "success"$', step["run"], re.M), step["run"]
+
+
+def test_h35_a19_each_suite_job_runs_every_test_once_within_its_limit():
+    jobs = workflow("tests.yml")["jobs"]
+    suites = {key: job for key, job in jobs.items() if key.startswith("suite")}
+    assert set(suites) == {"suite", "suite-windows"}
+    for key, job in suites.items():
+        shards = job["strategy"]["matrix"]["shard"]
+        n = len(shards)
+        assert shards == list(range(1, n + 1)), (key, shards)
+        assert job["env"]["RIG_SHARD"] == f"${{{{ matrix.shard }}}}/{n}", (key, job["env"]["RIG_SHARD"])
+        assert job["name"].endswith(f"shard ${{{{ matrix.shard }}}}/{n}"), (key, job["name"])
+        assert job["timeout-minutes"] == 30, key
+        assert job["strategy"]["fail-fast"] is False, key
+    assert len(suites["suite-windows"]["strategy"]["matrix"]["shard"]) == 8
+    assert suites["suite-windows"]["runs-on"] == "windows-latest"
+    assert "windows" not in suites["suite"]["strategy"]["matrix"]["config"]       # Windows runs only in its own job
+    steps = [[{k: v for k, v in s.items() if k != "with"} for s in job["steps"]] for job in suites.values()]
+    assert steps[0] == steps[1]                                    # the same steps, so the two jobs test alike
 
 
 def test_a6_no_other_workflow_has_a_job_named_tier_1():

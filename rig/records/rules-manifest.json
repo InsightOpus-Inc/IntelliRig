@@ -2448,6 +2448,20 @@
    "supersedes": "b345fb96b9b36371b643460de6a0d654337bf1f127ba9778350f585ab431bec0",
    "version": 6,
    "written_at": "2026-12-21T06:34:17Z"
+  },
+  {
+   "sha256": "9a66c4607b919799e639ccdcdcb9f55f487ed89c17035c53cdf9fd56c92ffb59",
+   "slug": "a-ci-job-keeps-a-margin-under-its-limit",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-24T02:58:22Z"
+  },
+  {
+   "sha256": "91e8d2228bb730468a993ba04a897f7f1b1b257b2e66eef3746e5787dd498e0b",
+   "slug": "a-ci-job-keeps-a-margin-under-its-limit",
+   "supersedes": "9a66c4607b919799e639ccdcdcb9f55f487ed89c17035c53cdf9fd56c92ffb59",
+   "version": 2,
+   "written_at": "2026-12-24T03:22:06Z"
   }
  ]
 }

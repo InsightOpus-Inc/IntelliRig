@@ -13,7 +13,19 @@ project receives is `core/hooks/fast-gates.txt`.
 
 1. **Two levels in one hook.** Level 1 runs on every commit: each command in
    the gates manifest ("The level-1 gates" lists them). Level 2 runs on a
-   release: level 1, then the runs in config `release.level2`.
+   release: level 1, then the runs in config `release.level2`. Level 1 runs
+   in a temporary worktree of the staged snapshot, HEAD with the index laid
+   over it, built by the function `rig gates --ci` uses, so a gate judges what
+   the commit holds and nothing else the checkout holds (H-35). `surface` and
+   `enforcers` also run in the checkout, because part of each checks the
+   machine (its `.git/hooks`, the settings an agent loads). A worktree that
+   cannot be made refuses the commit, naming what to do. The gates there keep
+   the hook's environment (who is committing, `git -c` settings) less what
+   binds it to the commit in progress. In personal mode, whose harness files
+   are never committed, and when HEAD does not exist or holds no readable
+   `rig.config.json` (a first commit, a config not yet committed or a broken
+   one, where the working copy decides), level 1 runs in the checkout.
+   Level 2 runs in the checkout (D-H-35-1).
 2. **A release is detected, not declared.** A commit that stages one of
    `release.trigger_paths` is a release. Setting the `release.force_env`
    variable to `1` forces level 2. The plan gate uses the same test: at a
@@ -133,14 +145,26 @@ project receives is `core/hooks/fast-gates.txt`.
     group, refuses a checkpoint that was not squashed into a tested commit.
     The pre-push hook does the same for a push to the default branch, so the
     refusal comes before the push leaves the machine (H-24); a push to any
-    other branch carries a checkpoint as before.
+    other branch carries a checkpoint as before. A commit made before
+    IntelliRig was adopted (neither it nor its parent holds `rig.config.json`)
+    is listed as not judged, as the first commit is (H-35). History made
+    before a repository's first push can be settled once by a ruled starting
+    point, `ci.judged_after` `{commit, ruled}`, read from the config at the
+    head of the range: the commits up to it are listed as "not judged: before
+    the starting point set by ruling <id>". It opens a person's own branch;
+    the default branch still refuses a checkpoint (H-35, decision 9).
 21. **Personal mode keeps the harness out of the team's repository**
     (H-20). Level 1 runs `personal --check`, which in personal mode refuses
     a commit that stages a file of the harness. In project mode it checks
     one thing: a commit that deletes `rig.config.json` passes only as the
     complete removal `rig remove` makes, with the harness-log entry it
     writes. `rig gates` judges such a commit by that check alone; the other
-    gates check a harness the commit takes away, and stand aside.
+    gates check a harness the commit takes away, and stand aside. It also
+    judges a commit that sets or moves `ci.judged_after` (H-35): in a commit
+    of its own, holding only the key, its harness-log entry naming it and the
+    causal graph and document catalogue rebuilt from that entry (Amendment 1),
+    under a ruling the staged rulings store holds in force, naming an ancestor
+    of HEAD that no remote holds.
 22. **An ordinary commit runs the tests that cover its change** (H-23), once
     a project sets `tests.select` to true. After the level-1 gates, the run
     `tests (selected)` takes the code and test files the commit adds or

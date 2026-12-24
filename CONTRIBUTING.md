@@ -230,7 +230,7 @@ passed, failed, skipped, or waiting, and only "passed" counts as passing.
 
 | tier | what it tests | where it runs | when |
 |---|---|---|---|
-| 1 | the whole suite in four shards, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Linux and Windows on Python 3.10, and Linux on the newest Python and macOS on all but a push while the repository is private |
+| 1 | the whole suite, in eight shards on Windows and four elsewhere, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Linux and Windows on Python 3.10, and Linux on the newest Python and macOS on all but a push while the repository is private |
 | 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly and on demand; owed before the first public release |
 | 3 | a real Claude Code session working under the guard | your machine | on demand; owed before the first public release |
 
@@ -241,7 +241,7 @@ python -m pytest core adapters packs tests -q
 ```
 
 The release run and CI start the same tests with `-p no:cacheprovider` and
-`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards, each with `RIG_SHARD`
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards (on CI's Windows runners, eight), each with `RIG_SHARD`
 set to its share (`release.level2` in `rig.config.json`,
 `.github/workflows/tests.yml`).
 

@@ -39,6 +39,7 @@ waiver from the owner in the commit message.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -81,7 +82,7 @@ def is_rig_tool(cmd: list[str]) -> bool:
 
 
 def _run(cmd: list[str], cwd: Path, detached: bool = False, extra: dict | None = None,
-         mode: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
+         mode: tuple[str, ...] = (), base_env: dict | None = None) -> subprocess.CompletedProcess:
     # stdin is closed on purpose: a child that inherits the hook's stdin can
     # hang waiting on it.
     # A detached run (level 2: the test suite) builds repositories of its own, so it
@@ -90,9 +91,10 @@ def _run(cmd: list[str], cwd: Path, detached: bool = False, extra: dict | None =
     # unless the run is one of IntelliRig's own tools, which must still know how it is being run. A suite's
     # fixtures inherit them and behave as if they ran in that mode (rule a-mode-variable-never-reaches-the-suite).
     drop = set(mode) if detached and not is_rig_tool(cmd) else set()
+    # `base_env`: a level-1 gate run in the staged snapshot's worktree (H-35, decision 5), with its own environment.
     env = {k: v for k, v in os.environ.items()
            if k not in COMMIT_BINDINGS and k != rig_config.JUDGE_ENV and k not in drop
-           and not k.startswith(COMMIT_PREFIXES)} if detached else None
+           and not k.startswith(COMMIT_PREFIXES)} if detached else (dict(base_env) if base_env is not None else None)
     if extra:
         env = {**(os.environ if env is None else env), **{str(k): str(v) for k, v in extra.items()}}
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
@@ -140,6 +142,60 @@ def staged_log_names(root: Path, cfg: dict, rel: str) -> bool:
     logs = [cfg["paths"][k] for k in ("change_log", "harness_log") if cfg["paths"].get(k)]
     added = _run(["git", "diff", "--cached", "-U0", "--", *logs], root).stdout
     return any(ln.startswith("+") and not ln.startswith("+++") and rel in ln for ln in added.splitlines())
+
+
+# H-35, decision 6: gates part of which checks the machine (the hooks git runs, the local settings, an engine on
+# PATH), which a worktree does not hold. They run in the worktree for what the commit holds and in the checkout too.
+IN_THE_CHECKOUT_TOO = ("intellirig.surface", "intellirig.enforcers")
+
+
+def checks_the_machine(cmd: list[str]) -> bool:
+    return len(cmd) >= 3 and cmd[1] == "-m" and cmd[2] in IN_THE_CHECKOUT_TOO
+
+
+@contextlib.contextmanager
+def staged_worktree(root: Path, cfg: dict):
+    """Where the commit hook's level-1 gates run (H-35, decisions 5 and 7): a worktree whose HEAD is this HEAD and
+    which holds the index, made by `ci.snapshot`, as `rig gates --ci` makes one for a commit. None, and the gates run
+    in the checkout as before, under `rig gates --ci` (already in one) and in personal mode (nothing of the harness
+    is committed). Yields (the worktree, the environment the gates run with there). Raises `ci.SnapshotError` when
+    it cannot be made."""
+    from . import ci
+    if os.environ.get(ci.CI_ENV) == "1" or rig_config.personal(cfg):
+        yield None
+        return
+    # The index as a tree, with the hook's own bindings: `git commit -a` or `git commit <paths>` stage into an index
+    # of their own, named by GIT_INDEX_FILE.
+    tree = subprocess.run(["git", "write-tree"], cwd=root, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", stdin=subprocess.DEVNULL)
+    if tree.returncode or not tree.stdout.strip():
+        raise ci.SnapshotError("index", (tree.stderr or "git write-tree wrote nothing").strip())
+    env = ci._clean_env()
+    head = ci._git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}", env=env).stdout.strip()
+    # Amendment 2, point 1: with no HEAD, or a HEAD that holds no readable config, the gates decide by the working
+    # copy (config.load), which a snapshot would not hold as the checkout does: they run in the checkout.
+    if not head or not _readable_config(root, head, env):
+        yield None
+        return
+    with ci.snapshot(root, head, tree.stdout.strip(), env, prefix="rig-commit-") as work:
+        # Amendment 2, point 2: the gates keep the hook's own environment (who is committing, `git -c` settings),
+        # less what binds it to the checkout's commit in progress. The committed config is read as in the checkout
+        # (JUDGE_ENV), and the guard's lint reads the worktree.
+        gates_env = {k: v for k, v in os.environ.items() if k not in COMMIT_BINDINGS and k != rig_config.JUDGE_ENV}
+        yield work, {**gates_env, rig_config.JUDGE_ENV: "1", "CLAUDE_PROJECT_DIR": str(work),
+                     "RIG_PROJECT_DIR": str(work)}
+
+
+def _readable_config(root: Path, head: str, env: dict) -> bool:
+    """Whether HEAD holds a rig.config.json that parses as an object."""
+    from . import ci
+    shown = ci._git(root, "show", f"{head}:rig.config.json", env=env)
+    if shown.returncode:
+        return False
+    try:
+        return isinstance(json.loads(shown.stdout), dict)
+    except ValueError:
+        return False
 
 
 def staged_files(root: Path) -> list[str]:
@@ -218,27 +274,32 @@ class Runner:
         """IntelliRig's mode variables, named by their writers: what `rig gates --ci` sets, and the release's force
         variable from this project's config."""
         from . import ci
-        return (ci.CI_ENV, ci.JUDGED_AUTHOR_ENV, str((self.cfg.get("release") or {}).get("force_env") or "RIG_FULL"))
+        return (ci.CI_ENV, ci.JUDGED_AUTHOR_ENV, ci.BASE_ENV,
+                str((self.cfg.get("release") or {}).get("force_env") or "RIG_FULL"))
 
-    def _execute(self, cmd: list[str], detached: bool, extra: dict | None) -> tuple[bool, str, int | None]:
-        """Whether it passed, its output, and its exit code (None when it could not start)."""
+    def _execute(self, cmd: list[str], detached: bool, extra: dict | None,
+                 where: tuple[Path, dict] | None = None) -> tuple[bool, str, int | None]:
+        """Whether it passed, its output, and its exit code (None when it could not start). `where`: the staged
+        snapshot's worktree and its environment, for a level-1 gate (H-35)."""
         try:
-            r = _run(cmd, self.root, detached, extra, mode=self.mode_variables())
+            cwd, base_env = where if where else (self.root, None)
+            r = _run(cmd, cwd, detached, extra, mode=self.mode_variables(), base_env=base_env)
             return r.returncode == 0, (r.stdout + r.stderr).strip(), r.returncode
         except OSError as e:
             # A missing binary is a named failure, not a traceback.
             return False, f"could not start: {e}", None
 
     def gate(self, label: str, cmd: list[str], environment: str = "host",
-             runtime: str = "", detached: bool = False, extra: dict | None = None, retry: int = 0) -> bool:
+             runtime: str = "", detached: bool = False, extra: dict | None = None, retry: int = 0,
+             where: tuple[Path, dict] | None = None) -> bool:
         runtime = runtime or host_runtime()
         t0 = time.time()
-        ok, out, code = self._execute(cmd, detached, extra)
+        ok, out, code = self._execute(cmd, detached, extra, where)
         first = None
         if not ok and retry:
             # H-20, decision 19: a run its entry allows to retry runs once more; a fail then a pass is flaky.
             first = out
-            ok, out, code = self._execute(cmd, detached, extra)
+            ok, out, code = self._execute(cmd, detached, extra, where)
         dt = time.time() - t0
         tail = out.splitlines()
         status = ("flaky" if first is not None else "pass") if ok else "fail"
@@ -372,6 +433,27 @@ class Runner:
         print(f"rig gates: recorded in {self.cfg['paths']['test_runs']}"
               f"{', staged into this commit' if staged else ''}: {test_runs.describe(line)}")
 
+    def level1(self, gates: list[tuple[str, list[str]]]) -> list[tuple[str, bool]] | None:
+        """Every level-1 gate's verdict, run in the staged snapshot's worktree (H-35, decision 5); a gate that also
+        checks the machine runs in the checkout too (decision 6). None, the commit refused, when the worktree cannot
+        be made: a hook that cannot judge the commit guards nothing (Article 4)."""
+        from . import ci
+        try:
+            with staged_worktree(self.root, self.cfg) as where:
+                passed = [(label, self.gate(label, cmd, where=where)) for label, cmd in gates]
+                if where:
+                    passed += [(f"{label} (in the checkout)", self.gate(f"{label} (in the checkout)", cmd))
+                               for label, cmd in gates if checks_the_machine(cmd)]
+                return passed
+        except ci.SnapshotError as e:
+            what = {"index": "write the staged snapshot as a tree", "worktree": "make a worktree at HEAD",
+                    "lay": "lay the staged snapshot over HEAD"}.get(e.stage, e.stage)
+            print(f"  FAIL commit snapshot\n       could not {what}: {e.detail}\n       the gates judge what a commit "
+                  "holds in a worktree of it. Run git worktree prune, and check that git can write under the "
+                  "temporary folder, then commit again")
+            print("\ncommit blocked: fix the failing gate (do not --no-verify past it)")
+            return None
+
     def main(self) -> int:
         started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         t0 = time.time()
@@ -400,8 +482,11 @@ class Runner:
             for label in waiting:
                 print(f"  skip {label}  (a project's own gate not yet on the default branch's manifest: it runs here "
                       "once it is merged there; CI runs it on the pull request)")
-        # Run every gate and report every failure; stopping at the first hides the rest.
-        passed = [(label, self.gate(label, cmd)) for label, cmd in gates]
+        # Run every gate and report every failure; stopping at the first hides the rest. H-35, decision 5: in a
+        # worktree of the staged snapshot, so a gate judges what the commit holds and not what is on disk beside it.
+        passed = self.level1(gates)
+        if passed is None:
+            return 1
         ok = all(p for _, p in passed) and ok
         if (self.cfg.get("tests") or {}).get("select"):
             ok = self.selected(full) and ok

@@ -24,8 +24,10 @@
     "allowed_tools": [
       "Bash(git *)",
       "Bash(cat *)",
+      "Bash(rig *)",
       "PowerShell(git *)",
       "PowerShell(cat *)",
+      "PowerShell(rig *)",
       "Read",
       "Edit",
       "Write",

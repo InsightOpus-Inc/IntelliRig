@@ -1,7 +1,7 @@
 {
   "_about": "Copy to rig.config.json at the root of the adopting repository. Bootstrap fills this in from what it inspected and what the owner answered. Every key is optional; anything left out takes the default in core/intellirig/config.py. Unknown keys are refused.",
 
-  "requires": ["intellirig==0.25.2"],
+  "requires": ["intellirig==0.25.3"],
   "owner_role": "owner",
   "work_unit": "phase",
 
@@ -94,6 +94,9 @@
 
   "_scripts": "The script check (spec/gates.md, 'The script gate'): each shell or PowerShell script a commit stages is linted, and the session guard reads a script before an agent runs it. enforce makes the commit gate refuse instead of report. tiers moves a code to a tier ({\"SC2154\": 2}; a first-tier code only as {\"tier\": 3, \"reason\": \"...\"}). accepted lists scripts the project cannot change: {\"path\": ..., \"sha256\": ..., \"reason\": ...}.",
   "scripts": {"enforce": false, "tiers": {}, "accepted": []},
+
+  "_ci": "rig gates --ci (spec/gates.md). judged_after: null, or {\"commit\": <full sha>, \"ruled\": <ruling id>}: the commits up to that one were made before the repository's first push and are listed as not judged. Set it only by ruling, in a commit of its own with its harness-log entry (BOOTSTRAP.md, Step 1); it opens a person's own branch, never the shared one.",
+  "ci": {"judged_after": null},
 
   "_roles": "People's roles (spec/roles.md): rig roles --add <product|marketing|design> declares one; list its holders (GitHub logins) and paths.",
   "roles": {},

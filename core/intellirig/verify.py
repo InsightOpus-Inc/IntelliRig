@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -174,6 +175,47 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
             (f"work was set aside by the update to {doc.get('to')} (stash {str(doc['stash'])[:12]}); "
              if doc.get("stash") else f"the update to {doc.get('to')} is not settled; ")
             + f"next: {update_journal.pending_step(doc, root)}", advisory=True)
+    rows += workflow_rows(root)
+    return rows
+
+
+# How the CI workflow `rig init` writes names the branch it runs on for a push (`workflow.py`, `branches: [...]`).
+_PUSH_BRANCHES = re.compile(r"^\s*push:\s*\n\s*branches:\s*\[([^\]]*)\]", re.M)
+# The install line a setup section names: `uv tool install intellirig==<v> --find-links <folder>` (`init.install_line`).
+_WHEEL_FOLDER = re.compile(r"uv tool install intellirig\S*\s+--find-links[ =](\S+?)[`'\"\s)]")
+
+
+def workflow_rows(root: Path) -> list[tuple[str, str, str]]:
+    """H-35, decision 12: two advisories about the committed workflow, never MISSING. The branch GitHub calls the
+    default (`origin/HEAD`) is the one pushes are judged as landing on; a workflow that runs on another misses them.
+    A setup that installs IntelliRig from a wheel folder on one machine while the workflow installs it from the
+    index has two install sources, and a runner has only the second."""
+    from . import workflow
+    path = root / workflow.PATH
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    rows = []
+    m = _PUSH_BRANCHES.search(text)
+    on = [b.strip().strip("'\"") for b in m.group(1).split(",")] if m else []
+    r = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    default = r.split("/", 1)[1] if r and "/" in r else ""
+    if default and on and default not in on:
+        rows.append(("advisory", "the workflow runs on the default branch",
+                     f"origin/HEAD names {default}, and {workflow.PATH} runs on a push to {', '.join(on)}: set "
+                     f"GitHub's default branch to the shared branch (Settings, General, Default branch)"))
+    from .init import INSTRUCTION_FILE
+    folders = {}
+    for rel in sorted({*INSTRUCTION_FILE.values(), "README.md", "CONTRIBUTING.md"}):
+        f = root / rel
+        if f.is_file():
+            for folder in _WHEEL_FOLDER.findall(f.read_text(encoding="utf-8", errors="replace") + "\n"):
+                folders.setdefault(folder, rel)
+    if folders and "find-links" not in text:
+        folder, rel = next(iter(folders.items()))
+        rows.append(("advisory", "the workflow installs IntelliRig from where the setup does",
+                     f"{rel} installs IntelliRig from the wheel folder {folder}, and {workflow.PATH} from the "
+                     "package index, which a runner reaches and that folder it does not"))
     return rows
 
 

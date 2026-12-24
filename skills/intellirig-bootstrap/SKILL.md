@@ -42,6 +42,12 @@ project before step 6.
    `rig init --inspect`
    It prints JSON: `facts`, `blockers`, `questions`, `suggested_answers`,
    and `for_the_agent`, which says how to put the questions to the person.
+   If the target has commits and no remote branch holds them
+   (`git branch -r`), have the person push that history before `rig init`:
+   what is pushed before the bootstrap is never judged. A repository already
+   bootstrapped with unpushed history that would be refused is settled by a
+   ruled starting point (BOOTSTRAP.md, Step 1), which opens the person's own
+   branch, never the shared one.
 
 3. **Report and ask.** Tell the person what was found, in two or three
    sentences. Then ask the `questions` that have no `kind` and no

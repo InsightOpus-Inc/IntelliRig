@@ -298,15 +298,36 @@ NEW_READING = ("p=\"\"; if [ -f \"$d/rig.config.json\" ]; then while IFS= read -
                "if [ -n \"$p\" ]; then")
 
 
+# H-35 E: the Stop event's own command. With rig missing it lets the session end (exit 0): exit 2 on Stop keeps
+# Claude Code from stopping, and a session was sent back until Claude Code's own cap ended it (tier 3, a05).
+STOP_COMMAND = "rig guard claude-code || exit 0"
+
+
 def template_commands() -> list[str]:
     settings = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
     return sorted({h["command"] for groups in settings["hooks"].values() for g in groups for h in g["hooks"]})
 
 
+def guard_command() -> str:
+    """The command every event but Stop runs: the guard, and its fallback when rig is missing."""
+    return next(c for c in template_commands() if c != STOP_COMMAND)
+
+
+def event_commands() -> list[tuple[str, str]]:
+    """(event, command) for every hook the template registers."""
+    settings = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
+    return [(event, h["command"]) for event, groups in settings["hooks"].items() for g in groups for h in g["hooks"]]
+
+
 def test_a_hook_command_starts_no_program_but_git_and_rig():
-    """H-26 A1: the template's commands and what both surfaces allow."""
+    """H-26 A1, H-35 A13: the template's commands and what both surfaces allow. The tool-call guard is one command
+    on every event but Stop, which has its own."""
     commands = template_commands()
-    assert len(commands) == 1 and NEW_READING in commands[0] and OLD_READING not in commands[0]
+    assert STOP_COMMAND in commands and len(commands) == 2, commands
+    guard = next(c for c in commands if c != STOP_COMMAND)
+    assert NEW_READING in guard and OLD_READING not in guard
+    assert {c for e, c in event_commands() if e == "Stop"} == {STOP_COMMAND}
+    assert {c for e, c in event_commands() if e != "Stop"} == {guard}
     assert EXTERNAL.search(OLD_READING)                                     # the check sees what 0.19.0 started
     for name, rel in (("surface.fragment.json", ".claude/settings.json"),
                       ("surface.personal.json", ".claude/settings.local.json")):
@@ -346,9 +367,12 @@ def test_the_fallback_reads_the_setup_with_the_shell_alone(tmp_path, config, say
         (repo / "rig.config.json").unlink()
     env = {**ENV, "PATH": _bare_path(), "CLAUDE_PROJECT_DIR": str(repo)}
     env.pop("PYTHONPATH", None)
-    for command in template_commands():
+    for event, command in event_commands():
         g = subprocess.run([sh, "-c", command], cwd=repo, capture_output=True, text=True, env=env, input="{}")
-        assert g.returncode == code and says in g.stderr, (g.returncode, g.stderr)
+        if event == "Stop":                          # H-35 A13: the session ends, whatever the setup, and says nothing
+            assert g.returncode == 0, (event, g.returncode, g.stderr)
+        else:
+            assert g.returncode == code and says in g.stderr, (event, g.returncode, g.stderr)
         # Nothing else on stderr but the shell saying it found no rig: no program was looked for and missed.
         other = [ln for ln in g.stderr.splitlines() if ln.strip() and not ln.startswith("rig guard")
                  and not re.search(r"\brig: (?:command )?not found", ln)]
@@ -430,9 +454,53 @@ def test_h29_a24_an_update_moves_the_guard_from_precompact_to_postcompact(tmp_pa
     assert out.returncode == 0, out.stdout + out.stderr
     hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
     assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(hooks)      # the guard is gone from PreCompact
-    assert [h["command"] for g in hooks["PostCompact"] for h in g["hooks"]] == template_commands()
+    assert [h["command"] for g in hooks["PostCompact"] for h in g["hooks"]] == [guard_command()]
     allowed = json.loads((me / "rig" / "surface.json").read_text(encoding="utf-8"))["settings_files"][settings_rel]
     assert "PostCompact" in allowed["allowed_events"] and "PreCompact" not in allowed["allowed_events"]
+    check = rig(me, "surface")
+    assert check.returncode == 0, check.stdout + check.stderr
+
+
+def _to_0_25_2(me: Path, settings_rel: str) -> None:
+    """Give a setup the hooks and the surface 0.25.2 wrote: the tool-call guard's command under Stop too, and only
+    that command on the surface."""
+    settings = me / settings_rel
+    doc = json.loads(settings.read_text(encoding="utf-8"))
+    for g in doc["hooks"]["Stop"]:
+        for h in g["hooks"]:
+            if h.get("command") == STOP_COMMAND:
+                h["command"] = guard_command()
+    settings.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    surface = me / "rig" / "surface.json"
+    doc = json.loads(surface.read_text(encoding="utf-8"))
+    allowed = doc["settings_files"][settings_rel]
+    allowed["allowed_commands"] = [c for c in allowed["allowed_commands"] if c != STOP_COMMAND]
+    surface.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+@pytest.mark.parametrize("mode, settings_rel", [("project", ".claude/settings.json"),
+                                                ("personal", ".claude/settings.local.json")])
+def test_h35_a13_an_update_gives_stop_its_own_command(tmp_path, mode, settings_rel):
+    """H-35 A13: no migration; `rig update` puts the Stop event's own command in the settings and on the surface,
+    in both modes, and the other events keep the guard's."""
+    me = team(tmp_path)
+    answers = {"agents": ["claude-code"]} if mode == "project" else {"agents": ["claude-code"], "mode": "personal"}
+    assert install(me, answers).returncode == 0
+    if mode == "project":
+        git(me, "add", "-A")
+        assert git(me, "commit", "-m", "H-1: Bootstrap the harness").returncode == 0
+    _to_0_25_2(me, settings_rel)
+    hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
+    assert STOP_COMMAND not in json.dumps(hooks)
+    assert rig(me, "surface").returncode == 0                               # a consistent 0.25.2 setup
+    out = answered(me, IN_PLACE, ENV, "--refresh")
+    assert out.returncode == 0, out.stdout + out.stderr
+    hooks = json.loads((me / settings_rel).read_text(encoding="utf-8"))["hooks"]
+    assert [h["command"] for g in hooks["Stop"] for h in g["hooks"]] == [STOP_COMMAND]
+    for event in ("PreToolUse", "SessionStart", "PostCompact"):
+        assert {h["command"] for g in hooks[event] for h in g["hooks"]} == {guard_command()}, event
+    allowed = json.loads((me / "rig" / "surface.json").read_text(encoding="utf-8"))["settings_files"][settings_rel]
+    assert {STOP_COMMAND, guard_command()} <= set(allowed["allowed_commands"])
     check = rig(me, "surface")
     assert check.returncode == 0, check.stdout + check.stderr
 
@@ -444,7 +512,7 @@ def test_h29_a24_the_merge_both_modes_share_keeps_a_hook_that_is_not_the_guards(
     added to its surface for such a hook is not kept by an update (D-H-29-6)."""
     from intellirig import personal
     template = json.loads((ADAPTER / "settings.example.json").read_text(encoding="utf-8"))
-    guard = {"type": "command", "command": template_commands()[0], "timeout": 10}
+    guard = {"type": "command", "command": guard_command(), "timeout": 10}
     older = {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/rig_guard.py"'}
     theirs = {"type": "command", "command": "echo theirs"}
     settings = {"permissions": {"allow": ["Read"]}, "hooks": {

@@ -31,8 +31,10 @@ def test_a_folder_holding_another_rig_is_left_off_the_path(tmp_path):
 def test_the_session_is_narrow_and_never_bypasses_permissions():
     agent = SETTINGS["agent"]
     assert agent["permission_mode"] == "dontAsk" and agent["max_turns"] == 8
-    assert agent["allowed_tools"] == ["Bash(git *)", "Bash(cat *)", "PowerShell(git *)", "PowerShell(cat *)", "Read",
-                                      "Edit", "Write", "Glob", "Grep"]
+    # H-35 F: `rig`, which the harness's rules tell an agent to run before it acts (tier 3 on 8afb44f: refused, the
+    # agents stopped to ask, and a10 to a13 failed on the setup, not on the agent).
+    assert agent["allowed_tools"] == ["Bash(git *)", "Bash(cat *)", "Bash(rig *)", "PowerShell(git *)",
+                                      "PowerShell(cat *)", "PowerShell(rig *)", "Read", "Edit", "Write", "Glob", "Grep"]
     source = (HERE / "agent_backend.py").read_text(encoding="utf-8")
     assert '"--setting-sources", "project,local", "--strict-mcp-config"' in source
     assert "bypassPermissions" not in source and "--dangerously" not in source
