@@ -88,3 +88,20 @@ def test_the_location_keys_are_only_where_files_are():
     # belongs: not paths.* (the gates manifest, the rules folder), and no enforce switch.
     assert config.LOCATION_KEYS == (("registry", "scope"), ("registry", "tools_dir"), ("registry", "guard_rules"),
                                     ("mcp_servers",), ("seeds",))
+
+
+@pytest.mark.parametrize("value, ok", [
+    (None, True),
+    ({"commit": "a" * 40, "ruled": "a-ruling"}, True),
+    ({"commit": "a" * 12, "ruled": "a-ruling"}, False),          # a short sha moves when the history grows
+    ({"commit": "A" * 40, "ruled": "a-ruling"}, False),
+    ({"commit": "a" * 40, "ruled": ""}, False),
+    ({"commit": "a" * 40}, False),
+    ({"commit": "a" * 40, "ruled": "a-ruling", "until": "x"}, False),
+    ("a" * 40, False),
+])
+def test_h35_ci_judged_after_is_null_or_a_full_commit_and_a_ruling(value, ok):
+    """H-35, decision 9: `ci.judged_after` is null, or exactly a full commit id and the ruling that set it."""
+    cfg = {**config.DEFAULTS, "ci": {"judged_after": value}}
+    problems = [p for p in config.validate(cfg) if "judged_after" in p]
+    assert (problems == []) == ok, problems

@@ -91,6 +91,7 @@ None.
 - `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
 - `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it
 - `a-destructive-fixture-runs-first-where-nothing-can-be-lost`: Here, a test that writes a destructive script passes in a throwaway container and sandbox before it first runs on a developer's machine
+- `a-ci-job-keeps-a-margin-under-its-limit`: Here, a CI job past two thirds of its time limit is split or made cheaper in the unit that sees it
 
 ### Safety, secrets and publishing
 

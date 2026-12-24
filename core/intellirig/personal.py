@@ -269,13 +269,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if not rig_config.personal(cfg):
         # Project mode: a commit that removes the harness passes only as the removal `rig remove` makes (H-20).
+        # H-35, decision 10: so is a commit that sets or moves where `rig gates --ci` starts judging.
         from .remove import removal_problems
+        from .ci import start_problems
         problems = removal_problems(root, cfg)
         for p in problems:
             print(f"removal: {p}")
-        if not problems:
-            print("personal: project mode: no file of a personal harness to check, and no removal staged")
-        return 1 if problems else 0
+        start = start_problems(root, cfg)
+        for p in start:
+            print(f"starting point: {p}")
+        if not problems and not start:
+            print("personal: project mode: no file of a personal harness to check, no removal staged, and no "
+                  "starting point set")
+        return 1 if problems or start else 0
     staged = staged_harness(root)
     for n in staged:
         print(f"personal: {n} is a file of your personal harness, and this commit stages it. In personal mode nothing "

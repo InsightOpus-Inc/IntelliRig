@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "6d21304da457",
+   "digest": "daec19a85acb",
    "inbound": 4
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "d7fd6e53d080",
+   "digest": "3f9c230972b8",
    "inbound": 2
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "f36c3b938907",
+   "digest": "e632aa7b1538",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "a01d1540bc58",
+   "digest": "7924591e637f",
    "inbound": 0
   },
   {
@@ -1151,6 +1151,39 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/audits/H-35-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-35: A session ends when IntelliRig is not installed, tier 3 lets an agent run , the commit hook judges what a commit holds, and a repository bootstrapped before its first push can settle its history by a ruling: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-35: A session ends when IntelliRig is not installed, tier 3 lets an agent run , the commit hook judges what a commit holds, and a repository bootstrapped before its first push can settle its history by a ruling: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The worktree",
+    "What building A found",
+    "A1 to A15, A17 and A18",
+    "L1",
+    "A16 and Amendment 3",
+    "Documentation sweep",
+    "The standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "ba22a9e3efb0",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/decisions/2026-12-01-publishing.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -1254,6 +1287,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "daad9a2a14dc",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-23-unpushed-history.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-23: a repository bootstrapped before its first push",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-23: a repository bootstrapped before its first push",
+    "What happened",
+    "The two findings",
+    "What H-35 decided",
+    "What the reporting project runs after the release"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "a7b09f721a3c",
    "inbound": 0
   },
   {
@@ -2362,6 +2418,51 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-35-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-35: A session ends when IntelliRig is not installed, tier 3 lets an agent run , the commit hook judges what a commit holds, and a repository bootstrapped before its first push can settle its history by a ruling (0.25.3)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-35: A session ends when IntelliRig is not installed, tier 3 lets an agent run , the commit hook judges what a commit holds, and a repository bootstrapped before its first push can settle its history by a ruling (0.25.3)",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The commit hook judges what the commit holds (cause 3)",
+    "B: A commit before adoption (cause 4)",
+    "C: The starting point (cause 5)",
+    "D:  (O6, O7)",
+    "E: The  hook (cause 1)",
+    "F: Tier 3 (cause 2)",
+    "G: Documents and the release",
+    "Amendment 1: the setting commit holds the stores rebuilt from its own entry",
+    "Amendment 2: where the snapshot has nothing to judge by, and who is committing",
+    "Amendment 3: the Windows shards keep a margin under their time limit",
+    "Amendment 4: the rule's check is planned, and the deferrals on the workflow are left",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "61fa726b791e",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -2964,6 +3065,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "1ce402786d56",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-35-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-35",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-35",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "891d8edcb0b1",
    "inbound": 0
   },
   {
@@ -4120,11 +4244,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 141,
+  "documents": 145,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 82
+   "record": 86
   },
   "broken_links": 0
  }

@@ -447,3 +447,426 @@ def test_a2_a_release_judged_by_ci_runs_its_suite_without_the_mode_variables(pro
     out = rig(me, "gates", "--ci", f"{base}..{head(me)}", env={**ENV, "RIG_FULL": "1"})
     assert out.returncode == 0, out.stdout + out.stderr
     assert Path(marker).read_text() == "clean" * 2, out.stdout       # the release level ran for both commits, clean
+
+
+# ------------------------------------------------------------- H-35: what a commit holds, and history before a push
+
+NO_HOOKS = ("-c", "core.hooksPath=/nonexistent-h35")     # a commit made as a member without the hooks makes it
+
+
+def adopt(tmp_path, answers=None, before=1, push=True):
+    """A project with `before` commits made before IntelliRig, then its bootstrap commit; pushed when `push`. Its
+    hooks are taken out, as in `project`."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    bare, me = tmp_path / "team.git", tmp_path / "me"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(bare))
+    git(tmp_path, "clone", "-q", str(bare), str(me))
+    git(me, "checkout", "-q", "-b", "main")
+    (me / "app.py").write_text("print(1)\n")
+    (me / "requirements.txt").write_text("requests==2.0\n")
+    commit(me, "team start")
+    for i in range(1, before):
+        (me / f"before-{i}.txt").write_text(f"{i}\n")
+        commit(me, f"team work {i}")
+    path = tmp_path / "answers.json"
+    path.write_text(json.dumps({"agents": ["claude-code"], "plan_enforce": True, **(answers or {})}))
+    r = run("-m", "intellirig", "init", "--target", me, "--answers", path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    commit(me, "H-1: Bootstrap the harness")
+    if push:
+        assert git(me, "push", "-q", "origin", "main").returncode == 0
+    assert rig(me, "leave").returncode == 0
+    return me
+
+
+def hooked(repo, subject, *paths):
+    """A commit made with the hooks `rig join` wrote: the verdict is the hook's."""
+    if paths:
+        git(repo, "add", *paths)
+    return git(repo, "commit", "-m", subject)
+
+
+def unhooked(repo, subject, *paths, body=None):
+    if paths:
+        git(repo, "add", *paths)
+    r = git(repo, *NO_HOOKS, "commit", "-q", "-m", subject, *(["-m", body] if body else []))
+    assert r.returncode == 0, r.stdout + r.stderr
+    return head(repo)
+
+
+def no_vulnerabilities(url, body=None):
+    """The dependency sweep's lookup, answered here: nothing found for any package."""
+    return {"results": [{"vulns": []} for _ in body["queries"]]} if body is not None else {}
+
+
+def test_h35_a1_the_hook_refuses_a_commit_that_does_not_hold_the_sweep_record(tmp_path):
+    """H-35 A1: the record is on disk and not staged. The hook judges what the commit holds, as the replay does."""
+    from intellirig.packs.supply_chain import settings as sc_settings, sweep
+    me = adopt(tmp_path, {"dependency_scan": "osv-api"})
+    assert "python -m intellirig.packs.supply_chain.sweep --check" in (me / ".githooks/fast-gates.txt").read_text()
+    assert rig(me, "join").returncode == 0
+    base = head(me)
+    record, _ = sweep.sweep(me, sc_settings.load(me)[1], fetch=no_vulnerabilities)
+    assert record.is_file()                                     # on disk, not staged
+    (me / "docs/note.md").write_text("# A note\n")
+    refused = hooked(me, "Phase 1.1: A note", "docs/note.md")
+    assert refused.returncode != 0, refused.stdout + refused.stderr
+    assert "no dependency sweep is on record" in refused.stdout + refused.stderr
+    unhooked(me, "Phase 1.1: A note")                           # the same commit, made without the hooks
+    replay = ci(me, base)
+    assert replay.returncode == 1 and "no dependency sweep is on record" in replay.stdout, replay.stdout
+    git(me, "reset", "-q", "--soft", base)                       # the record staged too: both pass
+    passed = hooked(me, "Phase 1.1: A note", record.relative_to(me).as_posix())
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert ci(me, base).returncode == 0
+
+
+def harness_entry(repo, subject, text):
+    """A harness-log entry, newest first, in the form the bootstrap entry has."""
+    log = repo / "docs/history/harness-log.md"
+    head_, sep, rest = log.read_text(encoding="utf-8").partition("\n- **")
+    log.write_text(f"{head_}\n- **2026-12-23** {subject}\n  **Trigger:** [cause:planned] {text}\n{sep}{rest}",
+                   encoding="utf-8")
+    return log.relative_to(repo).as_posix()
+
+
+def test_h35_a2_the_hook_refuses_a_commit_that_leaves_the_rebuilt_graph_unstaged(project):
+    """H-35 A2: the causal graph `rig regen` rebuilt is on disk; the commit stages only the harness-log entry."""
+    me = project
+    assert rig(me, "join").returncode == 0
+    base = head(me)
+    log = harness_entry(me, "H-2: A note on the harness", "a note")
+    assert rig(me, "regen").returncode == 0                      # the graph is rebuilt on disk
+    refused = hooked(me, "H-2: A note on the harness", log)
+    out = refused.stdout + refused.stderr
+    assert refused.returncode != 0 and "causal graph is stale" in out, out
+    unhooked(me, "H-2: A note on the harness")
+    replay = ci(me, base)
+    assert replay.returncode == 1 and "causal graph is stale" in replay.stdout, replay.stdout
+    git(me, "reset", "-q", "--soft", base)
+    passed = hooked(me, "H-2: A note on the harness", "rig/records/causal-graph.json")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+
+
+def level1_lines(repo):
+    """The level-1 gates of the project's committed manifest."""
+    from intellirig import gates as rig_gates
+    return rig_gates.parse_manifest(git(repo, "show", "HEAD:.githooks/fast-gates.txt").stdout)
+
+
+def stray_files(repo):
+    """What lies in the checkout beside a commit, in the places the level-1 gates read from disk: a rule that does
+    not parse, a document with no frontmatter, a plan never approved, a constitution article with nothing holding
+    it, a scorecard record in no series."""
+    (repo / "rig/rules/local").mkdir(parents=True, exist_ok=True)
+    (repo / "rig/rules/local/stray.md").write_text("---\nthis: [is not\n---\nnot a rule\n")
+    (repo / "docs/stray.md").write_text("no frontmatter and no title\n")
+    (repo / "docs/records/plans/stray-plan.md").write_text("# Stray: never approved\n")
+    const = repo / "rig/constitution.md"
+    const.write_text(const.read_text(encoding="utf-8") + "\n## Article 99: Stray\n\nNothing holds it.\n",
+                     encoding="utf-8")
+    (repo / "docs/records/scorecards").mkdir(parents=True, exist_ok=True)
+    (repo / "docs/records/scorecards/stray.md").write_text("# A scorecard in no series\n")
+    return ["rig/rules/local/stray.md", "docs/stray.md", "docs/records/plans/stray-plan.md", "rig/constitution.md",
+            "docs/records/scorecards/stray.md"]
+
+
+def test_h35_a3_every_level1_gate_judges_the_staged_copy_and_the_hook_agrees_with_the_replay(project):
+    """H-35 A3: with stray files in the checkout, each level-1 gate run where it ran before refuses on some of them;
+    the hook, which runs them in the staged snapshot, passes the commit the replay passes, and refuses the commit
+    that stages them, as the replay does."""
+    me = project
+    assert rig(me, "join").returncode == 0
+    base = head(me)
+    strays = stray_files(me)
+    env = {**ENV, "RIG_JUDGE_COMMITTED": "1"}
+    read_from_disk = [label for label, cmd in level1_lines(me)
+                      if subprocess.run(cmd, cwd=me, capture_output=True, text=True, env=env,
+                                        stdin=subprocess.DEVNULL).returncode != 0]
+    assert len(read_from_disk) >= 3, read_from_disk                # the strays are seen where the gates ran before
+    (me / "docs/note.md").write_text("# A note\n")
+    passed = hooked(me, "Phase 1.1: A note", "docs/note.md")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    for label in read_from_disk:
+        assert f"ok   {label}  " in passed.stdout + passed.stderr, (label, passed.stderr)
+    assert ci(me, base).returncode == 0
+    staged = head(me)
+    refused = hooked(me, "Phase 1.1: The strays", *strays)
+    assert refused.returncode != 0, refused.stdout
+    unhooked(me, "Phase 1.1: The strays")
+    assert ci(me, staged).returncode == 1
+
+
+PROBE = ("import json, os, pathlib, sys; here = pathlib.Path.cwd(); print(json.dumps({'cwd': str(here), "
+         "'staged': (here / 'docs/staged.md').is_file(), 'temp_index': (here / 'docs/temp.md').is_file(), "
+         "'app': (here / 'app.py').read_text(), 'untracked': (here / 'untracked.txt').is_file(), "
+         "'index': os.environ.get('GIT_INDEX_FILE'), 'project': os.environ.get('CLAUDE_PROJECT_DIR'), "
+         "'rig_project': os.environ.get('RIG_PROJECT_DIR')})); sys.exit(int(sys.argv[1]))")
+
+
+def probe_level1(repo, cfg, code=0):
+    from intellirig import gates as rig_gates
+    runner = rig_gates.Runner(repo, cfg)
+    passed = runner.level1([("probe", [sys.executable, "-c", PROBE, str(code)])])
+    seen = json.loads(runner.results[0]["output"].splitlines()[0]) if runner.results else None
+    return passed, seen
+
+
+def test_h35_a4_the_hooks_worktree_holds_the_index_and_is_removed_on_every_way_out(project, tmp_path, monkeypatch,
+                                                                                capsys):
+    """H-35 A4: the hook's own index (GIT_INDEX_FILE, as `git commit <paths>` sets it), none of the checkout's
+    unstaged or untracked files, and the guard's project folder pointed at the worktree; the worktree gone after a
+    pass and a fail; and a worktree that cannot be made fails closed, naming what to do."""
+    from intellirig import ci as rig_ci, config as rig_config
+    me = project
+    (me / "docs/staged.md").write_text("# staged\n")
+    git(me, "add", "docs/staged.md")
+    index = tmp_path / "commit-index"
+    index.write_bytes((me / ".git/index").read_bytes())
+    (me / "docs/temp.md").write_text("# only in the commit's own index\n")
+    assert git(me, "update-index", "--add", "docs/temp.md", env={**ENV, "GIT_INDEX_FILE": str(index)}).returncode == 0
+    (me / "app.py").write_text("print('unstaged')\n")
+    (me / "untracked.txt").write_text("untracked\n")
+    monkeypatch.setenv("GIT_INDEX_FILE", str(index))
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(me))
+    cfg = rig_config.load(me)[1]
+    for code in (0, 1):
+        passed, seen = probe_level1(me, cfg, code)
+        assert passed == [("probe", code == 0)]
+        assert Path(seen["cwd"]).resolve() != me.resolve() and seen["staged"] and seen["temp_index"], seen
+        assert seen["app"] == "print(1)\n" and not seen["untracked"] and seen["index"] is None, seen
+        assert {Path(seen[k]).resolve() for k in ("project", "rig_project", "cwd")} == {Path(seen["cwd"]).resolve()}
+        assert not Path(seen["cwd"]).exists()                               # removed
+    assert len(git(me, "worktree", "list").stdout.splitlines()) == 1
+    blocked = tmp_path / "blocked"
+    (blocked / "w").mkdir(parents=True)
+    (blocked / "w" / "in-the-way.txt").write_text("x")
+    monkeypatch.setattr(rig_ci.tempfile, "mkdtemp", lambda prefix="": str(blocked))
+    capsys.readouterr()
+    passed, seen = probe_level1(me, cfg)
+    out = capsys.readouterr().out
+    assert passed is None and seen is None, out
+    assert "FAIL commit snapshot" in out and "could not make a worktree at HEAD" in out and "worktree prune" in out
+
+
+def test_h35_a5_a_gate_that_checks_the_machine_also_runs_in_the_checkout(project):
+    """H-35 A5: a live git hook no surface declares is in the checkout's `.git/hooks`, which a worktree does not
+    have; `surface` run in the checkout refuses the commit."""
+    me = project
+    assert rig(me, "join").returncode == 0
+    stray = me / ".git" / "hooks" / "post-checkout"
+    stray.write_text("#!/bin/sh\nexit 0\n")
+    (me / "docs/note.md").write_text("# A note\n")
+    refused = hooked(me, "Phase 1.1: A note", "docs/note.md")
+    out = refused.stdout + refused.stderr
+    assert refused.returncode != 0, out
+    assert "FAIL python -m intellirig.surface (in the checkout)" in out, out
+    assert "ok   python -m intellirig.surface  " in out, out                               # in the worktree
+    stray.unlink()
+    assert hooked(me, "Phase 1.1: A note").returncode == 0
+
+
+def test_h35_a6_in_personal_mode_the_hook_judges_the_checkout(project):
+    """H-35 A6, decision 7: a personal harness's files are never committed, so there is no snapshot to judge them
+    in; the gates run in the checkout, as before."""
+    from intellirig import config as rig_config
+    me = project
+    (me / "app.py").write_text("print('on disk')\n")
+    cfg = {**rig_config.load(me)[1], "mode": "personal"}
+    passed, seen = probe_level1(me, cfg)
+    assert passed == [("probe", True)] and Path(seen["cwd"]).resolve() == me.resolve() and seen["app"] == "print('on disk')\n", seen
+
+
+def test_h35_a7_a_commit_before_adoption_is_reported_not_judged(tmp_path):
+    """H-35 A7: two commits before rig.config.json, the commit that adds it, one after; then a personal setup."""
+    me = adopt(tmp_path / "project", before=2, push=False)
+    first, second = git(me, "rev-list", "--reverse", "HEAD").stdout.split()[:2]
+    bootstrap = head(me)
+    plan_and_approve(me)
+    after = commit(me, "Phase 1.1: Plan the greeting fix")
+    out = rig(me, "gates", "--ci", f"..{after}")
+    assert out.returncode == 0, out.stdout
+    assert f"commit {first[:12]} team start\n  the repository's first commit" in out.stdout, out.stdout
+    assert f"commit {second[:12]} team work 1\n  made before IntelliRig was adopted" in out.stdout, out.stdout
+    assert f"commit {bootstrap[:12]} H-1: Bootstrap the harness: passes" in out.stdout, out.stdout
+    assert f"commit {after[:12]} Phase 1.1: Plan the greeting fix: passes" in out.stdout, out.stdout
+    mine = tmp_path / "personal"
+    mine.mkdir()
+    git(mine, "init", "-q", "-b", "main")
+    (mine / "app.py").write_text("print(1)\n")
+    commit(mine, "team start")
+    (mine / "more.py").write_text("print(2)\n")
+    commit(mine, "team work 1")
+    answers = tmp_path / "personal-answers.json"
+    answers.write_text(json.dumps({"agents": ["claude-code"], "mode": "personal"}))
+    assert run("-m", "intellirig", "init", "--target", mine, "--answers", answers).returncode == 0
+    (mine / "app.py").write_text("print(3)\n")
+    git(mine, "add", "app.py")
+    git(mine, *NO_HOOKS, "commit", "-q", "-m", "Phase 1.1: A change")
+    personal = rig(mine, "gates", "--ci", f"..{head(mine)}")
+    assert "made before IntelliRig was adopted" not in personal.stdout, personal.stdout
+
+
+def site_history(tmp_path):
+    """The site's shape (its handoff, 2026-12-23): two commits before IntelliRig, the bootstrap, then checkpoints
+    made under the defect, the middle one refused on replay; never pushed. Returns the repository and the commits."""
+    from intellirig.test_runs import CHECKPOINT
+    me = adopt(tmp_path, before=2, push=False)
+    first = git(me, "rev-list", "--max-parents=0", "HEAD").stdout.strip()
+    (me / "docs/a.md").write_text("# A\n")
+    k1 = unhooked(me, "Phase 1.0: A note", "docs/a.md", body=CHECKPOINT)
+    (me / "app.py").write_text("print('no plan')\n")
+    k2 = unhooked(me, "Phase 1.0: Code with no plan", "app.py", body=CHECKPOINT)
+    (me / "docs/b.md").write_text("# B\n")
+    k3 = unhooked(me, "Phase 1.0: Another note", "docs/b.md", body=CHECKPOINT)
+    return me, first, k1, k2, k3
+
+
+RULING = "judging-starts-after-the-bootstrap-history"
+
+
+def record_ruling(repo):
+    from intellirig import config as rig_config, rulings
+    root, cfg = rig_config.load(repo)
+    rulings.append_plain(root, cfg, RULING, "judging starts after the history made before the first push",
+                         "owner", "2026-12-23")
+
+
+def set_start(repo, commit_sha, ruled=RULING, entry=True, rebuilt=True):
+    """Stage `ci.judged_after` and, when `entry`, the harness-log entry naming it, with the stores `rig regen`
+    rebuilds from it when `rebuilt` (Amendment 1)."""
+    cfg = json.loads((repo / "rig.config.json").read_text(encoding="utf-8"))
+    cfg.setdefault("ci", {})["judged_after"] = {"commit": commit_sha, "ruled": ruled}
+    (repo / "rig.config.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    paths = ["rig.config.json"]
+    if entry:
+        paths.append(harness_entry(repo, "H-2: Judging starts after the history before the first push",
+                                   f"`ci.judged_after` in `rig.config.json` names {commit_sha[:12]}, by ruling {ruled}"))
+    if entry and rebuilt:
+        assert rig(repo, "regen").returncode == 0
+        paths += [p for p in ("rig/records/causal-graph.json", "rig/records/doc-catalog.json") if (repo / p).is_file()]
+    git(repo, "add", *paths)
+
+
+def test_h35_a8_a9_a_ruled_starting_point_settles_history_before_the_first_push(tmp_path):
+    """H-35 A8, A9: every commit up to the starting point is listed as not judged, naming the ruling; the commits
+    after it, the setting commit among them, are judged and pass; a later commit that fails a gate is refused."""
+    from intellirig.test_runs import CHECKPOINT
+    me, first, k1, k2, k3 = site_history(tmp_path)
+    assert ci(me, first, k3).returncode == 1                       # as it stands: k2 is refused
+    record_ruling(me)
+    planned = plan_and_approve(me, unit="H-2")                    # rig.config.json is code: its change is planned
+    ruled = unhooked(me, "H-2: Record the ruling on the starting point", "rig/records/rulings.json", planned,
+                     body=CHECKPOINT)
+    set_start(me, k2)
+    setting = unhooked(me, "H-2: Judging starts after the history before the first push", body=CHECKPOINT)
+    out = ci(me, first)
+    assert out.returncode == 0, out.stdout
+    listed = re.findall(r"commit ([0-9a-f]{12}) [^\n]*: not judged: before the starting point set by ruling "
+                        + re.escape(RULING), out.stdout)
+    before = git(me, "rev-list", "--reverse", f"{first}..{k2}").stdout.split()
+    assert listed == [c[:12] for c in before], out.stdout
+    for c in (k3, ruled, setting):
+        assert re.search(rf"commit {c[:12]} [^\n]*: passes", out.stdout), (c, out.stdout)
+    log = harness_entry(me, "H-2: A note with no graph", "a note")      # the graph it changes is not staged
+    unhooked(me, "H-2: A note with no graph", log, body=CHECKPOINT)
+    later = ci(me, first)
+    assert later.returncode == 1 and re.search(rf"commit {head(me)[:12]} [^\n]*: REFUSED", later.stdout), later.stdout
+
+
+def ruled_history(tmp_path):
+    """`site_history`, with the ruling and the plan for the config change committed: the setting commit is next."""
+    from intellirig.test_runs import CHECKPOINT
+    me, first, k1, k2, k3 = site_history(tmp_path)
+    record_ruling(me)
+    planned = plan_and_approve(me, unit="H-2")
+    unhooked(me, "H-2: Record the ruling on the starting point", "rig/records/rulings.json", planned, body=CHECKPOINT)
+    return me, first, k2
+
+
+def start_check(repo):
+    """What `personal --check`, the level-1 gate that judges a setting commit, says of what is staged."""
+    r = rig(repo, "personal", "--check")
+    return r.returncode, r.stdout + r.stderr
+
+
+def test_h35_a10_a_setting_commit_missing_a_condition_is_refused_naming_it(tmp_path):
+    """H-35 A10: no harness-log entry; a ruling the store does not hold; another file; a commit a remote-tracking
+    branch holds; a commit that is not an ancestor. Each refused, naming what is wrong."""
+    me, first, k2 = ruled_history(tmp_path)
+    git(me, "checkout", "-q", "-b", "elsewhere", first)
+    (me / "elsewhere.txt").write_text("x\n")
+    stray = unhooked(me, "Phase 1.0: Elsewhere", "elsewhere.txt")
+    git(me, "checkout", "-q", "main")
+    cases = [
+        (lambda: set_start(me, k2, entry=False), "no harness-log entry this commit stages names ci.judged_after"),
+        (lambda: set_start(me, k2, ruled="no-such-ruling"), "does not hold in force"),
+        (lambda: (set_start(me, k2), (me / "app.py").write_text("print('more')\n"), git(me, "add", "app.py")),
+         "also changes app.py"),
+        (lambda: set_start(me, stray), "which is not an ancestor of this commit"),
+    ]
+    for stage, named in cases:
+        code, out = start_check(me)
+        assert code == 0, out                                          # nothing staged yet: nothing to refuse
+        stage()
+        code, out = start_check(me)
+        assert code != 0 and named in out, (named, out)
+        git(me, "reset", "-q", "--hard", "HEAD")
+    git(me, "update-ref", "refs/remotes/origin/main", k2)              # as if the remote had the starting point
+    set_start(me, k2)
+    code, out = start_check(me)
+    assert code != 0 and "which a remote-tracking branch holds" in out, out
+
+
+def test_h35_a11_a_ruled_start_opens_a_persons_branch_and_never_the_shared_one(tmp_path):
+    """H-35 A11, decision 9 (O5: own branch only): with the starting point set, the pre-push hook lets the history
+    onto a branch of the person's own on a remote with no branches, and refuses it on the shared branch, whose
+    checkpoints are still refused."""
+    from intellirig.test_runs import CHECKPOINT
+    me, first, k2 = ruled_history(tmp_path)
+    set_start(me, k2)
+    unhooked(me, "H-2: Judging starts after the history before the first push", body=CHECKPOINT)
+    assert git(me, "ls-remote", "origin").stdout.strip() == ""        # the remote has no branch
+    assert rig(me, "join").returncode == 0
+    shared = git(me, "push", "origin", "main")
+    out = shared.stdout + shared.stderr
+    assert shared.returncode != 0 and "checkpoint" in out and "push blocked" in out, out
+    own = git(me, "push", "origin", "main:bootstrap")
+    out = own.stdout + own.stderr
+    assert own.returncode == 0, out
+    assert "not judged: before the starting point set by ruling " + RULING in out, out
+    assert git(me, "ls-remote", "origin", "main").stdout.strip() == ""
+
+
+def test_h35_a12_verify_warns_of_a_workflow_on_another_branch_and_of_two_install_sources(project):
+    """H-35 A12, decisions 13 and 14 (O6, O7): advisories, never MISSING."""
+    me = project
+    clean = rig(me, "verify")
+    assert "the workflow runs on the default branch" not in clean.stdout, clean.stdout
+    assert "the workflow installs IntelliRig from where the setup does" not in clean.stdout, clean.stdout
+    git(me, "update-ref", "refs/remotes/origin/trunk", head(me))
+    git(me, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+    readme = me / "README.md"
+    readme.write_text((readme.read_text(encoding="utf-8") if readme.is_file() else "")
+                      + "\n    uv tool install intellirig==0.25.3 --find-links ./wheels\n", encoding="utf-8")
+    warned = rig(me, "verify")
+    assert re.search(r"^advisory\s+the workflow runs on the default branch\s+\(origin/HEAD names trunk", warned.stdout,
+                     re.M), warned.stdout
+    assert re.search(r"^advisory\s+the workflow installs IntelliRig from where the setup does\s+\(README\.md "
+                     r"installs IntelliRig from the wheel folder \./wheels", warned.stdout, re.M), warned.stdout
+    assert "MISSING   the workflow" not in warned.stdout
+
+
+def test_h35_a17_the_setting_commit_holds_the_stores_rebuilt_from_its_entry(tmp_path):
+    """H-35 A17, Amendment 1: the causal graph and document catalogue `rig regen` rebuilt from the entry are allowed
+    beside it; another file is still refused, named."""
+    me, first, k2 = ruled_history(tmp_path)
+    set_start(me, k2)
+    staged = git(me, "diff", "--cached", "--name-only").stdout.split()
+    assert "rig/records/causal-graph.json" in staged, staged
+    code, out = start_check(me)
+    assert code == 0, out
+    (me / "docs/stray.md").write_text("# Stray\n")
+    git(me, "add", "docs/stray.md")
+    code, out = start_check(me)
+    assert code != 0 and "also changes docs/stray.md" in out, out

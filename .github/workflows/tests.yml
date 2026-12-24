@@ -1,16 +1,20 @@
-# Tier 1 (H-13): this repository's own suite, in the shards the release run
-# uses, on GitHub-hosted runners.
+# Tier 1 (H-13): this repository's own suite, in shards, on GitHub-hosted
+# runners. Linux and macOS run it in four shards, as the release run does;
+# Windows, whose runners are the slowest and vary most in speed, runs it in
+# eight, so each shard keeps a margin under its 30-minute limit (H-35
+# Amendment 3, rule a-ci-job-keeps-a-margin-under-its-limit).
 #
 # A push runs only for main: a branch is tested once, as its pull request, and
-# a tag starts no run (H-31 decision 2). While the repository is private, its
-# minutes count against InsightOpus-Inc's Team plan (Linux x1, Windows x2,
-# macOS x10), so a push runs Linux and Windows on the oldest supported Python.
-# A pull request to main, the nightly run, a run started by hand, and every
-# push once the repository is public, add Linux on the newest Python and macOS
-# (H-31 decision 3): nothing is edited on the day it becomes public.
+# a tag starts no run (H-31 decision 2). The repository is public, so its
+# standard runners cost no minutes, and every run has the full matrix: Linux
+# and Windows on the oldest supported Python, Linux on the newest and macOS
+# (H-31 decision 3). Were it private again, a push would run Linux and Windows
+# on the oldest Python alone, since its minutes would count against
+# InsightOpus-Inc's Team plan (Linux x1, Windows x2, macOS x10).
 #
-# The job `tier 1` passes only when every shard passed. It is the one check
-# the rulesets under .github/rulesets/ require (H-31 decision 1).
+# The job `tier 1` passes only when every shard of both suite jobs passed. It
+# is the one check the rulesets under .github/rulesets/ require (H-31
+# decision 1).
 #
 # Every action is pinned by its full commit hash; the comment names the tag.
 name: tests
@@ -42,8 +46,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
         config: ${{ fromJSON(github.event_name == 'push' && github.event.repository.private
-          && '[{"os":"ubuntu-latest","python":"3.10"},{"os":"windows-latest","python":"3.10"}]'
-          || '[{"os":"ubuntu-latest","python":"3.10"},{"os":"windows-latest","python":"3.10"},{"os":"ubuntu-latest","python":"3.x"},{"os":"macos-latest","python":"3.x"}]') }}
+          && '[{"os":"ubuntu-latest","python":"3.10"}]'
+          || '[{"os":"ubuntu-latest","python":"3.10"},{"os":"ubuntu-latest","python":"3.x"},{"os":"macos-latest","python":"3.x"}]') }}
     env:
       PYTHONPATH: core
       PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
@@ -66,9 +70,39 @@ jobs:
       - name: Run this shard of the suite
         run: python -m pytest core adapters packs tests -q -p no:cacheprovider
 
+  suite-windows:
+    name: windows-latest py3.10 shard ${{ matrix.shard }}/8
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      PYTHONPATH: core
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+      RIG_SHARD: ${{ matrix.shard }}/8
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Install the harness's requirements
+        run: python -m pip install -r requirements-harness.txt "setuptools>=77"
+      - name: Set a git identity for the tests' own commits
+        run: |
+          git config --global user.name "intellirig-ci"
+          git config --global user.email "ci@users.noreply.github.com"
+      - name: Run this shard of the suite
+        run: python -m pytest core adapters packs tests -q -p no:cacheprovider
+
   tier-1:
     name: tier 1
-    needs: suite
+    needs: [suite, suite-windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -76,6 +110,8 @@ jobs:
       - name: Every shard of the suite passed
         env:
           SUITE: ${{ needs.suite.result }}
+          SUITE_WINDOWS: ${{ needs.suite-windows.result }}
         run: |
-          echo "the suite's result: $SUITE"
+          echo "the suite's result: $SUITE; on Windows: $SUITE_WINDOWS"
           test "$SUITE" = "success"
+          test "$SUITE_WINDOWS" = "success"

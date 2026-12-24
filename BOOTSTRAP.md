@@ -76,7 +76,7 @@ Then, once, add the bootstrap skill: `rig init --install-skill`. In the
 project, `/intellirig-bootstrap` (Claude Code, Cursor) or
 `$intellirig-bootstrap` (Codex) runs the steps below.
 
-IntelliRig is on PyPI from 0.25.2. Where the project's members cannot reach
+IntelliRig is on PyPI from 0.25.3. Where the project's members cannot reach
 an index, build the wheel from a clone (`python -m pip wheel --no-deps -w
 <folder> <clone>`) and install from that folder with `--find-links <folder>`.
 Pass the folder the
@@ -115,6 +115,33 @@ The script looks only for what it was written to look for. Read the target's
 top level yourself as well. If you see something that bears on the install
 and is not under `facts` (an unusual layout, a second repository inside, a
 generated tree), tell the person before you show a plan.
+
+**A repository never pushed.** Check whether the target has a remote branch
+(`git branch -r`). If it has commits and no remote branch holds them, push
+that history first, before `rig init`: what is pushed before the bootstrap is
+never judged. Every commit after the bootstrap is judged by the server as its
+commit hook would have judged it, so a repository bootstrapped before its first
+push carries commits that were never judged on any remote. Once the shared
+branch exists on GitHub, make it the default branch (Settings, General,
+Default branch): `rig verify` warns when `origin/HEAD` names a branch the CI
+workflow does not run on.
+
+A repository already past that point, whose unpushed history after the
+bootstrap would be refused, can settle it once by a ruling:
+
+1. The owner rules where judging starts, recorded with `rig rule <id>`, in a
+   commit before the next one.
+2. In a commit of its own, `ci.judged_after` in `rig.config.json` names that
+   commit in full and the ruling, with a harness-log entry naming
+   `ci.judged_after`, and the causal graph and document catalogue `rig regen`
+   rebuilt from the entry. The commit gate refuses it if anything else is in
+   it, if the ruling is not in force, or if a remote already holds the commit.
+3. `rig gates --ci` then lists each commit up to the starting point as "not
+   judged: before the starting point set by ruling <id>", and judges the rest.
+
+The starting point opens a branch of the person's own (`git push origin
+main:<their branch>`). It never opens the shared branch: a checkpoint is still
+refused there, and the history reaches it squashed into a tested commit.
 
 ## Step 2. Ask
 
@@ -880,8 +907,12 @@ never published. 0.25.1 needs no migration either: `rig gates --ci` judges an
 approved plan on a machine with no git identity. It was never published.
 0.25.2 needs no migration either: the CI workflow is valid YAML when IntelliRig
 was installed by version, and `rig update` rewrites a project's workflow for
-the new version. It is the first version on PyPI: from it, `uv tool install intellirig==<version>` works without a folder
-of wheels.
+the new version. It was never published. 0.25.3 needs no migration either:
+`rig update` gives Claude Code's `Stop` hook its own command, so a session
+ends when IntelliRig is not installed, and the commit hook judges what a
+commit holds, not what the checkout holds. It is the first version on PyPI:
+from it, `uv tool install intellirig==<version>` works without a folder of
+wheels.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

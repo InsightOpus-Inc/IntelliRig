@@ -16,10 +16,20 @@ What is not judged commit by commit:
 - a merge whose combined diff is empty brings only commits of its parents, which are judged in their own right;
 - a commit GitHub made on the default branch from a pull request (a squash or merge, committed by GitHub, its
   subject ending in `(#N)`) is the result of a pull request whose check passed, and is accepted as it is. The same
-  commit made by anyone else, or pushed directly, is judged like any other.
+  commit made by anyone else, or pushed directly, is judged like any other;
+- a commit made before IntelliRig was adopted (its parent holds no `rig.config.json` and it adds none) has no
+  config to be judged by, and is reported as such, as the first commit is (H-35, decision 8);
+- a commit at or before the starting point `ci.judged_after` names, set by a ruling for history made before a first
+  push, is listed as not judged, naming the ruling (H-35, decision 9). A checkpoint landing on the shared branch is
+  still refused.
+
+The commit hook judges the same way: its level-1 gates run in a worktree of the staged snapshot, made by the same
+`snapshot` (H-35, decision 5).
 """
 from __future__ import annotations
 
+import contextlib
+import json
 import os
 import re
 import shutil
@@ -27,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Iterator
 
 RIG = {
     "scope": "harness", "block": "gates", "role": "library",
@@ -86,8 +97,53 @@ def verdict_without_judging(root: Path, commit: str) -> str | None:
     return None
 
 
-def judge(root: Path, commit: str, say=print) -> bool:
-    """Judge one commit as its hooks would have when it was made: pre-commit's gates, then commit-msg's."""
+class SnapshotError(Exception):
+    """A worktree for a snapshot could not be made. `stage`: "worktree" (at the base) or "lay" (the tree over it)."""
+
+    def __init__(self, stage: str, detail: str):
+        super().__init__(detail)
+        self.stage, self.detail = stage, detail
+
+
+@contextlib.contextmanager
+def snapshot(root: Path, base: str, tree: str, env: dict, prefix: str = "rig-ci-") -> Iterator[Path]:
+    """A temporary worktree whose HEAD is `base` and whose index and working tree hold `tree` (H-35, decision 5):
+    what a commit holds, and nothing else from the checkout. `rig gates --ci` lays a commit over its parent; the
+    commit hook lays the index's tree over HEAD. The worktree is removed on every way out, inside the folder made
+    for it here."""
+    tmp = Path(tempfile.mkdtemp(prefix=prefix))
+    work = tmp / "w"
+    try:
+        r = _git(root, "worktree", "add", "--detach", "--quiet", str(work), base, env=env)
+        if r.returncode:
+            raise SnapshotError("worktree", r.stderr.strip())
+        r = _git(work, "read-tree", "-m", "-u", base, tree, env=env)
+        if r.returncode:
+            raise SnapshotError("lay", r.stderr.strip())
+        yield work
+    finally:
+        _git(root, "worktree", "remove", "--force", str(work), env=env)
+        shutil.rmtree(tmp, ignore_errors=True)
+        _git(root, "worktree", "prune", env=env)
+
+
+def before_adoption(root: Path, commit: str, parent: str) -> bool:
+    """H-35, decision 8: made before IntelliRig was adopted. Its parent holds no `rig.config.json` and it adds none,
+    so no config was committed to judge it by. Not in personal mode, where the config is never committed: what that
+    mode does here is left as it was."""
+    from . import config as rig_config
+    held = lambda c: _git(root, "cat-file", "-e", f"{c}:{rig_config.CONFIG_NAME}").returncode == 0   # noqa: E731
+    if held(parent) or held(commit):
+        return False
+    try:
+        return not rig_config.personal(rig_config.working(root))
+    except (OSError, rig_config.ConfigError):
+        return True
+
+
+def judge(root: Path, commit: str, say=print, base: str = "") -> bool:
+    """Judge one commit as its hooks would have when it was made: pre-commit's gates, then commit-msg's. `base`: the
+    range's base, for the check that needs what the remote already had (`start_problems`)."""
     parents = _field(root, commit, "%P").split()
     short = commit[:12]
     subject = _field(root, commit, "%s")
@@ -95,47 +151,132 @@ def judge(root: Path, commit: str, say=print) -> bool:
         say(f"commit {short} {subject}\n  the repository's first commit: nothing was committed to judge it by")
         return True
     parent = parents[0]
+    if before_adoption(root, commit, parent):
+        say(f"commit {short} {subject}\n  made before IntelliRig was adopted: nothing was committed to judge it by")
+        return True
     env = _clean_env()
-    tmp = Path(tempfile.mkdtemp(prefix="rig-ci-"))
-    work = tmp / "w"
     try:
-        r = _git(root, "worktree", "add", "--detach", "--quiet", str(work), parent, env=env)
-        if r.returncode:
-            say(f"commit {short} {subject}\n  FAIL could not make a worktree at its parent: {r.stderr.strip()}")
-            return False
-        r = _git(work, "read-tree", "-m", "-u", parent, commit, env=env)
-        if r.returncode:
-            say(f"commit {short} {subject}\n  FAIL could not lay the commit over its parent: {r.stderr.strip()}")
-            return False
-        who = {"GIT_AUTHOR_NAME": _field(root, commit, "%an"), "GIT_AUTHOR_EMAIL": _field(root, commit, "%ae"),
-               "GIT_COMMITTER_NAME": _field(root, commit, "%cn"), "GIT_COMMITTER_EMAIL": _field(root, commit, "%ce")}
-        run_env = {**env, **who, CI_ENV: "1", JUDGED_AUTHOR_ENV: who["GIT_AUTHOR_EMAIL"]}
-        core = str(Path(__file__).resolve().parents[1])
-        if (Path(core) / "intellirig").is_dir():          # run from source: the gates import this same package
-            run_env["PYTHONPATH"] = os.pathsep.join(x for x in (core, run_env.get("PYTHONPATH", "")) if x)
-        gates = subprocess.run([sys.executable, "-m", "intellirig.gates"], cwd=work, capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", env=run_env, stdin=subprocess.DEVNULL)
-        message = tmp / "MESSAGE"
-        message.write_text(_git(root, "log", "-1", "--format=%B", commit).stdout, encoding="utf-8")
-        msg = subprocess.run([sys.executable, "-m", "intellirig.commit_msg", str(message)], cwd=work,
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", env=run_env,
-                             stdin=subprocess.DEVNULL)
-        ok = gates.returncode == 0 and msg.returncode == 0
-        say(f"commit {short} {subject}: {'passes' if ok else 'REFUSED'}")
-        for out, code in ((gates.stdout + gates.stderr, gates.returncode), (msg.stdout + msg.stderr, msg.returncode)):
-            if code:
-                say("\n".join("  " + ln for ln in out.strip().splitlines()))
-        return ok
-    finally:
-        _git(root, "worktree", "remove", "--force", str(work), env=env)
-        shutil.rmtree(tmp, ignore_errors=True)
-        _git(root, "worktree", "prune", env=env)
+        with snapshot(root, parent, commit, env) as work:
+            return _judge_in(root, work, commit, short, subject, {**env, BASE_ENV: base}, say)
+    except SnapshotError as e:
+        what = "make a worktree at its parent" if e.stage == "worktree" else "lay the commit over its parent"
+        say(f"commit {short} {subject}\n  FAIL could not {what}: {e.detail}")
+        return False
+
+
+def _judge_in(root: Path, work: Path, commit: str, short: str, subject: str, env: dict, say) -> bool:
+    """The gates and the message check of `commit`, in the worktree that holds it."""
+    who = {"GIT_AUTHOR_NAME": _field(root, commit, "%an"), "GIT_AUTHOR_EMAIL": _field(root, commit, "%ae"),
+           "GIT_COMMITTER_NAME": _field(root, commit, "%cn"), "GIT_COMMITTER_EMAIL": _field(root, commit, "%ce")}
+    run_env = {**env, **who, CI_ENV: "1", JUDGED_AUTHOR_ENV: who["GIT_AUTHOR_EMAIL"]}
+    core = str(Path(__file__).resolve().parents[1])
+    if (Path(core) / "intellirig").is_dir():          # run from source: the gates import this same package
+        run_env["PYTHONPATH"] = os.pathsep.join(x for x in (core, run_env.get("PYTHONPATH", "")) if x)
+    gates = subprocess.run([sys.executable, "-m", "intellirig.gates"], cwd=work, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=run_env, stdin=subprocess.DEVNULL)
+    message = work.parent / "MESSAGE"                 # beside the worktree, in the folder `snapshot` removes
+    message.write_text(_git(root, "log", "-1", "--format=%B", commit).stdout, encoding="utf-8")
+    msg = subprocess.run([sys.executable, "-m", "intellirig.commit_msg", str(message)], cwd=work,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", env=run_env,
+                         stdin=subprocess.DEVNULL)
+    ok = gates.returncode == 0 and msg.returncode == 0
+    say(f"commit {short} {subject}: {'passes' if ok else 'REFUSED'}")
+    for out, code in ((gates.stdout + gates.stderr, gates.returncode), (msg.stdout + msg.stderr, msg.returncode)):
+        if code:
+            say("\n".join("  " + ln for ln in out.strip().splitlines()))
+    return ok
 
 
 def checkpoint(root: Path, commit: str) -> bool:
     """Does the commit say it was made without a passing release run (H-20, decision 18)?"""
     from .test_runs import CHECKPOINT
     return CHECKPOINT in _field(root, commit, "%B")
+
+
+def starting_point(root: Path, head: str) -> tuple[str, str] | None:
+    """(the commit judging starts after, the ruling that set it), from `ci.judged_after` in the config at the head
+    of the range (H-35, decision 9): the commits it lets pass were made before the key existed, so their parents'
+    configs never hold it. None when the key is not set or names no commit here."""
+    from . import config as rig_config
+    r = _git(root, "show", f"{head}:{rig_config.CONFIG_NAME}")
+    if r.returncode:
+        return None
+    try:
+        value = ((json.loads(r.stdout) or {}).get("ci") or {}).get("judged_after")
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(value, dict) or not value.get("commit") or not value.get("ruled"):
+        return None
+    sha = _git(root, "rev-parse", "--verify", "--quiet", f"{value['commit']}^{{commit}}").stdout.strip()
+    return (sha, str(value["ruled"])) if sha else None
+
+
+BASE_ENV = "RIG_CI_BASE"              # the base of the range a commit is judged in, when there is one (H-35)
+
+
+def _staged_json(root: Path, rev: str, rel: str):
+    r = _git(root, "show", f"{rev}:{rel}")
+    if r.returncode:
+        return None
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return None
+
+
+def start_problems(root: Path, cfg: dict) -> list[str]:
+    """What is wrong with a commit that sets or moves `ci.judged_after` (H-35, decision 10), read from what it
+    stages. Empty when the key does not change, or changes as it may: in a commit of its own with its harness-log
+    entry, under a ruling the staged store holds, naming an ancestor of HEAD that no remote has."""
+    from . import config as rig_config, rulings as rig_rulings
+    from .gates import staged_files, staged_log_names
+    name = rig_config.CONFIG_NAME
+    new, old = _staged_json(root, "", name), _staged_json(root, "HEAD", name)
+    if not isinstance(new, dict):
+        return []
+    key = lambda doc: ((doc or {}).get("ci") or {}).get("judged_after") if isinstance(doc, dict) else None  # noqa: E731
+    value = key(new)
+    if value == key(old):
+        return []
+    out = []
+    def rest(doc) -> dict:
+        """The config without the key: a `ci` section left empty is the same as none."""
+        out = dict(doc or {})
+        section = {a: b for a, b in (out.pop("ci", None) or {}).items() if a != "judged_after"}
+        return {**out, **({"ci": section} if section else {})}
+    log = cfg["paths"].get("harness_log")
+    # Amendment 1: the entry changes the two stores built from the harness log, so the commit holds them too.
+    rebuilt = {cfg["paths"].get("causal_graph"), cfg["paths"].get("doc_catalog")}
+    others = [p for p in staged_files(root) if p not in {name, log, *rebuilt}]
+    if others or rest(new) != rest(old if isinstance(old, dict) else {}):
+        out.append("the commit that sets ci.judged_after holds nothing else but its harness-log entry; it also "
+                   "changes " + ", ".join(others or ["other keys of " + name]))
+    if not staged_log_names(root, cfg, "ci.judged_after"):
+        out.append(f"no harness-log entry this commit stages names ci.judged_after: setting it is a harness change "
+                   f"(name `ci.judged_after` in the entry in {log})")
+    if value is None:
+        return out                                     # taking the key out needs only the commit of its own
+    problems = rig_config.judged_after_problems(value)
+    if problems:
+        return out + problems
+    store = _staged_json(root, "", cfg["paths"]["rulings"])
+    doc = {"rulings": store} if isinstance(store, list) else (store or {})
+    doc.setdefault("rulings", [])
+    if value["ruled"] not in {str(r.get("id")) for r in rig_rulings.in_force(doc)}:
+        out.append(f"ci.judged_after names the ruling {value['ruled']}, which the rulings store this commit holds "
+                   f"does not hold in force: record it with rig rule first")
+    commit = value["commit"]
+    if _git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode != 0:
+        out.append(f"ci.judged_after names {commit[:12]}, which is not an ancestor of this commit")
+    elif os.environ.get(CI_ENV) == "1":
+        base = os.environ.get(BASE_ENV, "")
+        if base and base != ZERO and _git(root, "merge-base", "--is-ancestor", commit, base).returncode == 0:
+            out.append(f"ci.judged_after names {commit[:12]}, which the remote already had: a starting point over "
+                       "pushed history is never needed")
+    elif _git(root, "branch", "-r", "--contains", commit).stdout.strip():
+        out.append(f"ci.judged_after names {commit[:12]}, which a remote-tracking branch holds: a starting point "
+                   "over pushed history is never needed")
+    return out
 
 
 def judge_range(root: Path, spec: str, say=print, landing: bool = False) -> int:
@@ -147,6 +288,7 @@ def judge_range(root: Path, spec: str, say=print, landing: bool = False) -> int:
         return 1
     say(f"rig gates --ci: {len(found)} commit(s) in {spec}, each judged as its commit hook would have judged it"
         + (", landing on the shared branch" if landing else ""))
+    start = starting_point(root, spec.partition("..")[2])
     ok = True
     for c in found:
         skip = verdict_without_judging(root, c)
@@ -159,7 +301,12 @@ def judge_range(root: Path, spec: str, say=print, landing: bool = False) -> int:
                 "branch is a tested commit. Squash it into a commit the release run passed, then push again")
             ok = False
             continue
-        ok = judge(root, c, say) and ok
+        if start and _git(root, "merge-base", "--is-ancestor", c, start[0]).returncode == 0:
+            # H-35, decision 9: listed one by one, never passed in silence. Landing is not opened (O5 c).
+            say(f"commit {c[:12]} {_field(root, c, '%s')}: not judged: before the starting point set by ruling "
+                f"{start[1]}")
+            continue
+        ok = judge(root, c, say, base=spec.partition("..")[0]) and ok
     say("rig gates --ci: " + ("every commit passes" if ok else "refused: fix the commits named above"))
     return 0 if ok else 1
 

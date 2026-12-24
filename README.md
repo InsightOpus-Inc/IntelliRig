@@ -370,13 +370,13 @@ elsewhere install your system's package. `rig join` says what a machine lacks.
 
 ## Project status
 
-IntelliRig is young, at version 0.25.2, and is developed under its own
+IntelliRig is young, at version 0.25.3, and is developed under its own
 harness: every change to this repository passes its own gates.
 
 | Rules | Count |
 |---|---|
 | Adoptable rules | 112: 64 practice, 48 craft |
-| This repository's own | nine rules of its own so far, and eighteen overlays holding its own strikes on rules it ships |
+| This repository's own | ten rules of its own so far, and eighteen overlays holding its own strikes on rules it ships |
 
 - **Proven in live sessions:** the [Claude Code adapter](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/claude-code),
   in live sessions on Windows, in this repository and in a test project, and
