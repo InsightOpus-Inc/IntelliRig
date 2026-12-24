@@ -475,10 +475,12 @@ def test_h30_a22_scripts_seconds_is_checked_and_reaches_every_judged_call(tmp_pa
             given.clear()
             assert sc.judge_call(command, tool, tmp_path, tmp_path, cfg, "powershell" if tool == "PowerShell"
                                  else "shell")["decision"] is None
-            assert given and most - 1 < given[0] <= most, (cfg, command, given)
+            # compared at a millisecond: with two equal readings of the clock, `end - now` can round a few
+            # femtoseconds above the seconds it was given (H-36; tier 1 on e34d564, Windows: 20.00000000000003)
+            assert given and most - 1 < round(given[0], 3) <= most, (cfg, command, given)
         given.clear()
         sc.judge_write("y.sh", "#!/bin/sh\necho hello\n", cfg)
-        assert given and most - 1 < given[0] <= most, (cfg, given)
+        assert given and most - 1 < round(given[0], 3) <= most, (cfg, given)
 
 
 def test_h30_a23_a_refusal_for_time_says_the_seconds_it_had_and_names_the_setting(monkeypatch):

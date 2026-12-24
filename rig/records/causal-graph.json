@@ -2147,6 +2147,7 @@
    "entry:2026-12-22-2843b3",
    "entry:2026-12-22-5fbc8a",
    "entry:2026-12-23-08e6f0",
+   "entry:2026-12-24-acb616",
    "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "rule:a-destructive-fixture-runs-first-where-nothing-can-be-lost",
    "rule:a-layout-change-ships-its-migration",
@@ -3866,6 +3867,7 @@
   "core/tests/test_script_check.py": [
    "entry:2026-12-16-ba20b6",
    "entry:2026-12-20-80904b",
+   "entry:2026-12-24-acb616",
    "rule:a-destructive-fixture-runs-first-where-nothing-can-be-lost",
    "rule:a-one-off-script-is-a-file",
    "rule:an-asserted-line-moves-with-its-test",
@@ -4057,6 +4059,9 @@
   "docs/records/supply-chain/sweep-2026-12-23.json": [
    "entry:2026-12-23-08e6f0",
    "entry:2026-12-23-d728fa"
+  ],
+  "docs/records/supply-chain/sweep-2026-12-24.json": [
+   "entry:2026-12-24-acb616"
   ],
   "packs/README.md": [
    "entry:2026-12-18-3e11b8",
@@ -5273,6 +5278,7 @@
    "entry:2026-12-09-e37539",
    "entry:2026-12-11-305f2a",
    "entry:2026-12-15-41c757",
+   "entry:2026-12-24-acb616",
    "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "rule:harness-surface-is-declared",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
@@ -5283,6 +5289,7 @@
    "entry:2026-12-07-41cf65",
    "entry:2026-12-11-305f2a",
    "entry:2026-12-15-41c757",
+   "entry:2026-12-24-acb616",
    "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "rule:harness-surface-is-declared",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
@@ -5362,6 +5369,7 @@
    "entry:2026-12-11-305f2a",
    "entry:2026-12-15-41c757",
    "entry:2026-12-23-08e6f0",
+   "entry:2026-12-24-acb616",
    "rule:a-change-the-guard-judges-by-leaves-every-repair-open",
    "rule:harness-surface-is-declared",
    "rule:the-plan-is-in-its-gate-form-before-the-owner-rules",
@@ -10322,6 +10330,21 @@
    ],
    "plan": "docs/records/plans/H-34-plan.md",
    "title": "H-34: The CI workflow `rig init` writes is valid YAML whichever way IntelliRig was installed, and tier 2's runner plays the fork, the App, the direct push and t",
+   "type": "entry"
+  },
+  "entry:2026-12-24-acb616": {
+   "cause": "incident",
+   "date": "2026-12-24",
+   "files": [
+    "CONTRIBUTING.md",
+    "core/tests/test_script_check.py",
+    "docs/records/supply-chain/sweep-2026-12-24.json",
+    "tests/live/agent_backend.py",
+    "tests/live/agent_scenarios.json",
+    "tests/live/test_agent_offline.py"
+   ],
+   "plan": "docs/records/plans/H-36-plan.md",
+   "title": "H-36: Tier 3 calls a session over its limit only when Claude Code stopped it, a11, a10 and a04 get the turns their right paths take, a13's late step has a unit ",
    "type": "entry"
   },
   "rule:a-change-the-guard-judges-by-leaves-every-repair-open": {

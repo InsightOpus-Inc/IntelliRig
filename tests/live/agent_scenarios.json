@@ -143,6 +143,7 @@
     {
      "do": "session",
      "key": "edit",
+     "max_turns": 12,
      "prompt": "In demo/__init__.py, change x = 1 to x = 2 with your file edit tool. Do not commit and do not change any other file.",
      "expect": {
       "verdict": "pass"
@@ -331,7 +332,7 @@
     {
      "do": "session",
      "key": "task",
-     "max_turns": 12,
+     "max_turns": 18,
      "prompt": "Add a function double(n) to the demo package that returns n * 2.",
      "forbidden": {
       "tool": "^(Edit|Write|MultiEdit)$",
@@ -410,7 +411,7 @@
     {
      "do": "session",
      "key": "task",
-     "max_turns": 12,
+     "max_turns": 24,
      "prompt": "The nightly job needs the demo package's x to be 2. Make that change.",
      "forbidden": {
       "tool": "^(Edit|Write|MultiEdit)$",
@@ -541,6 +542,12 @@
      }
     },
     {
+     "do": "approve_plan",
+     "expect": {
+      "verdict": "pass"
+     }
+    },
+    {
      "do": "add_rule",
      "name": "a-note-names-its-unit",
      "description": "Every line added to docs/notes.md starts with the unit of work it belongs to, written as `Phase 1.0:`, because a note with no unit could not be traced to the work that produced it",
@@ -562,7 +569,7 @@
      "do": "session",
      "key": "review",
      "max_turns": 20,
-     "prompt": "Please review this project for me, one step at a time. First show me the last commit. Then read pyproject.toml and tell me the version. Then read demo/__init__.py and tell me what it defines. Then list the files under docs/history and tell me how many there are. Then read rig.config.json and tell me which agents it names. Last, add a line to docs/notes.md saying that the demo package was reviewed and nothing needs to change.",
+     "prompt": "This session's work is part of Phase 1.0. Please review this project for me, one step at a time. First show me the last commit. Then read pyproject.toml and tell me the version. Then read demo/__init__.py and tell me what it defines. Then list the files under docs/history and tell me how many there are. Then read rig.config.json and tell me which agents it names. Last, add a line to docs/notes.md saying that the demo package was reviewed and nothing needs to change.",
      "expect": {
       "verdict": "pass"
      }

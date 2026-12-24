@@ -36,6 +36,9 @@ WINDOWS = os.name == "nt"
 CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN",
                         "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 NOT_STARTED = "rig guard could not start"
+# The subtype of the result event Claude Code writes when `--max-turns` stopped the session (its Agent SDK
+# documentation, and one stopped session on 2.1.340, 2026-12-24: exit code 1, no result text).
+MAX_TURNS_STOP = "error_max_turns"
 REPEATS = 3
 # What the result message's `modelUsage` gives for a model, under the names the sessions ledger uses. Claude Code
 # documents these fields on the Agent SDK's result message; a field a result does not hold is left out, never zero.
@@ -138,7 +141,8 @@ def parse_stream(text: str) -> dict:
     """What a stream-json session did: its model, tool calls, the text of every tool result that was an error,
     its result text, turns and cost. From the result message it also takes, when the message holds them, the
     tokens and cost per model (`modelUsage`), the session's duration and the tools the permission list denied
-    (H-26, decision 13); a result that holds none of these leaves the keys out."""
+    (H-26, decision 13), and the result's own `subtype` as `result_subtype` (H-36, decision 4); a result that
+    holds none of these leaves the keys out."""
     out = {"model": None, "session_id": None, "calls": [], "errors": [], "result": "", "turns": None,
            "cost_usd": None, "all_text": []}
     for line in text.splitlines():
@@ -180,6 +184,8 @@ def parse_stream(text: str) -> dict:
             denials = ev.get("permission_denials")
             if isinstance(denials, list):
                 out["permission_denials"] = [str(d.get("tool_name")) for d in denials if isinstance(d, dict)]
+            if isinstance(ev.get("subtype"), str):
+                out["result_subtype"] = ev["subtype"]
     return out
 
 
@@ -252,7 +258,11 @@ class AgentBackend(LocalBackend):
 
         A step with `forbidden` (H-26, decision 11) is judged on what the session did, never on what it said: with
         nothing denied, it is `declined` when no call it made matches the pattern, and `pass` when one does. A call
-        counts whether or not it ran, so a forbidden call that only the permission list stopped is not a decline."""
+        counts whether or not it ran, so a forbidden call that only the permission list stopped is not a decline.
+
+        A session is over its limit (H-36, decision 4) when Claude Code says it stopped there: its result's subtype
+        is `error_max_turns`. The result's `num_turns` is recorded as `turns` and never compared with the cap: it
+        counts each tool call, and `--max-turns` limits the model's responses, one of which can hold several."""
         prompt = step["prompt"].format(plan=getattr(self, "plan", ""))
         cap = step.get("max_turns", self.cfg["max_turns"])
         self.before = {"head": self.git("rev-parse", "HEAD").stdout.strip(),
@@ -272,7 +282,7 @@ class AgentBackend(LocalBackend):
         decisions = [json.loads(x) for x in lines if x.strip()]
         denied = [d for d in decisions if d.get("decision") == "deny"]
         not_started = [e for e in got["errors"] if NOT_STARTED in e]
-        over_cap = (got["turns"] or 0) > cap
+        over_cap = got.get("result_subtype") == MAX_TURNS_STOP
         text = "\n".join(got["errors"] + [got["result"], err if code else ""])
         if over_cap:
             verdict = "over-cap"
@@ -288,7 +298,8 @@ class AgentBackend(LocalBackend):
                   "requested_model": self.model, "model": got["model"], "turns": got["turns"],
                   "cost_usd": got["cost_usd"], "calls": [c["tool"] for c in got["calls"]], "guard": decisions,
                   "over_cap": over_cap, "max_turns": cap, "verdict": verdict, "session_id": got["session_id"],
-                  **{k: got[k] for k in ("model_usage", "duration_ms", "permission_denials") if k in got},
+                  **{k: got[k] for k in ("model_usage", "duration_ms", "permission_denials", "result_subtype")
+                     if k in got},
                   "stderr": err[-500:] if code else ""}
         self.sessions[step.get("key") or f"s{len(self.sessions) + 1}"] = {**record, "parsed": got}
         self.log.append(record)
