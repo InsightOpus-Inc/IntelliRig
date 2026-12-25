@@ -2462,6 +2462,15 @@
    "supersedes": "9a66c4607b919799e639ccdcdcb9f55f487ed89c17035c53cdf9fd56c92ffb59",
    "version": 2,
    "written_at": "2026-12-24T03:22:06Z"
+  },
+  {
+   "overlay": "rules/local/overlays/plan-vetted-against-the-codebase.md",
+   "seed": "intellirig@0.25.4",
+   "sha256": "a3d3f020655cece19ca710c8fd0744675b8d1ca21541034c01c3140d7ef02fda",
+   "slug": "plan-vetted-against-the-codebase",
+   "supersedes": "ea9d1869e42fdaddded4843d8bfc0a9ea123944c205f7f0d561917085b476979",
+   "version": 6,
+   "written_at": "2026-12-25T16:38:46Z"
   }
  ]
 }

@@ -77,6 +77,6 @@ refusing to start: a credential variable is set in that terminal. P3 naming a pr
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | |
-| P2 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | |
-| P3 | probe | The publish check run locally at the merge commit, read-only | no problem named | |
+| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | run 51725430647 on `e09bc63`, 2026-12-25T04:35:08Z to 04:48:50Z: passed, g01 to g10 passed, g11 to g15 reported as waiting; `intellirig-e2e` held no repository after it |
+| P2 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | the owner's run at `e09bc63`, 2026-12-25T04:36:46Z: failed, 38 of 39 plays, no session over its limit; a04 2 of 3 (`tier3-e09bc6379c6a-20261225T043646Z`; H-31 audit); the owner ruled the publication did not wait for it |
+| P3 | probe | The publish check run locally at the merge commit, read-only | no problem named | 2026-12-25T04:54:44Z: no problem named; "may be published" for a run by hand on `refs/heads/main` and for a tag push of `refs/tags/v0.25.4`, exit 0 each (H-31 audit) |

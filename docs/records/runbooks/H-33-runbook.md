@@ -51,5 +51,5 @@ did not reach to the owner as a new finding. A token refused: the secret has exp
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass, g05 included; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | |
-| P2 | probe | The next nightly run | the same | |
+| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass, g05 included; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | run 51250579229 on `cb109d0`, 2026-12-23T04:50:30Z to 05:04:50Z: failed, 6 of 15 passed (H-31 audit, step 5) |
+| P2 | probe | The next nightly run | the same | the nightly `live.yml` run 51334291357 on `cb109d0`, 2026-12-23T12:39:01Z: failed the same way, and kept four more demo repositories (H-31 audit, step 5) |
