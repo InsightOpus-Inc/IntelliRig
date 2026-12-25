@@ -76,7 +76,7 @@ Then, once, add the bootstrap skill: `rig init --install-skill`. In the
 project, `/intellirig-bootstrap` (Claude Code, Cursor) or
 `$intellirig-bootstrap` (Codex) runs the steps below.
 
-IntelliRig is on PyPI from 0.25.3. Where the project's members cannot reach
+IntelliRig is on PyPI from 0.25.4. Where the project's members cannot reach
 an index, build the wheel from a clone (`python -m pip wheel --no-deps -w
 <folder> <clone>`) and install from that folder with `--find-links <folder>`.
 Pass the folder the
@@ -434,7 +434,9 @@ they chose, the verify output the install prints has a `MISSING` row for the
 sweep's method, and the install ends there, before its closing steps: tell
 them what to install, and do not switch to another method. After the first
 commit, run `rig sweep`, show them the findings marked ANSWER, and commit the
-record.
+record. The sweep pins the lockfiles git tracks. One it prints as not tracked
+is not compared: if the project installs from it, add it with `git add` and
+sweep again; if it sits in a folder git ignores, leave it.
 
 **Present the constitution.** The install wrote a draft to
 `rig/constitution.md`. A constitution is the foundation an AI project stands
@@ -910,9 +912,13 @@ was installed by version, and `rig update` rewrites a project's workflow for
 the new version. It was never published. 0.25.3 needs no migration either:
 `rig update` gives Claude Code's `Stop` hook its own command, so a session
 ends when IntelliRig is not installed, and the commit hook judges what a
-commit holds, not what the checkout holds. It is the first version on PyPI:
-from it, `uv tool install intellirig==<version>` works without a folder of
-wheels.
+commit holds, not what the checkout holds. It was never published. 0.25.4
+needs no migration either: the dependency sweep pins only the lockfiles git
+tracks and names any other it finds, so a lockfile in a folder git ignores
+no longer blocks every commit. A record made before it may pin such a file:
+the gate names the files and says to run `rig sweep`, and one sweep writes
+the record in the new shape. It is the first version on PyPI: from it,
+`uv tool install intellirig==<version>` works without a folder of wheels.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

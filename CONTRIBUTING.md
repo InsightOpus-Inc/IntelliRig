@@ -390,13 +390,16 @@ first is already merged.
 PyPI only when the owner tags it. After the pull request that carries the
 version's release is merged, and tier 1 has passed on the push of its merge
 commit to `main`, the owner tags that merge commit `vMAJOR.MINOR.PATCH`
-(the version the change log's newest entry names) and pushes the tag.
+(the version named by the change log's newest entry that names a version)
+and pushes the tag.
 `.github/workflows/publish.yml` then runs:
 
 1. `verify` refuses, before anything is built, unless the tag is
    `vMAJOR.MINOR.PATCH` in full, it equals `intellirig.__version__`,
    `seeds/seed.json` and the version `rig.config.example.json` requires, the
-   change log's newest entry names it, the commit is on `main`, and the
+   change log's newest entry that names a version names it (an entry above
+   it with no version, for a change that ships nothing new, is passed
+   over), the commit is on `main`, and the
    newest tier 1 run started by that commit's push finished and succeeded
    (`python .github/publish/check.py`).
 2. `build` builds the wheel with the command the package tests use, installs
