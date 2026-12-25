@@ -423,12 +423,15 @@ PyPI: a fault found afterwards is fixed by yanking the release and publishing
 the next patch version; nothing is deleted. The release's runbook says what
 to do when a later step fails.
 
-**Tiers 2 and 3 are owed before the first public release.** No release
-here waits for them today, and no tier 2 run is on record yet
-(`python tests/live/run_log.py show` lists the runs on record). Their first
-pass comes before the first version is published to PyPI (H-31, decision
-O4). The check that
-holds a release to them is written, and is not part of the release run:
+**Tiers 2 and 3 are run before a public release.** The first version on
+PyPI, 0.25.4, was published on 2026-12-25 from a commit tier 2 had passed
+on. Tier 3 had passed 38 of its 39 plays on that commit, and the owner ruled
+that the publication did not wait for the last one
+(`python core/intellirig rule --show tier-3-at-38-of-39-does-not-hold-the-first-publication`);
+tier 3 has not yet passed every play on any commit
+(`python tests/live/run_log.py show` lists the runs on record). The check
+that holds a release to both tiers is written, and is not part of the release
+run:
 
 ```
 python tests/live/release_check.py

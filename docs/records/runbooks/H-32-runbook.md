@@ -51,5 +51,5 @@ expired or lacks a permission H-13 Amendment 1 names; the owner makes a new one 
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes, g05 included; the waiting ones reported as waiting; nothing left in `intellirig-e2e` | |
-| P2 | probe | The next nightly run | the same | |
+| P1 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes, g05 included; the waiting ones reported as waiting; nothing left in `intellirig-e2e` | run 51187403679 on `8e39e8b`, 2026-12-22T22:32:52Z to 22:38:51Z: failed, 0 of 15 passed, g11 to g15 reported as waiting; ten demo repositories kept as a failed run's are (H-31 audit, step 5) |
+| P2 | probe | The next nightly run | the same | the nightly `live.yml` run 51334291357 on `cb109d0`, 2026-12-23T12:39:01Z: failed, as run 51250579229 had (H-31 audit, step 5) |

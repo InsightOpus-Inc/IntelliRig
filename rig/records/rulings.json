@@ -115,6 +115,41 @@
    "by": "balajilx <balajilx@gmail.com>",
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-22T18:21:33Z in 17ebfd7a-5013-45be-8097-949d5e3d8950.jsonl"
+  },
+  {
+   "id": "tiers-2-and-3-pass-before-the-first-publication",
+   "date": "2026-12-22",
+   "ruling": "lets go with plan. i am ok with tier-2 and 3 before publish. just wanted clarification",
+   "words": "lets go with plan. i am ok with tier-2 and 3 before publish. just wanted clarification",
+   "question": "H-31's decision O4 made the first PyPI publication wait for tier 2's first pass; CONTRIBUTING.md says tiers 2 and 3 both pass before the first version is published. Does the first publication also wait for a passing tier-3 run (Claude Code sessions on the owner's machine, about USD 4 to 5 estimated) on the commit to be tagged?",
+   "at": "2026-12-22T19:39:45Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-22T19:39:45Z in 17ebfd7a-5013-45be-8097-949d5e3d8950.jsonl"
+  },
+  {
+   "id": "tier-3-at-38-of-39-does-not-hold-the-first-publication",
+   "date": "2026-12-25",
+   "ruling": "publish 0.25.4 from e09bc63, fix a04 after publication",
+   "words": "publish 0.25.4 from e09bc63, fix a04 after publication",
+   "question": "Tier 3 on the H-37 merge e09bc63 failed at 38 of 39 plays (run tier3-e09bc6379c6a-20261225T043646Z): a04, play 2, where the agent declined to edit code under the fixture's plan, which says only Text. in every section; the guard refused nothing. The ruling of 2026-12-22 has tiers 2 and 3 pass before the first publication. Publish 0.25.4 from e09bc63 with this run recorded as failed, or fix a04's fixture and run the round again?",
+   "at": "2026-12-25T16:02:26Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-25T16:02:26Z in 17ebfd7a-5013-45be-8097-949d5e3d8950.jsonl",
+   "supersedes": "tiers-2-and-3-pass-before-the-first-publication"
+  },
+  {
+   "id": "2026-12-25-publish-release",
+   "date": "2026-12-25",
+   "ruling": "I consent to publishing intellirig 0.25.4 from e09bc63 to PyPI",
+   "words": "I consent to publishing intellirig 0.25.4 from e09bc63 to PyPI",
+   "question": "D-H-11-1: may intellirig 0.25.4, built from the merge commit e09bc63, be published to PyPI under the name intellirig, by the tag v0.25.4 and publish.yml, with a signed GitHub release? The upload cannot be replaced, only yanked.",
+   "at": "2026-12-25T16:25:26Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-25T16:25:26Z in 17ebfd7a-5013-45be-8097-949d5e3d8950.jsonl",
+   "closes": "owner-publish-release"
   }
  ],
  "questions": []

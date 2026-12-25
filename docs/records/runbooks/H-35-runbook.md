@@ -57,5 +57,5 @@ did not reach to the owner as a new finding. Tier 3 refusing to start: a credent
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | |
-| P2 | probe | Tier 3 on the merge commit | 39 of 39 plays pass | |
+| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | run 51616533996 on `e34d564`, started 2026-12-24T15:38:07Z, 770 s: passed, g01 to g10 passed, g11 to g15 reported as waiting; `intellirig-e2e` held no repository after it |
+| P2 | probe | Tier 3 on the merge commit | 39 of 39 plays pass | the owner's run at `e34d564`, 2026-12-24T15:40:06Z: failed, 35 of 39 plays; a11 1 of 3, a13 1 of 3 (`tier3-e34d56401ef0-20261224T154006Z`; H-36 audit) |

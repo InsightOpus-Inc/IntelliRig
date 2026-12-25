@@ -50,5 +50,5 @@ and sets it again.
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | |
-| P2 | probe | The next nightly run | the same | |
+| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | run 51394326979 on `8afb44f`, 2026-12-23T17:27:08Z to 17:41:16Z: passed, g01 to g10 passed, g11 to g15 reported as waiting; the cleanup deleted 28 repositories and `intellirig-e2e` and the fork account held none after it |
+| P2 | probe | The next nightly run | the same | the nightly `live.yml` run 51587859403 on `8afb44f`, 2026-12-24T12:45:40Z: success |

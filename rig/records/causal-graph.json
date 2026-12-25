@@ -1269,7 +1269,17 @@
   {
    "f": "entry:2026-12-21-4bd584",
    "kind": "resolves",
+   "t": "D-H-11-1"
+  },
+  {
+   "f": "entry:2026-12-21-4bd584",
+   "kind": "resolves",
    "t": "D-H-9-1"
+  },
+  {
+   "f": "entry:2026-12-21-4bd584",
+   "kind": "resolves",
+   "t": "D-H-9-2"
   },
   {
    "f": "entry:2026-12-22-2843b3",
@@ -6000,7 +6010,7 @@
    "files": [
     "pyproject.toml"
    ],
-   "open": true,
+   "open": false,
    "ref": "owner-publish-release",
    "scope": "external",
    "type": "deferral"
@@ -8286,7 +8296,7 @@
    "files": [
     "SECURITY.md"
    ],
-   "open": true,
+   "open": false,
    "ref": null,
    "scope": "internal",
    "type": "deferral"
@@ -11383,7 +11393,8 @@
    "strikes": [
     "2026-12-18",
     "2026-12-19",
-    "2026-12-20"
+    "2026-12-20",
+    "2026-12-24"
    ],
    "transfer": "practice",
    "type": "rule"

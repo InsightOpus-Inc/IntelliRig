@@ -61,5 +61,5 @@ refusing to start: a credential variable is set in that terminal.
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | |
-| P2 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | |
+| P1 | probe | The first run of `live.yml` on `main` after the merge | g01 to g10 pass; g11 to g15 reported as waiting; nothing left in `intellirig-e2e` | run 51657548652 on `fd59005`, 2026-12-24T20:00:20Z to 20:14:18Z: passed, g01 to g10 passed, g11 to g15 reported as waiting; `intellirig-e2e` held no repository after it |
+| P2 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | the owner's run at `fd59005`, 2026-12-24T20:04:13Z: failed, 38 of 39 plays; a01 2 of 3 (`tier3-fd59005feb48-20261224T200413Z`; H-31 audit) |
