@@ -19,6 +19,13 @@ any other way. A member whose machine lacks the scanner installs it.
 A sweep that could not run writes no record. "Could not check" is not "clean".
 A lockfile the method cannot read is listed in the record as not covered.
 
+The record pins, and the gate compares, the lockfiles git tracks or has
+staged: what a commit holds, so the checkout, the commit hook's snapshot and
+a replay on a server give one list. A lockfile on disk that git does not
+track (in a folder git ignores, or new and not yet added) is named by the
+sweep and listed in the record as not tracked; the gate does not read it.
+Outside a git repository the files on disk are the list.
+
 Exit: 0 swept (or the gate passes); 1 the gate fails; 3 not swept.
 """
 from __future__ import annotations
@@ -59,8 +66,42 @@ class NotSwept(Exception):
 
 # ------------------------------------------------------------------ lockfiles
 
+def tracked(root: Path, base: str = ".") -> set[str] | None:
+    """The paths git tracks or has staged under the lockfile root, as repository paths. None where git gives no
+    list: the root is in no work tree, or git cannot be started. A work tree whose files git cannot list is not
+    read as one that tracks nothing: that raises NotSwept."""
+    def git(*args: str):
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, stdin=subprocess.DEVNULL)
+    try:
+        inside = git("rev-parse", "--is-inside-work-tree")
+    except OSError:
+        return None
+    if inside.returncode or inside.stdout.strip() != b"true":
+        return None
+    listed = git("ls-files", "--cached", "-z", "--", base)
+    if listed.returncode:
+        raise NotSwept("git could not list the files it tracks: "
+                       + listed.stderr.decode("utf-8", errors="replace").strip()[-300:])
+    return {p for p in listed.stdout.decode("utf-8", errors="replace").split("\0") if p}
+
+
 def lockfiles(root: Path, base: str = ".") -> list[str]:
-    """Every lockfile and requirements file under the lockfile root, as repository paths."""
+    """The lockfiles and requirements files the record pins and the gate compares, as repository paths: those on
+    disk under the lockfile root that git tracks or has staged. Where git gives no list, every one on disk."""
+    found, known = on_disk(root, base), tracked(root, base)
+    return found if known is None else [p for p in found if p in known]
+
+
+def not_tracked(root: Path, base: str = ".") -> list[str]:
+    """The lockfiles and requirements files on disk that git does not track: named, never compared. None of them
+    where git gives no list."""
+    known = tracked(root, base)
+    return [] if known is None else [p for p in on_disk(root, base) if p not in known]
+
+
+def on_disk(root: Path, base: str = ".") -> list[str]:
+    """Every lockfile and requirements file under the lockfile root, as repository paths. A folder of SKIP_DIRS
+    and a folder whose name starts with a dot are not entered."""
     out = []
     top = (root / base).resolve()
     stack = [top]
@@ -340,6 +381,10 @@ def sweep(root: Path, cfg: dict, now: dt.datetime | None = None, **inject) -> tu
     if not ok:
         raise NotSwept(why)
     rels = lockfiles(root, cfg["lockfile_root"])
+    apart = not_tracked(root, cfg["lockfile_root"])
+    if not rels and apart:
+        raise NotSwept(f"no lockfile or requirements file that git tracks was found; on disk and not tracked: "
+                       f"{', '.join(apart[:4])}. Add the project's own with `git add`, then sweep")
     if not rels:
         raise NotSwept("no lockfile or requirements file found; a project with dependencies locks them first")
     if method == runners.BUILT_IN:
@@ -349,7 +394,7 @@ def sweep(root: Path, cfg: dict, now: dt.datetime | None = None, **inject) -> tu
         result["tool_version"] = runners.version_of(method, **{k: v for k, v in inject.items() if k in ("run", "which")})
     now = now or dt.datetime.now(dt.timezone.utc)
     doc = {"at": now.replace(microsecond=0).isoformat().replace("+00:00", "Z"), "method": method,
-           "tool_version": result["tool_version"], "lockfiles": digests(root, rels),
+           "tool_version": result["tool_version"], "lockfiles": digests(root, rels), "not_tracked": apart,
            "packages": result["packages"], "not_covered": result["not_covered"],
            "findings": sorted(result["findings"], key=lambda f: (-RANK[f["severity"]], f["package"], f["id"]))}
     out = record_dir(root, cfg) / f"sweep-{doc['at'][:10]}.json"
@@ -409,10 +454,20 @@ def problems(root: Path, cfg: dict, now: dt.datetime | None = None) -> list[str]
     elif sw["version"] and doc.get("tool_version") != sw["version"]:
         out.append(f"{rel} was made with version {doc.get('tool_version')}; this project's is {sw['version']}. "
                    "Run `rig sweep` with that version")
-    current = digests(root, lockfiles(root, cfg["lockfile_root"]))
-    if current != doc.get("lockfiles"):
-        moved = sorted(k for k in set(current) | set(doc.get("lockfiles") or {})
-                       if current.get(k) != (doc.get("lockfiles") or {}).get(k))
+    try:
+        known = tracked(root, cfg["lockfile_root"])
+        current = digests(root, lockfiles(root, cfg["lockfile_root"]))
+    except NotSwept as e:
+        return out + [f"{e}. The record cannot be compared"]
+    pinned = doc.get("lockfiles")
+    # A record made before the gate compared what git tracks, or one whose files have since left the repository.
+    strays = sorted(k for k in pinned or {} if known is not None and k not in known)
+    if strays:
+        out.append(f"{rel} pins {len(strays)} file(s) git does not track ({', '.join(strays[:4])}): it was made "
+                   "before the sweep pinned only tracked files, or they have left the repository. Run `rig sweep`")
+        pinned = {k: v for k, v in pinned.items() if k not in strays}
+    if current != pinned:
+        moved = sorted(k for k in set(current) | set(pinned or {}) if current.get(k) != (pinned or {}).get(k))
         out.append(f"dependencies changed since the last sweep ({', '.join(moved[:4])}). Run `rig sweep`")
     try:
         at = dt.datetime.fromisoformat(str(doc.get("at", "")).replace("Z", "+00:00"))
@@ -450,6 +505,7 @@ def render(doc: dict, cfg: dict, root: Path) -> str:
         lines.append(f"  {mark} {f['severity']:<8} {f['id']:<22} {f['package']} {f['version']}  {fix}"
                      + (f"  {f['summary'][:70]}" if f["summary"] else ""))
     lines += [f"  not covered: {x}" for x in doc.get("not_covered") or []]
+    lines += [f"  not tracked by git, so not compared: {x}" for x in doc.get("not_tracked") or []]
     if owed:
         lines.append(f"{len(owed)} finding(s) marked ANSWER need one before the next commit: take the fix in the "
                      "plan (name the id), defer it in the log, or hold it under sweep.holds with a reason.")

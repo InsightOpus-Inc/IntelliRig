@@ -7,7 +7,10 @@ For a tag it refuses unless:
   * the tag is `v` and three numbers, `vMAJOR.MINOR.PATCH`, in full;
   * that version is `intellirig.__version__`, the version in seeds/seed.json and
     the one rig.config.example.json requires;
-  * the newest entry of the change log names that version in its title;
+  * the newest entry of the change log that names a version, `(MAJOR.MINOR.PATCH)`
+    at the end of its title line, names that one. The line is read whole, and an
+    entry above it with no version, for a change that ships nothing new, is
+    passed over (H-37);
   * the tagged commit is on main;
   * the newest run of tests.yml for that commit, started by its push, finished
     and succeeded.
@@ -42,6 +45,7 @@ MAIN = "origin/main"
 TAG = re.compile(r"refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 VERSION_LINE = re.compile(r'^__version__ = "([^"]+)"$', re.M)
 REQUIREMENT = "intellirig=="
+NAMES_A_VERSION = re.compile(r"\(\d+\.\d+\.\d+\)$")
 
 
 class Refused(Exception):
@@ -79,11 +83,15 @@ def changelog_problem(root: Path, version: str):
     entries = changelog.read(root / "docs/history/change-log.md")
     if not entries:
         return "docs/history/change-log.md has no entry; a version is published only after its release commit"
-    title = entries[0]["title"]
-    if not title.endswith(f"({version})"):
-        return (f"the change log's newest entry, {title[-60:]!r}, does not name {version} in its title; "
-                f"tag the commit of that version's release")
-    return None
+    for entry in entries:
+        line = entry["text"].split("\n", 1)[0].strip()      # whole: the reader's `title` stops at 160 characters
+        if NAMES_A_VERSION.search(line):
+            if line.endswith(f"({version})"):
+                return None
+            return (f"the change log's newest entry that names a version, {line[-60:]!r}, does not name "
+                    f"{version} in its title; tag the commit of that version's release")
+    return ("no entry of docs/history/change-log.md names a version at the end of its title; a version is "
+            "published only after its release commit")
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:

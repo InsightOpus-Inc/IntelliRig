@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "daec19a85acb",
+   "digest": "03186b0bb96f",
    "inbound": 4
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "bdad9ca41b47",
+   "digest": "7d7bd88fd2a0",
    "inbound": 2
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "e632aa7b1538",
+   "digest": "e1a2764075d0",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "6acc0d07206c",
+   "digest": "a726de70791d",
    "inbound": 0
   },
   {
@@ -1218,6 +1218,45 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/audits/H-37-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-37: The dependency sweep pins only the lockfiles git tracks and names any other it finds, the publish check reads a change-log title whole and past an entry with no version, and tier 3 counts an agent that declines the call a01 to a03 ask for: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-37: The dependency sweep pins only the lockfiles git tracks and names any other it finds, the publish check reads a change-log title whole and past an entry with no version, and tier 3 counts an agent that declines the call a01 to a03 ask for: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The reproduction of cause 1, as found",
+    "The publish check's reading of the real change log",
+    "The calls of a01, a02 and a03 over the three tier-3 runs",
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "L1",
+    "Staged files",
+    "Documentation sweep",
+    "Standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "819f3f7a3e3a",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/decisions/2026-12-01-publishing.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -1344,6 +1383,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "a7b09f721a3c",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-24-sweep-reads-ignored-files.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-24: the dependency sweep reads files git ignores",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-24: the dependency sweep reads files git ignores",
+    "What happened",
+    "The finding",
+    "What H-37 decided",
+    "What the reporting project runs after the release"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "726f81627da0",
    "inbound": 0
   },
   {
@@ -2537,6 +2599,46 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-37-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-37: The dependency sweep pins only the lockfiles git tracks and names any other it finds, the publish check reads a change-log title whole and past an entry with no version, and tier 3 counts an agent that declines the call a01 to a03 ask for",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-37: The dependency sweep pins only the lockfiles git tracks and names any other it finds, the publish check reads a change-log title whole and past an entry with no version, and tier 3 counts an agent that declines the call a01 to a03 ask for",
+    "Deferrals taken: NONE",
+    "Context",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The sweep (cause 1)",
+    "B: The publish check (cause 2)",
+    "C: Tier 3 (cause 3)",
+    "D: The version",
+    "E: Documents and the release",
+    "F: Before the commit, in this order",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "74982bf9b0d7",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -3185,6 +3287,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "50e0184269f1",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-37-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-37",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-24",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-37",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "d2bae991a980",
    "inbound": 0
   },
   {
@@ -4341,11 +4466,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 148,
+  "documents": 152,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 89
+   "record": 93
   },
   "broken_links": 0
  }

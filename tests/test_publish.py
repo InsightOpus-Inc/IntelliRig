@@ -306,16 +306,18 @@ def run(cwd: Path, *args: str) -> str:
                           check=True).stdout.strip()
 
 
-def fixture(root: Path, version: str = "0.21.0", seed: str = None, example: str = None, logged: str = None) -> Path:
+def fixture(root: Path, version: str = "0.21.0", seed: str = None, example: str = None, logged: str = None,
+            entries: list = None) -> Path:
+    """`entries`: the change log's title lines after the date, newest first; the default is two releases."""
+    titles = entries if entries is not None else [f"H-99: the newest release ({logged or version})",
+                                                  "H-98: the one before (0.20.0)"]
+    log = "".join(f"- **2026-12-{21 - n:02d}** {title}\n  **Trigger:** [cause:owner] the change.\n\n"
+                  for n, title in enumerate(titles))
     files = {
         "core/intellirig/__init__.py": f'"""intellirig."""\n\n__version__ = "{version}"\n',
         "seeds/seed.json": json.dumps({"source": "intellirig", "version": seed or version}),
         "rig.config.example.json": json.dumps({"requires": [f"intellirig=={example or version}"]}),
-        "docs/history/change-log.md": ("# Change log\n\nNewest first.\n\n"
-                                       f"- **2026-12-21** H-99: the newest release ({logged or version})\n"
-                                       "  **Trigger:** [cause:owner] the change.\n\n"
-                                       "- **2026-12-20** H-98: the one before (0.20.0)\n"
-                                       "  **Trigger:** [cause:owner] the change.\n"),
+        "docs/history/change-log.md": "# Change log\n\nNewest first.\n\n" + log,
     }
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -393,6 +395,60 @@ def test_a4_a_change_log_whose_newest_entry_names_another_version_is_refused(tmp
                            runs_for=lambda *_: [passed(sha)], main="main")
     assert len(problems) == 1 and "newest entry" in problems[0] and "(0.20.9)" in problems[0]
     assert "0.21.0" in problems[0]
+
+
+# H-37 A3: the title line is read whole, and an entry with no version above the release's is passed over.
+
+def tagged(root: Path) -> list:
+    sha = repository(root)
+    return CHECK.check(root, "push", "refs/tags/v0.21.0", sha, "owner/repo", runs_for=lambda *_: [passed(sha)],
+                       main="main")
+
+
+def test_h37_a3_a_release_whose_title_line_is_longer_than_the_readers_title_passes(tmp_path):
+    """H-35's entry, as recorded 2026-12-24: 243 characters, and the reader's `title` stops at 160."""
+    title = "H-99: " + "a release with a long title, " * 8
+    title = title[:243 - len(" (0.21.0)")].rstrip() + " (0.21.0)"
+    assert len(title) > 200
+    root = fixture(tmp_path, entries=[title, "H-98: the one before (0.20.0)"])
+    newest = CHECK.changelog.read(root / "docs/history/change-log.md")[0]
+    assert not newest["title"].endswith("(0.21.0)"), "the reader no longer cuts the title; this test proves nothing"
+    assert tagged(root) == []
+
+
+def test_h37_a3_an_entry_with_no_version_above_the_releases_entry_is_passed_over(tmp_path):
+    """H-36's entry, as recorded 2026-12-24: a change that shipped nothing new and named no version."""
+    root = fixture(tmp_path, entries=["H-100: tests only, nothing shipped", "H-99: the newest release (0.21.0)",
+                                      "H-98: the one before (0.20.0)"])
+    assert tagged(root) == []
+
+
+def test_h37_a3_the_newest_entry_that_names_a_version_decides_not_an_older_one(tmp_path):
+    root = fixture(tmp_path, entries=["H-101: tests only, nothing shipped", "H-100: a later release (0.21.1)",
+                                      "H-99: the release tagged (0.21.0)"])
+    problems = tagged(root)
+    assert len(problems) == 1 and "newest entry that names a version" in problems[0], problems
+    assert "(0.21.1)" in problems[0] and "0.21.0" in problems[0]
+
+
+def test_h37_a3_a_version_in_the_middle_of_a_title_line_is_not_the_one_it_names(tmp_path):
+    root = fixture(tmp_path, entries=["H-99: after (0.21.0) came more words", "H-98: the one before (0.20.0)"])
+    problems = tagged(root)
+    assert len(problems) == 1 and "(0.20.0)" in problems[0], problems
+
+
+def test_h37_a3_a_change_log_in_which_no_entry_names_a_version_is_refused(tmp_path):
+    root = fixture(tmp_path, entries=["H-99: tests only", "H-98: records only"])
+    problems = tagged(root)
+    assert len(problems) == 1 and "no entry of docs/history/change-log.md names a version" in problems[0], problems
+
+
+def test_h37_a3_this_repositorys_own_version_files_and_change_log_pass_the_check():
+    """What the check would say of the tree under test, before anyone starts a publication from it (H-36's
+    merge was refused here: its entry names no version, and H-35's title line is cut by the reader)."""
+    version = CHECK.versions(SOURCE)["core/intellirig/__init__.py"]
+    assert CHECK.version_problems(SOURCE, version) == []
+    assert CHECK.changelog_problem(SOURCE, version) is None
 
 
 def test_a4_a_run_by_hand_checks_the_rest_against_its_commit_with_the_source_version(tmp_path):

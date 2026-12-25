@@ -186,10 +186,38 @@ and version, a digest of every lockfile, the findings, and what the method
 could not read. Commit it; the next member starts from it and need not sweep
 again until something changes.
 
+**Which files it pins.** A lockfile is a file named `requirements*.txt` or one
+of `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`,
+`Pipfile.lock`, `poetry.lock`, `uv.lock`, `go.sum`, `Cargo.lock`,
+`Gemfile.lock` and `composer.lock`. In a git repository the sweep pins the
+ones git tracks or has staged, and the gate compares those: they are the files
+a commit holds, so the record gives one answer in this checkout, in a clone
+and on the server.
+
+A lockfile on disk that git does not track is named and nothing more: one that
+a rule in `.gitignore` covers, or a new one not yet added. The sweep prints it,
+the record lists it under `not_tracked`, and the gate never compares it. Add a
+new lockfile with `git add` and sweep again, and it is pinned. With no tracked
+lockfile at all, the sweep says NOT SWEPT and names the ones on disk.
+
+Two rules hold for tracked files too. No file is read from a folder whose name
+starts with a dot, or from `node_modules`, `venv`, `env`, `__pycache__`,
+`dist`, `build`, `rig` or `site-packages`. Outside a git repository there is
+no list of tracked files, and the sweep reads every lockfile on disk that
+those two rules leave.
+
+A record made before 0.25.4 may pin a file git does not track. The gate
+refuses it, names the files, and says to run `rig sweep`; one sweep writes a
+record of the new shape. A commit already made with such a record is refused
+when the server replays it, and no later sweep changes that commit. Where
+those commits were never pushed, a ruled starting point settles them:
+`ci.judged_after`, in BOOTSTRAP.md, Step 1.
+
 **The gate** (`sweep --check`) reads only the record, never the network. It
 fails when:
 
 - there is no record;
+- the record pins a file git does not track;
 - a lockfile changed since the record was made;
 - the record is older than `sweep.max_age_days` (14);
 - a finding that has a fix, at a severity in `blocking_fixable` or of unknown

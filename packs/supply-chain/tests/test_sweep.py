@@ -283,3 +283,144 @@ def test_what_this_machine_has_is_reported_per_method():
     got = runners.found(run=program({}, "Version: 0.58.1"), which=lambda c: "/bin/trivy" if c == "trivy" else None)
     assert got["methods"] == {"osv-api": "built in", "trivy": "0.58.1", "osv-scanner": None}
     assert got["other"] == {"docker": False, "node": False, "npx": False}
+
+
+# ------------------------------------------------- H-37: the record pins what git tracks, and names the rest
+
+REQS = "requests==2.31.0\n"
+STRAY = "scratch/requirements.txt"
+
+
+def git(root, *args):
+    r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, f"git {' '.join(args)}: {r.stdout}{r.stderr}"
+    return r.stdout
+
+
+@pytest.fixture
+def tracked(repo):
+    """`repo` as a git repository, as the report of 2026-12-24 had it: the project's lockfile committed, and a
+    folder `.gitignore` ignores that holds a requirements file the project never installs."""
+    root, use = repo
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "user.name", "sweep-test")
+    git(root, "config", "user.email", "sweep-test@example.invalid")
+    (root / ".gitignore").write_text("scratch/\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "start")
+    (root / "scratch").mkdir()
+    (root / STRAY).write_text(REQS, encoding="utf-8")
+    assert git(root, "check-ignore", STRAY).strip() == STRAY
+    return root, use
+
+
+def test_h37_a_lockfile_in_a_folder_git_ignores_is_named_and_not_pinned(tracked):
+    """H-37 A1, decisions 3 and 4."""
+    root, use = tracked
+    cfg = use()
+    path, doc = sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    assert list(doc["lockfiles"]) == ["package-lock.json"] and doc["not_tracked"] == [STRAY]
+    assert json.loads(path.read_text(encoding="utf-8"))["not_tracked"] == [STRAY]
+    shown = sweep.render(doc, cfg, root)
+    assert f"not tracked by git, so not compared: {STRAY}" in shown and "across 1 lockfile(s)" in shown
+
+
+def test_h37_the_gate_gives_one_answer_with_the_folder_there_gone_and_in_a_clone(tracked, tmp_path_factory):
+    """H-37 A1: the checkout that holds the ignored folder, the same checkout without it, and a clone of the commit
+    read the same record the same way."""
+    import shutil
+    root, use = tracked
+    cfg = use()
+    path, _ = sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    git(root, "add", path.relative_to(root).as_posix())
+    git(root, "commit", "-q", "-m", "the sweep's record")
+    assert sweep.problems(root, cfg, now=NOW) == []
+    shutil.rmtree(root / "scratch")
+    assert sweep.problems(root, cfg, now=NOW) == []
+    clone = tmp_path_factory.mktemp("clone") / "project"
+    git(root, "clone", "-q", str(root), str(clone))
+    assert not (clone / "scratch").exists()
+    assert sweep.problems(clone, settings.load(clone)[1], now=NOW) == []
+
+
+def test_h37_a_new_lockfile_is_named_until_it_is_staged_and_then_compared(tracked):
+    """H-37 A1, decision 4: a lockfile a person has not added yet is worth a line, and is in no commit."""
+    root, use = tracked
+    cfg = use()
+    (root / "web").mkdir()
+    (root / "web" / "requirements.txt").write_text(REQS, encoding="utf-8")
+    _, doc = sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    assert doc["not_tracked"] == [STRAY, "web/requirements.txt"] and list(doc["lockfiles"]) == ["package-lock.json"]
+    assert sweep.problems(root, cfg, now=NOW) == []
+    git(root, "add", "web/requirements.txt")                      # staged is enough: it is what the commit will hold
+    found = sweep.problems(root, cfg, now=NOW)
+    assert len(found) == 1 and "dependencies changed since the last sweep (web/requirements.txt)" in found[0]
+    _, doc = sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    assert sorted(doc["lockfiles"]) == ["package-lock.json", "web/requirements.txt"] and doc["not_tracked"] == [STRAY]
+    assert sweep.problems(root, cfg, now=NOW) == []
+
+
+def test_h37_a_tracked_lockfile_in_a_dot_folder_or_a_skipped_folder_stays_out(tracked):
+    """H-37 A1, decision 6: the skip list and the dot rule apply on top, so no project's compared set grows."""
+    root, use = tracked
+    for folder in (".github", "build"):
+        (root / folder).mkdir()
+        (root / folder / "requirements.txt").write_text(REQS, encoding="utf-8")
+    git(root, "add", "-f", ".github/requirements.txt", "build/requirements.txt")
+    _, doc = sweep.sweep(root, use(), now=NOW, fetch=fake_osv({}))
+    assert list(doc["lockfiles"]) == ["package-lock.json"] and doc["not_tracked"] == [STRAY]
+
+
+def test_h37_a_record_that_pins_a_file_git_does_not_track_is_refused_with_the_instruction(tracked):
+    """H-37 A1, decision 5: the record the sweep wrote before this change, which pinned the walk of the disk."""
+    root, use = tracked
+    cfg = use()
+    path, doc = sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    before = {k: v for k, v in doc.items() if k != "not_tracked"}
+    before["lockfiles"] = {**doc["lockfiles"], **sweep.digests(root, [STRAY])}
+    path.write_text(json.dumps(before, indent=1) + "\n", encoding="utf-8", newline="\n")
+    found = sweep.problems(root, cfg, now=NOW)
+    assert len(found) == 1, found
+    assert f"pins 1 file(s) git does not track ({STRAY})" in found[0] and found[0].endswith("Run `rig sweep`")
+    sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))            # one sweep repairs it
+    assert sweep.problems(root, cfg, now=NOW) == []
+
+
+def test_h37_outside_a_git_repository_the_files_on_disk_are_the_list(repo):
+    """H-37 A1, decision 7."""
+    root, use = repo
+    (root / "scratch").mkdir()
+    (root / STRAY).write_text(REQS, encoding="utf-8")
+    assert sweep.tracked(root) is None                             # the temporary folder is in no work tree
+    assert sweep.lockfiles(root) == ["package-lock.json", STRAY] and sweep.not_tracked(root) == []
+    _, doc = sweep.sweep(root, use(), now=NOW, fetch=fake_osv({}))
+    assert sorted(doc["lockfiles"]) == ["package-lock.json", STRAY] and doc["not_tracked"] == []
+
+
+def test_h37_a_repository_that_tracks_no_lockfile_is_not_swept_and_names_those_on_disk(tracked):
+    """H-37 A1: nothing git tracks to pin, and the refusal says what is there and what to do."""
+    root, use = tracked
+    git(root, "rm", "-q", "--cached", "package-lock.json")
+    with pytest.raises(sweep.NotSwept, match="that git tracks was found; on disk and not tracked: "
+                                             "package-lock.json, scratch/requirements.txt. Add"):
+        sweep.sweep(root, use(), now=NOW, fetch=fake_osv({}))
+    assert sweep.latest(root, use()) is None
+
+
+def test_h37_a_work_tree_git_cannot_list_is_not_read_as_one_that_tracks_nothing(tracked, monkeypatch):
+    """H-37 A1: a failed call is not an empty answer. The sweep writes no record, and the gate says it cannot
+    compare."""
+    root, use = tracked
+    cfg = use()
+    sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    real = subprocess.run
+
+    def run(args, **kw):
+        if args[:2] == ["git", "ls-files"]:
+            return subprocess.CompletedProcess(args, 128, b"", b"fatal: index file corrupt")
+        return real(args, **kw)
+    monkeypatch.setattr(sweep.subprocess, "run", run)
+    with pytest.raises(sweep.NotSwept, match="git could not list the files it tracks: fatal: index file corrupt"):
+        sweep.sweep(root, cfg, now=NOW, fetch=fake_osv({}))
+    found = sweep.problems(root, cfg, now=NOW)
+    assert len(found) == 1 and "index file corrupt" in found[0] and "cannot be compared" in found[0]

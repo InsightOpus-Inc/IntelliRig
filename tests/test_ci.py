@@ -774,6 +774,69 @@ def test_h35_a8_a9_a_ruled_starting_point_settles_history_before_the_first_push(
     assert later.returncode == 1 and re.search(rf"commit {head(me)[:12]} [^\n]*: REFUSED", later.stdout), later.stdout
 
 
+def ignore_scratch(repo):
+    """A folder git ignores that holds a requirements file the project never installs (the report of 2026-12-24)."""
+    with (repo / ".git/info/exclude").open("a", encoding="utf-8", newline="\n") as f:
+        f.write("\nscratch/\n")
+    (repo / "scratch").mkdir()
+    (repo / "scratch/requirements.txt").write_text("requests==2.31.0\n", encoding="utf-8")
+    assert git(repo, "check-ignore", "-q", "scratch/requirements.txt").returncode == 0
+
+
+def test_h37_a2_a_lockfile_in_a_folder_git_ignores_does_not_block_the_commit_of_the_sweeps_record(tmp_path):
+    """H-37 A2, the reproduction: before, the sweep pinned the ignored file, the hook's snapshot did not hold it,
+    and every commit of the record was refused, as its replay was. The record now pins what the commit holds."""
+    from intellirig.packs.supply_chain import settings as sc_settings, sweep
+    me = adopt(tmp_path, {"dependency_scan": "osv-api"})
+    assert rig(me, "join").returncode == 0
+    base = head(me)
+    ignore_scratch(me)
+    record, doc = sweep.sweep(me, sc_settings.load(me)[1], fetch=no_vulnerabilities)
+    assert sorted(doc["lockfiles"]) == ["requirements-dev.txt", "requirements.txt"], doc["lockfiles"]
+    assert doc["not_tracked"] == ["scratch/requirements.txt"]
+    assert rig(me, "sweep", "--check").returncode == 0
+    (me / "docs/note.md").write_text("# A note\n")
+    made = hooked(me, "Phase 1.1: A note", "docs/note.md", record.relative_to(me).as_posix())
+    assert made.returncode == 0, made.stdout + made.stderr
+    replay = ci(me, base)
+    assert replay.returncode == 0, replay.stdout
+
+
+def test_h37_a2_a_ruled_starting_point_covers_a_commit_the_sweep_check_refuses(tmp_path):
+    """H-37 A2, decision 8: a commit that holds a record of the shape the sweep wrote before is refused on replay
+    at the sweep check. A ruled starting point after it lists it as not judged; the commits after the starting
+    point, which hold the record one new sweep wrote, are judged and pass."""
+    from intellirig.packs.supply_chain import settings as sc_settings, sweep
+    from intellirig.test_runs import CHECKPOINT
+    me = adopt(tmp_path, {"dependency_scan": "osv-api"}, before=2, push=False)
+    first = git(me, "rev-list", "--max-parents=0", "HEAD").stdout.strip()
+    ignore_scratch(me)
+    cfg = sc_settings.load(me)[1]
+    record, doc = sweep.sweep(me, cfg, fetch=no_vulnerabilities)
+    rel = record.relative_to(me).as_posix()
+    before = {k: v for k, v in doc.items() if k != "not_tracked"}
+    before["lockfiles"] = {**doc["lockfiles"], **sweep.digests(me, ["scratch/requirements.txt"])}
+    record.write_text(json.dumps(before, indent=1) + "\n", encoding="utf-8", newline="\n")
+    (me / "docs/a.md").write_text("# A\n")
+    k1 = unhooked(me, "Phase 1.0: A note, with the sweep's record of before", "docs/a.md", rel, body=CHECKPOINT)
+    refused = ci(me, first, k1)
+    assert refused.returncode == 1, refused.stdout
+    assert "git does not track (scratch/requirements.txt)" in refused.stdout, refused.stdout
+    sweep.sweep(me, cfg, fetch=no_vulnerabilities)                     # one sweep repairs the record
+    record_ruling(me)
+    planned = plan_and_approve(me, unit="H-2")
+    ruled = unhooked(me, "H-2: Record the ruling on the starting point", "rig/records/rulings.json", planned, rel,
+                     body=CHECKPOINT)
+    set_start(me, k1)
+    setting = unhooked(me, "H-2: Judging starts after the history before the first push", body=CHECKPOINT)
+    out = ci(me, first)
+    assert out.returncode == 0, out.stdout
+    assert re.search(rf"commit {k1[:12]} [^\n]*: not judged: before the starting point set by ruling "
+                     + re.escape(RULING), out.stdout), out.stdout
+    for c in (ruled, setting):
+        assert re.search(rf"commit {c[:12]} [^\n]*: passes", out.stdout), (c, out.stdout)
+
+
 def ruled_history(tmp_path):
     """`site_history`, with the ruling and the plan for the config change committed: the setting commit is next."""
     from intellirig.test_runs import CHECKPOINT
