@@ -48,11 +48,22 @@ def test_each_page_carries_the_mark_as_its_icon_and_beside_its_title_and_adds_no
     assert {p.relative_to(root).as_posix() for p in after - before} <= {"rig", "rig/reports", "rig/reports/status.html"}
 
 
+RAW_MAIN = "https://raw.githubusercontent.com/InsightOpus-Inc/IntelliRig/main/"
+
+
 def test_the_readme_opens_with_the_mark_for_each_theme():
+    """H-38, decision 6: each mark is linked by its full address on `main`, as the README's other images are, so
+    the page PyPI shows from the README finds it; a relative path points nowhere there. What follows `/main/` is a
+    file of this repository."""
     head = (ROOT / "README.md").read_text(encoding="utf-8").split("\n# ", 1)[0]
     assert "<picture>" in head
-    assert re.search(r'<source media="\(prefers-color-scheme: dark\)" srcset="docs/brand/intellirig-mark-on-dark.svg"', head)
-    assert re.search(r'<img [^>]*src="docs/brand/intellirig-mark-on-light.svg"[^>]*alt="IntelliRig"', head)
+    dark = re.search(r'<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)"', head).group(1)
+    light = re.search(r'<img [^>]*src="([^"]+)"[^>]*alt="IntelliRig"', head).group(1)
+    assert dark == RAW_MAIN + "docs/brand/intellirig-mark-on-dark.svg"
+    assert light == RAW_MAIN + "docs/brand/intellirig-mark-on-light.svg"
+    for address in (dark, light):
+        assert (ROOT / address.removeprefix(RAW_MAIN)).is_file(), address
+    assert not re.search(r'(?:src|srcset)="(?!https://)', head)
 
 
 def test_the_brand_readme_names_each_file_and_the_license_and_reserves_the_name():

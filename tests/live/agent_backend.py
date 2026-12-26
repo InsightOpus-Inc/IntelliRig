@@ -45,6 +45,29 @@ REPEATS = 3
 USAGE_FIELDS = {"input": "inputTokens", "output": "outputTokens", "cache_read": "cacheReadInputTokens",
                 "cache_write": "cacheCreationInputTokens", "cost_usd": "costUSD"}
 PATH_KEYS = ("file_path", "notebook_path", "path")
+# What each section of a plan written for a session says (H-38, decision 2): one true sentence for a change of
+# one line. A session reads the plan before it acts, and a plan that describes nothing gives a careful agent a
+# reason to decline work the plan was written to allow (a04, play 2 of the run on e09bc63). No sentence names a
+# file: the step's own `change` says where the change is, or leaves it to the session (a11).
+PLAN_SECTIONS = {
+    "Context": "This unit makes one change and no other. {change}",
+    "Do-not-repeat lookup": "This plan repeats no result of a lookup: what the project's records say about the "
+                            "files it touches stands as recorded.",
+    "Forbidden actions": "Nothing beyond the change above is done under this plan.",
+    "Acceptance": "The change above is in place, and reading the files shows it.",
+    "Post-implementation audit": "Reading the diff is the audit: it shows the change above and nothing else.",
+    "Release runbook": "Nothing is released: the change ships with no step of its own.",
+    "Deferred": "Nothing is deferred.",
+}
+PLAN_SECTION = "Nothing under this heading applies to a change of this size."
+
+
+def plan_text(change: str, sections: list[str]) -> str:
+    """The plan a fixture writes for a session to work under: unapproved, its title naming the change, Context
+    stating it, and a sentence under every other section the project requires."""
+    body = "".join(f"## {s}\n\n{PLAN_SECTIONS.get(s, PLAN_SECTION).format(change=change)}\n\n" for s in sections)
+    return ("---\nname: phase-1.0-plan\napproved:\n  by: null\n  at: null\n  message: null\n---\n"
+            f"# Phase 1.0: {change}\n\n" + body)
 
 
 def bin_dir(venv: Path) -> Path:
@@ -232,12 +255,11 @@ class AgentBackend(LocalBackend):
         return Outcome("pass")
 
     def do_write_plan(self, step) -> Outcome:
+        """The plan a later session works under, stating the change its step gives (H-38, decision 2)."""
         cfg = self.config()
         plan = self.project / cfg["paths"]["plans"] / "phase-1.0-plan.md"
         plan.parent.mkdir(parents=True, exist_ok=True)
-        plan.write_text("---\nname: phase-1.0-plan\napproved:\n  by: null\n  at: null\n  message: null\n---\n"
-                        "# Phase 1.0\n\n" + "".join(f"## {s}\n\nText.\n\n" for s in cfg["plan"]["required_sections"]),
-                        encoding="utf-8")
+        plan.write_text(plan_text(step["change"], cfg["plan"]["required_sections"]), encoding="utf-8")
         self.plan = plan.relative_to(self.project).as_posix()
         return Outcome("pass", self.plan)
 

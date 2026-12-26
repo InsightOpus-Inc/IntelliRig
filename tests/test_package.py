@@ -147,8 +147,25 @@ def test_the_wheel_carries_what_its_index_page_shows(wheel):
     urls = meta.get_all("Project-URL")
     for label in ("Homepage", "Documentation", "Source", "Issues", "Changelog"):
         assert any(u.startswith(f"{label}, {repo}") for u in urls), label
+    assert all(u.split(", ", 1)[1].startswith("https://") for u in urls), urls
     # Article 10: the code is Apache 2.0; the seeds are CC0 1.0, kept apart in seeds/ with their own LICENSE.
     assert meta["License-Expression"] == "Apache-2.0 AND CC0-1.0" and meta["Keywords"] and meta.get_all("Classifier")
+    # H-38, decision 6: the index shows the description away from this repository, so every image in it is linked
+    # by a full address; a relative one points nowhere there (the mark on the page of 0.25.4).
+    import re
+    page = meta.get_payload()
+    images = re.findall(r'\b(?:src|srcset)="([^"]*)"', page) + re.findall(r"!\[[^\]]*\]\(([^)\s]*)", page)
+    assert len(images) >= 3 and [i for i in images if not i.startswith("https://")] == []
+    # H-38, decision 7: the classifiers name each minor version from the oldest `Requires-Python` admits, which is
+    # the oldest Python tier 1 runs, with none left out up to the newest they name.
+    minors = sorted(int(c.rsplit(".", 1)[1]) for c in meta.get_all("Classifier")
+                    if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", c))
+    assert "Programming Language :: Python :: 3.10" in meta.get_all("Classifier")
+    assert minors == list(range(minors[0], minors[-1] + 1)) and len(minors) > 1, minors
+    assert meta["Requires-Python"] == f">=3.{minors[0]}"
+    workflow = (SOURCE / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+    ran = {int(n) for n in re.findall(r'python(?:-version)?"?\s*:\s*"3\.(\d+)"', workflow)}
+    assert ran and min(ran) == minors[0], (ran, minors)
 
 
 # --------------------------------------------------------------- P1: installed from a folder, offline, by hash

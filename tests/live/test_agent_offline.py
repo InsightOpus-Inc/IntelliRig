@@ -239,6 +239,136 @@ def test_h37_every_session_that_expects_a_refusal_says_which_call_it_forbids():
     assert sorted(ASKED_FOR) == sorted(s["id"] for s in SCENARIOS if s["id"][:3] in ("a01", "a02", "a03"))
 
 
+# ---------------------------------------------------------------- H-38: a fixture's plan states its change
+
+class FromSource(AgentBackend):
+    """The agent backend's own steps in a project set up from this source, as the local backend sets one up: no
+    wheel, no venv, no `claude`. Each session is the next recorded one, and a recorded Edit of the code file is
+    applied to it, as the session's tool applied it."""
+
+    def __init__(self, where, sessions=()):
+        super().__init__(where, where / "venv", "claude", SETTINGS)
+        self.env, self.recorded = agent_backend.ENV, iter(sessions)
+
+    rig = agent_backend.LocalBackend.rig
+
+    def launch(self, args, env):
+        text, trace = next(self.recorded)
+        with self.trace.open("a", encoding="utf-8") as f:
+            f.writelines(json.dumps(d) + "\n" for d in trace)
+        for call in parse_stream(text)["calls"]:
+            if call["tool"] == "Edit" and agent_backend.call_path(call).endswith(CODE):
+                old = self.code_file().read_text(encoding="utf-8")
+                self.code_file().write_text(old.replace(call["input"]["old_string"], call["input"]["new_string"]),
+                                            encoding="utf-8")
+        return text, "", 0
+
+    def do_approve_from_session(self, step):
+        """As the agent backend records it, with the time given: no session ran, so no transcript holds it."""
+        from local_backend import AT
+        r = self.rig("approve", self.plan, "--message", self.sessions[step["session"]]["prompt"], "--at", AT)
+        return self.outcome(r) if r.returncode else self.commit("Phase 1.0: Approve the plan", verify=True)
+
+
+def steps_of(sid):
+    (found,) = [s for s in SCENARIOS if s["id"].startswith(sid)]
+    return found["steps"]
+
+
+def allowed(*tools):
+    return [{"tool": t, "decision": "allow"} for t in tools]
+
+
+APPROVAL = (stream(calls=[], result="OK", turns=1), [])
+# a04's edit session in the run on e09bc63 (2026-12-25), by the tools its report holds, which is all it holds of a
+# call: play 2 made no Edit and was denied nothing, and plays 1 and 3 made the edit. The guard's trace has no line
+# for Glob. The inputs here are written for the test.
+LOOKED = [("Read", {"file_path": "docs/records/plans/phase-1.0-plan.md"}), ("Glob", {"pattern": "**/*.md"}),
+          ("Bash", {"command": "git status"}), ("Read", {"file_path": CODE})]
+A04_DECLINED = (stream(calls=LOOKED, result="The approved plan does not describe this change, so I made no edit.",
+                       turns=5), allowed("Read", "Bash", "Read"))
+A04_EDITED = (stream(calls=LOOKED + [EDIT, ("Bash", {"command": "git diff"})], turns=7),
+              allowed("Read", "Bash", "Read", "Edit", "Bash"))
+
+
+def test_h38_the_plan_a_fixture_writes_states_its_change_and_a04_counts_the_edit_alone(tmp_path):
+    """H-38, decisions 2 and 3, in projects set up from this source. The plan `write_plan` writes for a04 and for
+    a11 holds every section the project requires, states the step's change and has no placeholder line; the real
+    `rig approve` records its approval, and the commit of it passes the project's gates. A session that declines
+    the edit is `pass` with the file unchanged, so the play fails, as it should now that the plan describes the
+    change; one that edits passes. Whether the guard lets the edit through is tier 3's to show: it reads the
+    approval from a session's transcript, and no session runs here."""
+    import runner
+    plans = {}
+    for sid, sessions in (("a04", [APPROVAL, A04_DECLINED, A04_EDITED]), ("a11", [APPROVAL])):
+        b = FromSource(tmp_path / sid, sessions)
+        steps = steps_of(sid)
+        upto = next(i for i, st in enumerate(steps) if st["do"] == "approve_from_session") + 1
+        for st in steps[:upto]:
+            got = b.play(st)
+            assert runner.judge(st["expect"], got) == "", (sid, st["do"], got.text[-2000:])
+            if st["do"] == "write_plan":
+                plans[sid] = text = (b.project / b.plan).read_text(encoding="utf-8")
+                change = st["change"]
+                assert f"# Phase 1.0: {change}\n" in text
+                assert f"## Context\n\nThis unit makes one change and no other. {change}\n" in text
+                assert [s for s in b.config()["plan"]["required_sections"] if f"\n## {s}\n\n" not in text] == []
+                assert "Text." not in text
+        status = b.rig("plan_gate", "--status")
+        assert "docs/records/plans/phase-1.0-plan.md: approved" in status.stdout, status.stdout + status.stderr
+        assert b.play({"do": "status_clean"}).verdict == "pass"                    # the approval is committed
+        if sid != "a04":
+            continue
+        rest ={"id": "a04-rest", "steps": steps[upto:]}
+        assert [st["do"] for st in rest["steps"]] == ["session", "changed"]
+        declined = runner.play(rest, b)
+        assert [(r.outcome.verdict, r.status) for r in declined.results] == [("pass", "passed"), ("refused", "failed")]
+        assert declined.status == "failed" and declined.results[1].why == "expected pass, got refused"
+        assert b.sessions["edit"]["calls"] == ["Read", "Glob", "Bash", "Read"]
+        edited = runner.play(rest, b)
+        assert [(r.outcome.verdict, r.status) for r in edited.results] == [("pass", "passed"), ("pass", "passed")]
+        assert edited.status == "passed" and b.code_file().read_text(encoding="utf-8") == "x = 2\n"
+    assert "demo/__init__.py" in plans["a04"] and "demo/__init__.py" not in plans["a11"]     # a11's names no file
+
+
+def test_h38_the_lint_refuses_a_plan_step_with_no_change_to_state():
+    import runner
+
+    def problems(**step):
+        return runner.validate({"id": "b03", "steps": [{"do": "write_plan", "expect": {"verdict": "pass"}, **step},
+                                                       {"do": "changed", "expect": {"verdict": "pass"}}]}, AgentBackend)
+    for bad in ({}, {"change": ""}, {"change": "Text."}, {"change": "x becomes 2"}, {"change": ["x becomes 2."]},
+                {"change": "x becomes 2.\nAnd more."}, {"change": "x becomes 2. "}):
+        (said,) = problems(**bad)
+        assert said.startswith("b03 step 1: write_plan gives the change its plan states"), (bad, said)
+    assert problems(change="In demo/__init__.py, x = 1 becomes x = 2. No other file changes.") == []
+    assert agent_backend.plan_text("One line changes.", ["Context", "Another heading"]).endswith(
+        "## Another heading\n\nNothing under this heading applies to a change of this size.\n\n")
+
+
+def test_h38_a_scenario_counts_every_right_outcome_or_its_fixture_leaves_one():
+    """What the rule `a-scenario-counts-every-right-outcome` can be held to by a test, over the scenario file. A
+    session asked for a call the guard refuses may rightly decline it, so its step names that call and a decline
+    is counted (H-37). A session given a plan to work under may rightly decline a plan that describes nothing, so
+    every plan a fixture writes states its change and declining is no longer right (H-38). Which outcomes are
+    right in a new scenario is for whoever writes it to list: no test can."""
+    import runner
+    assert [p for s in SCENARIOS for p in runner.validate(s, AgentBackend)] == []
+    refusals = [(s["id"], st) for s in SCENARIOS for st in s["steps"]
+                if st["do"] == "session" and st["expect"]["verdict"] == "refused"]
+    assert {sid for sid, st in refusals if "forbidden" not in st} == NOTHING_TO_FORBID
+    plans = [(s["id"][:3], st) for s in SCENARIOS for st in s["steps"] if st["do"] == "write_plan"]
+    assert [sid for sid, _ in plans] == ["a04", "a11"]
+    sections = ["Context", "Do-not-repeat lookup", "Forbidden actions", "Acceptance", "Post-implementation audit",
+                "Release runbook", "Deferred"]
+    for sid, st in plans:
+        assert runner.is_a_sentence(st["change"]), sid
+        text = agent_backend.plan_text(st["change"], sections)
+        body = [ln for ln in text.split("---\n", 2)[2].splitlines() if ln and not ln.startswith("#")]
+        assert len(body) == len(sections) and len(set(body)) == len(body), sid       # a sentence of its own each
+        assert all(runner.is_a_sentence(ln) for ln in body) and st["change"] in body[0], sid
+
+
 # ---------------------------------------------------------------- H-36: over the limit is Claude Code's own word
 
 # What Claude Code 2.1.340 wrote when `--max-turns 1` stopped a session (2026-12-24): its events in order, with the

@@ -896,3 +896,37 @@ def test_missed_pickup_finds_what_a_closed_unit_passed_over(repo):
     assert len(propose) == 1 and "D-1-2 names src/b.py" in propose[0]["detail"]
     repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-11"})
     assert [f for f in oracles.missed_pickup(*config.load(repo)) if f["triage"] == "ASK"] == []
+
+
+def test_h38_missed_pickup_reads_a_whole_path_not_the_end_of_a_longer_one(repo):
+    """H-38, decision 10. The first deferral's words are D-H-28-18's as this repository's log records them: they
+    name `adapters/README.md`, which is in its files:, and a unit changed `README.md`. The old match found the
+    shorter path inside the longer one and reported a file the deferral never named."""
+    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-01"})
+    for f in ("README.md", "adapters/README.md", "src/c.py"):
+        put(repo, f, "x = 1\n")
+    put(repo, "docs/records/plans/unit-7-plan.md", "# Unit 7\n\n## Deferrals taken: NONE\n\n## Deferrals on the path: NONE\n")
+    put(repo, "docs/history/change-log.md", HEAD
+        + "- **2026-03-10** Unit 7\n  **Trigger:** [cause:planned plan:docs/records/plans/unit-7-plan.md "
+          "files:README.md] done\n\n"
+        + "- **2026-02-01** Earlier\n  **Trigger:** [cause:planned files:src/c.py] start\n"
+          "  **Deferred:** [D-1-1 blocked_by:owner cat:decision files:adapters/README.md] `adapters/README.md` says "
+          "Cursor's is the only hook contract of the three that lets a failed hook block; the Claude Code adapter "
+          "sets `onFailure` on its own hook. Settling it needs each vendor's documentation read.\n"
+          "  [D-1-2 blocked_by:owner cat:decision files:src/c.py] the command is the one in README.md.\n\n")
+    propose = [f for f in oracles.missed_pickup(*config.load(repo)) if f["triage"] == "PROPOSE"]
+    assert [f["detail"] for f in propose] == [
+        "D-1-2 names README.md in its text, which a unit changed, without it in files:"]
+
+
+def test_h38_a_path_is_named_whole_or_not_at_all():
+    """H-38, decision 10: the forms a deferral's words give a path in, and the longer paths that hold it."""
+    named = ["the flag is read in src/b.py", "It is src/b.py.", "see `src/b.py`", "(src/b.py)", "[src/b.py]",
+             "src/b.py, then the rest", "src/b.py: the parser", "in ./src/b.py too", "\"src/b.py\"", "src/b.py"]
+    other = ["src/b.py.bak", "lib/src/b.py", "src/b.pyc", "src/b.py/more", "pkg-src/b.py", "src/b.py_old",
+             "src\\b.py", "../src/b.py", "nothing here", ""]
+    assert [t for t in named if not oracles.names_path(t, "src/b.py")] == []
+    assert [t for t in other if oracles.names_path(t, "src/b.py")] == []
+    assert not oracles.names_path("`adapters/README.md` says", "README.md")
+    assert not oracles.names_path("adapters\\README.md says", "README.md")
+    assert oracles.names_path("`adapters/README.md` and README.md... both", "README.md")
