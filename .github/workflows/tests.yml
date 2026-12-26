@@ -1,8 +1,10 @@
 # Tier 1 (H-13): this repository's own suite, in shards, on GitHub-hosted
-# runners. Linux and macOS run it in four shards, as the release run does;
-# Windows, whose runners are the slowest and vary most in speed, runs it in
-# eight, so each shard keeps a margin under its 30-minute limit (H-35
-# Amendment 3, rule a-ci-job-keeps-a-margin-under-its-limit).
+# runners, each system in as many shards as keep a shard under two thirds of
+# its 30-minute limit (H-35 Amendment 3, H-38 and its Amendment 2, rule
+# a-ci-job-keeps-a-margin-under-its-limit): Windows, whose runners are the
+# slowest and vary most in speed, in sixteen; Linux in eight; macOS in four, as
+# the release run does. macOS stays at four because GitHub documents five
+# macOS jobs at once and does not say that a sixth waits for a runner.
 #
 # A push runs only for main: a branch is tested once, as its pull request, and
 # a tag starts no run (H-31 decision 2). The repository is public, so its
@@ -12,9 +14,10 @@
 # on the oldest Python alone, since its minutes would count against
 # InsightOpus-Inc's Team plan (Linux x1, Windows x2, macOS x10).
 #
-# The job `tier 1` passes only when every shard of both suite jobs passed. It
-# is the one check the rulesets under .github/rulesets/ require (H-31
-# decision 1).
+# The job `tier 1` passes only when every shard of the three suite jobs
+# passed; for a push while the repository is private macOS does not run, and
+# `tier 1` then asks that it was skipped. It is the one check the rulesets
+# under .github/rulesets/ require (H-31 decision 1).
 #
 # Every action is pinned by its full commit hash; the comment names the tag.
 name: tests
@@ -38,20 +41,20 @@ concurrency:
 
 jobs:
   suite:
-    name: ${{ matrix.config.os }} py${{ matrix.config.python }} shard ${{ matrix.shard }}/4
+    name: ${{ matrix.config.os }} py${{ matrix.config.python }} shard ${{ matrix.shard }}/8
     runs-on: ${{ matrix.config.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
         config: ${{ fromJSON(github.event_name == 'push' && github.event.repository.private
           && '[{"os":"ubuntu-latest","python":"3.10"}]'
-          || '[{"os":"ubuntu-latest","python":"3.10"},{"os":"ubuntu-latest","python":"3.x"},{"os":"macos-latest","python":"3.x"}]') }}
+          || '[{"os":"ubuntu-latest","python":"3.10"},{"os":"ubuntu-latest","python":"3.x"}]') }}
     env:
       PYTHONPATH: core
       PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
-      RIG_SHARD: ${{ matrix.shard }}/4
+      RIG_SHARD: ${{ matrix.shard }}/8
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -70,18 +73,49 @@ jobs:
       - name: Run this shard of the suite
         run: python -m pytest core adapters packs tests -q -p no:cacheprovider
 
+  suite-macos:
+    name: macos-latest py3.x shard ${{ matrix.shard }}/4
+    if: ${{ !(github.event_name == 'push' && github.event.repository.private) }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      PYTHONPATH: core
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+      RIG_SHARD: ${{ matrix.shard }}/4
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.x"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Install the harness's requirements
+        run: python -m pip install -r requirements-harness.txt "setuptools>=77"
+      - name: Set a git identity for the tests' own commits
+        run: |
+          git config --global user.name "intellirig-ci"
+          git config --global user.email "ci@users.noreply.github.com"
+      - name: Run this shard of the suite
+        run: python -m pytest core adapters packs tests -q -p no:cacheprovider
+
   suite-windows:
-    name: windows-latest py3.10 shard ${{ matrix.shard }}/8
+    name: windows-latest py3.10 shard ${{ matrix.shard }}/16
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     env:
       PYTHONPATH: core
       PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
-      RIG_SHARD: ${{ matrix.shard }}/8
+      RIG_SHARD: ${{ matrix.shard }}/16
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -102,7 +136,7 @@ jobs:
 
   tier-1:
     name: tier 1
-    needs: [suite, suite-windows]
+    needs: [suite, suite-macos, suite-windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -110,8 +144,11 @@ jobs:
       - name: Every shard of the suite passed
         env:
           SUITE: ${{ needs.suite.result }}
+          SUITE_MACOS: ${{ needs.suite-macos.result }}
+          SUITE_MACOS_WANTED: ${{ github.event_name == 'push' && github.event.repository.private && 'skipped' || 'success' }}
           SUITE_WINDOWS: ${{ needs.suite-windows.result }}
         run: |
-          echo "the suite's result: $SUITE; on Windows: $SUITE_WINDOWS"
+          echo "the suite's result: $SUITE; on macOS: $SUITE_MACOS, wanted $SUITE_MACOS_WANTED; on Windows: $SUITE_WINDOWS"
           test "$SUITE" = "success"
+          test "$SUITE_MACOS" = "$SUITE_MACOS_WANTED"
           test "$SUITE_WINDOWS" = "success"

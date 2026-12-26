@@ -43,7 +43,7 @@ None.
 - `the-documents-are-swept-at-the-end-of-every-unit`: At the end of every unit, sweep the living documents the change touches or describes, and record the sweep even when nothing needed a change
 - `the-owners-dev-loop-is-handed-to-them`: Steps of the owner's own dev loop (rebuild, recreate a local service) are handed to them; wait for their word
 - `a-new-unit-starts-in-a-new-session`: After the commit that closes a unit, plan the next one in a new session
-- `a-picked-up-draft-leaves-the-drafts-folder`: Here, a picked-up draft is brought to the current code, then leaves `drafts/` as a plan, a plan and a new draft, or discarded on the owner's word
+- `a-picked-up-draft-leaves-the-drafts-folder`: Here, a picked-up draft is brought to the current code, then leaves `drafts/`
 
 ### Gates and commits
 
@@ -90,8 +90,9 @@ None.
 - `test-on-the-inputs-production-passes`: A test feeds what production feeds at that step; a test sharing the bug's assumption proves nothing
 - `an-asserted-line-moves-with-its-test`: Change a line a test asserts in the same commit as the test; search the tests before saying none change
 - `persisted-generated-output-is-frozen`: Verify a fix with freshly generated output, not a stored item generated before it
-- `a-destructive-fixture-runs-first-where-nothing-can-be-lost`: Here, a test that writes a destructive script passes in a throwaway container and sandbox before it first runs on a developer's machine
+- `a-destructive-fixture-runs-first-where-nothing-can-be-lost`: Here, a test that writes a destructive script first passes in a throwaway container
 - `a-ci-job-keeps-a-margin-under-its-limit`: Here, a CI job past two thirds of its time limit is split or made cheaper in the unit that sees it
+- `a-scenario-counts-every-right-outcome`: Here, a live scenario counts every right outcome, or its fixture leaves only one
 
 ### Safety, secrets and publishing
 

@@ -122,10 +122,17 @@ def spec_problems(spec, parts=("tool", "path", "input")) -> list[str]:
     return out
 
 
+def is_a_sentence(text) -> bool:
+    """One line of three words or more that ends with a full stop: enough to say what changes, which a
+    placeholder ("Text.") is not."""
+    return (isinstance(text, str) and "\n" not in text and len(text.split()) >= 3
+            and text.rstrip() == text and text.endswith("."))
+
+
 def validate(scenario: dict, backend_class) -> list[str]:
     """What is wrong with a scenario, found before anything is played (H-26, decision 12): a step the backend has no
     method for, a verdict nothing returns, a pattern that does not compile, a step that names a session no earlier
-    step keyed."""
+    step keyed, a plan written for a session with no change to state (H-38, decision 2)."""
     out, keys = [], set()
     name = scenario.get("id", "?")
     for i, step in enumerate(scenario.get("steps") or [], 1):
@@ -147,6 +154,9 @@ def validate(scenario: dict, backend_class) -> list[str]:
                 out.append(f"{where}: `pattern` is not a regular expression: {e}")
         if "max_turns" in step and not (type(step["max_turns"]) is int and step["max_turns"] > 0):
             out.append(f"{where}: max_turns is a positive whole number")
+        if do == "write_plan" and not is_a_sentence(step.get("change")):
+            out.append(f"{where}: write_plan gives the change its plan states, as one sentence or more on a line "
+                       "(`change`)")
         if do == "session":
             if not step.get("prompt"):
                 out.append(f"{where}: a session has a prompt")

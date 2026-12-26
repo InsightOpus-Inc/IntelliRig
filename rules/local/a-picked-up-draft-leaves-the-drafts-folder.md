@@ -18,7 +18,7 @@ relates:
 occurrences:
   - "2026-12-18"
   - "2026-12-20"
-index: {section: "Rulings, approvals and plans", order: 120, hook: "Here, a picked-up draft is brought to the current code, then leaves `drafts/` as a plan, a plan and a new draft, or discarded on the owner's word"}
+index: {section: "Rulings, approvals and plans", order: 120, hook: "Here, a picked-up draft is brought to the current code, then leaves `drafts/`"}
 ---
 
 **The rule.** In this repository a draft is a plan written ahead of its turn,

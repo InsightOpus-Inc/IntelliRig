@@ -22,7 +22,9 @@ Two pictures in the README use the same colours:
 | `intellirig-map.svg` | the README's map: the stages of work, what enforces each, and the judgment that builds up |
 
 The SVGs redraw at any size; prefer them. The README shows the light mark,
-and the dark one in GitHub's dark theme. `rig status` and `rig story` carry
+and the dark one in GitHub's dark theme. It links each by its full address
+on `main`, as it links the two pictures, so that the package's page on PyPI,
+which shows the README away from this repository, finds them. `rig status` and `rig story` carry
 the mark inside their pages, so they add no file to a project: the drawing
 is inlined from `core/intellirig/mark.py`, as the page's icon and beside
 its title, and follows the page's light or dark colours.
