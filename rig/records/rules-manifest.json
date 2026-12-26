@@ -2471,6 +2471,34 @@
    "supersedes": "ea9d1869e42fdaddded4843d8bfc0a9ea123944c205f7f0d561917085b476979",
    "version": 6,
    "written_at": "2026-12-25T16:38:46Z"
+  },
+  {
+   "sha256": "e54ce69c71627b9e74d01028c2ef1b9d4f695f45de784a1ced43161fcee37745",
+   "slug": "a-ci-job-keeps-a-margin-under-its-limit",
+   "supersedes": "91e8d2228bb730468a993ba04a897f7f1b1b257b2e66eef3746e5787dd498e0b",
+   "version": 3,
+   "written_at": "2026-12-25T21:18:51Z"
+  },
+  {
+   "sha256": "5b98503613201150c3e9d4af68c71b3e4da5a3c2ebebf7793cc235bc010993fe",
+   "slug": "a-scenario-counts-every-right-outcome",
+   "supersedes": null,
+   "version": 1,
+   "written_at": "2026-12-25T21:18:51Z"
+  },
+  {
+   "sha256": "96094e1cfbca54f7255a406652aeb86d2b440fe7d7ed98a6080840d1d55436d5",
+   "slug": "a-destructive-fixture-runs-first-where-nothing-can-be-lost",
+   "supersedes": "9c74e8d1c0058e0f502e0809edfd5022d81229404f61c55ec744ed1c92797fee",
+   "version": 3,
+   "written_at": "2026-12-25T21:44:59Z"
+  },
+  {
+   "sha256": "f744d972d915ad8df626aa4404507195a2514ab399b6fff86cd7b6f70f5833bd",
+   "slug": "a-picked-up-draft-leaves-the-drafts-folder",
+   "supersedes": "51becbec12ee4c1d7d95b6a1e75f57bc32f03e44e9a7627e110d142657359a91",
+   "version": 3,
+   "written_at": "2026-12-25T21:44:59Z"
   }
  ]
 }

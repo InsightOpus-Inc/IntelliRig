@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "03186b0bb96f",
+   "digest": "7a9aaa99ec60",
    "inbound": 4
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "0d5497465a49",
+   "digest": "e5f471dbbd1e",
    "inbound": 2
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "e1a2764075d0",
+   "digest": "bbc49ab487b2",
    "inbound": 0
   },
   {
@@ -217,7 +217,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "b8f82440447d",
+   "digest": "171c923c4999",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "2ef242777a86",
+   "digest": "5148f6a130a8",
    "inbound": 0
   },
   {
@@ -1260,6 +1260,49 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "819f3f7a3e3a",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-38-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-38: Tier 3's fixture plan says what its unit changes, a scenario that counts one of two right outcomes has a rule, the PyPI page shows the logo and the Python versions, Windows runs in sixteen shards with each shard's time on record, the missed-pickup oracle matches a whole path, and the documents say what the publication made true: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-25",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-38: Tier 3's fixture plan says what its unit changes, a scenario that counts one of two right outcomes has a rule, the PyPI page shows the logo and the Python versions, Windows runs in sixteen shards with each shard's time on record, the missed-pickup oracle matches a whole path, and the documents say what the publication made true: audit",
+    "The owner's rulings during the unit",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The measure of the shards",
+    "The runs past the shard mark, as read",
+    "a04's play 2 on , and the plan the fixture writes now",
+    "What PyPI holds for 0.25.4, and what its renderer keeps",
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "L1",
+    "Amendment 1",
+    "Staged files",
+    "Documentation sweep",
+    "Standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "5d5c8d6e37ff",
    "inbound": 0
   },
   {
@@ -2668,6 +2711,50 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-38-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-38: Tier 3's fixture plan says what its unit changes, a scenario that counts one of two right outcomes has a rule, the PyPI page shows the logo and the Python versions, Windows runs in sixteen shards with each shard's time on record, the missed-pickup oracle matches a whole path, and the documents say what the publication made true (0.25.5)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-25",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-38: Tier 3's fixture plan says what its unit changes, a scenario that counts one of two right outcomes has a rule, the PyPI page shows the logo and the Python versions, Windows runs in sixteen shards with each shard's time on record, the missed-pickup oracle matches a whole path, and the documents say what the publication made true (0.25.5)",
+    "Deferrals taken: 1 (owner)",
+    "Context",
+    "Decisions for the owner",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: The fixture's plan (candidate 1)",
+    "B: The rule (candidate 2)",
+    "C: The PyPI page (candidate 3)",
+    "D: Windows shards and the shard check (candidate 4, D-H-35-4)",
+    "E: The oracle (candidate 5)",
+    "F: The version",
+    "G: Documents and the release",
+    "H: Before the commit, in this order",
+    "Amendment 1: the memory index fits its budget with the new rule's line",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "3bc46f721050",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -3339,6 +3426,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "dce0ad719694",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-38-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-38",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-25",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-38",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "b796e5c4f274",
    "inbound": 0
   },
   {
@@ -4495,11 +4605,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 153,
+  "documents": 156,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 94
+   "record": 97
   },
   "broken_links": 0
  }

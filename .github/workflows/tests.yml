@@ -1,8 +1,8 @@
 # Tier 1 (H-13): this repository's own suite, in shards, on GitHub-hosted
 # runners. Linux and macOS run it in four shards, as the release run does;
 # Windows, whose runners are the slowest and vary most in speed, runs it in
-# eight, so each shard keeps a margin under its 30-minute limit (H-35
-# Amendment 3, rule a-ci-job-keeps-a-margin-under-its-limit).
+# sixteen, so each shard keeps a margin under its 30-minute limit (H-35
+# Amendment 3, H-38, rule a-ci-job-keeps-a-margin-under-its-limit).
 #
 # A push runs only for main: a branch is tested once, as its pull request, and
 # a tag starts no run (H-31 decision 2). The repository is public, so its
@@ -71,17 +71,17 @@ jobs:
         run: python -m pytest core adapters packs tests -q -p no:cacheprovider
 
   suite-windows:
-    name: windows-latest py3.10 shard ${{ matrix.shard }}/8
+    name: windows-latest py3.10 shard ${{ matrix.shard }}/16
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     env:
       PYTHONPATH: core
       PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
-      RIG_SHARD: ${{ matrix.shard }}/8
+      RIG_SHARD: ${{ matrix.shard }}/16
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

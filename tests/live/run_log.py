@@ -8,6 +8,10 @@ line holds:
 - its id, its tier, the commit, and whether the tree was clean;
 - when it started, how long it took, and its status;
 - each scenario's or job's result;
+- for tier 1, each job's seconds, the jobs that ran past two thirds of their
+  `timeout-minutes`, and the jobs that could not be compared with a limit
+  (H-38; rule a-ci-job-keeps-a-margin-under-its-limit). Recording such a run
+  prints each of those jobs, and still records it;
 - the cost, the models and the agent's version, where the tier reports them;
 - where the full record is: the report's path or artifact with its sha256,
   the run's URL, and for tier 3 the Claude Code session ids. Transcripts stay
@@ -121,13 +125,94 @@ def from_tier2(run: dict, report_path: Path | None) -> dict:
     }
 
 
-def from_tier1(run: dict, jobs: list[dict]) -> dict:
-    return {
+RULE = "a-ci-job-keeps-a-margin-under-its-limit"
+EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
+
+
+def job_limits(workflow: str) -> list[tuple[re.Pattern, int | None]]:
+    """Each job of a workflow file: the name GitHub gives it, as a pattern, and its `timeout-minutes` (None when
+    the job sets none). The name is the job's `name` line, or its key when it has none, as the workflow's writer
+    gave it; each `${{ ... }}` expression in it stands for whatever a run filled in."""
+    import yaml
+    doc = yaml.safe_load(workflow)
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    out = []
+    for key, job in (jobs or {}).items():
+        if not isinstance(job, dict):
+            continue
+        name = str(job.get("name") or key)
+        pattern = ".+?".join(re.escape(part) for part in EXPRESSION.split(name))
+        limit = job.get("timeout-minutes")
+        out.append((re.compile(pattern), limit if type(limit) is int else None))
+    return out
+
+
+def _seconds(job: dict) -> int | None:
+    """The seconds between a job's start and its end, as GitHub recorded them; None when either is missing."""
+    from datetime import datetime
+    try:
+        start, end = (datetime.fromisoformat(job[k].replace("Z", "+00:00")) for k in ("started_at", "completed_at"))
+    except (KeyError, AttributeError, ValueError):
+        return None
+    return round((end - start).total_seconds())
+
+
+def margins(jobs: list[dict], limits: list[tuple[re.Pattern, int | None]] | None, why_none: str = "") -> dict:
+    """What a run's jobs took against two thirds of their limits (H-38, decision 9; D-H-35-4): `job_seconds`, each
+    job's seconds; `past_margin`, the jobs past two thirds of their `timeout-minutes`; `not_judged`, each job that
+    could not be compared, with why. A job is never passed in silence: one with no end time, one whose name no job
+    of the workflow has, one whose name jobs with different limits have, and one whose job sets no limit are all
+    under `not_judged`."""
+    seconds, past, not_judged = {}, [], {}
+    for job in jobs:
+        name, took = job["name"], _seconds(job)
+        if took is not None:
+            seconds[name] = took
+        found = {limit for pattern, limit in limits or [] if pattern.fullmatch(name)}
+        if took is None:
+            not_judged[name] = "GitHub gives it no start or no end time"
+        elif limits is None:
+            not_judged[name] = why_none or "the workflow file was not read"
+        elif not found:
+            not_judged[name] = "no job of the workflow has this name"
+        elif len(found) > 1:
+            not_judged[name] = "jobs of the workflow with different limits have this name"
+        elif None in found:
+            not_judged[name] = "its job sets no timeout-minutes"
+        elif took * 3 > min(found) * 60 * 2:
+            past.append(name)
+    return {"job_seconds": seconds, "past_margin": past, "not_judged": not_judged}
+
+
+def from_tier1(run: dict, jobs: list[dict], limits: list[tuple[re.Pattern, int | None]] | None = None,
+               judged: bool = False, why_none: str = "") -> dict:
+    """A tier-1 run's line. With `judged`, it also holds what `margins` found; `limits` is `job_limits` of the
+    workflow file at the run's commit, or None when that file could not be read (`why_none`)."""
+    line = {
         "run": f"tier1-{run['id']}", "tier": 1, "commit": run["head_sha"], "clean": True,
         "started": run.get("run_started_at") or run.get("created_at"), "seconds": None,
         "status": _conclusion(run), "scenarios": {j["name"]: j.get("conclusion") or j.get("status") for j in jobs},
         "report": {"artifact": None, "sha256": None}, "url": run.get("html_url"),
     }
+    if judged or limits is not None:
+        line.update(margins(jobs, limits, why_none))
+    return line
+
+
+def clock(seconds: int) -> str:
+    return f"{seconds // 60}m{seconds % 60:02d}s"
+
+
+def margin_lines(line: dict, limits: list[tuple[re.Pattern, int | None]] | None) -> list[str]:
+    """What recording a tier-1 run says about its jobs' margins: a line for each job past the mark, with its time,
+    the mark and the rule, and a line for each job not judged."""
+    out = []
+    for name in line.get("past_margin") or []:
+        limit = min(lim for pattern, lim in limits or [] if lim is not None and pattern.fullmatch(name))
+        out.append(f"past two thirds of its limit: {name} took {clock(line['job_seconds'][name])}, and the mark is "
+                   f"{clock(limit * 60 * 2 // 3)} of {limit} minutes (rule {RULE})")
+    out += [f"not judged against a limit: {name}: {why}" for name, why in (line.get("not_judged") or {}).items()]
+    return out
 
 
 def manual(root: Path, plan: str, row: str, message: str, at: str) -> dict:
@@ -143,13 +228,31 @@ def gh(*args: str) -> str:
     return r.stdout
 
 
+def workflow_at(run: dict) -> tuple[str | None, str]:
+    """The text of the workflow file a run names (`path`), at the run's commit, through gh; or None and why."""
+    path, sha = run.get("path"), run.get("head_sha")
+    if not path or not sha:
+        return None, "the run's record names no workflow file or no commit"
+    r = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw",
+                        f"repos/{{owner}}/{{repo}}/contents/{path}?ref={sha}"], cwd=SOURCE, capture_output=True,
+                       text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    if r.returncode or not r.stdout.strip():
+        return None, f"{path} could not be read at {sha[:12]} through gh"
+    return r.stdout, ""
+
+
 def describe(r: dict) -> str:
     if r["tier"] == "manual":
         return f"{r['run']}: {r['row']} of {r['plan']}, by {r['by']['name']} at {r['started']} on {r['commit'][:12]}: \"{r['words']}\""
     # Tier 3 says `passed`; GitHub, for tier 1's jobs and tier 2's run, says `success` (H-14 Amendment 1).
     passed = sum(v in ("passed", "success") for v in r["scenarios"].values())
+    # H-38: a tier-1 line recorded with its jobs' times says how many ran past two thirds of their limit, and how
+    # many could not be compared; a line recorded before then holds neither and reads as it did.
+    margin = "".join(f"; {len(r[key])} job(s) {said}" for key, said in
+                     (("past_margin", "past two thirds of their limit"), ("not_judged", "not judged against a limit"))
+                     if r.get(key))
     return (f"{r['run']}: {r['status']} on {r['commit'][:12]}{'' if r['clean'] else ' (tree not clean)'}, "
-            f"{passed} of {len(r['scenarios'])} passed")
+            f"{passed} of {len(r['scenarios'])} passed{margin}")
 
 
 def main(argv=None) -> int:
@@ -165,6 +268,7 @@ def main(argv=None) -> int:
     m.add_argument("--at", required=True, help="the UTC time of their message, YYYY-MM-DDTHH:MM:SSZ")
     sub.add_parser("show").add_argument("commit", nargs="?")
     a = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    said: list[str] = []
 
     if a.kind == "show":
         for r in read():
@@ -180,7 +284,10 @@ def main(argv=None) -> int:
             run = json.loads(gh("api", f"repos/{{owner}}/{{repo}}/actions/runs/{a.run_id}"))
             if a.kind == "tier1":
                 jobs = json.loads(gh("api", f"repos/{{owner}}/{{repo}}/actions/runs/{a.run_id}/jobs?per_page=100"))["jobs"]
-                line = from_tier1(run, jobs)
+                workflow, why = workflow_at(run)
+                limits = job_limits(workflow) if workflow is not None else None
+                line = from_tier1(run, jobs, limits, judged=True, why_none=why)
+                said = margin_lines(line, limits)
             else:
                 with tempfile.TemporaryDirectory() as tmp:
                     gh("run", "download", a.run_id, "-n", f"live-report-{run['head_sha']}", "-D", tmp)
@@ -191,6 +298,8 @@ def main(argv=None) -> int:
         print(f"run log: {e}")
         return 1
     print(f"recorded in {LOG.as_posix()}: {describe(line)}")
+    for text in said:                     # the run is recorded either way: exit 1 here means nothing was recorded
+        print(text)
     return 0
 
 

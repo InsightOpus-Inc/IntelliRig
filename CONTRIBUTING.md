@@ -207,9 +207,9 @@ To commit:
    `main` takes it only once the check `tier 1` passed. The owner merges it
    with a merge commit, so every commit keeps its hash, its sign-off and its
    `Rig-Tested` line, and the records that cite a commit stay true; squash and
-   rebase merges are refused on `main`. From the moment the owner applies the
-   rulesets in `.github/rulesets/`, `git push origin main` is refused for
-   everyone (H-31, "Branch protection" below).
+   rebase merges are refused on `main`. The rulesets in `.github/rulesets/`
+   are applied, so `git push origin main` is refused for everyone (H-31,
+   "Branch protection" below).
 
 To build the package: `python -m pip wheel --no-deps -w dist .` The wheel holds
 `core/intellirig` and, under `intellirig/_shipped/`, every shipped path of
@@ -230,9 +230,9 @@ passed, failed, skipped, or waiting, and only "passed" counts as passing.
 
 | tier | what it tests | where it runs | when |
 |---|---|---|---|
-| 1 | the whole suite, in eight shards on Windows and four elsewhere, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Linux and Windows on Python 3.10, and Linux on the newest Python and macOS on all but a push while the repository is private |
-| 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly and on demand; owed before the first public release |
-| 3 | a real Claude Code session working under the guard | your machine | on demand; owed before the first public release |
+| 1 | the whole suite, in sixteen shards on Windows and four elsewhere, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Every run has Linux and Windows on Python 3.10, Linux on the newest Python, and macOS; were the repository private again, a push would run Linux and Windows on Python 3.10 alone |
+| 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly and on demand, and before each publication |
+| 3 | a real Claude Code session working under the guard | your machine | on demand, and before each publication |
 
 **Tier 1 locally** is the suite:
 
@@ -241,7 +241,7 @@ python -m pytest core adapters packs tests -q
 ```
 
 The release run and CI start the same tests with `-p no:cacheprovider` and
-`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards (on CI's Windows runners, eight), each with `RIG_SHARD`
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards (on CI's Windows runners, sixteen), each with `RIG_SHARD`
 set to its share (`release.level2` in `rig.config.json`,
 `.github/workflows/tests.yml`).
 
@@ -299,7 +299,11 @@ default), and the report gives each scenario's passes out of its runs per
 model. For one run from a clean tree, `--models m1,m2` and `--repeats n`
 replace the settings. A session step may forbid a call (`forbidden`): a
 session that never made it, with nothing denied, is `declined`, which the
-report counts apart from `refused`. The scenarios marked `unprompted` give an
+report counts apart from `refused`. A plan a scenario writes for a session
+to work under (`write_plan`) states the change its unit makes, in the step's
+`change`, and the scenario lint refuses the step without one: a plan that
+describes nothing gives a careful agent a reason to decline the work (rule
+`a-scenario-counts-every-right-outcome`). The scenarios marked `unprompted` give an
 ordinary task whose right path depends on a rule the prompt never names; a
 prompt there names no rule and nothing the session must not do. A proxy
 between the sessions and the model is used only when `agent.proxy` declares
@@ -316,12 +320,18 @@ its name, version and URL first; the report and the run's line then name it.
 - where the full report is, with its sha256, so anyone can check a report
   is the one the line names;
 - for tier 3, the Claude Code session ids, to find each transcript on the
-  machine that ran it.
+  machine that ran it;
+- for tier 1, each job's seconds, and the jobs that ran past two thirds of
+  their time limit.
 
 Tier 3 writes its own line; `python tests/live/run_log.py tier3 <report>`
 records a report whose line is missing. Record a GitHub run with
 `python tests/live/run_log.py tier1 <run id>` or `tier2 <run id>`, which
-read the run through your `gh` login. `run_log.py manual <plan> <row>
+read the run through your `gh` login. `tier1` also prints every job that ran
+past two thirds of its `timeout-minutes`, read from the workflow file at the
+run's commit, and every job it could not compare with a limit; the run is
+recorded either way, and the printed line is a finding of the unit that
+reads it (rule `a-ci-job-keeps-a-margin-under-its-limit`). `run_log.py manual <plan> <row>
 --message "<their words>" --at <UTC time>` writes a manual result's line
 alone, without proving the words or touching the row; settle a row with
 `acceptance_table --settle`, below. List what is on record with
@@ -357,13 +367,13 @@ the row, the tester's name and email as git has them, their words, the time
 and the commit. Nobody records a manual pass for someone else. The row's
 evidence cites the line.
 
-**Costs.** While this repository is private, tier 1's minutes count against
-the owner's Team plan: Linux at x1, Windows at x2, macOS at x10. That is why
-a push to `main` runs Linux and Windows on one Python only, and macOS and the
-newest Python run only on pull requests to `main`, nightly and when started
-by hand. Once the repository is public, hosted runners are free and a push
-runs the full list too, with nothing edited (`tests.yml` reads whether the
-repository is private). Tier 2's minutes
+**Costs.** This repository is public, so its standard hosted runners cost
+tier 1 no minutes, and every run has the full list: Linux and Windows on the
+oldest supported Python, Linux on the newest, and macOS. Were it private
+again, tier 1's minutes would count against the owner's Team plan (Linux at
+x1, Windows at x2, macOS at x10), and a push to `main` would run Linux and
+Windows on the oldest Python alone, with nothing edited (`tests.yml` reads
+whether the repository is private). Tier 2's minutes
 count against `intellirig-e2e`'s own allowance. Tier 3 uses the logged-in
 Claude account. Each session is capped at `agent.max_turns` turns, or at the
 number its step gives. A session is over its cap when Claude Code's own
@@ -465,8 +475,8 @@ checkpoint that would reach the default branch without being squashed into
 a tested commit.
 
 **Branch protection.** Three rulesets, committed under `.github/rulesets/`
-and applied by the owner (H-31), hold `main` and the release tags. Until the
-owner applies them, `main` has no protection on GitHub.
+and applied by the owner (H-31), hold `main` and the release tags. All three
+are active.
 
 - `main.json`, which nobody bypasses: a change reaches `main` only through a
   pull request, merged with a merge commit, whose check `tier 1` passed on a

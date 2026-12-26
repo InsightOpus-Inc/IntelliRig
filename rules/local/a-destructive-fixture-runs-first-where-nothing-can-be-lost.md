@@ -16,7 +16,7 @@ relates:
   - {to: a-script-is-checked-before-it-runs, kind: see-also}
 occurrences:
   - "2026-12-16"
-index: {section: "Tests and verification", order: 611, hook: "Here, a test that writes a destructive script passes in a throwaway container and sandbox before it first runs on a developer's machine"}
+index: {section: "Tests and verification", order: 611, hook: "Here, a test that writes a destructive script first passes in a throwaway container"}
 ---
 
 **The rule.** In this repository, work on the script check is run first where

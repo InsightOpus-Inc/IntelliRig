@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/intellirig-mark-on-dark.svg">
-  <img src="docs/brand/intellirig-mark-on-light.svg" alt="IntelliRig" width="96" height="96">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/InsightOpus-Inc/IntelliRig/main/docs/brand/intellirig-mark-on-dark.svg">
+  <img src="https://raw.githubusercontent.com/InsightOpus-Inc/IntelliRig/main/docs/brand/intellirig-mark-on-light.svg" alt="IntelliRig" width="96" height="96">
 </picture>
 
 [![PyPI](https://img.shields.io/pypi/v/intellirig)](https://pypi.org/project/intellirig/)
@@ -329,7 +329,7 @@ but the CI check still judges what you push.
 **Update.** Close every editor and agent session on a project that uses
 IntelliRig (on Windows the install otherwise fails with "Access is denied").
 Then, in the project's folder, where `<version>` is the version you are moving
-to, such as `0.25.0`:
+to, such as `0.25.4`:
 
 ```
 uv tool install --force intellirig==<version>
@@ -370,13 +370,13 @@ elsewhere install your system's package. `rig join` says what a machine lacks.
 
 ## Project status
 
-IntelliRig is young, at version 0.25.4, and is developed under its own
+IntelliRig is young, at version 0.25.5, and is developed under its own
 harness: every change to this repository passes its own gates.
 
 | Rules | Count |
 |---|---|
 | Adoptable rules | 112: 64 practice, 48 craft |
-| This repository's own | ten rules of its own so far, and eighteen overlays holding its own strikes on rules it ships |
+| This repository's own | eleven rules of its own so far, and eighteen overlays holding its own strikes on rules it ships |
 
 - **Proven in live sessions:** the [Claude Code adapter](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/claude-code),
   in live sessions on Windows, in this repository and in a test project, and
