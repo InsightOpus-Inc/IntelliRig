@@ -37,7 +37,7 @@ The version is `intellirig.__version__`. A project names the version it
 requires in `rig.config.json`:
 
 ```json
-"requires": ["intellirig==0.17.0"]
+"requires": ["intellirig==0.25.4"]
 ```
 
 `requires` is a list: the IntelliRig requirement (a PEP 440 specifier) beside

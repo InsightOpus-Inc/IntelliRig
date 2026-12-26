@@ -156,7 +156,7 @@ deadline is `oracles.stale_after_days` (7) after a finding was first seen.
 | `called_deferral_unsettled` | The settlement schedule with the open deferrals | PROPOSE |
 | `rule_due_for_promotion` | A rule's strikes with what its enforcement records | ASK |
 | `duty_vs_artifact` | Each scored unit's duties with the artifacts it left | PROPOSE |
-| `missed_pickup` | The deferrals open on a closed unit's files with the rows its plan gave them, for units closed on or after `grammar.lookup_from` (H-18); and an open deferral whose text names a file a unit changed without listing it | ASK; PROPOSE for the second |
+| `missed_pickup` | The deferrals open on a closed unit's files with the rows its plan gave them, for units closed on or after `grammar.lookup_from` (H-18); and an open deferral whose text names a file a unit changed without listing it. A file is named by its whole path: `README.md` is not named by `adapters/README.md` | ASK; PROPOSE for the second |
 | `command:<name>` | Whatever a project's own command compares | As configured |
 
 A project adds its own comparisons in configuration. This is where a

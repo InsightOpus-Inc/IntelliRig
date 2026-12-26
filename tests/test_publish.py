@@ -77,19 +77,26 @@ def tier_1_job() -> dict:
 
 def test_a6_the_job_tier_1_passes_only_when_every_shard_passed():
     job = tier_1_job()
-    assert job["needs"] == ["suite", "suite-windows"]              # H-35 Amendment 3: Windows is a job of its own
+    # H-35 Amendment 3: Windows is a job of its own. H-38 Amendment 2: so is macOS.
+    assert job["needs"] == ["suite", "suite-macos", "suite-windows"]
     assert "always()" in job["if"]
     (step,) = job["steps"]
+    private_push = "github.event_name == 'push' && github.event.repository.private"
     assert step["env"] == {"SUITE": "${{ needs.suite.result }}",
+                           "SUITE_MACOS": "${{ needs.suite-macos.result }}",
+                           "SUITE_MACOS_WANTED": "${{ " + private_push + " && 'skipped' || 'success' }}",
                            "SUITE_WINDOWS": "${{ needs.suite-windows.result }}"}
     assert re.search(r'^test "\$SUITE" = "success"$', step["run"], re.M), step["run"]
+    assert re.search(r'^test "\$SUITE_MACOS" = "\$SUITE_MACOS_WANTED"$', step["run"], re.M), step["run"]
     assert re.search(r'^test "\$SUITE_WINDOWS" = "success"$', step["run"], re.M), step["run"]
+    # macOS is skipped for the one event `tier 1` then wants it skipped for, and for no other.
+    assert workflow("tests.yml")["jobs"]["suite-macos"]["if"] == "${{ !(" + private_push + ") }}"
 
 
 def test_h35_a19_each_suite_job_runs_every_test_once_within_its_limit():
     jobs = workflow("tests.yml")["jobs"]
     suites = {key: job for key, job in jobs.items() if key.startswith("suite")}
-    assert set(suites) == {"suite", "suite-windows"}
+    assert set(suites) == {"suite", "suite-macos", "suite-windows"}
     for key, job in suites.items():
         shards = job["strategy"]["matrix"]["shard"]
         n = len(shards)
@@ -98,11 +105,15 @@ def test_h35_a19_each_suite_job_runs_every_test_once_within_its_limit():
         assert job["name"].endswith(f"shard ${{{{ matrix.shard }}}}/{n}"), (key, job["name"])
         assert job["timeout-minutes"] == 30, key
         assert job["strategy"]["fail-fast"] is False, key
-    assert len(suites["suite-windows"]["strategy"]["matrix"]["shard"]) == 8
+    assert len(suites["suite-windows"]["strategy"]["matrix"]["shard"]) == 16     # H-38: sixteen, by its measure
+    assert len(suites["suite"]["strategy"]["matrix"]["shard"]) == 8             # H-38 Amendment 2: Linux in eight
+    assert len(suites["suite-macos"]["strategy"]["matrix"]["shard"]) == 4       # at most five macOS jobs at once
     assert suites["suite-windows"]["runs-on"] == "windows-latest"
-    assert "windows" not in suites["suite"]["strategy"]["matrix"]["config"]       # Windows runs only in its own job
+    assert suites["suite-macos"]["runs-on"] == "macos-latest"
+    for system in ("windows", "macos"):                            # each of the two runs only in its own job
+        assert system not in suites["suite"]["strategy"]["matrix"]["config"], system
     steps = [[{k: v for k, v in s.items() if k != "with"} for s in job["steps"]] for job in suites.values()]
-    assert steps[0] == steps[1]                                    # the same steps, so the two jobs test alike
+    assert steps[0] == steps[1] == steps[2]                        # the same steps, so the three jobs test alike
 
 
 def test_a6_no_other_workflow_has_a_job_named_tier_1():
@@ -501,9 +512,12 @@ def test_a5_a_gh_call_that_failed_is_refused_as_unreadable_never_as_a_pass(tmp_p
     assert len(problems) == 1 and "could not read" in problems[0] and "nothing was read as a pass" in problems[0]
 
 
+# H-38, decision 16: the first publication cannot be undone, so neither can a document go back to speaking of the
+# time before it ("owed before the first public release", which CONTRIBUTING.md's tier table said until then).
 NOT_ON_AN_INDEX = re.compile(r"not on PyPI|not yet published|not yet on (?:PyPI|an index|a public index)|"
                              r"Until (?:IntelliRig|it) is published|not published to|"
-                             r"Publishing to a public index is\s+not done", re.I)
+                             r"Publishing to a public index is\s+not done|"
+                             r"owed\s+before\s+the\s+first\s+public\s+release", re.I)
 INSTALL_DOCUMENTS = ["README.md", "BOOTSTRAP.md", "CONTRIBUTING.md", "SECURITY.md", "spec/distribution.md",
                      "spec/README.md", "skills/intellirig-bootstrap/SKILL.md"]
 
@@ -524,9 +538,12 @@ def test_a9_no_document_says_intellirig_is_not_on_an_index():
 def test_a9_the_matcher_finds_each_form_the_documents_used_before():
     for before in ("**IntelliRig is not on PyPI yet.**", "not yet published to an index",
                    "IntelliRig is not yet published to a public index", "Until IntelliRig is published, step 1",
-                   "Publishing to a public index is\nnot done yet (D-H-11-1)", "is not yet on PyPI"):
+                   "Publishing to a public index is\nnot done yet (D-H-11-1)", "is not yet on PyPI",
+                   "| nightly and on demand; owed before the first public release |",
+                   "on demand; owed before the first\npublic release"):
         assert NOT_ON_AN_INDEX.search(before), before
     assert not NOT_ON_AN_INDEX.search("shows it as asked for and not yet on\nuntil it is done")   # a setting
+    assert not NOT_ON_AN_INDEX.search("nightly and on demand, and before each publication")
 
 
 def test_a9_security_says_how_to_verify_a_release_and_where_to_report_without_github():

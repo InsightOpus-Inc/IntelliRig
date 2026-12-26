@@ -919,6 +919,10 @@ no longer blocks every commit. A record made before it may pin such a file:
 the gate names the files and says to run `rig sweep`, and one sweep writes
 the record in the new shape. It is the first version on PyPI: from it,
 `uv tool install intellirig==<version>` works without a folder of wheels.
+0.25.5 needs no migration either, and changes nothing a project holds: the
+missed-pickup oracle reads a file's whole path in a deferral's words, so a
+longer path that ends in a changed file's name is no longer reported, and
+the package's page on PyPI shows the logo and the Python versions.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

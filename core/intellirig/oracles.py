@@ -171,6 +171,19 @@ def _deferral_texts(root: Path, cfg: dict, grammar: Grammar) -> dict[str, str]:
     return out
 
 
+# What a path is written in. A full stop is among them, so one that ends a sentence is told apart below.
+_IN_A_PATH = r"A-Za-z0-9_./\\-"
+_AFTER_A_STOP = r"A-Za-z0-9_/\\-"
+
+
+def names_path(text: str, path: str) -> bool:
+    """Whether `text` names `path` as a whole path (H-38, decision 10), and not as the end or the start of a
+    longer one: `README.md` is not named by `adapters/README.md`, nor `src/b.py` by `src/b.py.bak`. The
+    character before the path and the character after it are not ones a path holds; a leading `./` is the same
+    path; full stops after it end a sentence unless more of a path follows them."""
+    return re.search(rf"(?<![{_IN_A_PATH}])(?:\./)?{re.escape(path)}(?!\.*[{_AFTER_A_STOP}])", text) is not None
+
+
 def missed_pickup(root: Path, cfg: dict) -> list[dict]:
     """What a closed unit passed over without a word (H-18, decision 10). Units closed on or after
     `grammar.lookup_from`, when every deferral on the path came to need a row; before it, none is read.
@@ -217,7 +230,7 @@ def missed_pickup(root: Path, cfg: dict) -> list[dict]:
     for did, d in sorted(deferrals.items()):
         if not d["open"]:
             continue
-        named = sorted(f for f in changed if f in texts.get(did, "") and f not in d["files"])
+        named = sorted(f for f in changed if f not in d["files"] and names_path(texts.get(did, ""), f))
         if named:
             out.append(finding("missed_pickup", "PROPOSE",
                                f"{did} names {', '.join(named)} in its text, which a unit changed, without it in files:",
