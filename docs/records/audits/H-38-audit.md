@@ -1223,3 +1223,145 @@ Findings: 7 fixed in this change, 9 recorded; 1 deferred as D-H-38-1, declared i
 The shard that was slowest on GitHub five times of eight is the heaviest on a developer's machine too: shard 7
 of 8 holds four of the fifteen slowest tests, by nothing but the hash of their names. The runs past the mark
 read as slow runners, and part of it was where four tests happened to fall.
+
+## After the commit: the pull request, the merge and the tiers (P1 to P4)
+
+Written on 2026-12-27 for the records commit. Everything above was committed in the unit's commit and is as of
+that commit.
+
+- **The folded commit.** The owner, 2026-12-26T06:39:52Z: "yes, waive D-H-24-1 for the folded H-38 commit and
+  commit it". The commit is `aad397b`, one commit on `a4eae54`, 36 files, with the waiver in the owner's words.
+  Its release run, `release-bdd8884b64c2-20261226T064124Z`, 06:41Z to 07:20Z, passed all 31 checks on the first
+  attempt. After it `status` showed 0 failing and `memory --health` warned on the canaries check alone, as on
+  `main`.
+- **The force-push.** The owner, 13:23:02Z: "yes, force-push aad397b and update the pull request description".
+  Pushed with a lease on `c5a0d64`; the pre-push gate answered "every commit passes" (13:23Z to 14:06Z). The
+  description of pull request #9 was updated and read back from GitHub.
+- **P1.** Tier-1 run 51958676992 on `aad397b`, 14:06Z to 14:24Z: 37 of 37 jobs passed, and GitHub accepted the
+  three suite jobs as written. No job was past the mark: the slowest Linux shard on Python 3.10 took 11m20s (it
+  was 20m06s in four shards), the slowest on the newest Python 8m54s, the slowest Windows shard 11m55s and the
+  slowest macOS shard 17m26s. Recorded as `tier1-51958676992`, with each job's seconds.
+- **The merge.** The owner merged pull request #9 as `5504cab` at 14:27:55Z, with their administrator bypass
+  of the review ruleset, as `CONTRIBUTING.md` describes; the tree of `5504cab` is that of `aad397b`. Tier 1 on
+  the push to `main`, run 51961182523, 14:27:57Z to 14:44:45Z: 37 of 37 jobs passed, none past the mark, the
+  slowest a macOS shard at 16m33s (`tier1-51961182523`).
+- **The main tree.** It held an untracked copy of the plan, the one `rig approve` had sealed there. The owner,
+  14:32:20Z: "yes, delete the untracked plan copy and pull main". The copy's git hash was the one of the plan in
+  the merge commit before it was deleted; the pull was a fast-forward. At `5504cab`, `status` showed 0 failing
+  and the plan gate no open plan.
+- **P2.** `live.yml`, started by the owner, run 51961518466 on `5504cab`, 14:30:53Z to 14:43:44Z: passed; g01
+  to g10 passed and g11 to g15 were reported as waiting, each with its reason; the cleanup deleted the ten test
+  repositories and `intellirig-e2e` held none after it (`tier2-51961518466`).
+- **P3.** Tier 3, run by the owner from a new clean worktree at `5504cab`, 14:31:06Z, 1830 seconds: passed, 39
+  of 39 plays, each of a01 to a13 3 of 3, a04 included; 42 sessions, none over its limit; no credential
+  variable in the environment; USD 8.4678 as the run reports it. It is the first tier-3 run to pass every play
+  on any commit (`tier3-5504cab4fa33-20261226T143106Z`; the report's sha256 is in the line). How the line
+  reached the main tree's ledger is finding 17.
+- **P4.** 15:05:18Z, in the main tree at `5504cab`, after tier 1 had passed on its push: `.github/publish/check.py`
+  answered "may be published", exit 0, for a run by hand on `refs/heads/main` and for a tag push of
+  `refs/tags/v0.25.5`, and changed nothing in the tree.
+
+## M1: the rehearsal on TestPyPI
+
+Runbook step 6, on 2026-12-27, from the merge `5504cab`, version 0.25.5.
+
+- The owner started `publish.yml` by hand on `main`: run 52034129281, created 00:51:36Z. `verify`, `build` and
+  `attest` passed; `publish-testpypi` waited for the environment's reviewer; `publish-pypi` and `release` were
+  skipped. The owner approved; `publish-testpypi` passed and the run ended in success at 00:54:12Z.
+- TestPyPI's record, read at 00:54Z: version 0.25.5, one file, `intellirig-0.25.5-py3-none-any.whl`, a wheel of
+  764078 bytes, uploaded 00:54:07Z, not yanked, sha256
+  `467f8cedb793795dbfe75e917167e5259c3e97ae9b278b9ab297bb74582d6581`; `requires_python` `>=3.10`; the
+  classifiers name Python 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15; the description holds the logo by its two full
+  addresses on `main`.
+- The provenance TestPyPI holds for the file (its integrity API, 200): one bundle, one attestation, the
+  publisher GitHub, repository `InsightOpus-Inc/IntelliRig`, workflow `publish.yml`, environment `testpypi`.
+- The wheel downloaded from TestPyPI's index alone into an empty folder: 764078 bytes, the same sha256.
+  `gh attestation verify <wheel> -R InsightOpus-Inc/IntelliRig`: exit 0, SLSA provenance v1, its subject the
+  wheel with that sha256; the certificate names the signer `.github/workflows/publish.yml@refs/heads/main`, the
+  commit `5504cab4fa33…`, the trigger `workflow_dispatch`, a GitHub-hosted runner, and the run 52034129281,
+  attempt 1. Installed into a new temporary virtual environment, `rig --version` answered `intellirig 0.25.5`.
+- The four image addresses of the description were read from here. On the first two tries, a minute apart,
+  GitHub's raw-file host answered 503 for some of them and 200 for the others; at 00:55:52Z all four answered
+  200 with the sizes the merge commit holds. The owner was told to reload once before reading a missing image
+  as a failure.
+- The rendered page is not read from here. The owner opened it and showed its sidebar. 00:56:45Z: "M1 passes,
+  logo shows and Python 3.10 to 3.15 listed." Row M1 settled by those words
+  (`manual-H-38-plan-M1-20261227T005645Z`). The version 0.25.5 is now spent on TestPyPI.
+
+## M2: the publication of 0.25.5
+
+Runbook step 7, on 2026-12-27: `intellirig` 0.25.5 on PyPI, from the merge `5504cab`.
+
+- The preconditions. M1 passed. The rulings store was read (`rig rule --list`): the consent of 2026-12-25 names
+  0.25.4 and `e09bc63`, and no ruling covered 0.25.5, so the consent was asked for. The owner, 00:58:36Z: "I
+  consent to publishing intellirig 0.25.5 from 5504cab to PyPI", recorded as `2026-12-27-publish-release`.
+  Before the tag, the pre-push gate, asked read-only for a new tag on that commit, answered "every commit
+  passes" (the merge brings only its parents' commits) and changed nothing in the tree. No tag `v0.25.5`
+  existed, and PyPI listed 0.25.4 alone.
+- The owner created the tag `v0.25.5` on `5504cab4fa338f6e438751772807263f348c7496`, a lightweight tag as
+  `v0.25.4` is, and pushed it. The push started run 52034992479, created 00:59:44Z. `verify`, `build` and
+  `attest` passed; `publish-pypi` waited for the environment's reviewer and `publish-testpypi` was skipped; the
+  owner approved; `publish-pypi` and `release` passed and the run ended in success at 01:02:30Z.
+- PyPI's record, read at 01:02Z and 01:03Z: version 0.25.5, one file, `intellirig-0.25.5-py3-none-any.whl`, a
+  wheel of 764078 bytes, uploaded 01:02:13Z, not yanked, sha256
+  `ba3647bd1347ba12eace17b687a2e207f01d8e43548db2d5e3d9cecfbcd3a473`; the same classifiers and description as on
+  TestPyPI. The project's own record still gave 0.25.4 as the latest at 01:02:58Z and gave 0.25.5 at 01:03:39Z.
+  The sha256 differs from the rehearsal's wheel of the same size, as it did for 0.25.4: each run builds its own.
+- The provenance PyPI holds for the file (its integrity API, 200): one bundle, one attestation, the publisher
+  GitHub, repository `InsightOpus-Inc/IntelliRig`, workflow `publish.yml`, environment `pypi`.
+- The wheel downloaded from PyPI's index alone into an empty folder: the same sha256. `gh attestation verify
+  <wheel> -R InsightOpus-Inc/IntelliRig`: exit 0, SLSA provenance v1, its subject the wheel with that sha256;
+  the certificate names the signer `.github/workflows/publish.yml@refs/tags/v0.25.5`, the commit
+  `5504cab4fa33…`, the trigger `push`, a GitHub-hosted runner, and the run 52034992479, attempt 1.
+- The GitHub release `v0.25.5`: published 01:02:28Z, not a draft, not a prerelease, immutable; its assets the
+  wheel (764078 bytes, the same sha256) and `SHA256SUMS` (103 bytes). `gh release verify v0.25.5`: the tag
+  resolved to `5504cab4fa33…`, "Release v0.25.5 verified!", exit 0.
+- The install, 01:03Z, on this machine: `pip install intellirig==0.25.5` from PyPI's index alone, with no
+  cache, into a new temporary virtual environment (Python 3.10.7) installed `intellirig` 0.25.5 and PyYAML
+  6.0.5; `rig --version` and `intellirig --version` each answered `intellirig 0.25.5`. The installs with `uv
+  tool install` and with `pipx`, which the record of 0.25.4 holds, were not repeated; the owner was told.
+- PyPI's web page is not read from here; the owner opened it. 01:04:16Z: "M2 passes, logo shows and Python
+  3.10 to 3.15 listed." Row M2 settled by those words (`manual-H-38-plan-M2-20261227T010416Z`). Every row of
+  H-38's table is settled.
+
+## After the publication: what the records commit carries
+
+Prepared on 2026-12-27 on the branch `h38-records`, for one tested commit through a pull request, on the owner's
+word.
+
+- **The rows.** P1 to P4 set with the acceptance-table tool from the runs above, four PASS; M1 and M2 settled
+  by the owner's words. The probe rows of the runbook carry the same results.
+- **The ledger**, six lines: tier 1 on the pull request (`aad397b`) and on the push to `main`, tier 2 and
+  tier 3 on `5504cab`, and the manual lines of M1 and M2; with them the ruling `2026-12-27-publish-release` in
+  the rulings store.
+- **The living documents, searched against a published 0.25.5** on 2026-12-27 for every sentence that names a
+  version, a tier's result, a first or second publication, or something not yet done: `README.md`,
+  `BOOTSTRAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `spec/distribution.md`, `spec/README.md`. They were not read
+  whole again; the unit's sweep of 2026-12-25 and 2026-12-26 did that. One sentence was out of date:
+  `CONTRIBUTING.md` said tier 3 had not yet passed every play on any commit. It now says the second version,
+  0.25.5, was published on 2026-12-27 from a commit both tiers had passed on, tier 3 with every play for the
+  first time. No test asserts the sentence (`core`, `adapters`, `packs`, `tests`, `skills` and `.github`
+  searched). The others already say what holds: the unit's own commit wrote them for 0.25.5.
+- **The site.** `https://intellirig.dev/` did not resolve on 2026-12-26 at 15:05Z nor on 2026-12-27 at
+  01:08Z. No link to the site is
+  written (decision O9, option a); the runbook's step 8 stands for when it answers. The repository's page on
+  GitHub has no website address and no topics; setting them is the owner's.
+- **One oracle finding is past its deadline** (`oracles --due`, 2026-12-27T01:08Z, at 14 days): D-H-24-1, the missed pickup by H-23 that
+  every commit since has been waived for. D-H-28-18 is no longer found, since the oracle matches a whole path.
+  It was put to the owner before the release run. The owner, 2026-12-27T16:16:47Z: "yes, waive D-H-24-1 for the
+  H-38 records commit and commit it".
+- **Owed after this commit, each on the owner's word and planned in a new session:** findings 18 and 19
+  below; the strike questions the findings above leave to the owner (4, 5, 7, 13, 15, 16) and finding 17's; the
+  gap of finding 11; and the deferrals D-H-38-1, D-H-38-2 and D-H-38-3.
+
+### Findings after the commit
+
+| # | finding | severity | disposition |
+|---|---|---|---|
+| 17 | The tier-3 line was first written into the main tree's ledger with the report's bare file name as its path. The run was made in another worktree, the runbook's step 4 said to record it with `run_log.py tier3 <report>`, and the tool given a report outside its tree records the name alone. `tests/live/release_check.py` reads the report at that path under the tree's root. The line of the run on `e34d564` has the same form, and no record names it | process and a tool's edge, in `tests/live/run_log.py` and the runbook's wording: the first recorded occurrence, the second line of that form | before any commit, the one field was changed by editor so that the line is byte for byte the one the run wrote in its own worktree's ledger, as the line of `fd59005` was carried (H-31 audit). The guard refused the agent's copy of the report into the main tree's `rig/reports` (`harness-surface-is-declared`), so the report is in the tier-3 worktree alone and `release_check.py` in the main tree would say it is not on this machine; the copy is the owner's. Whether it owes a rule is the owner's to say |
+| 18 | `python tests/live/run_log.py show` ends with `KeyError: 'scenarios'` on the first ledger line that holds no scenarios, a manual or a release line. It did so at `e09bc63` already. `CONTRIBUTING.md` points a reader to the command twice | defect in this repository's own tool, in no record before | not fixed: it is code and needs a plan. Told to the owner on 2026-12-26 |
+| 19 | The tier-2 run carries a warning that the input `app-id` in `.github/workflows/live.yml`, line 47, is deprecated in favour of `client-id`. The nightly run 51944046652 on `a4eae54` carried it too | upkeep of a workflow, in no record before; nothing fails today | not fixed: recorded here and told to the owner on 2026-12-26 |
+| 20 | `CONTRIBUTING.md` said tier 3 had not yet passed every play on any commit, which stopped being so with P3's run | document | fixed in the records commit, above |
+| 21 | The command first handed to the owner for the merge, `gh pr merge 9 --merge`, would have been refused: the review ruleset asks for a code owner's approval, which the owner passes with `--admin`, as `CONTRIBUTING.md` says and as pull request #8 was merged | process (`state-the-precondition-with-the-instruction`, `consult-the-operations-manual-first`) | found when the owner asked whether to merge, before the command was used, and corrected with what was read: the pull request's state, the rules on `main` and how #8 stood when it was merged |
+
+Findings after the commit: 1 fixed in the records commit, 4 recorded.

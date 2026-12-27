@@ -438,8 +438,9 @@ to do when a later step fails.
 PyPI, 0.25.4, was published on 2026-12-25 from a commit tier 2 had passed
 on. Tier 3 had passed 38 of its 39 plays on that commit, and the owner ruled
 that the publication did not wait for the last one
-(`python core/intellirig rule --show tier-3-at-38-of-39-does-not-hold-the-first-publication`);
-tier 3 has not yet passed every play on any commit
+(`python core/intellirig rule --show tier-3-at-38-of-39-does-not-hold-the-first-publication`).
+The second, 0.25.5, was published on 2026-12-27 from a commit both tiers had
+passed on: tier 3 passed every play there, for the first time on any commit
 (`python tests/live/run_log.py show` lists the runs on record). The check
 that holds a release to both tiers is written, and is not part of the release
 run:

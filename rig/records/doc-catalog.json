@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "974b6141e93b",
+   "digest": "8971f8da0fd4",
    "inbound": 2
   },
   {
@@ -1300,11 +1300,16 @@
     "Documentation sweep",
     "Standard passes",
     "Findings",
-    "What surprised us"
+    "What surprised us",
+    "After the commit: the pull request, the merge and the tiers (P1 to P4)",
+    "M1: the rehearsal on TestPyPI",
+    "M2: the publication of 0.25.5",
+    "After the publication: what the records commit carries",
+    "Findings after the commit"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "2ce7be9271e2",
+   "digest": "56fb7dbbabb9",
    "inbound": 0
   },
   {
@@ -2754,7 +2759,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "03cb552124a0",
+   "digest": "9846794fe896",
    "inbound": 0
   },
   {
@@ -3451,7 +3456,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "719b76891e93",
+   "digest": "66ffe13f126e",
    "inbound": 0
   },
   {
