@@ -100,9 +100,9 @@ is not started.
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The pull request's tier-1 run, recorded with `run_log.py tier1` | `tier 1` passes with sixteen Windows shards; the line holds each job's seconds; no job past two thirds of its limit | |
-| P2 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes; the waiting ones are reported as waiting; nothing left in `intellirig-e2e` | |
-| P3 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | |
-| P4 | probe | The publish check run locally at the merge commit, read-only | no problem named | |
-| M1 | probe | The project's page on TestPyPI after the rehearsal | the logo at the top; Python 3.10 to 3.15 listed | |
-| M2 | probe | The project's page on PyPI after the tag | 0.25.5, with the logo and the Python versions | |
+| P1 | probe | The pull request's tier-1 run, recorded with `run_log.py tier1` | `tier 1` passes with sixteen Windows shards; the line holds each job's seconds; no job past two thirds of its limit | run 51958676992 on pull request #9 at `aad397b`, 2026-12-26T14:06Z to 14:24Z: passed, 37 of 37 jobs, sixteen Windows shards, no job past the mark, the slowest a macOS shard at 17m26s (`tier1-51958676992`). The run on the first commit `c5a0d64`, 51904847284, had a Linux job at 20m06s, which Amendment 2 answered |
+| P2 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes; the waiting ones are reported as waiting; nothing left in `intellirig-e2e` | run 51961518466 on `5504cab`, 2026-12-26T14:30:53Z to 14:43:44Z: passed, g01 to g10 passed, g11 to g15 reported as waiting; `intellirig-e2e` held no repository after it |
+| P3 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | the owner's run at `5504cab`, 2026-12-26T14:31:06Z: passed, 39 of 39 plays, no session over its limit (`tier3-5504cab4fa33-20261226T143106Z`) |
+| P4 | probe | The publish check run locally at the merge commit, read-only | no problem named | 2026-12-26T15:05:18Z: no problem named; "may be published" for a run by hand on `refs/heads/main` and for a tag push of `refs/tags/v0.25.5`, exit 0 each (H-38 audit) |
+| M1 | probe | The project's page on TestPyPI after the rehearsal | the logo at the top; Python 3.10 to 3.15 listed | run 52034129281 on `5504cab`, 2026-12-27T00:51Z to 00:54Z: 0.25.5 on TestPyPI; the owner, 00:56:45Z: "M1 passes, logo shows and Python 3.10 to 3.15 listed." (H-38 audit) |
+| M2 | probe | The project's page on PyPI after the tag | 0.25.5, with the logo and the Python versions | run 52034992479 on the tag `v0.25.5` at `5504cab`, 2026-12-27T00:59Z to 01:02Z: 0.25.5 on PyPI; the owner, 01:04:16Z: "M2 passes, logo shows and Python 3.10 to 3.15 listed." (H-38 audit) |

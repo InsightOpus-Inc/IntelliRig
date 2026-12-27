@@ -150,6 +150,17 @@
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-25T16:25:26Z in 17ebfd7a-5013-45be-8097-949d5e3d8950.jsonl",
    "closes": "owner-publish-release"
+  },
+  {
+   "id": "2026-12-27-publish-release",
+   "date": "2026-12-27",
+   "ruling": "I consent to publishing intellirig 0.25.5 from 5504cab to PyPI",
+   "words": "I consent to publishing intellirig 0.25.5 from 5504cab to PyPI",
+   "question": "May intellirig 0.25.5, built from the merge commit 5504cab, be published to PyPI under the name intellirig, by the tag v0.25.5 and publish.yml, with a signed GitHub release? The upload cannot be replaced, only yanked.",
+   "at": "2026-12-27T00:58:36Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-27T00:58:36Z in c4e7a6d2-11ff-41fb-a16e-a6281261ed52.jsonl"
   }
  ],
  "questions": []
