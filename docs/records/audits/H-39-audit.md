@@ -10,8 +10,10 @@ librarian:
 2026-12-28T14:24:26Z.
 **Verdict:** code complete: sections A to I and Amendment 1 are built, A1 to A10, L2 and L3 pass, and M1 is
 settled by the owner's words. L1 passes: section J's steps are below, and the row is marked from release run 1,
-whose only failures are the plan gate naming that row and the test that runs the gate. P1 to P4, M2 and M3
-come after the push.
+whose only failures are the plan gate naming that row and the test that runs the gate. After the commit
+`bca8316` and the merge `a782626`: P1 to P4 pass, M2 and M3 are settled by the owner's words, and
+`intellirig` 0.25.6 was published to PyPI on 2026-12-28 on the owner's consent. Every row of the plan's table
+is settled.
 
 ## The owner's rulings during the unit
 
@@ -1160,7 +1162,7 @@ starts: it is marked from that run, as at H-37 and H-38.
     it but the one that reads the open row. L1 is marked from this run, as H-37's and H-38's were from their
     own; the stores are rebuilt after the mark, the checks run once more, and the commit is made again.
 11. **Release run 2 and the commit** are in the commit's own record: `rig/records/test-runs.jsonl` holds the
-    run's line, and the commit's message the owner's waiver.
+    run's line, and the commit's message the owner's waiver. What followed is under "After the commit", below.
 
 ## L3: the two addresses at code complete
 
@@ -1230,7 +1232,7 @@ gained no file: `tests/test_remove.py`, `BOOTSTRAP.md` and the change log were a
 | skills/intellirig-bootstrap/SKILL.md | updated |
 | adapters/claude-code/README.md | updated |
 | docs/history/change-log.md | updated |
-| CONTRIBUTING.md | current |
+| CONTRIBUTING.md | updated |
 | CLAUDE.md | current |
 | AGENTS.md | current |
 | spec/README.md | current |
@@ -1238,7 +1240,7 @@ gained no file: `tests/test_remove.py`, `BOOTSTRAP.md` and the change log were a
 | spec/threat-model.md | current |
 | seeds/templates/README.md | current |
 
-Result: 14 updated, 0 deferred
+Result: 15 updated, 0 deferred
 
 Notes: each document was read against the change on 2026-12-28.
 
@@ -1266,8 +1268,9 @@ Notes: each document was read against the change on 2026-12-28.
   list either; it is where a project's machine requirements are described.
 - `skills/intellirig-bootstrap/SKILL.md`: the starting-point commit may hold the two files its hook writes.
 - `CONTRIBUTING.md`: its paragraph on settling a manual row says a queued message is refused, which is still
-  so; its paragraphs on publication speak of 0.25.4 and 0.25.5, which are still the two versions published:
-  current. The records commit after the publication of 0.25.6 is where that changes.
+  so; its paragraphs on publication spoke of 0.25.4 and 0.25.5, the two versions published when the unit was
+  committed: current then. Updated in the records commit, after the publication of 0.25.6: one sentence says
+  the third version was published on 2026-12-28 from a commit both tiers passed on.
 - `CLAUDE.md`: its line on `rule` gives the command, which is unchanged: current.
 - `AGENTS.md`: sends an agent to the bootstrap skill and names nothing this change touches: current.
 - `spec/README.md`: names no version and no behaviour this unit changes: current.
@@ -1335,6 +1338,101 @@ file this change touches. `SECURITY.md` and `CODE_OF_CONDUCT.md` name the site's
   scratchpad, compiled and run there against ten assertions, and put in place in one replace; the guard answered
   the next call.
 
+## After the commit: the pull request, the merge and the tiers (P1 to P4)
+
+Written on 2026-12-28 for the records commit. Every time is UTC, of that day.
+
+- **The commit.** Release run 2, `release-09bface983df-20261228T163307Z`, 16:33Z to 17:15Z, 31 checks, all
+  passed. The commit is `bca8316`, 55 files: the fifty-four staged and the sessions ledger the hook adds. Its
+  message carries the owner's waiver. After it, `plan_gate --status` read "0 open plan(s)", `status` 0 failing
+  and 7 for attention, the repository's own, and `memory --health` WARN on check 5 alone.
+- **The push,** on the owner's word ("go ahead"), 17:50:50Z to 18:32:53Z: the pre-push check judged `bca8316`
+  as its commit hook would have, the suite included, and passed it. Pull request #11 was opened against `main`.
+- **P1.** The pull request's tier-1 run, 52359089611 over `bca8316`, 18:33Z to 18:52Z: passed, 37 of 37 jobs.
+  `run_log.py tier1` named no job past two thirds of its limit and none it could not judge. The four macOS
+  shards are the slowest, 14m55s to 18m33s of a 20-minute mark, which is what D-H-38-3 records.
+- **The merge.** The owner merged pull request #11 as `a782626` at 19:25:26Z, with their administrator bypass
+  of the code-owner review, as for #8 and #9. The command handed to them named it.
+- **Tier 1 on `main`,** run 52368274326 on the push of the merge, 19:25:30Z to 19:42:09Z: passed, 37 of 37,
+  no job past the mark, the slowest a macOS shard at 16m27s.
+- **P2.** Tier 2, started by the owner, run 52368583049 on `a782626`, 19:27:18Z to 19:42:03Z, 847 seconds:
+  passed. g01 to g10 passed; g11 to g15 are reported as waiting, the same five as in H-38's run
+  (51961518466), read side by side from the ledger. `intellirig-e2e` held no repository after it.
+- **P3.** Tier 3, run by the owner from a new clean worktree at `a782626`, 19:27:55Z, 1952 seconds: passed, 39
+  of 39 plays, each of a01 to a13 3 of 3; 42 sessions, each ended with success and none over its limit; no
+  credential variable in the environment; USD 8.3834 as the run reports it
+  (`tier3-a7826264ed72-20261228T192755Z`; the report's sha256 is in the line). The report was read from the
+  file, not from the owner's summary of it. The run's line was carried from that worktree's ledger into the
+  main tree's byte for byte, by a script that appends the one line and changes no other byte, as H-38's was
+  carried by editor (H-38 audit, finding 17). The report itself is in the tier-3 worktree alone.
+- **P4.** 19:43:32Z, in the main tree at `a782626`, after tier 1 had passed on its push:
+  `.github/publish/check.py` answered "may be published", exit 0, for a run by hand on `refs/heads/main` and
+  for a tag push of `refs/tags/v0.25.6`, and changed nothing in the tree.
+- **The two addresses of the site** answered 200 again at 20:01:35Z, before the rehearsal was handed over.
+
+## M2: the rehearsal on TestPyPI
+
+Runbook step 6, from the merge `a782626`, version 0.25.6.
+
+- The owner started `publish.yml` by hand on `main`: run 52375297903, created 20:06:09Z. `verify`, `build`,
+  `attest` and `publish-testpypi` passed, the last after the owner's approval; `publish-pypi` and `release`
+  were skipped. The run ended in success at 20:10:53Z.
+- TestPyPI's record, read at 20:11:26Z: version 0.25.6, one file, `intellirig-0.25.6-py3-none-any.whl`, a wheel
+  of 766755 bytes, uploaded 20:10:48Z, not yanked, sha256
+  `9fd9303e6dc6abf2f3ec2305f316d5b4502b00d0b76b9226efe76dc65f7387a7`. Its links: Homepage
+  `https://intellirig.dev/`, Documentation `https://intellirig.dev/docs/`, and Source, Issues and Changelog on
+  the repository as before.
+- The provenance TestPyPI holds for the file (its integrity API, 200): one bundle, one attestation, the
+  publisher GitHub, repository `InsightOpus-Inc/IntelliRig`, workflow `publish.yml`, environment `testpypi`.
+- The wheel downloaded into a new empty folder: 766755 bytes, the same sha256.
+  `gh attestation verify <wheel> -R InsightOpus-Inc/IntelliRig`: exit 0, SLSA provenance v1, its subject the
+  wheel with that sha256; the certificate names the signer `.github/workflows/publish.yml@refs/heads/main`, the
+  commit `a7826264ed72…`, the trigger `workflow_dispatch`, a GitHub-hosted runner, and the run 52375297903,
+  attempt 1. Installed into a new temporary virtual environment, `rig --version` answered `intellirig 0.25.6`.
+- The owner's words reached the session first while the agent was working, as a queued message. The agent did
+  not give them to the tool, said why, and asked for them again. The owner sent them as an ordinary message at
+  20:13:04Z: "verified home page and documentation links on testpypi for 0.25.6". Recorded by
+  `acceptance_table --settle` as `manual-H-39-plan-M2-20261228T201304Z`.
+
+## M3: the publication to PyPI
+
+Runbook step 7.
+
+- **The consent.** The rulings store was read first: its two consents name 0.25.4 and 0.25.5. The owner,
+  20:13:48Z: "I consent to publishing intellirig 0.25.6 from a782626 to PyPI". Recorded as the ruling
+  `2026-12-28-publish-release`, proven against the session's record.
+- **The tag.** The owner tagged `a782626` as `v0.25.6` and pushed it: run 52376740411, 20:14:18Z to 20:16:27Z.
+  `verify`, `build`, `attest`, `publish-pypi` (after the owner's approval) and `release` passed;
+  `publish-testpypi` was skipped.
+- **PyPI's record,** read at 20:16:55Z: version 0.25.6, one file, the wheel, 766755 bytes, uploaded 20:16:05Z,
+  not yanked, sha256 `b04062a8d29fb1252d78303d3160e43182e016d23a61a649710fb42bb126c03d`; the same five links;
+  `requires_python` `>=3.10`; the classifiers name Python 3.10 to 3.15. The provenance PyPI holds: one bundle,
+  one attestation, the publisher GitHub, this repository, `publish.yml`, environment `pypi`.
+- **The wheel,** downloaded into a new empty folder with the same sha256: `gh attestation verify`, exit 0,
+  SLSA provenance v1; the certificate names the signer `.github/workflows/publish.yml@refs/tags/v0.25.6`, the
+  commit `a7826264ed72…`, the trigger `push`, a GitHub-hosted runner, and the run 52376740411, attempt 1.
+- **The GitHub release** `v0.25.6`: published 20:16:25Z, not a draft, immutable, with the wheel and
+  `SHA256SUMS`. `gh release verify v0.25.6`: verified, the tag resolved to `a782626`, the wheel's sha256 the
+  one PyPI holds.
+- **An install from PyPI** into a new temporary virtual environment, `intellirig==0.25.6` from PyPI's index
+  alone, 20:17:24Z: `rig --version` answered `intellirig 0.25.6`.
+- **The owner,** 20:16:38Z: "pypi lists 0.25.6 now and verified documentation and homepage links that lead to
+  intellirig.dev". Recorded by `acceptance_table --settle` as `manual-H-39-plan-M3-20261228T201638Z`.
+
+## The records commit
+
+- **The rows.** P1 to P4 set with the acceptance-table tool from the runs above, four PASS; M2 and M3 settled
+  by the owner's words. Every row of the plan's table is settled, twenty of twenty.
+- **The runbook's probe rows** carry the same results.
+- **`CONTRIBUTING.md`:** one sentence says 0.25.6 was published on 2026-12-28 from a commit both tiers passed
+  on. Swept again for this commit: `README.md` names 0.25.6 under "Project status" since the unit's commit, and
+  its example pin and `spec/distribution.md`'s stay 0.25.4, an example; `BOOTSTRAP.md` lists 0.25.6: current.
+- **The handoff,** `docs/records/handoff-2026-12-28-0.25.6-published.md`: what shipped and what the reporting
+  project runs, `rig update --to 0.25.6` and then the lists of its own reports, with what is not in 0.25.6.
+  That project's repository was not read or edited from here.
+- **Step 9 of the runbook,** the repository page's website address and social preview, is the owner's on
+  GitHub and is not recorded here.
+
 ## Findings
 
 | # | finding | severity | disposition |
@@ -1354,6 +1452,10 @@ file this change touches. `SECURITY.md` and `CODE_OF_CONDUCT.md` name the site's
 | 13 | One test of H-29 asserts that an update takes `PreCompact` out of a project's surface, which is the replacement decision 13 ends. The plan stated that cost in general and named neither the entry nor the test nor the guide's sentence, and the searches under "Standard passes" looked for sentences a test quotes, not for an assertion on what a merge leaves behind | a reference of the plan missed against the code (`plan-vetted-against-the-codebase`) and a search too narrow (`an-asserted-line-moves-with-its-test`); found by the whole suite, not before it | Amendment 1, written and put to the owner before the test, the guide or the merge was touched; approved 2026-12-28T14:24:26Z and built: A10. That nothing takes such an entry out is D-H-39-8 |
 | 14 | The script that added D-H-39-8 to the change log read the file as text and wrote it back with LF endings, where the working copy had CRLF. What git stores did not change: the diff was the one added line | process: a script that changed more of a file's form than it was written to change | the working copy's endings were put back by a second script, a file, and the diff read again: one line added. The same shape as `normalise-before-converting-a-fixture`, in a tool and not a test |
 | 15 | While `tests/test_ci.py` was running whole, the agent recorded the owner's words for M1 in the test-run log and ran `rig regen`. The suite's own check that no test changes a committed store then failed the run, with all 33 tests passed. The second time in this unit that a run was started and the tree changed under it (finding 11) | process: a run whose exit says nothing of the tests, by the agent's doing. Not a new shape: `the-catalog-is-rebuilt-after-the-last-edit` says "Nothing is edited while a run is going" and that no check holds that part; here the suite's own store check did | the file was run again whole, in four shards, with nothing touching the stores until it finished; that run is the one A1 and A4 cite. Two occurrences against one rule in one unit, told to the owner before the commit |
+| 16 | After the commit the agent passed a script inline to Python once more, to read the form of an earlier pull request, and in the last pass of checks before the commit it trimmed the output of `memory --health` and of `status` with a filter | process: `a-one-off-script-is-a-file` and `never-truncate-a-gate`, each once more | the two checks were run again whole before anything was reported from them; every script after the inline one is a file. Recorded here, as finding 8 is |
+| 17 | To bring the main tree to the merge commit the agent chained `git checkout main` and a fast-forward in one command, with the first one's output through a pipe. The checkout was refused, because the tier-1 line in the test-run log was uncommitted, the pipe hid its exit, and the fast-forward moved the local branch `h-39` to the merge commit | process: a pipe between two steps discards the first one's failure, the shape `never-truncate-a-gate` names for a gate, here on a git command | local `main` was fast-forwarded by a command that refuses anything else, the checkout made, and local `h-39` put back at `bca8316`, the commit the remote branch holds. No remote ref was touched and the uncommitted line was intact; told to the owner at once |
+| 18 | `python tests/live/run_log.py show` ends in a `KeyError` on a ledger line that holds no scenarios, as a manual row's settlement does. H-38's audit recorded it as its finding 18 and left it for a unit; it was met again here, reading the ledger back after tier 3's line was carried | defect in a tool of this repository's tests, the second time on record; `CONTRIBUTING.md` names the command | not fixed in a records commit, which changes no code. For the owner: it is owed a unit, or a deferral with an id, since no deferral names it today |
+| 19 | Preparing the records commit, the agent ran `rig lookup --write` on this audit as it had before the unit's commit. The tool wrote the block over what had changed since the unit's commit, ten paths and eighteen rules, in place of the unit's own lookup over sixty-two paths, 838 lines of this record. H-38's records commit added to its audit and rewrote nothing, and its message was read for its waiver and its staging but not its diff for this | process: a step of the unit's commit repeated at a records commit, where it replaces a record (`derive-conventions-from-the-corpus`, `a-miss-stays-on-the-record`) | caught in the staged diff before any commit: the block was put back from the committed audit by a script, a file, and the diff read again, 108 lines added and 7 changed, each intended. The lookup over the records commit's ten paths was then run on a copy of this audit in the scratchpad and read there: one open deferral, D-H-29-8 on `CONTRIBUTING.md`, which the plan leaves, and eighteen rules, each already answered in the unit's block. With the unit's block back, `rig lookup --check` on this audit names the new handoff as a path the block does not cover, exit 1. No gate reads that: the commit gate asks the lookup over the files the change-log entry names, and `causal_lint` passes. The records commits of H-31 and H-38 were made the same way |
 
 ## What surprised us
 

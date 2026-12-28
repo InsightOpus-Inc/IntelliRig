@@ -117,9 +117,9 @@ plain install. Before the tag, the merge is reverted by a pull request like any 
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The pull request's tier-1 run, recorded with `run_log.py tier1` | `tier 1` passes; no job past two thirds of its limit | |
-| P2 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes; nothing left in `intellirig-e2e` | |
-| P3 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | |
-| P4 | probe | The publish check run locally at the merge commit, read-only | no problem named | |
-| M2 | probe | The project's page on TestPyPI after the rehearsal | the Homepage and Documentation links open the site | |
-| M3 | probe | The project's page on PyPI after the tag | 0.25.6, and its links open the site | |
+| P1 | probe | The pull request's tier-1 run, recorded with `run_log.py tier1` | `tier 1` passes; no job past two thirds of its limit | run 52359089611 on pull request #11 at `bca8316`, 2026-12-28T18:33Z to 18:52Z: passed, 37 of 37 jobs, no job past the mark, the slowest a macOS shard at 18m33s (`tier1-52359089611`); again on the push of the merge `a782626`, run 52368274326: 37 of 37, the slowest 16m27s |
+| P2 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes; nothing left in `intellirig-e2e` | run 52368583049 on `a782626`, 2026-12-28T19:27:18Z to 19:42:03Z: passed, g01 to g10 passed, g11 to g15 reported as waiting; `intellirig-e2e` held no repository after it |
+| P3 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | the owner's run at `a782626`, 2026-12-28T19:27:55Z: passed, 39 of 39 plays, 42 sessions, none over its limit (`tier3-a7826264ed72-20261228T192755Z`) |
+| P4 | probe | The publish check run locally at the merge commit, read-only | no problem named | 2026-12-28T19:43:32Z: no problem named; "may be published" for a run by hand on `refs/heads/main` and for a tag push of `refs/tags/v0.25.6`, exit 0 each (H-39 audit) |
+| M2 | probe | The project's page on TestPyPI after the rehearsal | the Homepage and Documentation links open the site | run 52375297903 on `a782626`, 2026-12-28T20:06Z to 20:10Z: 0.25.6 on TestPyPI; the owner, 20:13:04Z: "verified home page and documentation links on testpypi for 0.25.6" (H-39 audit) |
+| M3 | probe | The project's page on PyPI after the tag | 0.25.6, and its links open the site | run 52376740411 on the tag `v0.25.6` at `a782626`, 2026-12-28T20:14Z to 20:16Z: 0.25.6 on PyPI; the owner, 20:16:38Z: "pypi lists 0.25.6 now and verified documentation and homepage links that lead to intellirig.dev" (H-39 audit) |
