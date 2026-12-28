@@ -41,7 +41,8 @@ before the person accountable has verified it. Reference:
    does, records who, when, their words and the commit tested as a line in
    the test-run log (`spec/gates.md`), and the row's evidence cites it. A
    message queued while the agent was working cannot be proven, and the tool
-   says so.
+   says so, in the sentence `rig rule` and the session guard's check of an
+   approval give (`spec/rulings.md`).
 10. **Every failing check is reported in one run** (H-20), in two steps.
     First the plan itself: its approval record, its required sections, the
     seal and any amendment without a ruling, the form of its acceptance

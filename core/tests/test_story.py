@@ -305,6 +305,20 @@ def test_h29_a3_the_page_draws_the_attempts_as_one_step_in_words_decided_in_stor
     assert 'ev.push({d:x,o:0,h:step("check",nice(x),E(D.words.refused_strike))})' in page
 
 
+def test_h39_a5_a_bar_and_a_mark_of_the_model_chart_stay_between_the_plots_two_edges(project):  # noqa: F811
+    """H-39 A5, decision 9: a day's bar is as wide as a day and centred on its day, so the last day's bar reached
+    half a day past the plot and over the model's name, which starts there. The script cuts each bar and each mark
+    at the plot's edges. This holds the script's sentences, as the page's other tests do; nothing here draws it."""
+    page = story.render(_folded(project))
+    assert "const cut=(a,b)=>{const l=Math.max(L,a),r=Math.min(L+pw,b);return [l,Math.max(0,r-l)]};" in page
+    assert "const [bx,bwd]=cut(x(i)-bw/2,x(i)+bw/2);" in page                 # a bar: still centred on its day
+    assert '<rect class="band" x="${bx}" y="${y+2}" width="${bwd}"' in page
+    assert "const [mx,mw]=cut(x(i)-1,x(i)+1);" in page                         # a release's or a rule change's mark
+    assert '<rect x="${mx}" y="${y+2}" width="${mw}"' in page
+    assert 'x="${x(i)-bw/2}"' not in page and 'x="${x(i)-1}"' not in page      # none drawn from an uncut edge
+    assert '<text x="${L+pw+10}"' in page                                      # the label column is where it was
+
+
 # ------------------------------------------- the prompt at a new plan, as the ledger counts it (H-29, decision 23)
 
 def test_h29_a16_the_prompts_at_a_new_plan_are_counted_by_day_and_told_in_one_sentence(project):  # noqa: F811

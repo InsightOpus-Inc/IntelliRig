@@ -425,8 +425,13 @@ code with the record alone checked.
 
 The approval is proven when the record's message appears in a **user turn**
 of this project's session transcripts, at the recorded time. An approval the
-agent wrote into the plan itself is not in a user turn, so it is refused. A
-dependency install from the shell counts as a change to code.
+agent wrote into the plan itself is not in a user turn, so it is refused. An
+approval the person sent while the agent was working is kept by Claude Code
+as a queued record, never as their turn, so it cannot be proven either: the
+refusal names the queued message and says to send the words again as an
+ordinary message (H-39; `rig rule` and `acceptance_table --settle` give the
+same sentence). A dependency install from the shell counts as a change to
+code.
 
 This check, the surface check and the script check import the harness core
 from the installed package. If it cannot be imported the guard halts every

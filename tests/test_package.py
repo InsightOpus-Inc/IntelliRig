@@ -145,8 +145,12 @@ def test_the_wheel_carries_what_its_index_page_shows(wheel):
     assert "not on PyPI" not in meta.get_payload() and "not yet published" not in meta.get_payload()   # H-31, 18
     repo = "https://github.com/InsightOpus-Inc/IntelliRig"
     urls = meta.get_all("Project-URL")
-    for label in ("Homepage", "Documentation", "Source", "Issues", "Changelog"):
-        assert any(u.startswith(f"{label}, {repo}") for u in urls), label
+    # H-39 A9, decision 14: the page's first two links open the site, which answered when the unit was built; the
+    # other three stay on the repository.
+    assert dict(u.split(", ", 1) for u in urls) == {
+        "Homepage": "https://intellirig.dev/", "Documentation": "https://intellirig.dev/docs/",
+        "Source": repo, "Issues": f"{repo}/issues", "Changelog": f"{repo}/blob/main/docs/history/change-log.md"}, urls
+    assert "(https://intellirig.dev/)" in readme                       # and the README names the site
     assert all(u.split(", ", 1)[1].startswith("https://") for u in urls), urls
     # Article 10: the code is Apache 2.0; the seeds are CC0 1.0, kept apart in seeds/ with their own LICENSE.
     assert meta["License-Expression"] == "Apache-2.0 AND CC0-1.0" and meta["Keywords"] and meta.get_all("Classifier")

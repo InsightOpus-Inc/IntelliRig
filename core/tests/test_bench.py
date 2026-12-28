@@ -109,6 +109,28 @@ def test_plan_approvals_and_rule_rulings_are_rulings_too(repo):
     assert ruled == [{"kind": "ruled", "cls": "harness", "ref": "rule:stays-prose", "date": "2026-03-05", "who": "ben@example.com"}]
 
 
+def test_h39_a3_an_entry_that_cites_one_plan_overturns_another_plans_approval(repo):
+    """H-39 A3, decision 3: the entry closes plan 2 and overturns plan 1. The overturning lands on plan 1's
+    approval and on nothing of plan 2, and the lint passes the entry."""
+    from intellirig import causal_lint
+    for n, who in ((1, ASHA), (2, ASHA)):
+        (repo / f"docs/records/plans/p{n}.md").write_text(PLAN.format(who=who, n=n))
+    git(repo, "add", "-A", who=ASHA)
+    git(repo, "commit", "-qm", "two plans", who=ASHA)
+    entry(repo, BEN, "2026-04-01", "plan 2 shipped, and plan 1 was wrong",
+          "[cause:audit plan:docs/records/plans/p2.md overturns:docs/records/plans/p1.md because:judgment] "
+          "the first plan's decision was wrong on the evidence it had")
+    cfg = rig_config.load(repo)[1]
+    assert not [f for f in causal_lint.lint(repo, cfg)[0] if "without citing it" in f]
+    r = rep(repo)
+    approved = {x["ref"]: x for x in r["rulings"] if x["kind"] == "approved"}
+    (over,) = approved["docs/records/plans/p1.md"]["overturned"]
+    assert over["because"] == "judgment" and over["date"] == "2026-04-01"
+    assert "overturned" not in approved["docs/records/plans/p2.md"]
+    asha = next(p for p in r["people"] if p["name"] == "Asha")
+    assert asha["rulings"] == 2 and asha["reversed_on_judgment"] == 1 and asha["reversal_rate"] == 0.5
+
+
 def test_two_addresses_of_one_person_are_one_person(repo):
     cfg_path = repo / "rig.config.json"
     cfg_path.write_text(json.dumps({"bench": {"qualifying_rulings": 2, "aliases": {"asha@old.example": "asha@example.com"}}}))

@@ -370,3 +370,44 @@ def test_promote_refuses_where_there_is_nothing_to_promote_or_the_branch_exists(
     assert install(project, {"agents": ["claude-code"]}).returncode == 0
     r = rig(project, "promote", "--branch", "x")
     assert r.returncode == 1 and "already in project mode" in r.stdout
+
+
+def test_h39_a4_the_check_says_a_staged_starting_point_passed_and_says_none_is_set_only_when_none_is(tmp_path):
+    """H-39 A4: in project mode `rig personal --check` judges a commit that sets `ci.judged_after`. With one staged
+    that changes the key as it may, it said "no starting point set"."""
+    from intellirig import config as rig_config, rulings
+    me = team(tmp_path)
+    assert install(me, {"agents": ["claude-code"]}).returncode == 0
+    no_hooks = ("-c", "core.hooksPath=/nonexistent-h39")
+    git(me, "add", "-A")
+    assert git(me, *no_hooks, "commit", "-qm", "H-1: Bootstrap the harness").returncode == 0
+    start = git(me, "rev-parse", "HEAD").stdout.strip()                # local: no remote has the bootstrap commit
+    root, cfg = rig_config.load(me)
+    rulings.append_plain(root, cfg, "judging-starts-after-the-bootstrap", "judging starts after the bootstrap",
+                         "owner", "2026-12-28")
+    git(me, "add", "rig/records/rulings.json")
+    assert git(me, *no_hooks, "commit", "-qm", "H-2: Record the ruling").returncode == 0
+
+    none = rig(me, "personal", "--check")
+    assert none.returncode == 0 and "and no starting point set" in none.stdout, none.stdout
+    assert "starting point:" not in none.stdout, none.stdout
+
+    doc = json.loads((me / "rig.config.json").read_text(encoding="utf-8"))
+    doc.setdefault("ci", {})["judged_after"] = {"commit": start, "ruled": "judging-starts-after-the-bootstrap"}
+    (me / "rig.config.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    log = me / "docs/history/harness-log.md"
+    top, sep, rest = log.read_text(encoding="utf-8").partition("\n- **")
+    log.write_text(f"{top}\n- **2026-12-28** H-2: Judging starts after the bootstrap\n  **Trigger:** [cause:planned] "
+                   f"`ci.judged_after` in `rig.config.json` names {start[:12]}\n{sep}{rest}", encoding="utf-8")
+    assert rig(me, "regen").returncode == 0
+    git(me, "add", "rig.config.json", "docs/history/harness-log.md", "rig/records/causal-graph.json")
+    passed = rig(me, "personal", "--check")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert passed.stdout.strip() == "starting point: the commit sets ci.judged_after as it may", passed.stdout
+
+    doc["ci"]["judged_after"]["ruled"] = "no-such-ruling"              # one that does not pass says only what is wrong
+    (me / "rig.config.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    git(me, "add", "rig.config.json")
+    refused = rig(me, "personal", "--check")
+    assert refused.returncode == 1 and "does not hold in force" in refused.stdout, refused.stdout
+    assert "as it may" not in refused.stdout and "no starting point set" not in refused.stdout, refused.stdout

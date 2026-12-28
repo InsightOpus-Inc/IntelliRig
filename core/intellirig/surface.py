@@ -238,20 +238,25 @@ def fingerprint(root: Path, cfg: dict) -> str:
 
 def merge(surface: dict, fragment: dict) -> dict:
     """A surface with an adapter's or a pack's fragment added: lists are united,
-    mappings are merged key by key. Nothing is ever removed."""
+    mappings are merged key by key. Nothing is ever removed.
+
+    At every depth (H-39, decision 13, D-H-29-6): `settings_files` maps a file to a mapping of lists, and one level
+    of merging replaced a project's whole entry for a file with the fragment's, so each update took out the hook
+    command a project had allowed. A value that is neither a list nor a mapping is taken from the fragment."""
+    def united(cur, val):
+        if isinstance(val, dict):
+            cur = dict(cur) if isinstance(cur, dict) else {}
+            for k, v in val.items():
+                cur[k] = united(cur.get(k), v)
+            return cur
+        if isinstance(val, list):
+            return sorted(set(cur if isinstance(cur, list) else []) | set(val))
+        return val
+
     out = dict(surface)
     for key, val in fragment.items():
-        if key.startswith("_"):
-            continue
-        if isinstance(val, dict):
-            cur = dict(out.get(key) or {})
-            for k, v in val.items():
-                cur[k] = sorted(set(cur.get(k) or []) | set(v)) if isinstance(v, list) else v
-            out[key] = cur
-        elif isinstance(val, list):
-            out[key] = sorted(set(out.get(key) or []) | set(val))
-        else:
-            out[key] = val
+        if not key.startswith("_"):
+            out[key] = united(out.get(key), val)
     return out
 
 

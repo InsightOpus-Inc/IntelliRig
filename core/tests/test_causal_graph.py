@@ -218,6 +218,50 @@ def test_naming_a_plan_in_prose_does_not_close_it_and_the_lint_says_so(repo):
     assert causal_lint.lint(root, cfg) == ([], [])
 
 
+def two_plans(repo, annotation, sentence):
+    """A log whose newest entry carries `annotation` and `sentence`, in a project with two plans on file. The
+    annotation and the sentence are formatted with `one`, the plan the entry closes, and `two`, another plan."""
+    root, cfg = prepare(repo)
+    plans = root / cfg["paths"]["plans"]
+    plans.mkdir(parents=True, exist_ok=True)
+    for name in ("unit-1-plan.md", "unit-2-plan.md"):
+        (plans / name).write_text("# plan\n")
+    one, two = (f"{cfg['paths']['plans']}/unit-{n}-plan.md" for n in (1, 2))
+    log = root / "docs/history/change-log.md"
+    log.write_text(log.read_text().rstrip("\n") + "\n\n- **2026-03-20** Done\n  **Trigger:** "
+                   + f"{annotation} {sentence}\n".format(one=one, two=two))
+    return root, cfg, one, two
+
+
+def test_h39_a3_an_entry_overturns_a_plan_other_than_the_one_it_cites(repo):
+    """H-39 A3, decision 3 (the report of 2026-12-25): `overturns:` took a plan's path and the lint then refused
+    the entry for naming that plan without citing it, and an entry cites one plan."""
+    root, cfg, _, _ = two_plans(repo, "[cause:audit plan:{one} overturns:{two} because:judgment]",
+                                "the earlier plan's decision was wrong on what it had.")
+    assert causal_lint.lint(root, cfg) == ([], [])
+    # Beside a deferral in the same token, and as the only thing the entry overturns.
+    root, cfg, _, _ = two_plans(repo, "[cause:audit plan:{one} overturns:D-1-1,{two} because:world]", "it changed.")
+    assert causal_lint.lint(root, cfg) == ([], [])
+
+
+def test_h39_a3_the_overturned_plan_named_again_in_the_sentence_is_still_refused(repo):
+    root, cfg, _, two = two_plans(repo, "[cause:audit plan:{one} overturns:{two} because:judgment]",
+                                  "the decision in `{two}` was wrong on what it had.")
+    failures, _ = causal_lint.lint(root, cfg)
+    assert len(failures) == 1 and f"names {two} in its text without citing it" in failures[0], failures
+    assert f"Put plan:{two} inside the annotation's brackets" in failures[0]
+
+
+def test_h39_a3_another_plan_named_with_no_token_for_it_is_refused_as_before(repo):
+    root, cfg, _, two = two_plans(repo, "[cause:audit plan:{one}]", "see also `{two}`.")
+    failures, _ = causal_lint.lint(root, cfg)
+    assert len(failures) == 1 and f"names {two} in its text without citing it" in failures[0], failures
+    # A path after `overturns:` outside the annotation's brackets is prose, not the token.
+    root, cfg, _, two = two_plans(repo, "[cause:audit plan:{one}]", "in words, overturns:{two} here.")
+    failures, _ = causal_lint.lint(root, cfg)
+    assert len(failures) == 1 and f"names {two} in its text without citing it" in failures[0], failures
+
+
 def test_a_deferral_id_is_never_declared_twice(repo):
     bad = LOG.replace("[D-2-1 blocked_by:owner cat:decision]", "[D-1-1 blocked_by:owner cat:decision]")
     failures, _ = causal_lint.lint(*prepare(repo, bad))

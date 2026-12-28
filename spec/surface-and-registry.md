@@ -56,7 +56,13 @@ settings, folders and editor tasks are not checked, except that a
 since it would switch the person's hooks off too.
 
 An adapter or a pack ships a fragment, merged with
-`python -m intellirig.surface --merge <fragment>`. A merge only adds.
+`python -m intellirig.surface --merge <fragment>`. A merge only adds, at
+every depth: a list is united, a mapping is merged key by key down to its
+lists, and a value that is neither is taken from the fragment. `rig update`
+merges IntelliRig's own fragments the same way, so what a project added to
+its surface (a hook command it allowed, a key of a settings file) is still
+there after an update. An entry IntelliRig no longer ships is taken out by a
+migration, never by a merge (H-39).
 
 ## Registry
 

@@ -224,6 +224,21 @@ def _staged_json(root: Path, rev: str, rel: str):
         return None
 
 
+def _start_of(doc):
+    return ((doc or {}).get("ci") or {}).get("judged_after") if isinstance(doc, dict) else None
+
+
+def start_staged(root: Path) -> tuple[dict, object] | None:
+    """The staged config and HEAD's, when what is staged sets, moves or takes out `ci.judged_after`; None when
+    it leaves the key as it is. One comparison, for the check and for what `personal --check` prints (H-39)."""
+    from . import config as rig_config
+    name = rig_config.CONFIG_NAME
+    new, old = _staged_json(root, "", name), _staged_json(root, "HEAD", name)
+    if not isinstance(new, dict) or _start_of(new) == _start_of(old):
+        return None
+    return new, old
+
+
 def start_problems(root: Path, cfg: dict) -> list[str]:
     """What is wrong with a commit that sets or moves `ci.judged_after` (H-35, decision 10), read from what it
     stages. Empty when the key does not change, or changes as it may: in a commit of its own with its harness-log
@@ -231,13 +246,11 @@ def start_problems(root: Path, cfg: dict) -> list[str]:
     from . import config as rig_config, rulings as rig_rulings
     from .gates import staged_files, staged_log_names
     name = rig_config.CONFIG_NAME
-    new, old = _staged_json(root, "", name), _staged_json(root, "HEAD", name)
-    if not isinstance(new, dict):
+    change = start_staged(root)
+    if change is None:
         return []
-    key = lambda doc: ((doc or {}).get("ci") or {}).get("judged_after") if isinstance(doc, dict) else None  # noqa: E731
-    value = key(new)
-    if value == key(old):
-        return []
+    new, old = change
+    value = _start_of(new)
     out = []
     def rest(doc) -> dict:
         """The config without the key: a `ci` section left empty is the same as none."""
@@ -247,10 +260,15 @@ def start_problems(root: Path, cfg: dict) -> list[str]:
     log = cfg["paths"].get("harness_log")
     # Amendment 1: the entry changes the two stores built from the harness log, so the commit holds them too.
     rebuilt = {cfg["paths"].get("causal_graph"), cfg["paths"].get("doc_catalog")}
-    others = [p for p in staged_files(root) if p not in {name, log, *rebuilt}]
+    # H-39, decision 4: the pre-commit hook writes the sessions ledger and the test-run log and stages them into
+    # whatever commit is being made (`gates.log_sessions`, `log_release`), so the commit a person staged with
+    # four files reaches the replay with the ledger in it. What the hook adds is not something else changed.
+    hook_writes = {cfg["paths"].get("sessions"), cfg["paths"].get("test_runs")}
+    others = [p for p in staged_files(root) if p not in {name, log, *rebuilt, *hook_writes}]
     if others or rest(new) != rest(old if isinstance(old, dict) else {}):
-        out.append("the commit that sets ci.judged_after holds nothing else but its harness-log entry; it also "
-                   "changes " + ", ".join(others or ["other keys of " + name]))
+        out.append("the commit that sets ci.judged_after holds the key, its harness-log entry, the stores rebuilt "
+                   "from the entry, and the sessions ledger and test-run log its hook writes, and nothing else; it "
+                   "also changes " + ", ".join(others or ["other keys of " + name]))
     if not staged_log_names(root, cfg, "ci.judged_after"):
         out.append(f"no harness-log entry this commit stages names ci.judged_after: setting it is a harness change "
                    f"(name `ci.judged_after` in the entry in {log})")
@@ -271,8 +289,9 @@ def start_problems(root: Path, cfg: dict) -> list[str]:
     elif os.environ.get(CI_ENV) == "1":
         base = os.environ.get(BASE_ENV, "")
         if base and base != ZERO and _git(root, "merge-base", "--is-ancestor", commit, base).returncode == 0:
-            out.append(f"ci.judged_after names {commit[:12]}, which the remote already had: a starting point over "
-                       "pushed history is never needed")
+            out.append(f"ci.judged_after names {commit[:12]}, which {base[:12]}, the base of the range judged, already "
+                       "holds: a starting point over pushed history is never needed. For a range given by hand, the "
+                       "base is the remote's tip")
     elif _git(root, "branch", "-r", "--contains", commit).stdout.strip():
         out.append(f"ci.judged_after names {commit[:12]}, which a remote-tracking branch holds: a starting point "
                    "over pushed history is never needed")

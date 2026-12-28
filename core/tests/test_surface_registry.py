@@ -145,6 +145,38 @@ def test_merge_only_adds():
     assert "_about" not in got and base["directories"] == {".githooks": ["pre-commit"]}
 
 
+def test_h39_a8_merge_only_adds_at_every_depth():
+    """H-39 A8, decision 13 (D-H-29-6): `settings_files` is a mapping of files to mappings of lists. The fragment's
+    entry for a file replaced the project's, so a hook command a project had allowed left its surface at each
+    update and at each `rig surface --merge`."""
+    ours, theirs = "sh ./our-hook.sh", "rig guard claude-code"
+    base = {"settings_files": {".claude/settings.json": {"allowed_keys": ["hooks", "ourKey"], "allowed_events": ["Stop"],
+                                                         "allowed_commands": [ours], "note": "ours"},
+                               ".ours/settings.json": {"allowed_keys": ["x"]}},
+            "folder_open_tasks": True, "git_hooks_path": ".githooks"}
+    frag = {"settings_files": {".claude/settings.json": {"allowed_keys": ["hooks", "permissions"],
+                                                         "allowed_events": ["PreToolUse", "Stop"],
+                                                         "allowed_commands": [theirs], "note": "theirs",
+                                                         "server_keys": ["enabledMcpjsonServers"]},
+                               ".codex/hooks.json": {"allowed_commands": [theirs]}},
+            "folder_open_tasks": False}
+    kept = json.loads(json.dumps(base))
+    got = surface.merge(base, frag)
+    assert got["settings_files"] == {
+        ".claude/settings.json": {"allowed_keys": ["hooks", "ourKey", "permissions"],
+                                  "allowed_events": ["PreToolUse", "Stop"],
+                                  "allowed_commands": sorted([ours, theirs]),       # both sides' entries of one file
+                                  "note": "theirs",                                 # a scalar: the fragment's
+                                  "server_keys": ["enabledMcpjsonServers"]},
+        ".ours/settings.json": {"allowed_keys": ["x"]},                             # a file only the project lists
+        ".codex/hooks.json": {"allowed_commands": [theirs]}}                        # a file only the fragment lists
+    assert got["folder_open_tasks"] is False and got["git_hooks_path"] == ".githooks"
+    assert base == kept                                                             # the surface given is not changed
+    assert surface.merge(got, frag) == got                                          # a second merge changes nothing
+    # A value that is a mapping or a list on one side only: the fragment's shape is taken, and nothing raises.
+    assert surface.merge({"a": "text", "b": ["x"]}, {"a": {"k": ["v"]}, "b": {"k": 1}}) == {"a": {"k": ["v"]}, "b": {"k": 1}}
+
+
 def test_fingerprint_changes_when_a_surface_file_does(installed):
     root, cfg = config.load(installed)
     before = surface.fingerprint(root, cfg)

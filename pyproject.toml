@@ -34,8 +34,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/InsightOpus-Inc/IntelliRig"
-Documentation = "https://github.com/InsightOpus-Inc/IntelliRig/blob/main/BOOTSTRAP.md"
+Homepage = "https://intellirig.dev/"
+Documentation = "https://intellirig.dev/docs/"
 Source = "https://github.com/InsightOpus-Inc/IntelliRig"
 Issues = "https://github.com/InsightOpus-Inc/IntelliRig/issues"
 Changelog = "https://github.com/InsightOpus-Inc/IntelliRig/blob/main/docs/history/change-log.md"

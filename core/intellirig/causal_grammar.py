@@ -122,6 +122,15 @@ class Grammar:
                 out[key] = val
         return out if out.get("cause") else None
 
+    def overturns_spans(self, text: str) -> list[tuple[int, int]]:
+        """Where in `text` the values of the annotation's `overturns:` tokens sit, as (start, end) pairs: the one
+        place a plan's path is a ruling being reversed and not a plan being named (H-39, decision 3)."""
+        m = ANNOT_BLOCK.search(text or "")
+        if not m:
+            return []
+        return [(m.start(1) + t.start(2), m.start(1) + t.end(2))
+                for t in self._token.finditer(m.group(1)) if t.group(1) == "overturns"]
+
     @staticmethod
     def parse_deferrals(text: str) -> list[dict]:
         """Every deferral in text: {id, kind, ref, cat, files, roles}; None when absent."""

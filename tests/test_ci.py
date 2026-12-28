@@ -933,3 +933,152 @@ def test_h35_a17_the_setting_commit_holds_the_stores_rebuilt_from_its_entry(tmp_
     git(me, "add", "docs/stray.md")
     code, out = start_check(me)
     assert code != 0 and "also changes docs/stray.md" in out, out
+
+
+# ------------------------------------------------------------- H-39: what a downstream project's handoffs reported
+
+LACKED = {"name": "a program this machine lacks", "check": "no-such-program-h39 --version",
+          "install": "install it from where the project says"}
+LACKED_ROW = (r"\s+this machine has what the project requires: a program this machine lacks\s+"
+              r"\(`no-such-program-h39` could not be started \([^)]*\) install it from where the project says\)")
+
+
+def test_h39_a1_a_requirement_whose_program_cannot_be_started_is_a_requirement_not_met(tmp_path):
+    """H-39 A1, decision 1 (the report of 2026-12-26): `rig verify` ended in a traceback where the row and its
+    install hint should be, so every commit that staged the harness log was refused on the server. The row is the
+    one a failed check gets: MISSING, or an advisory at the harness level."""
+    from intellirig.test_runs import CHECKPOINT
+    me = adopt(tmp_path)
+    assert rig(me, "join").returncode == 0                             # a member's clone, with its hooks in place
+    before, before_harness = rig(me, "verify"), rig(me, "verify", "--harness")
+    planned = plan_and_approve(me, unit="H-2")
+    cfg = json.loads((me / "rig.config.json").read_text(encoding="utf-8"))
+    cfg["requires"] = (cfg["requires"] if isinstance(cfg["requires"], list) else [cfg["requires"]]) + [LACKED]
+    (me / "rig.config.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    unhooked(me, "H-2: Require a program this machine lacks", "rig.config.json", planned, body=CHECKPOINT)
+    base = head(me)
+
+    plain = rig(me, "verify")
+    said = plain.stdout + plain.stderr
+    assert "Traceback" not in said and plain.returncode == 1, said
+    assert re.search("^MISSING" + LACKED_ROW, plain.stdout, re.M), plain.stdout
+    count = lambda r: int(re.search(r"^(\d+) missing, ", r.stdout, re.M).group(1))     # noqa: E731
+    assert count(plain) == count(before) + 1, plain.stdout
+
+    harness = rig(me, "verify", "--harness")
+    said = harness.stdout + harness.stderr
+    assert "Traceback" not in said and harness.returncode == 0 == before_harness.returncode, said
+    assert re.search("^advisory" + LACKED_ROW, harness.stdout, re.M), harness.stdout
+    assert count(harness) == count(before_harness), harness.stdout
+
+    # A commit that stages the harness log runs the harness level, `rig verify --harness` in it, and so does its replay.
+    log = harness_entry(me, "H-2: A note on the harness", "a note")
+    assert rig(me, "regen").returncode == 0
+    unhooked(me, "H-2: A note on the harness", log, "rig/records/causal-graph.json", body=CHECKPOINT)
+    replay = ci(me, base)
+    assert replay.returncode == 0 and "Traceback" not in replay.stdout, replay.stdout
+
+
+LEDGER = "rig/records/sessions.jsonl"
+SETTING = "H-2: Judging starts after the history before the first push"
+
+
+def guard(me, payload):
+    """One hook call of the session guard, as the installed settings run it."""
+    r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "claude-code"], cwd=me, capture_output=True,
+                       input=json.dumps(payload).encode("utf-8"), env={**ENV, "CLAUDE_PROJECT_DIR": str(me)})
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def a_session_works(me):
+    """A session starts and runs one command: a row in the local sessions log, which the hook of the next commit
+    that passes turns into a line of the ledger and stages into that commit."""
+    base = {"session_id": "the-session-id", "cwd": str(me)}
+    guard(me, {**base, "hook_event_name": "SessionStart", "source": "startup", "model": "model-a"})
+    guard(me, {**base, "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}})
+
+
+def test_h39_a4_the_setting_commit_made_through_its_hook_holds_the_ledger_and_passes_its_replay(tmp_path):
+    """H-39 A4, decision 4 (the report of 2026-12-25): the hook passed the commit a person staged, then staged the
+    sessions ledger into it, and the replay refused the commit for holding the ledger."""
+    me, first, k2 = ruled_history(tmp_path)
+    assert rig(me, "join").returncode == 0
+    a_session_works(me)
+    set_start(me, k2)
+    staged = git(me, "diff", "--cached", "--name-only").stdout.split()
+    assert LEDGER not in staged and "rig.config.json" in staged, staged
+    made = hooked(me, SETTING)
+    out = made.stdout + made.stderr
+    assert made.returncode == 0, out
+    assert f"recorded in {LEDGER}, staged into this commit" in out, out
+    held =git(me, "show", "--name-only", "--format=", "HEAD").stdout.split()
+    assert sorted(held) == sorted([*staged, LEDGER]), held                # what was staged, and what the hook added
+    replay = ci(me, first)
+    assert replay.returncode == 0, replay.stdout
+    assert re.search(rf"commit {head(me)[:12]} [^\n]*: passes", replay.stdout), replay.stdout
+
+
+def test_h39_a4_the_setting_commit_with_an_unrelated_file_is_refused_at_its_hook_and_on_replay(tmp_path):
+    """H-39 A4: what the hook writes is allowed, and nothing else is. The refusal names the other file, not the
+    ledger, and says what the commit may hold."""
+    from intellirig.test_runs import CHECKPOINT
+    me, first, k2 = ruled_history(tmp_path)
+    assert rig(me, "join").returncode == 0
+    a_session_works(me)
+    set_start(me, k2)
+    (me / "docs/stray.md").write_text("# Stray\n")
+    git(me, "add", "docs/stray.md")
+    refused = hooked(me, SETTING)
+    out = refused.stdout + refused.stderr
+    assert refused.returncode != 0, out
+    assert "the sessions ledger and test-run log its hook writes, and nothing else; it also changes docs/stray.md" in out, out
+    # The same commit made without the hooks, with the ledger in it as a hook would have put it: refused on replay
+    # for the other file alone.
+    (me / LEDGER).parent.mkdir(parents=True, exist_ok=True)
+    (me / LEDGER).write_text('{"agent": "claude-code"}\n', encoding="utf-8")
+    unhooked(me, SETTING, LEDGER, body=CHECKPOINT)
+    replay = ci(me, first)
+    assert replay.returncode == 1, replay.stdout
+    assert re.search(r"nothing else; it also changes docs/stray\.md\s*$", replay.stdout, re.M), replay.stdout
+
+
+def test_h39_a4_the_test_run_log_and_the_ledger_beside_the_staged_files_are_no_problem(tmp_path):
+    """H-39 A4: `start_problems` on what a release run's hook leaves staged, and what `personal --check` says of a
+    starting point that passed and of none."""
+    me, first, k2 = ruled_history(tmp_path)
+    code, out = start_check(me)
+    assert code == 0 and "no starting point set" in out and "as it may" not in out, out
+    set_start(me, k2)
+    for rel in (LEDGER, "rig/records/test-runs.jsonl"):
+        (me / rel).parent.mkdir(parents=True, exist_ok=True)
+        (me / rel).write_text('{"a": "line"}\n', encoding="utf-8")
+        git(me, "add", "-f", rel)
+    code, out = start_check(me)
+    assert code == 0, out
+    assert "starting point: the commit sets ci.judged_after as it may" in out, out
+    assert "no starting point set" not in out, out
+
+
+def test_h39_a4_a_replay_from_a_local_base_names_the_base_and_says_where_a_range_starts(tmp_path):
+    """H-39 A4, decision 5: the replay's check is against the range's base, which for a range given by hand may be a
+    commit no remote has. The refusal says which commit that is, and that the base is the remote's tip."""
+    from intellirig.test_runs import CHECKPOINT
+    me = adopt(tmp_path)                                           # pushed: the remote's tip is the bootstrap commit
+    tip = head(me)
+    record_ruling(me)
+    planned = plan_and_approve(me, unit="H-2")
+    c1 = unhooked(me, "H-2: Record the ruling on the starting point", "rig/records/rulings.json", planned,
+                  body=CHECKPOINT)
+    (me / "docs/a.md").write_text("# A\n")
+    c2 = unhooked(me, "H-2: A note", "docs/a.md", body=CHECKPOINT)
+    set_start(me, c1)
+    setting = unhooked(me, SETTING, body=CHECKPOINT)
+    by_hand = ci(me, c2)                                           # a base that is a local commit, and holds c1
+    assert by_hand.returncode == 1, by_hand.stdout
+    assert (f"ci.judged_after names {c1[:12]}, which {c2[:12]}, the base of the range judged, already holds: a "
+            "starting point over pushed history is never needed. For a range given by hand, the base is the "
+            "remote's tip") in " ".join(by_hand.stdout.split()), by_hand.stdout
+    from_the_tip = ci(me, tip)
+    assert from_the_tip.returncode == 0, from_the_tip.stdout
+    assert re.search(rf"commit {setting[:12]} [^\n]*: passes", from_the_tip.stdout), from_the_tip.stdout

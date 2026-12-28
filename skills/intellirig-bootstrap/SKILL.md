@@ -47,7 +47,8 @@ project before step 6.
    what is pushed before the bootstrap is never judged. A repository already
    bootstrapped with unpushed history that would be refused is settled by a
    ruled starting point (BOOTSTRAP.md, Step 1), which opens the person's own
-   branch, never the shared one.
+   branch, never the shared one. The commit that sets it may also hold the
+   sessions ledger and the test-run log, which its hook writes.
 
 3. **Report and ask.** Tell the person what was found, in two or three
    sentences. Then ask the `questions` that have no `kind` and no

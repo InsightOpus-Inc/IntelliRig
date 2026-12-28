@@ -56,6 +56,57 @@ def test_words_the_owner_did_not_type_then_are_refused(rig, text, ts, kind, meta
     assert rulings.load(root, cfg)["rulings"] == []
 
 
+def queued_record(folder, text, form):
+    """A message the person sent while the agent worked, as Claude Code keeps one: an attachment, its prompt a
+    string or a list of parts, or a queue operation. Never a user turn (D-H-16-1)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    rec = {"attachment": {"type": "attachment", "timestamp": "2026-12-08T19:03:24.512Z",
+                          "attachment": {"type": "queued_command", "prompt": text}},
+           "attachment-in-parts": {"type": "attachment", "timestamp": "2026-12-08T19:03:24.512Z",
+                                   "attachment": {"type": "queued_command", "prompt": [{"type": "text", "text": text}]}},
+           "queue-operation": {"type": "queue-operation", "operation": "enqueue",
+                               "timestamp": "2026-12-08T19:03:24.512Z", "content": text}}[form]
+    with (folder / "s.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec) + "\n")
+
+
+@pytest.mark.parametrize("form", ["attachment", "attachment-in-parts", "queue-operation"])
+def test_h39_a6_rig_rule_names_a_message_queued_while_the_agent_worked(rig, monkeypatch, capsys, form):
+    """H-39 A6, decision 10: `rig rule` on words the person sent while the agent worked said only that they were
+    not in a user turn. The reader names the queued message, and says to send the words again."""
+    root, cfg, folder = rig
+    transcript(folder, "an unrelated turn", ts="2026-12-08T18:00:00Z")
+    queued_record(folder, f"ok. {WORDS},   thanks", form)
+    with pytest.raises(rulings.RulingError) as refused:
+        rulings.record(root, cfg, "r1", "q?", WORDS, AT)
+    why = str(refused.value)
+    assert why.startswith("a message queued while the agent was working holds the ruling's words, and the "
+                          "transcript does not keep such a message as the person's turn"), why
+    assert why.endswith("Send the words again as an ordinary message, and give that message's time"), why
+    monkeypatch.chdir(root)
+    assert rulings.main(["r1", "--question", "which way?", "--words", WORDS, "--at", AT]) == 1
+    out = capsys.readouterr().out
+    assert "rig rule:" in out and "queued while the agent was working holds the ruling's words" in out, out
+    assert rulings.load(root, cfg)["rulings"] == []
+    transcript(folder, WORDS)                                           # sent again as a turn of their own: proven
+    assert rulings.record(root, cfg, "r1", "q?", WORDS, AT)["proof"] == "transcript"
+
+
+def test_h39_a6_the_general_sentences_name_the_rulings_words_as_their_object(rig):
+    """H-39 A6: "the ruling's words appears in the transcripts" came of putting one name in another's sentence."""
+    root, cfg, folder = rig
+    transcript(folder, "an unrelated turn", ts="2026-12-08T18:00:00Z")
+    with pytest.raises(rulings.RulingError) as refused:
+        rulings.record(root, cfg, "r1", "q?", WORDS, AT)
+    assert str(refused.value).startswith("no user turn of this project's transcripts holds the ruling's words. "), \
+        str(refused.value)
+    transcript(folder, WORDS, ts="2026-12-08T19:04:00Z")                # the person's turn, at another time
+    queued_record(folder, WORDS, "attachment")                          # and queued too: the time is what to correct
+    with pytest.raises(rulings.RulingError) as refused:
+        rulings.record(root, cfg, "r1", "q?", WORDS, AT)
+    assert str(refused.value) == f"the transcripts hold the ruling's words, but not in a user turn timestamped {AT}"
+
+
 def test_malformed_and_duplicate_rulings_are_refused_and_unproven_is_marked(rig, monkeypatch, tmp_path):
     root, cfg, _ = rig
     monkeypatch.setenv("INTELLIRIG_TRANSCRIPTS", str(tmp_path / "none"))

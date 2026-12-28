@@ -5,7 +5,9 @@ Status: implemented in H-11 (`core/intellirig/init.py`, `join.py`,
 `pyproject.toml` and `setup.py` at the root). Published to PyPI from 0.25.4
 (H-31): `.github/workflows/publish.yml` builds the wheel, and only the wheel,
 from a tag the owner pushes and approves, with PyPI's attestation and GitHub's
-build provenance. Since then: seeds (`seeds.py`, H-12), migrations
+build provenance. From 0.25.6 (H-39) the package's Homepage and Documentation
+links open the site, `https://intellirig.dev/` and its `/docs/`; Source,
+Issues and Changelog stay on the repository. Since then: seeds (`seeds.py`, H-12), migrations
 (`migrations/`, one per layout change), and, in H-20, personal mode, promotion,
 removal, the CI check and the test-run log (`personal.py`, `promote.py`,
 `remove.py`, `ci.py`, `workflow.py`, `test_runs.py`).
@@ -208,7 +210,8 @@ because the separation gate counts a lock file as the product's.
    On GitHub, `rig init` in project mode and `rig promote` write the workflow
    `.github/workflows/intellirig.yml`; `rig update` offers it to a project in
    project mode that lacks it, and rewrites it with the new pinned version
-   where the project has it. It runs on `pull_request`,
+   where the project has it, naming each line of the file it replaces, in
+   the dry run too (H-39). It runs on `pull_request`,
    `pull_request_review`, `merge_group` and pushes to the default branch,
    with `contents: read` and `pull-requests: read`, checks out the full
    history, pins each action by its commit hash, installs `intellirig` at the

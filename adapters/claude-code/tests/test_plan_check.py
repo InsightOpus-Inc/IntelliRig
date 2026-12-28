@@ -118,7 +118,33 @@ def test_the_timestamp_and_the_words_must_both_match(project):
     plan(at="2026-03-01T10:05:00Z")
     assert "not in a user turn timestamped 2026-03-01T10:05:00Z" in call(*edit(repo))[1]
     plan(message="go ahead with all of it")
-    assert "is in no user turn of this project's transcripts" in call(*edit(repo))[1]
+    assert "no user turn of this project's transcripts holds the approval message. " in call(*edit(repo))[1]
+
+
+QUEUED_FORMS = [
+    {"type": "attachment", "timestamp": "2026-03-01T10:00:00.000Z",
+     "attachment": {"type": "queued_command", "prompt": "yes, build it"}},
+    {"type": "attachment", "timestamp": "2026-03-01T10:00:00.000Z",
+     "attachment": {"type": "queued_command", "prompt": [{"type": "text", "text": "yes, build it"}]}},
+    {"type": "queue-operation", "operation": "enqueue", "timestamp": "2026-03-01T10:00:00.000Z",
+     "content": "yes, build it"},
+]
+
+
+@pytest.mark.parametrize("record", QUEUED_FORMS, ids=["attachment", "attachment-in-parts", "queue-operation"])
+def test_h39_a6_an_approval_sent_while_the_agent_worked_is_named_as_a_queued_message(project, record):
+    """H-39 A6, decision 10 (D-H-16-1): the approval was sent while the agent worked, so the transcript holds it as
+    a queued record and never as the person's turn. The guard's check says so and says what to do; before, it said
+    only that the message was not in a user turn."""
+    repo, call, plan, turns = project
+    plan()
+    turns(record)
+    decision, why = call(*edit(repo))
+    assert decision == "deny", why
+    assert "unit-7-plan.md: a message queued while the agent was working holds the approval message, and" in why, why
+    assert "Send the words again as an ordinary message, and give that message's time" in why, why
+    turns(record, USER)                                   # sent again as a turn of their own: proven
+    assert call(*edit(repo)) == ("allow", "")
 
 
 def test_no_transcript_means_no_proof(project):
