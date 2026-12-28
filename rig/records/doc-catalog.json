@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "8971f8da0fd4",
+   "digest": "7cb602427d2a",
    "inbound": 2
   },
   {
@@ -1341,12 +1341,16 @@
     "Staged files",
     "Documentation sweep",
     "Standard passes",
+    "After the commit: the pull request, the merge and the tiers (P1 to P4)",
+    "M2: the rehearsal on TestPyPI",
+    "M3: the publication to PyPI",
+    "The records commit",
     "Findings",
     "What surprised us"
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "6227a6652ac0",
+   "digest": "e466b89dcbb9",
    "inbound": 0
   },
   {
@@ -1614,6 +1618,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "ecba57c25ed1",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-28-0.25.6-published.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-28: IntelliRig 0.25.6 is on PyPI",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-28",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-28: IntelliRig 0.25.6 is on PyPI",
+    "What shipped",
+    "What changed since 0.25.5",
+    "What that project runs",
+    "What is not in 0.25.6"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "2c9d2af6db50",
    "inbound": 0
   },
   {
@@ -2934,7 +2961,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "c0b7bd587a2b",
+   "digest": "02f1486eabaa",
    "inbound": 0
   },
   {
@@ -3655,7 +3682,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "d72ca7b93bdf",
+   "digest": "813074764842",
    "inbound": 0
   },
   {
@@ -4812,11 +4839,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 163,
+  "documents": 164,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 104
+   "record": 105
   },
   "broken_links": 0
  }

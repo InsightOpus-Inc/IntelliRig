@@ -441,7 +441,9 @@ that the publication did not wait for the last one
 (`python core/intellirig rule --show tier-3-at-38-of-39-does-not-hold-the-first-publication`).
 The second, 0.25.5, was published on 2026-12-27 from a commit both tiers had
 passed on: tier 3 passed every play there, for the first time on any commit
-(`python tests/live/run_log.py show` lists the runs on record). The check
+(`python tests/live/run_log.py show` lists the runs on record). The third,
+0.25.6, was published on 2026-12-28 the same way: both tiers passed on its
+commit, tier 3 again in every play. The check
 that holds a release to both tiers is written, and is not part of the release
 run:
 

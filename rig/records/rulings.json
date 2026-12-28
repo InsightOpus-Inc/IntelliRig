@@ -161,6 +161,17 @@
    "by": "balajilx <balajilx@gmail.com>",
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-27T00:58:36Z in c4e7a6d2-11ff-41fb-a16e-a6281261ed52.jsonl"
+  },
+  {
+   "id": "2026-12-28-publish-release",
+   "date": "2026-12-28",
+   "ruling": "I consent to publishing intellirig 0.25.6 from a782626 to PyPI",
+   "words": "I consent to publishing intellirig 0.25.6 from a782626 to PyPI",
+   "question": "May intellirig 0.25.6, built from the merge commit a782626, be published to PyPI under the name intellirig, by the tag v0.25.6 and publish.yml, with a signed GitHub release? The upload cannot be replaced, only yanked.",
+   "at": "2026-12-28T20:13:48Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-28T20:13:48Z in 480f8a51-83be-4f65-b555-3cbfb6f4d823.jsonl"
   }
  ],
  "questions": []
