@@ -50,11 +50,53 @@ def prefilter(message: str) -> str:
     return max(runs, key=len) if runs else ""
 
 
-def find_approval(transcript_dir: Path, message: str, at: str) -> tuple[bool, str]:
-    """Is `message` in a user turn timestamped `at`, in any transcript of the project?"""
+# A message a person sends while the agent is working is kept as an attachment or a queue operation, never as their
+# turn, so its words cannot be proven (D-H-16-1). The reader says so itself, in one sentence for every caller (H-39,
+# decision 10). `{what}` is the sentence's object, so any name for what is being proven reads as English.
+QUEUED = ("a message queued while the agent was working holds {what}, and the transcript does not keep such a "
+          "message as the person's turn, so it cannot be proven (D-H-16-1). Send the words again as an ordinary "
+          "message, and give that message's time")
+
+
+def queued_texts(rec: dict) -> list[str]:
+    """The text of a message the person queued while the agent worked, when this record is one."""
+    att = rec.get("attachment") if isinstance(rec.get("attachment"), dict) else {}
+    if att.get("type") == "queued_command":
+        prompt = att.get("prompt")
+        return [prompt] if isinstance(prompt, str) else [p.get("text", "") for p in prompt or [] if isinstance(p, dict)]
+    if rec.get("type") == "queue-operation" and isinstance(rec.get("content"), str):
+        return [rec["content"]]
+    return []
+
+
+def queued(folder: Path, words: str) -> bool:
+    """Are the words in a message the person queued while the agent worked?"""
+    needle = " ".join(words.split())
+    if not needle or not folder.is_dir():
+        return False
+    for f in folder.glob("*.jsonl"):
+        try:
+            lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for ln in lines:
+            if "queue" not in ln:
+                continue
+            try:
+                rec = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and any(needle in " ".join(t.split()) for t in queued_texts(rec)):
+                return True
+    return False
+
+
+def find_approval(transcript_dir: Path, message: str, at: str, what: str = "the approval message") -> tuple[bool, str]:
+    """Is `message` in a user turn timestamped `at`, in any transcript of the project? `what` names what is being
+    proven, for the sentence that says why not."""
     needle = " ".join(message.split())
     pre = prefilter(message)
-    elsewhere = False
+    elsewhere = another_turn = False
     try:
         files = sorted(transcript_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
@@ -80,9 +122,13 @@ def find_approval(transcript_dir: Path, message: str, at: str) -> tuple[bool, st
                 if any(needle in " ".join(t.split()) for t in texts):
                     if second(rec.get("timestamp", "")) == at:
                         return True, f"user turn at {at} in {f.name}"
-                    elsewhere = True
-    if elsewhere:
-        return False, f"the approval message appears in the transcripts, but not in a user turn timestamped {at}"
-    return False, ("the approval message is in no user turn of this project's transcripts. Claude Code deletes "
-                   "transcripts older than cleanupPeriodDays (30 by default): if the approval is older than that, "
-                   "raise the setting in .claude/settings.json and ask for the approval again")
+                    another_turn = True
+    # A person's turn at another time is the nearer answer: the time is what to correct. Then a queued message, read
+    # with no filter on the line, as `queued` always read it.
+    if not another_turn and queued(transcript_dir, message):
+        return False, QUEUED.format(what=what)
+    if elsewhere or another_turn:
+        return False, f"the transcripts hold {what}, but not in a user turn timestamped {at}"
+    return False, (f"no user turn of this project's transcripts holds {what}. Claude Code deletes transcripts older "
+                   "than cleanupPeriodDays (30 by default): if the words are older than that, raise the setting in "
+                   ".claude/settings.json and ask for them again")

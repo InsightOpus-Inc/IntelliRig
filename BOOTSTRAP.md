@@ -134,8 +134,10 @@ bootstrap would be refused, can settle it once by a ruling:
 2. In a commit of its own, `ci.judged_after` in `rig.config.json` names that
    commit in full and the ruling, with a harness-log entry naming
    `ci.judged_after`, and the causal graph and document catalogue `rig regen`
-   rebuilt from the entry. The commit gate refuses it if anything else is in
-   it, if the ruling is not in force, or if a remote already holds the commit.
+   rebuilt from the entry. The commit may also hold the sessions ledger and
+   the test-run log, which its own hook writes into it. The commit gate
+   refuses it if anything else is in it, if the ruling is not in force, or if
+   a remote already holds the commit.
 3. `rig gates --ci` then lists each commit up to the starting point as "not
    judged: before the starting point set by ruling <id>", and judges the rest.
 
@@ -811,7 +813,7 @@ What an update does, and never does:
 
 | | |
 |---|---|
-| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file and the "Development setup" section; the CI workflow, where the project has one, with the new pinned version. `rig join` and `rig verify` are run, and then `rig regen` rebuilds every generated store, the document catalog last, after the last file the update writes. |
+| Updated | The requirement in `rig.config.json` and the project's manifest; the declared surface; each agent's hook settings; the harness section of the instruction file and the "Development setup" section; the CI workflow, where the project has one, with the new pinned version (the update writes that file whole and names each line it replaces, as "it replaced <n> line(s) the new file does not hold", and the dry run names them as "would replace": a step the project added to the workflow is put back by hand afterwards). `rig join` and `rig verify` are run, and then `rig regen` rebuilds every generated store, the document catalog last, after the last file the update writes. |
 | Added | Gates this version has and the project lacks, but for the two that are offered and added only on a yes: the role-skills gate and the script gate. The project's own gate lines, and any gate it switched off, stay as they are. |
 | Seeds | `rig seeds update` to this version: `rig/seeds/intellirig/` and its lock are replaced with the chosen groups of this version. A new seed rule or guard entry arrives proposed, not in force, until the person accepts it (`rig seeds review`; `seeds.new: "accept"` in the lock puts new seeds in force at once). A changed rule in force is applied, and review shows its difference. A changed guard entry is held at the earlier version until accepted. Each new seed rule is compared with the project's own rules in `rig/reports/seed-update.md`. |
 | Never touched | The constitution (a draft takes an offered article only on the person's yes), both logs (but for the update's own entry in the harness log), the plans, the project's rules and overlays in `rig/rules/`, `rig/guard-rules.json`, every recorded strike, and every `rig.config.json` key but these: `requires`, `packs`, the seed lock, what the person accepts of the offers listed below, three keys under `release` added where the project lacks them (`docs_sweep_from`, set to the day of the update, and `docs_describe` and `docs_cover`, both empty), and, with the supply-chain pack on, `separation.harness`, which gains the pack's three files. A value the project set in a `release` key or in `separation.harness` is kept; `requires` is rewritten to name this version, with the project's other requirements kept. |
@@ -883,8 +885,11 @@ list.
 compaction is recorded when it has completed and a guard that cannot start
 no longer refuses one. The surface allows `PostCompact` and no longer
 `PreCompact`. A hook of the project's own under `PreCompact` stays in the
-settings; as after any update, what the project added to its surface for a
-hook of its own (its command, and here the event) has to be added again.
+settings; as after any update up to 0.25.5, what the project added to its
+surface for a hook of its own (its command, and here the event) has to be
+added again. From 0.25.6 an update keeps what a project added to its
+surface, and a project that updates from 0.20.0 to 0.22.0 goes on allowing
+`PreCompact` there, with nothing registered under it.
 From the first commit after the update, a commit that closes a unit prints
 one line saying the next unit starts best in a new session, and `rig status`
 lists the sessions on the machine that closed one. The guard entry that puts
@@ -923,6 +928,14 @@ the record in the new shape. It is the first version on PyPI: from it,
 missed-pickup oracle reads a file's whole path in a deferral's words, so a
 longer path that ends in a changed file's name is no longer reported, and
 the package's page on PyPI shows the logo and the Python versions.
+0.25.6 needs no migration either, and changes nothing a project holds: a
+requirement whose program a machine lacks is a `MISSING` row and never a
+traceback, a log entry can overturn a plan other than the one it cites, the
+commit that sets `ci.judged_after` may hold the sessions ledger and the
+test-run log its hook writes, a message queued while the agent worked is
+named wherever a person's words are proven, `rig update` names each line of
+the CI workflow it replaces and keeps what a project added to its surface,
+and the package's page links to the site.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

@@ -172,6 +172,42 @@ def test_remove_in_project_mode_takes_the_machinery_out_on_a_branch_and_keeps_th
     assert "Harness removed with rig remove" in (copy / "docs/history/harness-log.md").read_text()
 
 
+def test_h39_a4_a_removal_commit_made_with_a_session_row_pending_passes_its_replay(adopted):
+    """H-39 A4, decision 6: the removal commit is the other commit a gate limits, so it is made through its hook
+    with a session row pending, as the starting-point commit is. The hook judges a removal by the removal check
+    alone and writes no ledger line into it, and the replay passes; with the ledger in the commit, as the hook of
+    any other commit would have put it, the replay passes too."""
+    me = adopted
+    base = git(me, "rev-parse", "HEAD").stdout.strip()
+    session = {"session_id": "the-session-id", "cwd": str(me)}
+    for payload in ({**session, "hook_event_name": "SessionStart", "source": "startup", "model": "model-a"},
+                    {**session, "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}}):
+        r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "claude-code"], cwd=me, capture_output=True,
+                           input=json.dumps(payload).encode("utf-8"), env={**ENV, "CLAUDE_PROJECT_DIR": str(me)})
+        assert r.returncode == 0, r.stderr                               # a session worked: a row is pending
+    r = rig(me, "remove", "--branch", "drop")
+    assert r.returncode == 0, r.stdout + r.stderr
+    git(me, "add", "-A")
+    c = git(me, "commit", "-m", "H-2: Remove IntelliRig")
+    out = c.stdout + c.stderr
+    assert c.returncode == 0, out
+    assert "it is judged by the removal check" in out, out
+    replay = rig(me, "gates", "--ci", f"{base}..HEAD")
+    assert replay.returncode == 0, replay.stdout + replay.stderr
+    assert "passes" in replay.stdout and "REFUSED" not in replay.stdout, replay.stdout
+    ledger = "rig/records/sessions.jsonl"
+    if ledger not in git(me, "show", "--name-only", "--format=", "HEAD").stdout.split():
+        (me / ledger).parent.mkdir(parents=True, exist_ok=True)
+        (me / ledger).write_text('{"agent": "claude-code"}\n', encoding="utf-8")
+        git(me, "add", "-f", ledger)
+        amended = git(me, "-c", "core.hooksPath=/nonexistent-h39", "commit", "-q", "--amend", "--no-edit")
+        assert amended.returncode == 0, amended.stdout + amended.stderr
+    assert ledger in git(me, "show", "--name-only", "--format=", "HEAD").stdout.split()
+    replay = rig(me, "gates", "--ci", f"{base}..HEAD")
+    assert replay.returncode == 0, replay.stdout + replay.stderr
+    assert "passes" in replay.stdout and "REFUSED" not in replay.stdout, replay.stdout
+
+
 def test_a_member_clone_after_the_removal_commits_with_the_note_and_leave_works_without_a_config(adopted, tmp_path):
     """A28."""
     me = adopted
@@ -439,9 +475,10 @@ def _to_0_22_0(me: Path, settings_rel: str) -> None:
                                                 ("personal", ".claude/settings.local.json")])
 def test_h29_a24_an_update_moves_the_guard_from_precompact_to_postcompact(tmp_path, mode, settings_rel):
     """H-29 A24 (Amendments 1 and 2): no migration; `rig update` registers the guard where a compaction has
-    completed and takes it out of PreCompact, where a guard that could not start refused the compaction. In both
-    modes the update replaces what the surface says of the settings file with the adapter's fragment, so the
-    surface allows PostCompact and no longer PreCompact."""
+    completed and takes it out of PreCompact, where a guard that could not start refused the compaction. The
+    surface allows PostCompact in both modes. H-39 Amendment 1: from 0.25.6 an update only adds to a project's
+    surface, so in project mode PreCompact stays allowed with nothing registered there; in personal mode the
+    surface is written whole and no longer holds it."""
     me = team(tmp_path)
     answers = {"agents": ["claude-code"]} if mode == "project" else {"agents": ["claude-code"], "mode": "personal"}
     assert install(me, answers).returncode == 0
@@ -456,7 +493,8 @@ def test_h29_a24_an_update_moves_the_guard_from_precompact_to_postcompact(tmp_pa
     assert {"PreToolUse", "Stop", "SessionStart", "PostCompact"} == set(hooks)      # the guard is gone from PreCompact
     assert [h["command"] for g in hooks["PostCompact"] for h in g["hooks"]] == [guard_command()]
     allowed = json.loads((me / "rig" / "surface.json").read_text(encoding="utf-8"))["settings_files"][settings_rel]
-    assert "PostCompact" in allowed["allowed_events"] and "PreCompact" not in allowed["allowed_events"]
+    assert "PostCompact" in allowed["allowed_events"]
+    assert ("PreCompact" in allowed["allowed_events"]) == (mode == "project")       # H-39 Amendment 1
     check = rig(me, "surface")
     assert check.returncode == 0, check.stdout + check.stderr
 

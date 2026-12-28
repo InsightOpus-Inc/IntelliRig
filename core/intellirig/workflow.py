@@ -88,6 +88,8 @@ def text(how: str, branch: str = "main", sha256: str | None = None) -> str:
         f"# Written by IntelliRig {__version__} (rig init, rig promote): the harness's gates, run on the server.",
         "# A member can skip the local hooks; this check is the one gate nobody skips once the branch protection",
         "# requires it. It is a file of the harness: change it only with a harness-log entry naming it.",
+        "# rig update writes this file again for each version, and names every line it replaces: a step added",
+        "# here is put back by hand after an update.",
         "# It runs on pull_request, never pull_request_target, so a pull request cannot run with the base",
         "# branch's workflow or with the repository's secrets.",
         "name: intellirig",
@@ -145,6 +147,28 @@ def text(how: str, branch: str = "main", sha256: str | None = None) -> str:
         "        run: rig roles --ci \"$PR_BASE\" \"$PR_HEAD\" \"$PR_NUMBER\"",
     ]
     return "\n".join(lines) + "\n"
+
+
+def replaced(root: Path, how: str) -> list[str]:
+    """The lines of the workflow on disk that the file `write` is about to write does not hold, in the file's order,
+    each once: what an update takes out, the pinned version's own lines and any step a project added among them
+    (H-39, decision 12). Empty where there is no file, or the file is already the one `write` would write."""
+    path = root / PATH
+    if not path.is_file():
+        return []
+    new = set(text(how, default_branch(root), wheel_hash()).splitlines())
+    out: list[str] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.strip() and line not in new and line not in out:
+            out.append(line)
+    return out
+
+
+def replaced_note(lines: list[str], would: bool = False) -> str:
+    """What `rig update` says of the lines it replaces, after a real run and in a dry run."""
+    head = (f"{PATH}: would replace {len(lines)} line(s) the new file does not hold:" if would
+            else f"it replaced {len(lines)} line(s) the new file does not hold:")
+    return "\n".join([head, *(f"  | {ln}" for ln in lines)])
 
 
 def write(root: Path, how: str) -> bool:

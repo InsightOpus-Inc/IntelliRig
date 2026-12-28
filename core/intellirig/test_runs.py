@@ -53,9 +53,6 @@ RIG = {
 UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 CHECKPOINT = "Rig-Tested: no (checkpoint)"
 PASSED = ("passed", "success")
-QUEUED = ("the words are in a message queued while the agent was working, which the transcript does not keep as "
-          "the person's turn, so it cannot be proven (D-H-16-1). Send them again as an ordinary message, and settle "
-          "the row with that message's time")
 
 
 def _git(root: Path, *args: str) -> str:
@@ -267,45 +264,12 @@ def prove(root: Path, words: str, at: str) -> str:
     transcripts exist and the words are not in a user turn at `at`, naming a queued message when it was one."""
     from . import rulings
     try:
-        how, where = rulings.prove(root, words, at)
+        # The transcript reader names a queued message itself (H-39, decision 10): one sentence, here, for
+        # `rig rule` and for the guard's check of an approval.
+        how, where = rulings.prove(root, words, at, what="the person's words")
     except rulings.RulingError as e:
-        if queued(rulings.transcript_dir(root), words):
-            raise ValueError(QUEUED) from e
-        raise ValueError(str(e).replace("the ruling's words", "the person's words")) from e
+        raise ValueError(str(e)) from e
     return where if how == "transcript" else f"unproven: {where}"
-
-
-def queued(folder: Path, words: str) -> bool:
-    """Are the words in a message the person queued while the agent worked? Such a message is kept as an
-    attachment or a queue operation, not as the person's turn."""
-    needle = " ".join(words.split())
-    if not needle or not folder.is_dir():
-        return False
-    for f in folder.glob("*.jsonl"):
-        try:
-            lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
-        except OSError:
-            continue
-        for ln in lines:
-            if "queue" not in ln:
-                continue
-            try:
-                rec = json.loads(ln)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict):
-                continue
-            att = rec.get("attachment") if isinstance(rec.get("attachment"), dict) else {}
-            texts: list[str] = []
-            if att.get("type") == "queued_command":
-                prompt = att.get("prompt")
-                texts = [prompt] if isinstance(prompt, str) else [p.get("text", "") for p in prompt or []
-                                                                   if isinstance(p, dict)]
-            elif rec.get("type") == "queue-operation" and isinstance(rec.get("content"), str):
-                texts = [rec["content"]]
-            if any(needle in " ".join(t.split()) for t in texts):
-                return True
-    return False
 
 
 def settle(root: Path, cfg: dict, plan: str, row: str, words: str, at: str) -> dict:

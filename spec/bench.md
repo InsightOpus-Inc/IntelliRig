@@ -53,7 +53,8 @@ Standing is what the record shows, one decision class at a time.
 6. **A reversal is declared.** A log entry carries `overturns:<what>` and
    `because:judgment` or `because:world`. It lands on the latest ruling about
    that thing. The lint refuses an overturning that names nothing on the
-   record or gives no reason.
+   record or gives no reason. An overturning that names a plan's path lands
+   on that plan's approval, whichever plan the entry itself cites (H-39).
 7. **Reversal rate** is the share of a person's rulings overturned
    `because:judgment`. A ruling overturned `because:world` is shown and not
    counted: without that separation the measure punishes ruling, and people

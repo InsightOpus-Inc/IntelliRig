@@ -29,7 +29,11 @@ How cause and effect are written into the change record as data. Reference:
    **Work says what it overturns.** `overturns:` names a deferral, a plan's
    path or `rule:<name>` whose ruling is reversed, and must come with
    `because:judgment` or `because:world`. This feeds the bench
-   (`spec/bench.md`).
+   (`spec/bench.md`). The plan after `overturns:` may be another than the
+   one the entry cites with `plan:`: its path inside the annotation's
+   brackets is the ruling being reversed, and is not naming a plan in the
+   text. The same path anywhere else in the entry is still refused, since
+   citing a plan is what closes it (H-39).
 7. **A bracket is data only where the grammar says.** In a commit message, on
    a line of its own. Quoted mid-sentence it is prose.
 8. **Adoption has a date.** Entries before `grammar.adopted` are legacy:

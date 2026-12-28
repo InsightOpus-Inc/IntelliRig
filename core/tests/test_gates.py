@@ -57,6 +57,26 @@ def test_a_missing_binary_is_a_named_failure(repo):
     assert detail.startswith("could not start") and "exit" not in detail.split(":", 1)[0]
 
 
+def test_h39_a2_a_manifest_line_whose_program_is_gone_says_where_it_is_and_what_to_do(repo, capsys):
+    """H-39 A2, decision 2: the failure names the program, the manifest and the line, and says that the committed
+    manifest judges the commit that takes the line out too. No traceback."""
+    manifest(repo, "no-such-program-h39 --staged", "python -c pass")
+    assert run(repo) == 1
+    failed, passed = log(repo)
+    assert failed["detail"].startswith("could not start `no-such-program-h39`: "), failed["detail"]
+    assert passed["status"] == "pass"                                  # the other gates still run
+    out = capsys.readouterr().out
+    assert "`no-such-program-h39 --staged` is a line of .githooks/fast-gates.txt" in out, out
+    assert "judges every commit, the one that takes the line out included: install the program" in out, out
+    assert "Traceback" not in out
+
+
+def test_h39_a2_a_gate_that_ran_and_failed_gets_no_hint_about_a_missing_program(repo, capsys):
+    manifest(repo, 'python -c "raise SystemExit(3)"')
+    assert run(repo) == 1
+    assert "cannot be started on this machine" not in capsys.readouterr().out
+
+
 def test_a3_a_failing_gate_names_how_its_process_ended(repo, capsys):
     """H-22, decision 3 (D-H-22-1): a gate whose only line reads like a pass, and which exits 3, is recorded and
     printed with its exit code; a passing gate shows none."""

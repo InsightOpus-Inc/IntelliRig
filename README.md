@@ -11,6 +11,8 @@
 
 **Checks, not trust, for AI coding agents.**
 
+The site, with the documentation: [intellirig.dev](https://intellirig.dev/).
+
 IntelliRig sits between a coding agent and your repository. It runs your
 checks before every commit and refuses the ones that fail, asks you before the
 agent does something you would want to see first, and keeps a record of why
@@ -370,7 +372,7 @@ elsewhere install your system's package. `rig join` says what a machine lacks.
 
 ## Project status
 
-IntelliRig is young, at version 0.25.5, and is developed under its own
+IntelliRig is young, at version 0.25.6, and is developed under its own
 harness: every change to this repository passes its own gates.
 
 | Rules | Count |

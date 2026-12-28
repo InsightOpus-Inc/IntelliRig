@@ -94,8 +94,14 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
                                 f"add \"{e['date']}\" {place}")
         # A plan is closed by the `plan:` token, not by naming its file in the prose. An entry that names
         # one and does not cite it leaves the plan open, and an open approved plan goes on allowing code.
+        # A plan whose approval the entry overturns is named in `overturns:`, at its place inside the annotation's
+        # brackets, and that is not naming it in the text: the plan an entry overturns may be another than the one
+        # it cites (H-39, decision 3). The same path anywhere else in the entry is still refused.
         cited = (ann or {}).get("plan")
+        overturned = grammar.overturns_spans(e["text"]) if ann else []
         for m in re.finditer(re.escape(cfg["paths"]["plans"]) + r"/[\w.-]+\.md", e["text"]):
+            if any(a <= m.start() and m.end() <= b for a, b in overturned):
+                continue
             if m.group(0) != cited and (root / m.group(0)).is_file():
                 problems.append(f"names {m.group(0)} in its text without citing it. Put plan:{m.group(0)} inside the "
                                 "annotation's brackets: citing a plan is what closes it")

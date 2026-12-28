@@ -44,7 +44,13 @@ rule retired by adoption, `forgotten:<slug>`) keep the older form
    the project's session transcripts as `rig approve` does: one user turn,
    timestamped `at`, never an assistant turn, a tool result or an injected
    record. Words found elsewhere, or not at that time, are refused and
-   nothing is written. Where the project has no transcripts on this machine
+   nothing is written. A message sent while the agent was working is kept
+   as a queued record and never as the person's turn, so it cannot be
+   proven; the transcript reader names it in one sentence, for `rig rule`,
+   for the session guard's check of a plan's approval and for
+   `acceptance_table --settle`, and says to send the words again as an
+   ordinary message (H-39; D-H-16-1 is the limit itself, still open). Where
+   the project has no transcripts on this machine
    the ruling is recorded `unproven`. `rig rule --list` marks it so and
    `--show` prints its `proof`; the memory index, which lists the standing
    rulings, does not mark it (D-H-28-2).

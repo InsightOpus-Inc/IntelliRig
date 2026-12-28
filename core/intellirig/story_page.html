@@ -119,12 +119,17 @@ function modelBands(el,upto){
   if(!names.length){el.innerHTML=`<div class="empty">No session is on the record yet. Each commit made through the rig's hooks adds a line for the sessions that worked on it, naming the model the agent recorded.</div>`;return}
   const W=1100,L=38,R=150,pw=W-L-R,rh=18,H=(names.length+2)*rh+6, x=i=>L+pw*i/N, bw=Math.max(4,pw/N);
   const pal=["var(--s1)","var(--s2)","var(--s3)","var(--accent)","var(--attn)","var(--off)"];
+  // H-39: a bar is as wide as a day and centred on its day, so the first and the last day's bars reached half a day
+  // past the plot, the last one over the row's label. A bar and a mark are cut at the plot's two edges.
+  const cut=(a,b)=>{const l=Math.max(L,a),r=Math.min(L+pw,b);return [l,Math.max(0,r-l)]};
   let g="";
   const row=(k,label)=>{const y=4+k*rh;g+=`<line x1="${L}" x2="${L+pw}" y1="${y+8}" y2="${y+8}" stroke="var(--grid)"/><text x="${L+pw+10}" y="${y+12}" style="fill:var(--ink);font-size:12px">${E(label)}</text>`;return y};
   names.forEach((n,k)=>{const y=row(k,n);days.forEach(d=>{const i=day(d.date)-d0;if(d.models[n]==null||i<0||i>N)return;
-    g+=`<rect class="band" x="${x(i)-bw/2}" y="${y+2}" width="${bw}" height="12" rx="2" fill="${pal[k%pal.length]}"><title>${E(n)}: ${d.models[n]} calls on ${nice(d.date)}</title></rect>`})});
+    const [bx,bwd]=cut(x(i)-bw/2,x(i)+bw/2);
+    g+=`<rect class="band" x="${bx}" y="${y+2}" width="${bwd}" height="12" rx="2" fill="${pal[k%pal.length]}"><title>${E(n)}: ${d.models[n]} calls on ${nice(d.date)}</title></rect>`})});
   const marks=(k,label,items,color)=>{const y=row(k,label);items.forEach(m=>{const i=day(m.d)-d0;if(m.d>T||i<0||i>N)return;
-    g+=`<rect x="${x(i)-1}" y="${y+2}" width="2" height="12" fill="${color}"><title>${nice(m.d)}: ${E(m.t)}</title></rect>`})};
+    const [mx,mw]=cut(x(i)-1,x(i)+1);
+    g+=`<rect x="${mx}" y="${y+2}" width="${mw}" height="12" fill="${color}"><title>${nice(m.d)}: ${E(m.t)}</title></rect>`})};
   marks(names.length,"Releases",(D.releases||[]).map(r=>({d:r.date,t:r.title})),"var(--ink)");
   marks(names.length+1,"Rule changes",learned.flatMap(r=>[{d:r.written,t:"Rule written: "+r.name.replace(/-/g," ")}].concat(r.promoted?[{d:r.promoted,t:"Became a check: "+r.name.replace(/-/g," ")}]:[])),"var(--s1)");
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Which model did the work on each day, with releases and rule changes">${g}</svg>`;

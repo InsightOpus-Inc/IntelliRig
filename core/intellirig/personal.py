@@ -271,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         # Project mode: a commit that removes the harness passes only as the removal `rig remove` makes (H-20).
         # H-35, decision 10: so is a commit that sets or moves where `rig gates --ci` starts judging.
         from .remove import removal_problems
-        from .ci import start_problems
+        from .ci import start_problems, start_staged
         problems = removal_problems(root, cfg)
         for p in problems:
             print(f"removal: {p}")
@@ -279,8 +279,12 @@ def main(argv: list[str] | None = None) -> int:
         for p in start:
             print(f"starting point: {p}")
         if not problems and not start:
-            print("personal: project mode: no file of a personal harness to check, no removal staged, and no "
-                  "starting point set")
+            # H-39: a commit that sets the starting point as it may is not told that none is set.
+            if start_staged(root) is not None:
+                print("starting point: the commit sets ci.judged_after as it may")
+            else:
+                print("personal: project mode: no file of a personal harness to check, no removal staged, and no "
+                      "starting point set")
         return 1 if problems or start else 0
     staged = staged_harness(root)
     for n in staged:

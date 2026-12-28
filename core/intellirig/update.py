@@ -600,9 +600,13 @@ def apply(u: dict, say=print) -> int:
         inst.write(target, inst.GUARD_RULES, json.dumps(inst.OWN_GUARD, indent=2) + "\n")
 
     how = "none" if mine else inst.resolved_how(target, answers)
+    # H-39, decision 12: the file is written whole, so what it held and the new one does not is read first, and said.
+    workflow_gone = workflow.replaced(target, inst.resolved_how(target, answers)) if wants_workflow else []
     workflow_changed = wants_workflow and workflow.write(target, inst.resolved_how(target, answers))
     if workflow_changed:
         say(f"wrote {workflow.PATH} for {u['to']}: rig gates --ci, IntelliRig pinned")
+        if workflow_gone:
+            say(workflow.replaced_note(workflow_gone))
     for name in inst.instruction_files(answers):
         _replace_section(target / name, inst.instruction_section(cfg, find_links=answers["find_links"],
                                                                  imports=name in inst.IMPORTING, personal=mine))
@@ -970,6 +974,14 @@ def main(argv: list[str] | None = None, say=print, ask="terminal") -> int:
         say(render(u))
         if a.dry_run and not stopped and nothing_to_update(u) and not a.refresh:
             say(f"\n{NOTHING}")
+        elif a.dry_run and not stopped:
+            # H-39, decision 12: the dry run names what a real run would replace in the workflow. Not where the
+            # update stops or has nothing to do: there the file is not written.
+            from . import workflow
+            gone = ([] if u["answers"].get("mode") == "personal"
+                    else workflow.replaced(target, inst.resolved_how(target, u["answers"])))
+            if gone:
+                say("\n" + workflow.replaced_note(gone, would=True))
         say("\nDry run: nothing was written." if not stopped else
             "\nSTOPPED: nothing more was written. Settle each STOP with the owner, then update again.")
         if stopped and began:

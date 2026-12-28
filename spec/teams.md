@@ -177,7 +177,11 @@ example. A project that depends on one says so in `rig.config.json`:
 
 `rig join` and `rig verify` run each check and report a failing one as
 MISSING, with whatever the check printed. A member learns what to install
-when they join, not at their first refused commit.
+when they join, not at their first refused commit. A check whose program
+cannot be started on the machine is a failing check: the row names the
+program and carries the check's `install` hint, as for one that ran and
+failed (H-39). At the harness level, which a commit that changes the
+harness runs here and on the server, the row is an advisory either way.
 
 `rig join` also prints an advisory when the session guard's script entries
 are in force, or the script gate is on, and the machine lacks ShellCheck or

@@ -141,10 +141,15 @@ def checks(root: Path, cfg: dict, harness: bool = False) -> list[tuple[str, str,
             + ": a clone would not get it, and a teammate's gates or guard would be missing or fail")
 
     for need in rig_config.machine_checks(cfg):
-        r = rig_gates._run(rig_gates.as_argv(need["check"]), root, detached=True,
-                           extra={"PYTHONPATH": tools_path(root)})
-        said = (r.stdout or r.stderr or "").strip().splitlines()
-        row(r.returncode == 0, f"this machine has what the project requires: {need['name']}",
+        cmd = rig_gates.as_argv(need["check"])
+        try:
+            r = rig_gates._run(cmd, root, detached=True, extra={"PYTHONPATH": tools_path(root)})
+            met, said = r.returncode == 0, (r.stdout or r.stderr or "").strip().splitlines()
+        except OSError as e:
+            # H-39, decision 1: a program that cannot be started is a requirement this machine does not meet, the
+            # same row as a check that ran and failed, and never a traceback where the install hint should be.
+            met, said = False, [f"`{cmd[0] if cmd else need['check']}` could not be started ({e.strerror or e})"]
+        row(met, f"this machine has what the project requires: {need['name']}",
             " ".join(x for x in (said[-1] if said else "", need.get("install", "")) if x), advisory=harness)
 
     log = root / cfg["paths"]["run_log"]

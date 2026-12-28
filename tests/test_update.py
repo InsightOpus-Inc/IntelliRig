@@ -159,6 +159,98 @@ def test_an_update_keeps_what_the_project_decided(project):
     assert "gates added (0)" in again and "added:" not in again and "changed:" not in again
 
 
+WORKFLOW = ".github/workflows/intellirig.yml"
+OUR_STEP = ["      - name: Our own check", "        run: ./scripts/our-check.sh"]
+
+
+def an_older_workflow_with_a_step_of_ours(target) -> str:
+    """The workflow as the version before wrote it, with a step the project added, as the file's header allows
+    with a harness-log entry. Returns the header line of the version before."""
+    path = target / WORKFLOW
+    text = path.read_text(encoding="utf-8")
+    assert f"# Written by IntelliRig {__version__} " in text and "    branches: [main]" in text
+    assert git(target, "branch", "-M", "main").returncode == 0     # the branch the workflow names, whatever git's default
+    older = text.replace(f"# Written by IntelliRig {__version__} ", "# Written by IntelliRig 0.0.1 ")
+    path.write_text(older + "\n".join(OUR_STEP) + "\n", encoding="utf-8", newline="\n")
+    return next(ln for ln in older.splitlines() if ln.startswith("# Written by IntelliRig 0.0.1 "))
+
+
+def test_h39_a7_an_update_names_each_line_of_the_workflow_it_replaces(project):
+    """H-39 A7, decision 12: the update writes the workflow whole, and said only "wrote ... for <version>": a step
+    a project had added left without a word, and the dry run did not name the file."""
+    age(project)
+    header = an_older_workflow_with_a_step_of_ours(project)
+    held = (project / WORKFLOW).read_bytes()
+    named = [header, *OUR_STEP]
+
+    dry = run(project, "--dry-run")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    assert (f"{WORKFLOW}: would replace 3 line(s) the new file does not hold:\n"
+            + "".join(f"  | {ln}\n" for ln in named)) in dry.stdout, dry.stdout
+    assert "Dry run: nothing was written." in dry.stdout and (project / WORKFLOW).read_bytes() == held
+
+    out = answered(project, IN_PLACE)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert (f"wrote {WORKFLOW} for {__version__}: rig gates --ci, IntelliRig pinned\n"
+            "it replaced 3 line(s) the new file does not hold:\n"
+            + "".join(f"  | {ln}\n" for ln in named)) in out.stdout, out.stdout
+    now = (project / WORKFLOW).read_text(encoding="utf-8")
+    assert OUR_STEP[0] not in now and f"# Written by IntelliRig {__version__} " in now
+    assert "rig update writes this file again for each version, and names every line it replaces" in now
+
+    # A workflow that is already the one this version writes is not mentioned, in a dry run or a real one.
+    git(project, "add", "-A")
+    assert git(project, "commit", "-m", "H-2: Update the harness").returncode == 0
+    again = run(project, "--dry-run", "--refresh")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "would replace" not in again.stdout and WORKFLOW + ":" not in again.stdout, again.stdout
+    real = answered(project, IN_PLACE, "--refresh")
+    assert "it replaced" not in real.stdout and f"wrote {WORKFLOW}" not in real.stdout, real.stdout
+
+
+def test_h39_a8_an_update_keeps_the_hook_command_a_project_allowed_in_its_surface(project):
+    """H-39 A8, decision 13 (D-H-29-6): a project runs a hook of its own beside the guard, and lists its command in
+    the surface, as the surface check asks. Each update merged IntelliRig's entry for the settings file over the
+    project's, so the command left the surface and the check then refused the project's own settings."""
+    age(project)
+    ours = "sh ./scripts/our-stop-hook.sh"
+    settings_path, surface_path = project / ".claude/settings.json", project / "rig/surface.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["hooks"]["Stop"] = [{"hooks": [{"type": "command", "command": ours}]}] + settings["hooks"].get("Stop", [])
+    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    refused = rig(project, "surface")
+    assert refused.returncode != 0 and "our-stop-hook" in refused.stdout, refused.stdout   # not on the surface yet
+    surface = json.loads(surface_path.read_text(encoding="utf-8"))
+    entry = surface["settings_files"][".claude/settings.json"]
+    shipped_commands = list(entry["allowed_commands"])
+    entry["allowed_commands"] = shipped_commands + [ours]
+    surface_path.write_text(json.dumps(surface, indent=2) + "\n", encoding="utf-8")
+    assert rig(project, "surface").returncode == 0
+
+    out = answered(project, IN_PLACE)
+    assert out.returncode == 0, out.stdout + out.stderr
+    after = json.loads(surface_path.read_text(encoding="utf-8"))["settings_files"][".claude/settings.json"]
+    assert ours in after["allowed_commands"] and set(shipped_commands) <= set(after["allowed_commands"]), after
+    assert ours in settings_path.read_text(encoding="utf-8")                   # the hook itself was kept, as before
+    passed = rig(project, "surface")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+
+
+def test_h39_a7_the_lines_an_update_replaces_are_the_files_own_each_once_and_in_its_order(tmp_path):
+    from intellirig import workflow
+    assert workflow.replaced(tmp_path, "none") == []                           # no file: nothing is replaced
+    path = tmp_path / WORKFLOW
+    path.parent.mkdir(parents=True)
+    new = workflow.text("none", workflow.default_branch(tmp_path), workflow.wheel_hash())
+    path.write_text(new, encoding="utf-8", newline="\n")
+    assert workflow.replaced(tmp_path, "none") == []                           # the file this version writes
+    lines = new.splitlines()
+    ours = ["      - name: Ours", "        run: echo one", "", "      - name: Ours", "        run: echo two"]
+    path.write_text("\n".join(lines[:8] + ours + lines[8:]) + "\n", encoding="utf-8", newline="\n")
+    assert workflow.replaced(tmp_path, "none") == ["      - name: Ours", "        run: echo one", "        run: echo two"]
+    assert workflow.replaced_note(["a", "b"]) == "it replaced 2 line(s) the new file does not hold:\n  | a\n  | b"
+
+
 def test_where_plans_are_required_the_update_drafts_one_for_the_owner(project):
     cfg = json.loads((project / "rig.config.json").read_text())
     cfg["plan"] = {"enforce": True}

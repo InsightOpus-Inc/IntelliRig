@@ -128,15 +128,17 @@ def _transcripts_module():
     return transcripts
 
 
-def prove(root: Path, words: str, at: str) -> tuple[str, str]:
+def prove(root: Path, words: str, at: str, what: str = "the ruling's words") -> tuple[str, str]:
     """('transcript', where) when the words are in a user turn at `at`; ('unproven', why) when no
-    transcript can be read here. Raises when transcripts exist and the words are not in a user turn then."""
+    transcript can be read here. Raises when transcripts exist and the words are not in a user turn then, in the
+    reader's own sentence, which names a message queued while the agent worked (H-39, decision 10). `what` is the
+    name that sentence gives the words."""
     folder = transcript_dir(root)
     if not folder.is_dir() or not any(folder.glob("*.jsonl")):
         return "unproven", f"no session transcripts for this project at {folder}"
-    ok, where = _transcripts_module().find_approval(folder, words, at)
+    ok, where = _transcripts_module().find_approval(folder, words, at, what)
     if not ok:
-        raise RulingError(where.replace("the approval message", "the ruling's words"))
+        raise RulingError(where)
     return "transcript", where
 
 

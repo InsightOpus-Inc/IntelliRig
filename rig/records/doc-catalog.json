@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "7a9aaa99ec60",
+   "digest": "5c8576cfe53a",
    "inbound": 4
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "bbc49ab487b2",
+   "digest": "2f3374b7607f",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "585f97c57519",
+   "digest": "245c98ab64a3",
    "inbound": 0
   },
   {
@@ -1313,6 +1313,43 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/audits/H-39-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-39: A requirement whose program is missing is a requirement not met, a log entry can overturn another plan, the commit that sets the starting point holds what its hook adds, the story's bars stay inside their chart, a queued message is named wherever a person's words are proven, an update says what it replaces in the workflow and keeps what a project added to its surface, and the package names the site: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-28",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-39: A requirement whose program is missing is a requirement not met, a log entry can overturn another plan, the commit that sets the starting point holds what its hook adds, the story's bars stay inside their chart, a queued message is named wherever a person's words are proven, an update says what it replaces in the workflow and keeps what a project added to its surface, and the package names the site: audit",
+    "The owner's rulings during the unit",
+    "Amendment 1, as put to the owner and as built",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Where the unit was built",
+    "Each handoff's reproduction, before and after (L2)",
+    "What the removal commit's test showed (decision 6)",
+    "A1 to A10",
+    "L1: section J's steps",
+    "L3: the two addresses at code complete",
+    "M1: the two pages for the owner",
+    "Staged files",
+    "Documentation sweep",
+    "Standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "6227a6652ac0",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/decisions/2026-12-01-publishing.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -1419,6 +1456,28 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/handoff-2026-12-23-product-links.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-23: eleven requests from the project that builds the site",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-23",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-23: eleven requests from the project that builds the site",
+    "The requests, one by one",
+    "What H-39 decided",
+    "What the reporting project runs after the release"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "849706277035",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/handoff-2026-12-23-unpushed-history.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -1485,6 +1544,76 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "4357edf47b43",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-25-overturning-another-plan.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-25: a log entry cannot overturn a plan other than the one it cites",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-25",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-25: a log entry cannot overturn a plan other than the one it cites",
+    "What happened",
+    "The finding",
+    "A second sighting of D-H-16-1",
+    "What H-39 decided",
+    "What the reporting project runs after the release"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "a3a91017adaf",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-25-starting-point-commit-and-the-ledger.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-25: the hook adds the sessions ledger to the one commit that may not hold it",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-25",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-25: the hook adds the sessions ledger to the one commit that may not hold it",
+    "What happened",
+    "The finding",
+    "What H-39 decided",
+    "What the reporting project runs after the release"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "60f6cc7a223f",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-26-requirement-program-missing.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2026-12-26: a requirement whose program the machine lacks ends  in a traceback",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-26",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2026-12-26: a requirement whose program the machine lacks ends  in a traceback",
+    "What happened",
+    "The finding",
+    "What H-39 decided",
+    "What the reporting project runs after the release"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "ecba57c25ed1",
    "inbound": 0
   },
   {
@@ -2763,6 +2892,52 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-39-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-39: A requirement whose program is missing is a requirement not met, a log entry can overturn another plan, the commit that sets the starting point holds what its hook adds, the story's bars stay inside their chart, a queued message is named wherever a person's words are proven, an update says what it replaces in the workflow and keeps what a project added to its surface, and the package names the site (0.25.6)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-28",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-39: A requirement whose program is missing is a requirement not met, a log entry can overturn another plan, the commit that sets the starting point holds what its hook adds, the story's bars stay inside their chart, a queued message is named wherever a person's words are proven, an update says what it replaces in the workflow and keeps what a project added to its surface, and the package names the site (0.25.6)",
+    "Deferrals taken: 1 (owner)",
+    "Context",
+    "Decisions for the owner",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: A program that cannot be started (candidate 1)",
+    "B: Overturning another plan (candidate 2)",
+    "C: The commit that sets the starting point (candidate 3)",
+    "D: The story's bars (candidate 4)",
+    "E: A queued message (candidate 5)",
+    "F: The workflow an update writes (candidate 6)",
+    "G: A merge only adds (candidate 7, D-H-29-6)",
+    "H: The site's address and the version (candidate 8)",
+    "I: Records, documents and the release",
+    "J: Before the commit, in this order",
+    "Amendment 1: after an update a project's surface goes on allowing , and the test and the guide say so",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "c0b7bd587a2b",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-4-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -3457,6 +3632,30 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "66ffe13f126e",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-39-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-39",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-28",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-39",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Rollback",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "d72ca7b93bdf",
    "inbound": 0
   },
   {
@@ -4613,11 +4812,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 156,
+  "documents": 163,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 97
+   "record": 104
   },
   "broken_links": 0
  }

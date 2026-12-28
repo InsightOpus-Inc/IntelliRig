@@ -43,7 +43,10 @@ project receives is `core/hooks/fast-gates.txt`.
    failing gate's detail starts with its exit code (`exit 3: ...`), and the
    gate prints `exit <code>` after its output, so a failure whose output reads
    like a pass can still be told apart; a command that cannot start says so
-   instead.
+   instead, naming its program. For a line of the gates manifest it also
+   names the manifest and the line, and says that the committed manifest
+   judges every commit, the one that takes the line out included: the
+   program is installed first, then the line is changed (H-39).
 6. **A run says where it ran.** A level-2 run outside the host must declare a
    `runtime_cmd`; the config is refused without it.
 7. **No fallback.** A level-2 run whose `requires` check fails is recorded as
@@ -164,7 +167,12 @@ project receives is `core/hooks/fast-gates.txt`.
     of its own, holding only the key, its harness-log entry naming it and the
     causal graph and document catalogue rebuilt from that entry (Amendment 1),
     under a ruling the staged rulings store holds in force, naming an ancestor
-    of HEAD that no remote holds.
+    of HEAD that no remote holds. The sessions ledger and the test-run log
+    are allowed beside them (H-39): the commit hook writes both into whatever
+    commit is being made, after the gates passed, so a replay meets them in
+    the commit. On a replay the last condition is judged against the base of
+    the range; for a range given by hand, the base to give is the remote's
+    tip. When such a commit passes, the check says so.
 22. **An ordinary commit runs the tests that cover its change** (H-23), once
     a project sets `tests.select` to true. After the level-1 gates, the run
     `tests (selected)` takes the code and test files the commit adds or

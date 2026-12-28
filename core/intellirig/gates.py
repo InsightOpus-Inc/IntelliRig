@@ -287,11 +287,12 @@ class Runner:
             return r.returncode == 0, (r.stdout + r.stderr).strip(), r.returncode
         except OSError as e:
             # A missing binary is a named failure, not a traceback.
-            return False, f"could not start: {e}", None
+            return False, f"could not start `{cmd[0] if cmd else ''}`: {e}", None
 
     def gate(self, label: str, cmd: list[str], environment: str = "host",
              runtime: str = "", detached: bool = False, extra: dict | None = None, retry: int = 0,
-             where: tuple[Path, dict] | None = None) -> bool:
+             where: tuple[Path, dict] | None = None, hint: str = "") -> bool:
+        """`hint`: what to do when the gate's process never started, printed under that failure (H-39, decision 2)."""
         runtime = runtime or host_runtime()
         t0 = time.time()
         ok, out, code = self._execute(cmd, detached, extra, where)
@@ -322,6 +323,8 @@ class Runner:
                       + "\n".join("       " + ln for ln in first.splitlines()[-15:]))
             elif not ok:
                 print("\n".join("       " + ln for ln in tail[-15:]))
+                if code is None and hint:
+                    print("\n".join("       " + ln for ln in hint.splitlines()))
             q = self.quarantined.get(label)
             if q:
                 print(f"       quarantined: {q['reason']} (decided by {q['by'] or 'no one named'}"
@@ -438,11 +441,20 @@ class Runner:
         checks the machine runs in the checkout too (decision 6). None, the commit refused, when the worktree cannot
         be made: a hook that cannot judge the commit guards nothing (Article 4)."""
         from . import ci
+        man = self.cfg["paths"]["gates_manifest"]
+
+        def hint(label: str) -> str:
+            # H-39, decision 2: the manifest that judges a commit is the committed one (`judged_manifest`), so the
+            # commit that takes the line out is judged by the line too, and needs its program.
+            return (f"`{label}` is a line of {man}, and its program cannot be started on this machine.\n"
+                    f"The committed copy of {man} judges every commit, the one that takes the line out included: "
+                    "install the program, then commit")
         try:
             with staged_worktree(self.root, self.cfg) as where:
-                passed = [(label, self.gate(label, cmd, where=where)) for label, cmd in gates]
+                passed = [(label, self.gate(label, cmd, where=where, hint=hint(label))) for label, cmd in gates]
                 if where:
-                    passed += [(f"{label} (in the checkout)", self.gate(f"{label} (in the checkout)", cmd))
+                    passed += [(f"{label} (in the checkout)",
+                                self.gate(f"{label} (in the checkout)", cmd, hint=hint(label)))
                                for label, cmd in gates if checks_the_machine(cmd)]
                 return passed
         except ci.SnapshotError as e:
