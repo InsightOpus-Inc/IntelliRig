@@ -15,7 +15,8 @@ committed under the plan.
     rig approve <plan> --message "<the owner's words>"
     rig approve <plan> --amendment 2 --message "<the owner's words>"
     rig approve <plan> --amendment 2 --defer D-<slug>-<n> --message "<the owner's words>"
-    rig approve <plan> --show          what is sealed, and what has changed since
+    rig approve <plan> --show          what is sealed, and what has changed since; exit 1 when it
+                                       prints a PROBLEM line, 0 otherwise
 
 `--message` is the owner's message, verbatim. `--at` is that message's own UTC
 time when it is known; otherwise now. The record is written into the plan's
@@ -359,8 +360,17 @@ def show(text: str, root: Path, rel: str, cfg: dict, identity: str) -> str:
         state = ("free: filled in as the work goes" if _is_free(heading, free) else "sealed by the approval") if aid is None \
             else "NO RULING" if not a else f"{'deferred under ' + str(a.get('iou')) if a.get('kind') == 'deferred' else 'approved'} {a.get('at')}"
         lines.append(f"  {'## ' + heading if heading else '(title and preamble)':<44} {state}")
-    lines += [f"  PROBLEM: {p}" for p in (problems(text, root, rel, cfg, identity) if rec.get("at") else [])]
+    lines += [f"  PROBLEM: {p}" for p in shown_problems(text, root, rel, cfg, identity)]
     return "\n".join(lines)
+
+
+def shown_problems(text: str, root: Path, rel: str, cfg: dict, identity: str) -> list[str]:
+    """The problems `--show` prints, which is also what its exit code answers by (H-40, decision 4): those of a plan
+    that holds an approval. `main` asks this and never searches the printed text, where a plan's own heading may
+    hold the word."""
+    front, _ = split(text)
+    rec = front.get("approved") if isinstance(front.get("approved"), dict) else {}
+    return problems(text, root, rel, cfg, identity) if rec.get("at") else []
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -387,8 +397,9 @@ def main(argv: list[str] | None = None) -> int:
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     identity = plan_gate.git_identity(root)
     if a.show:
-        print(show(path.read_text(encoding="utf-8"), root, rel, cfg, identity))
-        return 0
+        text = path.read_text(encoding="utf-8")
+        print(show(text, root, rel, cfg, identity))
+        return 1 if shown_problems(text, root, rel, cfg, identity) else 0
     if not a.message:
         print("rig approve: --message is required: the owner's own words, verbatim")
         return 2

@@ -13,6 +13,7 @@ reader that drops what it cannot parse stays green while rules go missing.
 from __future__ import annotations
 
 import copy
+import datetime
 import re
 import subprocess
 from pathlib import Path
@@ -96,9 +97,46 @@ def check(slug: str, meta: dict, declared=None) -> list[str]:
     occ = meta.get("occurrences") or []
     if not isinstance(occ, list):
         out.append(f"{slug}: occurrences must be a list of dates")
+    else:
+        out += date_problems(slug, "occurrences", occ)
     out += refused_problems(slug, meta.get("refused"), occ if isinstance(occ, list) else [])
     out += index_problems(slug, meta.get("index"))
     return out
+
+
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def day(item) -> str | None:
+    """One strike as `YYYY-MM-DD`, or None when the item is not a date (H-40, decision 5). A YAML date or timestamp
+    gives its day; text gives its first ten characters when they are a date. A mapping, a number or other text is
+    no date: up to 0.25.6 each reader took the first ten characters of whatever was there."""
+    if isinstance(item, datetime.date):                   # a datetime is a date too
+        return item.isoformat()[:10]
+    if not isinstance(item, str) or not _DAY.fullmatch(item[:10]):
+        return None
+    try:
+        datetime.date.fromisoformat(item[:10])
+    except ValueError:                                    # the form of a date and no day of the calendar
+        return None
+    return item[:10]
+
+
+def dates(items) -> list[str]:
+    """A list's dates as `YYYY-MM-DD` text, in the order listed (H-40, decision 6): the one reader of a rule's
+    `occurrences` and `refused`. An item that is not a date is left out, and `check` refuses the rule that holds
+    it; a reader may meet such a rule first, in a working tree the check has not seen."""
+    return [d for d in (day(x) for x in (items if isinstance(items, list) else [])) if d]
+
+
+def date_problems(slug: str, field: str, items: list) -> list[str]:
+    """One problem per item of `occurrences` or `refused` that is not a date, naming rule, field and item. A long
+    item is shown by its start."""
+    def shown(x) -> str:
+        text = repr(x)
+        return text if len(text) <= 80 else text[:77] + "..."
+    return [f"{slug}: {field} holds {shown(x)}, which is not a date: each item is the date of one strike, "
+            "written YYYY-MM-DD" for x in items if day(x) is None]
 
 
 def refused_problems(slug: str, refused, occurrences: list) -> list[str]:
@@ -109,9 +147,9 @@ def refused_problems(slug: str, refused, occurrences: list) -> list[str]:
         return []
     if not isinstance(refused, list):
         return [f"{slug}: refused must be a list of dates, each one of the rule's occurrences"]
-    left = [str(d)[:10] for d in occurrences]
-    out = []
-    for d in (str(x)[:10] for x in refused):
+    left = dates(occurrences)
+    out = date_problems(slug, "refused", refused)
+    for d in dates(refused):
         if d in left:
             left.remove(d)
         else:

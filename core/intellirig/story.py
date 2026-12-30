@@ -243,7 +243,7 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
         meta = rule["meta"]
         # The project's own file holds what it added: the overlay of a seed rule, else the rule.
         rel = rule["files"][-1]
-        strikes = sorted(str(d)[:10] for d in meta.get("occurrences") or [])
+        strikes = sorted(rig_rules.dates(meta.get("occurrences")))
         kind = str((meta.get("enforcement") or {}).get("kind") or "prose")
         life = rule_history(root, [_rel(root, f) for f in rule["files"]], slug, own)
         # Learned here: the oldest version says so, across a move to the seeds; with no history, the file does.
@@ -251,7 +251,7 @@ def collect(root: Path, cfg: dict, now: str | None = None) -> dict:
         learned = origin != "adopted"
         written, promoted = (life["written"], life["promoted"]) if (learned or strikes) else (None, None)
         owed = next((d["id"] for d in deferrals if d["settled"] is None and rel in d["files"]), None)
-        refused = sorted(str(d)[:10] for d in meta.get("refused") or [])
+        refused = sorted(rig_rules.dates(meta.get("refused")))
         rules.append({"name": slug, "desc": str(meta.get("description") or ""), "origin": origin,
                       "source": rule["source"], "seed": rule["seed"] or "",
                       "transfer": str(meta.get("transfer") or ""), "kind": kind, "learned": learned,

@@ -25,10 +25,19 @@ empty ignore and attributes files, so the rest of the person's own
 `~/.gitconfig` and their `~/.config/git/ignore` never change what a test sees,
 as they do not on CI. The system configuration is left alone. A test that
 needs its own global configuration sets `GIT_CONFIG_GLOBAL` itself.
+
+Every session also has the folder of the Python that runs it first on PATH
+(H-40, decision 10), so the suite may be started from an environment that is
+not activated. A hook under test finds Python by PATH, as in production, and
+with the environment's folder first it finds the Python that has what the
+suite installed. An outside run started that way found the machine's own
+Python, which lacked PyYAML. Where that folder holds no `python3` (Windows), a
+working `python3` elsewhere on PATH is still what such a hook tries first.
 """
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import zlib
 from pathlib import Path
@@ -82,6 +91,10 @@ def pytest_configure(config):
     # `rig roles` injects its fetch.
     for name in GITHUB_VARS:
         os.environ.pop(name, None)
+    # H-40, decision 10: the Python that runs the suite is the first one a test's child process finds on PATH.
+    here = str(Path(sys.executable).parent)
+    os.environ["PATH"] = os.pathsep.join([here] + [p for p in os.environ.get("PATH", "").split(os.pathsep)
+                                                   if p and p != here])
     cfg = neutral_git_config()
     _neutral.append(cfg.parent)
     os.environ["GIT_CONFIG_GLOBAL"] = str(cfg)

@@ -62,6 +62,15 @@ project's own rules folder that `extends` the seed (`core/intellirig/rules.py`).
    it, and the open deferrals reach the ruling check too. Every rule's text
    carries a "How to apply" section. A seed rule's problems are reported, not
    failed: the seed source changes the seed, the project cannot.
+9. **A seed's check the project does not run is not its backlog** (H-40). A
+   seed rule whose `gate` ref the project does not run is printed under
+   `seed:`, with where to switch the check on (a run named in
+   `release.level2`), and counted apart. The gate's last line reads
+   `<n> failing, <m> in backlog, <k> seed check(s) not run here`: the first
+   number decides the exit code, the second is what the project brought with
+   it (item 4, and a seed rule's other findings), and the third is what
+   IntelliRig ships switched off. Up to 0.25.6 the third was counted in the
+   second, so a project fresh from `rig init` read `1 in backlog`.
 
 ## What varies
 

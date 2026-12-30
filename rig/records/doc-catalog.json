@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "5c8576cfe53a",
+   "digest": "f6f471162c4d",
    "inbound": 4
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "7cb602427d2a",
+   "digest": "1d247191a4df",
    "inbound": 2
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "2f3374b7607f",
+   "digest": "344ae3aca81a",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "245c98ab64a3",
+   "digest": "5c9e0992c9ae",
    "inbound": 0
   },
   {
@@ -1354,6 +1354,43 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/audits/H-40-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-40: A hook call that names no tool is refused,  fails when it names a problem, a strike is a date or the rule is refused, the guard's cache stays out of the project, a seed's check a project does not run is not its backlog, the suite runs on the Python that started it,  is scratch, a commit made again with  finds its release run, and the oracle tells two units of one day apart: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-30",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-40: A hook call that names no tool is refused,  fails when it names a problem, a strike is a date or the rule is refused, the guard's cache stays out of the project, a seed's check a project does not run is not its backlog, the suite runs on the Python that started it,  is scratch, a commit made again with  finds its release run, and the oracle tells two units of one day apart: audit",
+    "The owner's rulings during the unit",
+    "Amendment 1, as put to the owner and as built",
+    "Amendment 2, as put to the owner and as built",
+    "Amendment 3, as put to the owner and as built",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "Where the unit was built",
+    "The reproduction of F4 (L2), and what decision 7 came to",
+    "Each report's case, before and after (L3)",
+    "A1 to A11",
+    "L1: section I's steps",
+    "Staged files",
+    "Documentation sweep",
+    "Standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "981f06a10240",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/decisions/2026-12-01-publishing.md",
    "class": "record",
    "declared_by": "frontmatter",
@@ -1641,6 +1678,41 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "2c9d2af6db50",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2026-12-28-outside-test-reports.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff to IntelliRig: two outside test reports of 0.25.5, the live test neither ran, and six agents to watch",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-28",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff to IntelliRig: two outside test reports of 0.25.5, the live test neither ran, and six agents to watch",
+    "1. What is handed over",
+    "2. What the site checked, and what it did not",
+    "3. Where the reports are wrong, or say more than they tested",
+    "4. Findings",
+    "4.1 To judge: each has a log line, and most a code line",
+    "4.2 Reported as findings, already documented as limits",
+    "5. The test neither report ran: a live session",
+    "5.1 Why the Codex archive's live mode would not show it",
+    "5.2 What the site suggests",
+    "5.3 What the site's machine has, as of 2026-12-28",
+    "5.4 What only the owner decides, and has not yet",
+    "6. Beyond Codex and Grok Build: the owner's shortlist",
+    "6.1 What each of the three without an adapter documents",
+    "6.2 What that means for an adapter, as the site reads it",
+    "7. If the reports are published",
+    "8. What the site will not do meanwhile"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "beee11518f64",
    "inbound": 0
   },
   {
@@ -3003,6 +3075,53 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-40-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-40: A hook call that names no tool is refused,  fails when it names a problem, a strike is a date or the rule is refused, the guard's cache stays out of the project, a seed's check a project does not run is not its backlog, the suite runs on the Python that started it, and  is scratch (0.25.7)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-30",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-40: A hook call that names no tool is refused,  fails when it names a problem, a strike is a date or the rule is refused, the guard's cache stays out of the project, a seed's check a project does not run is not its backlog, the suite runs on the Python that started it, and  is scratch (0.25.7)",
+    "Deferrals taken: 2 (owner, Amendments 2 and 3)",
+    "Context",
+    "Decisions for the owner",
+    "Locked decisions",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: A call the guard cannot read (F1, decisions 1 to 3)",
+    "B:  (F2, decision 4)",
+    "C: A strike is a date (F3, decisions 5 and 6)",
+    "D: The guard's cache (F4, decisions 7 and 8)",
+    "E: A seed's check the project does not run (F5, decision 9)",
+    "F: The suite, and what a machine needs (F7, decisions 10 and 11)",
+    "G:  (decision 12)",
+    "H: Records, documents and the release",
+    "I: Before the commit, in this order",
+    "Amendment 1: an eleventh reader of a rule's strikes, and which check refuses a strike that is not a date",
+    "Amendment 2: D-H-24-1 is taken, and the oracle reads which entry of a day came first",
+    "Amendment 3: the macOS shards keep a margin under their time limit",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "c26990877853",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-5-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -3683,6 +3802,30 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "813074764842",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-40-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-40",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-30",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-40",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Rollback",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "fad485dc7e37",
    "inbound": 0
   },
   {
@@ -4839,11 +4982,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 164,
+  "documents": 168,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 105
+   "record": 109
   },
   "broken_links": 0
  }

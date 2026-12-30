@@ -131,7 +131,14 @@ project receives is `core/hooks/fast-gates.txt`.
     mode, it stages the line into the commit it tests; since that commit
     does not exist yet, the line is keyed by the parent and a hash of the
     staged change with the log left out. A commit's verdict is read the same
-    way. `rig/reports/checks.jsonl` stays the per-check detail. `rig
+    way. The parent and the change are what the run saw: a run started by
+    `git commit --amend` starts on the commit being replaced, and git tells
+    no hook so, so the commit that is made stands on another parent. The
+    line therefore also names its `content`, a hash of every staged file's
+    mode, object and path with the log left out, which does not depend on
+    the parent, and a commit's verdict is found by that too (H-40). A line
+    written before 0.25.7 names no content and is read by its parent and
+    change. `rig/reports/checks.jsonl` stays the per-check detail. `rig
     test-runs show [<commit>]`, `rig test-runs verdict <commit>` and `rig
     test-runs read <GitHub run id>` (a CI run read back and recorded) read
     and add to it.
@@ -279,7 +286,7 @@ found and exits 0 until the project sets that switch.
 
 | gate | what fails a commit | described in |
 |---|---|---|
-| `compiler --check` | a rule at the strike threshold that is still prose, neither promoted, decided nor planned, when its newest strike is on or after `compiler.promotion_adopted` (an older one is reported as backlog); a ruling its rule file does not show; a malformed rule file; and, with `compiler.resolve_refs` on, as `rig init` sets it, a project rule whose `enforcement.ref` names nothing that exists or whose text has no "How to apply" (for a seed rule these are reported and do not fail) | `spec/judgment-compiler.md` |
+| `compiler --check` | a rule at the strike threshold that is still prose, neither promoted, decided nor planned, when its newest strike is on or after `compiler.promotion_adopted` (an older one is reported as backlog); a ruling its rule file does not show; a malformed rule file; and, with `compiler.resolve_refs` on, as `rig init` sets it, a project rule whose `enforcement.ref` names nothing that exists or whose text has no "How to apply" (for a seed rule these are reported and do not fail, and a seed's gate the project does not run is printed under `seed:` and counted apart from the backlog) | `spec/judgment-compiler.md` |
 | `causal_lint` | a log entry without its causal annotation, a strike that does not reach its rule, an audit record without its do-not-repeat lookup (from `grammar.lookup_from`) | `spec/causal-grammar.md` |
 | `causal_graph --check` | a stored causal graph that differs from a fresh build | `spec/causal-grammar.md` |
 | `surface` | a setting, hook, git hook or MCP server the declared surface does not list | `spec/surface-and-registry.md` |

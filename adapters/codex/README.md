@@ -109,6 +109,11 @@ These are limits of the hook contract as documented, not of the guard.
   `deny` whenever it cannot decide, and the hook command exits 2, which
   blocks, when `rig` cannot start. There is no setting that makes a failed
   hook block in general.
+- **Input the guard cannot read is refused.** Empty input, input that is not
+  JSON, and an object that names no tool in `tool_name` are each answered
+  with a deny, and nothing is logged for them. The refusal of the last names
+  the fields that arrived. Up to 0.25.6 empty input and an object with no
+  `tool_name` were allowed with nothing judged (H-40).
 - **Plan approval is not proven in the session.** The proof reads an agent's
   session transcripts, and Codex's are not handled. The `plan_approved` entry
   is skipped, and an edit under an enforced plan carries a note. The commit

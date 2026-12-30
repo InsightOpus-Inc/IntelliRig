@@ -201,7 +201,9 @@ def test_the_guard_repair_rule_is_held_by_this_repositorys_own_guard_entry():
 # --------------------------------------------- product and own files stay apart
 
 PRODUCT = json.loads((SOURCE / "product.json").read_text())
-SCRATCH = {".git", "__pycache__", ".pytest_cache", ".benchmarks", ".venv", "venv", "build", "dist"}     # ignored: scratch and build output
+# Ignored: scratch and build output. Each name mirrors a line of `.gitignore`, and adding one here is the moment a
+# folder's kind is decided. `temp` (H-40): reference material a person copies in to read, never committed from there.
+SCRATCH = {".git", "__pycache__", ".pytest_cache", ".benchmarks", ".venv", "venv", "build", "dist", "temp"}
 
 
 def owner_of(rel: str) -> list[str]:
@@ -209,14 +211,32 @@ def owner_of(rel: str) -> list[str]:
             if any(rel == p or rel.startswith(p + "/") for p in PRODUCT[kind]["paths"])]
 
 
+def unclaimed_paths(names, rule_names) -> list[str]:
+    """The top-level paths that are in no list of `product.json`, or in more than one."""
+    top = [n for n in names if n not in SCRATCH and n != "rules"]
+    top += [f"rules/{n}" for n in rule_names if n not in SCRATCH]
+    return sorted(t for t in top if len(owner_of(t)) != 1)
+
+
 def test_every_path_is_shipped_a_guide_or_this_repositorys_own():
-    top = [p.name for p in SOURCE.iterdir() if p.name not in SCRATCH and p.name != "rules"]
-    top += [f"rules/{p.name}" for p in (SOURCE / "rules").iterdir() if p.name not in SCRATCH]
-    unclaimed = sorted(t for t in top if len(owner_of(t)) != 1)
+    unclaimed = unclaimed_paths([p.name for p in SOURCE.iterdir()], [p.name for p in (SOURCE / "rules").iterdir()])
     assert unclaimed == [], f"not in exactly one list of product.json: {unclaimed}"
     for kind in ("shipped", "guides"):                    # an own path, such as .github, may be absent in a checkout
         missing = [p for p in PRODUCT[kind]["paths"] if not (SOURCE / p).exists()]
         assert missing == [], f"product.json lists paths that do not exist: {missing}"
+
+
+def test_h40_a10_a_folder_named_temp_is_scratch_and_a_folder_named_for_no_list_is_not():
+    """H-40 A10. The test above lists what is on disk, ignored by git or not: with a folder `temp` at the top it
+    failed on `['temp']` up to 0.25.6, and only a release run on that machine said so. The names here are given
+    to the same function, so the case does not depend on what this checkout holds."""
+    names = [p.name for p in SOURCE.iterdir()]
+    rule_names = [p.name for p in (SOURCE / "rules").iterdir()]
+    assert unclaimed_paths(names + ["temp"], rule_names) == []
+    assert unclaimed_paths(names + ["temp", "a-folder-named-for-no-list"], rule_names) == ["a-folder-named-for-no-list"]
+    assert unclaimed_paths(names, rule_names + ["a-folder-named-for-no-list"]) == ["rules/a-folder-named-for-no-list"]
+    ignored = (SOURCE / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "temp/" in ignored                             # scratch here is what git ignores too
 
 
 def test_the_installer_copies_only_what_is_shipped(tmp_path):

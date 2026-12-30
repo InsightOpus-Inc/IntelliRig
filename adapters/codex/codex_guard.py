@@ -149,11 +149,15 @@ def main() -> int:
     if os.environ.get(rig_guard.DISABLE_ENV):
         return 0
     try:
-        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         if not isinstance(payload, dict):
             raise ValueError("the payload is not an object")
     except Exception as e:
         print(json.dumps(rig_guard.halt(f"the hook payload could not be read ({type(e).__name__}: {e})")))
+        return 0
+    why = rig_guard.no_call(payload)
+    if why:                                               # no tool is named: nothing to translate or to judge
+        print(json.dumps(rig_guard.halt(why)))
         return 0
     try:
         out = evaluate(payload)

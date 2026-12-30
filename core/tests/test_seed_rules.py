@@ -206,6 +206,58 @@ def test_h28_a14_a_refused_strike_is_one_of_the_rules_strikes(repo):
     assert rules.check("plan-first", meta) == []                                               # the field is optional
 
 
+# ------------------------------------------------------- H-40, decisions 5 and 6: a strike is a date
+
+NOT_A_DATE = (("{date: 2026-12-01, note: seen}", "{'date': datetime.date(2026, 12, 1), 'note': 'seen'}"),
+              ("7", "7"), ("soon", "'soon'"), ('"2026-13-45"', "'2026-13-45'"), ("[2026-12-01]", "[datetime.date(2026, 12, 1)]"))
+A_DATE = ("2026-12-01", '"2026-12-01"', "2026-12-01T10:30:00Z", '"2026-12-01T10:30:00Z"', "2026-12-01 10:30:00")
+
+
+def _parsed(occurrences: str, refused: str | None = None) -> dict:
+    """A rule's metadata as the reader gives it from a file: the YAML decides each item's type, as in production."""
+    text = SEED.format(slug="plan-first").replace("occurrences: []", f"occurrences: [{occurrences}]"
+                                                  + (f"\nrefused: [{refused}]" if refused is not None else ""))
+    return rules.parse(text, "plan-first.md")[0]
+
+
+@pytest.mark.parametrize("item, shown", NOT_A_DATE)
+def test_h40_a5_a_strike_that_is_not_a_date_is_refused_naming_rule_field_and_item(item, shown):
+    """H-40 A5. Up to 0.25.6 the check held only that `occurrences` is a list, and each reader took the first ten
+    characters of whatever an item was: an outside report's case, a rule whose strikes are mappings, was accepted
+    and its strikes counted."""
+    (found,) = rules.check("plan-first", _parsed(item))
+    assert found.startswith(f"plan-first: occurrences holds {shown}, which is not a date"), found
+    assert rules.dates(_parsed(item)["occurrences"]) == []
+    both = rules.check("plan-first", _parsed(f"2026-12-01, {item}", refused=item))
+    assert len(both) == 2, both                                             # one for each field, and nothing else
+    assert both[0].startswith(f"plan-first: occurrences holds {shown}") and both[1].startswith(
+        f"plan-first: refused holds {shown}, which is not a date"), both
+
+
+@pytest.mark.parametrize("item", A_DATE)
+def test_h40_a5_a_yaml_date_a_quoted_date_and_a_timestamp_are_each_a_strike(item):
+    meta = _parsed(f"{item}, {item}", refused=item)
+    assert rules.check("plan-first", meta) == []
+    assert rules.dates(meta["occurrences"]) == ["2026-12-01", "2026-12-01"] and rules.dates(meta["refused"]) == ["2026-12-01"]
+
+
+def test_h40_a5_the_gate_at_a_commit_refuses_the_rule_and_no_reader_counts_the_item(repo):
+    """The check a commit runs is the compiler's: it names the rule, the field and the item. A reader that meets
+    the rule first, in a working tree the check has not seen, gets the dates and nothing else."""
+    assert rules.dates(None) == [] and rules.dates("2026-12-01") == [] and rules.dates([None, True, 3.5, ""]) == []
+    assert rules.day("2026-12-01 and what followed") == "2026-12-01"          # text that starts with a date
+    (repo / "rig" / "rules" / "struck.md").write_text(
+        SEED.format(slug="struck").replace("origin: adopted", "origin: induced").replace(
+            "occurrences: []", 'occurrences:\n  - {date: "2026-12-01", note: "seen"}\n  - 2026-12-02\n  - "2026-12-03"'),
+        encoding="utf-8")
+    cfg = config.load(repo, check_requires=False)[1]
+    failures, _ = compiler.check(repo, cfg)
+    assert any(f.startswith("struck: occurrences holds {'date': '2026-12-01', 'note': 'seen'}, which is not a date")
+               for f in failures), failures
+    meta = rules.load_all(folders(repo))["struck"]
+    assert compiler.Compiler(cfg).strikes(meta) == ["2026-12-02", "2026-12-03"]
+
+
 def test_h28_a14_an_overlay_may_say_which_of_its_strikes_were_refused(repo):
     seeded(repo, "plan-first")
     overlay(repo, "plan-first", 'occurrences:\n  - "2026-12-01"\n  - "2026-12-05"\nrefused:\n  - "2026-12-05"\n')
@@ -228,3 +280,56 @@ def test_h28_a22_the_heredoc_rule_here_records_the_attempt_its_check_refused():
     # refused date is still a strike, as the owner ruled it, and a day refused twice is a strike twice.
     assert all(refused.count(d) <= strikes.count(d) for d in refused)
     assert rules.check(slug, m) == [] and m["enforcement"]["kind"] == "hook"
+
+
+# ------------------------------------------------------- H-40, decision 9: a seed's check a new project does not run
+
+def _rig(cwd, *args):
+    """`rig <tool>` from this clone's source, the way the package runs installed, with nothing of this session's."""
+    import os
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("RIG_", "CLAUDE_PROJECT"))}
+    env.update({"PYTHONPATH": str(ROOT / "core"), "RIG_COMMAND_DIR": "-", "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})
+    return subprocess.run([sys.executable, "-m", "intellirig", *map(str, args)], cwd=cwd, capture_output=True, text=True,
+                          env=env)
+
+
+def test_h40_a8_a_project_fresh_from_init_has_no_backlog_for_a_check_it_was_never_given(tmp_path):
+    """H-40 A8, through the command line. Two outside reports each read `1 in backlog` in a project that `rig init`
+    had just made: the seed `the-documents-are-swept-at-the-end-of-every-unit` names the gate
+    `python -m intellirig.release_artifacts`, which `rig init` does not give a new project. The answers are the
+    defaults, but for the requirement on an installed version, which a run from source cannot meet."""
+    target = tmp_path / "project"
+    (target / "src").mkdir(parents=True)
+    (target / "src" / "app.py").write_text("x = 1\n")
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({"requirement": "none"}))
+    r = _rig(tmp_path, "init", "--target", target, "--answers", answers)
+    assert r.returncode == 0, r.stdout + r.stderr
+    slug, gate = "the-documents-are-swept-at-the-end-of-every-unit", "python -m intellirig.release_artifacts"
+
+    r = _rig(target, "compiler", "--check")
+    lines = r.stdout.splitlines()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert lines[-1] == "intellirig.compiler: 0 failing, 0 in backlog, 1 seed check(s) not run here", r.stdout
+    (said,) = [x for x in lines if x.startswith("seed: ")]
+    assert said.startswith(f"seed: {slug}: enforcement.ref names the gate `{gate}`") and said.endswith(
+        compiler.SEED_CHECK_ON), said
+    assert not [x for x in lines if x.startswith(("backlog:", "FAIL:"))], r.stdout
+
+    path = target / "rig.config.json"
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    cfg.setdefault("release", {}).setdefault("level2", []).append({"label": "release artifacts", "cmd": gate})
+    path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    r = _rig(target, "compiler", "--check")                                  # the project names the run
+    assert r.returncode == 0 and r.stdout.splitlines() == [
+        "intellirig.compiler: 0 failing, 0 in backlog, 0 seed check(s) not run here"], r.stdout + r.stderr
+
+    own = config.load(target, check_requires=False)[1]["paths"]["rules"]
+    (target / own / "own-gate.md").write_text(
+        SEED.format(slug="own-gate").replace("origin: adopted", "origin: induced").replace(
+            'kind: prose\n  ref: "prose: judgment"', 'kind: gate\n  ref: "python -m intellirig.nothing"')
+        + "\n**How to apply.** Run it.\n", encoding="utf-8")
+    r = _rig(target, "compiler", "--check")                                  # a rule of the project's own: as before
+    assert r.returncode == 1 and "FAIL: own-gate: enforcement.ref names the gate `python -m intellirig.nothing`" in r.stdout
+    assert r.stdout.splitlines()[-1] == "intellirig.compiler: 1 failing, 0 in backlog, 0 seed check(s) not run here"

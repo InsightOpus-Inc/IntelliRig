@@ -21,7 +21,7 @@ trigger:                            # situations in which the rule is relevant
 applies_to: []                      # optional: languages or platforms; empty = everywhere
 relates:
   - {to: another-rule, kind: see-also}    # sibling | supersedes | specializes | see-also
-occurrences: []                     # one date per strike
+occurrences: []                     # one date per strike, each written YYYY-MM-DD; another kind of item is refused
 refused: []                         # optional: the strikes the rule's check refused; each date also in occurrences
 index: {section: "Gates and commits", order: 201, hook: "One line for the memory index"}
                                     # optional: where the rule sits in rig/memory.md; hook defaults to description
@@ -64,7 +64,13 @@ roles: [marketing]                  # optional: the roles the rule concerns (spe
     names the strikes the check refused before anything was written or run. A
     refused strike is a strike, listed in both; a date that `refused` holds
     more often than `occurrences` does is malformed metadata, which fails the
-    commit ([judgment-compiler.md](judgment-compiler.md)).
+    commit ([judgment-compiler.md](judgment-compiler.md)). Each item of
+    `occurrences` and of `refused` is a date (H-40): a YAML date or
+    timestamp, or text that starts `YYYY-MM-DD`. Another kind of item, such
+    as a mapping, a number or other text, is malformed metadata too, and the
+    check names the rule, the field and the item. One function,
+    `rules.dates`, gives a reader a list's days and leaves out an item that
+    is not a date.
 11. **A renamed rule keeps its former names** in `formerly:`, a list that
     `rig seeds rename-local <name> <new>` writes when it renames a rule of
     the project's own. A `pattern:` tag that names a former name reaches the

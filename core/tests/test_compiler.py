@@ -120,6 +120,69 @@ def test_gate_reports_backlog_and_fails_a_new_strike(repo):
     assert len(notes) == 1 and notes[0].startswith("old:")
 
 
+def test_h40_a6_every_reader_of_a_rules_strikes_gives_the_same_days_and_leaves_out_what_is_no_date(repo):
+    """H-40 A6. A YAML date, a quoted date and a timestamp are one day each to every reader, and a mapping is in no
+    reader's output. Up to 0.25.6 each reader took the first ten characters of whatever an item was, so a mapping
+    was a strike that printed as `{'date': '`. The rule is read from its file: the YAML decides each item's type."""
+    from intellirig import causal_graph, receipts, seeds
+    days = ["2026-01-01", "2026-02-01", "2026-03-01"]
+    write_rule(repo, "mixed", occ='2026-01-01, "2026-02-01", 2026-03-01T10:30:00Z, {date: "2026-04-01", note: "a mapping"}')
+    cfg = config.load(repo, check_requires=False)[1]
+    meta = rules.load_all(config.rule_folders(repo, cfg))["mixed"]
+    assert len(meta["occurrences"]) == 4 and isinstance(meta["occurrences"][3], dict)     # as the file holds them
+    assert rules.dates(meta["occurrences"]) == days
+    assert compiler.Compiler(cfg).strikes(meta) == days
+    assert causal_graph.build(repo, cfg)["nodes"]["rule:mixed"]["strikes"] == days
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", "a rule")
+    assert receipts.rules_at(repo, cfg, "HEAD", "2026-02-15")["strikes_by_origin"] == {"induced": 2}
+    assert receipts.rules_at(repo, cfg, "HEAD", "2026-12-31")["strikes_by_origin"] == {"induced": 3}    # at 0.25.6: 4
+    assert "{" not in json.dumps(causal_graph.build(repo, cfg)["nodes"]["rule:mixed"]["strikes"])
+    failures, _ = compiler.check(repo, cfg)                                  # and the gate refuses the rule
+    assert [f for f in failures if f.startswith("mixed: occurrences holds {'date': '2026-04-01'")], failures
+
+    # A seed rule's strikes, as `rig seeds show` prints them from its overlay.
+    repo.configure(seeds=[{"source": "lab", "dev": "lab-seeds"}])
+    (repo / "lab-seeds" / "rules" / "practice").mkdir(parents=True)
+    (repo / "lab-seeds" / "seed.json").write_text(json.dumps({"version": "1.0"}))
+    (repo / "lab-seeds" / "rules" / "practice" / "seeded.md").write_text(
+        RULE.format(name="seeded", kind="prose", occ="").replace("origin: induced", 'origin: adopted\nevidence: "e"'))
+    (repo / "rig" / "rules" / "seeded.md").write_text(
+        '---\nextends: lab/seeded@1.0\noccurrences: [2026-01-01, "2026-02-01", 2026-03-01T10:30:00Z, {date: "2026-04-01"}]\n---\n')
+    cfg = config.load(repo, check_requires=False)[1]
+    assert f"strikes: {', '.join(days)}\n" in seeds.show(repo, cfg, "seeded") + "\n"
+
+
+def test_h40_a11_the_graphs_rule_node_gives_refused_strikes_as_days_and_leaves_out_what_is_no_date(repo):
+    """H-40 A11 (Amendment 1): the eleventh reader. The causal graph's rule node took the first ten characters of
+    each item of `refused`, so a mapping there was a refused strike, which the scorecard reads from the node. A
+    rule whose items are dates gives the node it gave at 0.25.6."""
+    from intellirig import causal_graph
+    days = ["2026-01-01", "2026-02-01", "2026-03-01"]
+    dated = '2026-01-01, "2026-02-01", 2026-03-01T10:30:00Z'
+    mapping = '{date: "2026-04-01", note: "a mapping"}'
+
+    def with_refused(name, occ, refused):
+        text = RULE.format(name=name, kind="gate", occ=occ).replace("occurrences:", f"refused: [{refused}]\noccurrences:")
+        (repo / "rig" / "rules" / f"{name}.md").write_text(text)
+
+    with_refused("mixed", f"{dated}, {mapping}", f"{dated}, {mapping}")
+    with_refused("dated", dated, dated)
+    with_refused("no-date", f"{dated}, {mapping}", mapping)
+    write_rule(repo, "none", occ=dated)
+    cfg = config.load(repo, check_requires=False)[1]
+    files = rules.load_all(config.rule_folders(repo, cfg))
+    assert isinstance(files["mixed"]["refused"][3], dict)                    # as the file holds them
+    nodes = causal_graph.build(repo, cfg)["nodes"]
+    assert nodes["rule:mixed"]["refused"] == days and nodes["rule:mixed"]["strikes"] == days
+    assert "{" not in json.dumps(nodes["rule:mixed"]["refused"])
+    # A rule of dates: the node is what the old reading of each item gave.
+    assert nodes["rule:dated"]["refused"] == sorted(str(d)[:10] for d in files["dated"]["refused"]) == days
+    # The key is there only for a rule that has a refused strike: not for one with no list, nor for one whose
+    # only item is no date.
+    assert "refused" not in nodes["rule:none"] and "refused" not in nodes["rule:no-date"]
+
+
 def test_gate_fails_a_malformed_rule(repo):
     (repo / "rig" / "rules" / "bad.md").write_text("---\nname: bad\n---\nbody\n")
     failures, _ = compiler.check(*config.load(repo))

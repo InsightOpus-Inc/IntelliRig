@@ -202,6 +202,10 @@ def missed_pickup(root: Path, cfg: dict) -> list[dict]:
     for edge in graph["edges"]:
         if edge["kind"] == "resolves" and edge["f"] in nodes:
             resolved_on.setdefault(edge["t"], []).append((nodes[edge["f"]].get("date") or "", edge["f"]))
+    from . import changelog
+    # H-40, Amendment 2: the log's order, oldest first, as the graph reads it. A day holds more than one entry, and
+    # a deferral declared by a later entry of the unit's own day was not open when the unit closed.
+    when = {x["id"]: (x["date"], -x["line"]) for x in changelog.read_all(root, cfg)}
     deferrals = {k: n for k, n in nodes.items() if n["type"] == "deferral"}
     units = sorted(((k, n) for k, n in nodes.items() if n["type"] == "entry" and n.get("plan")
                     and n["date"] >= since), key=lambda x: x[1]["date"])
@@ -215,7 +219,9 @@ def missed_pickup(root: Path, cfg: dict) -> list[dict]:
                     | plan_gate.disposed(text, cfg, "take"))
         mine = set(e["files"])
         for did, d in sorted(deferrals.items()):
-            if d["declared"] > e["date"] or d["declared_by"] == eid or did in answered:
+            declared, closed = when.get(d["declared_by"]), when.get(eid)
+            later = declared > closed if declared and closed else d["declared"] > e["date"]
+            if later or d["declared_by"] == eid or did in answered:
                 continue
             if any(by != eid and on <= e["date"] for on, by in resolved_on.get(did, [])):
                 continue                                          # closed before the unit closed

@@ -137,13 +137,14 @@ def build(root: Path, cfg: dict) -> dict:
         file_index.setdefault(here(path), set()).add(node)
 
     for slug, meta in rule_files.items():
+        refused = sorted(rig_rules.dates(meta.get("refused")))      # H-40, Amendment 1: days, as `strikes` are
         nodes[f"rule:{slug}"] = {
             "type": "rule", "description": str(meta.get("description") or "")[:200],
             "transfer": meta.get("transfer"), "origin": meta.get("origin"),
             "enforcement": (meta.get("enforcement") or {}).get("kind"),
-            "strikes": sorted(str(d)[:10] for d in (meta.get("occurrences") or [])),
+            "strikes": sorted(rig_rules.dates(meta.get("occurrences"))),
             # H-28: the strikes the rule's check refused; the key is there only for a rule that has one.
-            **({"refused": sorted(str(d)[:10] for d in meta["refused"])} if meta.get("refused") else {}),
+            **({"refused": refused} if refused else {}),
             # Whose text it is: the project's own, a seed's, or a seed's with the project's overlay (H-12).
             "source": meta.get("source") or "own", "seed": meta.get("seed"),
         }

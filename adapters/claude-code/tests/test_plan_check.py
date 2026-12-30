@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -44,9 +45,18 @@ def said(stdout: str) -> dict:
     return {"hookEventName": "PreToolUse", "permissionDecision": "allow", **spec}
 
 
+def session_mark(folder: str) -> str:
+    """What a test's session names end in, new at every call. The guard keeps what it has proven for a session in a
+    file named for it in the machine's temporary folder, which outlives the run; a process id and a folder name
+    both come round again, and a later run then found an approval proven before its first call (H-40
+    Amendment 3)."""
+    return str(os.getpid()) + folder + uuid.uuid4().hex
+
+
 @pytest.fixture
 def project(project, tmp_path):
     repo = project
+    mark = session_mark(tmp_path.name)
     (repo / "rig.config.json").write_text(json.dumps({"plan": {"enforce": True}}))
     (repo / "docs" / "records" / "plans").mkdir(parents=True)
     (repo / "src").mkdir()
@@ -59,7 +69,7 @@ def project(project, tmp_path):
 
     def call(tool, ti, session_id="s1", with_transcript=True, core=ROOT / "core"):
         """The guard as the settings run it: `rig guard claude-code`, from the package at `core`."""
-        payload = {"tool_name": tool, "tool_input": ti, "session_id": session_id + str(os.getpid()) + tmp_path.name}
+        payload = {"tool_name": tool, "tool_input": ti, "session_id": session_id + mark}
         if with_transcript:
             payload["transcript_path"] = str(session)
         env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
@@ -145,6 +155,28 @@ def test_h39_a6_an_approval_sent_while_the_agent_worked_is_named_as_a_queued_mes
     assert "Send the words again as an ordinary message, and give that message's time" in why, why
     turns(record, USER)                                   # sent again as a turn of their own: proven
     assert call(*edit(repo)) == ("allow", "")
+
+
+def test_h40_a15_the_session_a_test_names_is_new_for_each_run(project, tmp_path, monkeypatch):
+    """H-40 A15 (Amendment 3): the guard keeps an approval it has proven in a file named for the session, in the
+    machine's temporary folder, which outlives the run. The fixture named a session by the process id and the
+    test's folder name, and both come round again: a later run then found the approval proven before its first
+    call, and a test that expects a refusal there failed, once."""
+    repo, call, plan, turns = project
+    sent = []
+
+    def run(argv, **kw):
+        sent.append(json.loads(kw["input"])["session_id"])
+        return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    call(*edit(repo))
+    call(*edit(repo))
+    call(*edit(repo), session_id="other")
+    assert sent[0] == sent[1] != sent[2]                  # a session keeps its name through a test; another has its own
+    assert sent[0].startswith("s1") and sent[2].startswith("other")
+    assert sent[0] != "s1" + str(os.getpid()) + tmp_path.name       # what a later run could be given again
+    assert session_mark(tmp_path.name) != session_mark(tmp_path.name)
 
 
 def test_no_transcript_means_no_proof(project):

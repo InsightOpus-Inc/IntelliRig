@@ -69,6 +69,23 @@ def test_a_rule_that_stopped_being_prose_has_the_day_it_was_promoted(project):  
     assert rule["kind"] == "gate" and rule["promoted"] == rule["written"] is not None
 
 
+def test_h40_a6_the_story_reads_a_rules_strikes_as_days_and_leaves_out_what_is_no_date(project):  # noqa: F811
+    """H-40 A6. The story reads the working tree, where a rule the check has not seen can sit: an outside report's
+    case, a rule whose strikes are mappings, was drawn with strikes that read `{'date': '`. A YAML date, a quoted
+    date and a timestamp are one day each, in `occurrences` and in `refused`."""
+    build(project)
+    path = project / "rig" / "rules" / "local" / "a-local-rule.md"
+    assert RULE.count('occurrences: ["2026-03-02", "2026-03-10"]') == 1
+    path.write_text(RULE.replace(
+        'occurrences: ["2026-03-02", "2026-03-10"]',
+        'occurrences: [2026-03-02, "2026-03-10", 2026-03-12T09:00:00Z, {date: "2026-03-14", note: "a mapping"}]\n'
+        'refused: [2026-03-12T09:00:00Z, {date: "2026-03-14"}]'))
+    d = story.collect(*config.load(project), now="2026-03-20")
+    (rule,) = [r for r in d["rules"] if r["name"] == "a-local-rule"]
+    assert rule["strikes"] == ["2026-03-02", "2026-03-10", "2026-03-12"] and rule["refused"] == ["2026-03-12"]
+    assert "{'date'" not in story.render(d) and "2026-03-14" not in json.dumps(d["rules"])
+
+
 def test_the_page_carries_its_data_and_the_summary_names_the_debt_by_category(project):  # noqa: F811
     d = build(project)
     page = story.render(d)

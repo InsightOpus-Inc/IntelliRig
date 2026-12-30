@@ -18,6 +18,7 @@ occurrences:
   - "2026-12-22"
   - "2026-12-23"
   - "2026-12-24"
+  - "2026-12-30"
 index: {section: "Tests and verification", order: 612, hook: "Here, a CI job past two thirds of its time limit is split or made cheaper in the unit that sees it"}
 ---
 
@@ -41,8 +42,11 @@ past 20 minutes, the slowest at 21m13s. H-38 timed every test on one machine:
 the heaviest of sixteen shards held 0.54 of what the heaviest of eight held,
 and Windows runs in sixteen. H-38's own pull request then showed a Linux
 shard of four at 20m06s, which had taken 20m20s on a nightly run no unit had
-read for Linux: Linux runs in eight (H-38 Amendment 2). macOS stays at four,
+read for Linux: Linux runs in eight (H-38 Amendment 2). macOS stayed at four,
 because GitHub documents five macOS jobs at once and not what a sixth does.
+On 2026-12-30 H-40's own pull request showed `macos-latest py3.x shard 1/4`
+at 20m53s, after 17.4 and 18.6 minutes on the two units before it: macOS runs
+in five (H-40 Amendment 3), the most that documented limit lets one run use.
 
 **How to apply.**
 

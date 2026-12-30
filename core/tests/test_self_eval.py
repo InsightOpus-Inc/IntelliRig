@@ -919,6 +919,35 @@ def test_h38_missed_pickup_reads_a_whole_path_not_the_end_of_a_longer_one(repo):
         "D-1-2 names README.md in its text, which a unit changed, without it in files:"]
 
 
+def test_h40_a13_a_deferral_declared_by_a_later_entry_of_the_day_was_not_open_when_the_unit_closed(repo):
+    """H-40, A13 (Amendment 2). Two units of one day: the later entry, the one higher in the log, declares a
+    deferral on the earlier unit's files. Read by the day alone it was "open when the unit closed", a miss that
+    never happened (this repository's H-23 and H-24, both of 2026-12-13). The log's order tells them apart."""
+    repo.configure(grammar={"adopted": "2026-01-01", "lookup_from": "2026-03-01"})
+    for f in ("src/a.py", "src/b.py", "src/c.py"):
+        put(repo, f, "x = 1\n")
+    put(repo, "docs/records/plans/unit-7-plan.md", "# Unit 7\n\n## Deferrals taken: NONE\n\n## Deferrals on the path: NONE\n")
+    unit = ("- **{day}** Unit 7\n  **Trigger:** [cause:planned plan:docs/records/plans/unit-7-plan.md "
+            "files:src/a.py,src/b.py] done\n\n")
+    declares = ("- **{day}** Unit 8\n  **Trigger:** [cause:planned files:src/c.py] the next unit\n"
+                "  **Deferred:** [D-8-1 blocked_by:owner cat:fix_tested files:src/a.py] the record of a commit made again\n\n")
+
+    def asked(*entries):
+        put(repo, "docs/history/change-log.md", HEAD + "".join(entries))
+        return [f["detail"] for f in oracles.missed_pickup(*config.load(repo)) if f["triage"] == "ASK"]
+
+    same = "2026-03-10"
+    # The declaring entry is the later of the day: above the unit's in the log.
+    assert asked(declares.format(day=same), unit.format(day=same)) == []
+    # It is the earlier of the day: the deferral was open when the unit closed, and its plan gave it no row.
+    [found] = asked(unit.format(day=same), declares.format(day=same))
+    assert found.startswith("D-8-1 was open on src/a.py when 2026-03-10 Unit 7 closed")
+    # A day apart, in either order, as before.
+    assert asked(declares.format(day="2026-03-11"), unit.format(day=same)) == []
+    [before] = asked(unit.format(day=same), declares.format(day="2026-03-09"))
+    assert before.startswith("D-8-1 was open on src/a.py when 2026-03-10 Unit 7 closed")
+
+
 def test_h38_a_path_is_named_whole_or_not_at_all():
     """H-38, decision 10: the forms a deferral's words give a path in, and the longer paths that hold it."""
     named = ["the flag is read in src/b.py", "It is src/b.py.", "see `src/b.py`", "(src/b.py)", "[src/b.py]",

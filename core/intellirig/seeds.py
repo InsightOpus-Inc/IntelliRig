@@ -582,7 +582,7 @@ def show(root: Path, cfg: dict, slug: str) -> str:
     out = [f"{slug}: {state}", f"seed: {r['seed']}, {r['files'][0]}"]
     if slug in choices["changed"]:
         out.append(f"changed in {choices['changed'][slug].get('to')}, not yet reviewed")
-    strikes = [str(d)[:10] for d in r["meta"].get("occurrences") or []]
+    strikes = rig_rules.dates(r["meta"].get("occurrences"))
     out.append(f"strikes: {', '.join(strikes) if strikes else 'none'}")
     dec = (r["meta"].get("enforcement") or {}).get("decided")
     if dec:

@@ -12,3 +12,5 @@ adapters/*/.trace
 build/
 *.egg-info/
 dist/
+# Reference material a person copies in to read (outside test reports, archives); never committed from here.
+temp/

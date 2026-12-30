@@ -97,6 +97,19 @@ def test_a4_one_skill_per_role_holding_that_roles_record_only(repo):
     assert skills.write(repo, cfg) == []                                         # deterministic: nothing changes
 
 
+def test_h40_a6_a_roles_record_gives_each_strike_as_its_day_and_leaves_out_what_is_no_date(repo):
+    """H-40 A6. Up to 0.25.6 the record took the text of whatever an item was: a timestamp whole, and a mapping as
+    a strike. It now gives the day, as every other reader of a rule's strikes does."""
+    project(repo)
+    write(repo, "rig/rules/claims-are-backed.md", RULE.format(
+        name="claims-are-backed", role="marketing",
+        occ='2026-03-20, "2026-03-21", 2026-03-22T09:30:00Z, {date: "2026-03-23", note: "a mapping"}'))
+    cfg = config.load(repo, check_requires=False)[1]
+    write(repo, cfg["paths"]["causal_graph"], causal_graph.to_text(causal_graph.build(repo, cfg)))
+    skills.write(repo, cfg)
+    assert record(repo, "marketing")["rules"][0]["strikes"] == ["2026-03-20", "2026-03-21", "2026-03-22"]
+
+
 def test_a5_a_stale_skill_is_refused_and_a_removed_role_loses_its_folder(repo):
     cfg = project(repo)
     skills.write(repo, cfg)
