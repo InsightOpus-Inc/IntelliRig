@@ -1757,6 +1757,128 @@ Not swept, and why: `packs/README.md` and the pack's guide describe no file this
   function `rig_guard.py` did not yet have; the Claude Code guard, the one this session runs, stayed
   importable throughout, and the three were made one at a time before any Codex test ran (finding 9).
 
+## After the commit: the pull request, the merge and the tiers (P1 to P4)
+
+Written on 2026-12-31 for the records commit. Every time is UTC.
+
+- **The folded commit.** The owner, 2026-12-30T17:17:50Z: "go ahead with commit". Release run 3,
+  `release-4f4a5c6c4ff5-20261230T171834Z`, 17:18Z to 18:00Z, 31 checks, all passed in one run, L1 being marked
+  already. The commit is `6fd157d`, one commit on `22530d1`, 59 files, with the owner's word in its message
+  and no waiver. `rig test-runs verdict` found the run for it by its content, `925507bcff29`. After it,
+  `plan_gate --status` read "0 open plan(s)", `status` 0 failing and 6 for attention, the repository's own,
+  and `memory --health` WARN on check 5 alone.
+- **The force-push,** on the owner's word of 19:12:20Z ("go ahead", asked whether to force-push `6fd157d` over
+  `edabc9d` and update the pull request's description), 19:13:39Z to 19:52:19Z, with a lease on `edabc9d`: the
+  pre-push check judged `6fd157d` as its commit hook would have and passed it. The description of pull
+  request #13 was replaced from a file and read back.
+- **P1.** The pull request's tier-1 run, 52827670058 over `6fd157d`, was created at 19:52:25Z and every one of
+  its jobs waited for a runner until 23:43:58Z, almost four hours, with no other run unfinished in the
+  organization and GitHub's status page reading operational throughout (finding 19). It then ran to
+  2026-12-31T00:00:16Z: passed, 38 of 38 jobs. `run_log.py tier1` named no job past two thirds of its limit and
+  none it could not judge; each job's seconds are from its real start, checked against its first step's
+  time. The five macOS shards took 9m59s, 13m01s, 14m49s, 16m06s and 12m54s, where the slowest of four had
+  taken 20m53s; the measure had given near 17 minutes. The slowest Windows shard took 13m16s, the slowest
+  Linux shard 11m23s.
+- **The merge.** The owner merged pull request #13 as `1b6e077` at 2026-12-31T00:04:30Z, with the review still
+  required and none given, as for #11. The merge's tree is the tree of `6fd157d`.
+- **Tier 1 on `main`,** run 52867267804 on the push of the merge, 00:04:32Z to 00:20:38Z, its first job
+  started within seconds: passed, 38 of 38, no job past the mark, the slowest a macOS shard at 15m56s (the
+  five: 11m03s, 15m30s, 13m37s, 15m56s, 14m41s). Read without a line in the log, as at H-39.
+- **P2.** Tier 2, started by the owner, run 52868172373 on `1b6e077`.
+  - Attempt 1, 00:10:51Z to 00:24:40Z, 799 seconds: failed. g01 to g06 and g08 to g10 passed; g07 failed at
+    its third step, where GitHub answered `PUT /repos/intellirig-e2e/<the scenario's repository>/branches/main/protection: 500`,
+    and its direct push was never tried; g11 to g15 waiting. The same step passed in seven other scenarios of
+    the run. The whole log and the report were read first; nothing of tier 2's code differs between `22530d1`
+    and the merge. Recorded with `run_log.py tier2` as `tier2-52868172373`, a failure, as the two failed runs
+    of 2026-12-22 and 2026-12-23 are. The run kept g07's repository, to expire 2027-01-07.
+  - The owner restarted the same run. Attempt 2, 00:27:56Z to 00:42:05Z, 843 seconds: passed. g01 to g10
+    passed, g11 to g15 waiting, the same five as at H-39; its inventory found the kept repository at the
+    start and `intellirig-e2e` held no repository at the end, read again through the API. The report's
+    artifact digest is `sha256:4f5d3423e37714c8e15668dae403bee1e2fd62506d3e382797428cf969f7301b`.
+  - The tool names a tier-2 line by the run's id and the log refuses a second line of one name, so attempt 2
+    has no line; the tool was read and not run again (finding 18). The rulings store was read, and nothing
+    in it settled which record stands. The owner, 00:45:24Z: "accept attempt 2." Recorded as the ruling
+    `a-restarted-tier-2-runs-passing-attempt-is-its-evidence`.
+- **P3.** Tier 3, run by the owner from a new clean worktree at `1b6e077`, 00:10:56Z, 1916 seconds: passed, 39
+  of 39 plays, each of a01 to a13 3 of 3; 42 sessions, each ended with success, exit 0 and none over its cap;
+  no credential variable in the environment; the report holds no refusal that names no tool, which this
+  unit's section A could have caused; USD 8.5158 as the run reports it
+  (`tier3-1b6e077fbd73-20261231T001056Z`; the report's sha256 is in the line). The report was read from the
+  file before the owner's summary of it arrived, and the two agree. The run's line was carried from that
+  worktree's log into the main tree's byte for byte, by a script that appends the one line and changes no
+  other byte, as H-39's was. The report itself is in the tier-3 worktree alone.
+- **P4.** 00:44:34Z, in the main tree at `1b6e077`, after tier 1 had passed on its push:
+  `.github/publish/check.py` answered "may be published", exit 0, for a run by hand on `refs/heads/main` and
+  for a tag push of `refs/tags/v0.25.7`, and changed nothing in the tree. No such tag existed then.
+
+## M1: the rehearsal on TestPyPI
+
+Runbook step 6, from the merge `1b6e077`, version 0.25.7.
+
+- The owner started `publish.yml` by hand on `main`: run 52873181413, 00:46:19Z to 00:48:11Z. `verify`,
+  `build`, `attest` and `publish-testpypi` passed, the last after the owner's approval; `publish-pypi` and
+  `release` were skipped.
+- The owner, 00:48:23Z: "https://test.pypi.org/project/intellirig/0.25.7/ is ready". Recorded by
+  `acceptance_table --settle` as `manual-H-40-plan-M1-20261231T004823Z`.
+- TestPyPI's record, read at 00:49:19Z: version 0.25.7, one file, `intellirig-0.25.7-py3-none-any.whl`, a wheel
+  of 770430 bytes, uploaded 00:48:07Z, not yanked, sha256
+  `1526737d04ba021f31d23ef59c4af7439bcb33a290ec700298f06563b4eb9895`; the five links as at 0.25.6. The
+  provenance TestPyPI holds for the file (its integrity API, 200): one bundle, one attestation, the publisher
+  GitHub, this repository, `publish.yml`, environment `testpypi`.
+- The wheel downloaded into a new empty folder, the same sha256. `gh attestation verify <wheel> -R
+  InsightOpus-Inc/IntelliRig`: exit 0, SLSA provenance v1, its subject the wheel with that sha256; the
+  certificate names the signer `.github/workflows/publish.yml@refs/heads/main`, the commit `1b6e077fbd73…`,
+  the trigger `workflow_dispatch`, a GitHub-hosted runner, and the run 52873181413, attempt 1. Installed into
+  a new virtual environment in the scratch folder, `rig --version` answered `intellirig 0.25.7`.
+
+## M2: the publication to PyPI
+
+Runbook step 7.
+
+- **The consent and the tag, in the order they came.** The rulings store's three consents name 0.25.4, 0.25.5
+  and 0.25.6. The owner was asked for consent for 0.25.7 by name and given the tag's commands in the same
+  message. The owner tagged `1b6e077` as `v0.25.7` and pushed it, run 52873817689 created 00:51:00Z, and said
+  at 00:51:42Z: "ok tagged and pushed. i consent to publishing intellirig 0.25.7 from 1b6e077 to PyPI."
+  Recorded as the ruling `2026-12-31-publish-release`. The words came 42 seconds after the tag, where the
+  runbook puts them before it; the upload waited on the owner's approval of the `pypi` deployment, given after
+  both (finding 20).
+- **The run,** 00:51:00Z to 00:53:16Z: `verify`, `build`, `attest`, `publish-pypi` (after the owner's
+  approval) and `release` passed; `publish-testpypi` was skipped.
+- **The owner,** 00:53:39Z: "ok approved. pypi. deployed." Recorded by `acceptance_table --settle` as
+  `manual-H-40-plan-M2-20261231T005339Z`. The words say the deployment and name PyPI; that the page shows
+  0.25.7 is read from PyPI's own record, below.
+- **PyPI's record,** read at 00:53:51Z: version 0.25.7, one file, the wheel, 770430 bytes, uploaded 00:52:56Z,
+  not yanked, sha256 `9a0ab561bbbae8000cafccac0bbec357b630571e180183a77299521b8819b625`; the same five links;
+  `requires_python` `>=3.10`. The provenance PyPI holds: one bundle, one attestation, the publisher GitHub,
+  this repository, `publish.yml`, environment `pypi`.
+- **The wheel,** downloaded into a new empty folder with the same sha256: `gh attestation verify`, exit 0,
+  SLSA provenance v1; the certificate names the signer `.github/workflows/publish.yml@refs/tags/v0.25.7`, the
+  commit `1b6e077fbd73…`, the trigger `push`, a GitHub-hosted runner, and the run 52873817689, attempt 1.
+- **The GitHub release** `v0.25.7`: published 00:53:14Z, not a draft, immutable, with the wheel and
+  `SHA256SUMS`. `gh release verify v0.25.7`: verified, the tag resolved to `1b6e077`, the wheel's sha256 the
+  one PyPI holds.
+- **An install from PyPI** into a new virtual environment, `intellirig==0.25.7` from PyPI's index alone: at
+  00:53:51Z the index's list of versions did not yet hold 0.25.7 and the install found none; at 00:54:16Z it
+  installed, and `rig --version` answered `intellirig 0.25.7`.
+
+## The records commit
+
+- **The rows.** P1 to P4 set with the acceptance-table tool from the runs above, four PASS; M1 and M2 settled
+  by the owner's words. Every row of the plan's table is settled, twenty-five of twenty-five.
+- **The runbook's probe rows** carry the same results.
+- **`CONTRIBUTING.md`:** one sentence says 0.25.7 was published on 2026-12-31 from a commit both tiers passed
+  on, tier 2 on the second attempt of its run. Swept again for this commit: `README.md` and `BOOTSTRAP.md`
+  name 0.25.7 since the unit's commit: current.
+- **The handoff,** `docs/records/handoff-2026-12-31-0.25.7-published.md`: what shipped, what each of the
+  reports' seven findings came to, the two costs a project should know before it updates, and what is not in
+  0.25.7. The site's repository was not read or edited from here.
+- **The lookup block above is the unit's and is not rewritten here** (H-39's audit, finding 19). `rig lookup
+  --check` on this audit therefore names the new handoff as a path the block does not cover, exit 1; no gate
+  reads that. This commit's files were looked up read-only instead, with `causal_graph --query-files`.
+- **Two rulings** are in the store with this commit: the publication's consent and the tier-2 attempt.
+- **Left on this machine:** the tier-3 worktree `IntelliRig-tier3-h40` with its report, five Docker images
+  named `intellirig-h40-l2:*`, and the session's scratch folders.
+
 ## Findings
 
 | # | finding | severity | disposition |
@@ -1778,6 +1900,11 @@ Not swept, and why: `packs/README.md` and the pack's guide describe no file this
 | 15 | One test of the guard's plan check failed once, in the measuring run, and passed in every other run of the unit and on GitHub. Its fixture named the guard's session by a process id and a folder name; the guard caches a proven approval under the session's name in the machine's temporary folder, which outlives a run; the test ends by proving one. The cause is read from the code and was not reproduced | a test decided by a file an earlier run left: H-39's test, not this unit's change. The first occurrence on record of a test failing so | fixed for this fixture: A15. The cache files the guard's tests leave are D-H-40-4 |
 | 16 | The pull request's tier-1 run showed a macOS shard of four past two thirds of its limit, 20m53s, after 17.4 and 18.6 minutes on the two units before. D-H-38-3 had left macOS at four until a run showed that | the fourth occurrence of `a-ci-job-keeps-a-margin-under-its-limit`, which is enforced by a test that reads a run and by the reading at P1; the reading named it | fixed: macOS in five shards, A14, and P1 reads the next run. Five is the documented ceiling: D-H-40-3. While the rule's file was edited, a sentence was added under How to apply that the amendment does not name; it was taken out before anything ran |
 | 17 | An amendment approved after the unit's commit could not land as a second commit: the plan was closed by the commit of the entry that cites it. The third time the condition was met, after H-35's Amendment 3 and H-38's Amendment 2 | process gap in how a plan closes. No attempt failed here: H-38's record was read before anything was tried | H-40 is folded into one commit on the owner's word, as H-35 and H-38 were; the force-push waits for the owner's word after it. For the owner, as H-38's audit left it: whether a third meeting with no failed attempt owes a rule (`two-strike-compile`) |
+| 18 | A tier-2 run restarted on GitHub keeps its id. `tests/live/run_log.py` names a line by that id and the log refuses a second line of one name, so a passing second attempt cannot be recorded once the first is; and `tests/live/release_check.py` asks only that the latest run's id is in the log, so it is satisfied by a line that reads failure. Met when the agent recorded attempt 1 before the owner restarted the run | a tool's edge in code this unit does not change: the first occurrence on record | not fixed: outside the plan. The owner accepted attempt 2 as P2's evidence, in a ruling; the failed line stays. For the owner: a unit or a deferral for a line that names its attempt |
+| 19 | The pull request's second tier-1 run waited 3h51m for runners, every job of it, and a tier-2 scenario then failed on a 500 from GitHub's API, while GitHub's status page read operational each time it was asked. The owner named an outage of GitHub's runners | outside this repository. The wait did not count against any job's limit | nothing to fix here. Recorded so that a status page that reads operational is not taken as evidence when a run does not start (`failed-call-is-not-an-answer`) |
+| 20 | The tag `v0.25.7` was pushed 42 seconds before the owner's consent in words reached the session, where the runbook's step 7 puts the consent first. The agent had asked for the consent and given the tag's commands in one message | process: the agent handed over an instruction whose precondition, the consent, was not yet met (`state-the-precondition-with-the-instruction`). Nothing was published before the consent: the upload waited on the owner's approval of the deployment | recorded as it happened. The next runbook's step gives the tag's commands only after the consent is on record |
+| 21 | `python tests/live/run_log.py show <commit>` ends in a traceback on a line that holds no commit, which every release run's line is. H-38's audit and H-39's each met the same command failing on another field, a line with no scenarios (finding 18 in both) | defect in this repository's own tool, in code this unit does not change; the third time on record that the command is met failing, and `CONTRIBUTING.md` names it | not fixed: outside the plan. The lines were read another way. For the owner: a unit, with H-38's and H-39's findings |
+| 22 | While the tier-3 report was read, one script was passed inline to an interpreter and the guard refused it; it was written as a file and run from there. After the commit, two times of the owner's messages were read through `tail`, which is no gate | the script rules, a fourth time in this unit (`a-one-off-script-is-a-file`) | the readers of the report and the script that carries the line are files in the scratchpad, the shell one linted before it ran; recorded here, with findings 9 and 14 |
 
 ## What surprised us
 
@@ -1799,3 +1926,7 @@ Not swept, and why: `packs/README.md` and the pack's guide describe no file this
   A unit that fixes how a run is recorded was the one whose run was too slow.
 - Six shards buy almost nothing over five, and five almost a fifth: the hash puts the heavy tests where it
   puts them, and only the measure says where.
+- The run that was to show whether five shards were enough waited four hours to start, and then showed it in
+  sixteen minutes.
+- A run restarted is, to the log, the run that failed. The record of a pass exists on GitHub and in a ruling,
+  and not in the line.

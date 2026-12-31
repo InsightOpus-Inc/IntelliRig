@@ -172,6 +172,28 @@
    "by": "balajilx <balajilx@gmail.com>",
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-28T20:13:48Z in 480f8a51-83be-4f65-b555-3cbfb6f4d823.jsonl"
+  },
+  {
+   "id": "a-restarted-tier-2-runs-passing-attempt-is-its-evidence",
+   "date": "2026-12-31",
+   "ruling": "accept attempt 2.",
+   "words": "accept attempt 2.",
+   "question": "H-40's tier-2 run on the merge commit, 52868172373, failed on its first attempt when GitHub's API answered 500 to one scenario's branch-protection call, and was recorded as a failure; the owner restarted the same run and its second attempt passed, but the run-log tool names a line by the run id and refuses a second line for it. For row P2, is a fresh live.yml run started so that a passing line of its own is recorded, or is attempt 2 accepted as the evidence, cited from GitHub's record and the report's hash while the log's line for that run id still reads failure?",
+   "at": "2026-12-31T00:45:24Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-31T00:45:24Z in 1bb23c7c-a0bb-4d6a-8042-7b4a4993f255.jsonl"
+  },
+  {
+   "id": "2026-12-31-publish-release",
+   "date": "2026-12-31",
+   "ruling": "ok tagged and pushed. i consent to publishing intellirig 0.25.7 from 1b6e077 to PyPI.",
+   "words": "ok tagged and pushed. i consent to publishing intellirig 0.25.7 from 1b6e077 to PyPI.",
+   "question": "May intellirig 0.25.7, built from the merge commit 1b6e077, be published to PyPI under the name intellirig, by the tag v0.25.7 and publish.yml, with a signed GitHub release? The upload cannot be replaced, only yanked.",
+   "at": "2026-12-31T00:51:42Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-31T00:51:42Z in 1bb23c7c-a0bb-4d6a-8042-7b4a4993f255.jsonl"
   }
  ],
  "questions": []
