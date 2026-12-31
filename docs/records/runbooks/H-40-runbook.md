@@ -126,9 +126,9 @@ refused.
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The pull request's tier-1 run, recorded with `run_log.py tier1` | `tier 1` passes; no job past two thirds of its limit | |
-| P2 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes; nothing left in `intellirig-e2e` | |
-| P3 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | |
-| P4 | probe | The publish check run locally at the merge commit, read-only | no problem named | |
-| M1 | probe | The project's page on TestPyPI after the rehearsal | 0.25.7 | |
-| M2 | probe | The project's page on PyPI after the tag | 0.25.7 | |
+| P1 | probe | The pull request's tier-1 run, recorded with `run_log.py tier1` | `tier 1` passes; no job past two thirds of its limit | run 52827670058 on pull request #13 at `6fd157d`, created 2026-12-30T19:52:25Z and run 23:43:58Z to 2026-12-31T00:00:16Z after a wait for runners: passed, 38 of 38 jobs, no job past the mark, the slowest a macOS shard of five at 16m06s (`tier1-52827670058`); again on the push of the merge `1b6e077`, run 52867267804: 38 of 38, the slowest 15m56s. The first run, 52695531213 on `edabc9d`, had a macOS shard of four at 20m53s (Amendment 3) |
+| P2 | probe | The first run of `live.yml` on `main` after the merge | every scenario that runs today passes; nothing left in `intellirig-e2e` | run 52868172373 on `1b6e077`: attempt 1, 2026-12-31T00:10Z to 00:24Z, failed on g07 alone, GitHub answering 500 to one call; attempt 2, 00:27Z to 00:42Z, passed, g01 to g10 passed, g11 to g15 reported as waiting, and `intellirig-e2e` held no repository after it. The log's line for the run is attempt 1's; the owner accepted attempt 2 (H-40 audit) |
+| P3 | probe | Tier 3 on the merge commit | 39 of 39 plays pass; no session is over its limit | the owner's run at `1b6e077`, 2026-12-31T00:10:56Z: passed, 39 of 39 plays, 42 sessions, none over its cap, no play refused for naming no tool (`tier3-1b6e077fbd73-20261231T001056Z`) |
+| P4 | probe | The publish check run locally at the merge commit, read-only | no problem named | 2026-12-31T00:44:34Z: no problem named; "may be published" for a run by hand on `refs/heads/main` and for a tag push of `refs/tags/v0.25.7`, exit 0 each (H-40 audit) |
+| M1 | probe | The project's page on TestPyPI after the rehearsal | 0.25.7 | run 52873181413 on `1b6e077`, 2026-12-31T00:46Z to 00:48Z: 0.25.7 on TestPyPI; the owner, 00:48:23Z: "https://test.pypi.org/project/intellirig/0.25.7/ is ready" (H-40 audit) |
+| M2 | probe | The project's page on PyPI after the tag | 0.25.7 | run 52873817689 on the tag `v0.25.7` at `1b6e077`, 2026-12-31T00:51Z to 00:53Z: 0.25.7 on PyPI; the owner, 00:53:39Z: "ok approved. pypi. deployed." (H-40 audit) |

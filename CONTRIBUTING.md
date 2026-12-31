@@ -458,7 +458,9 @@ The second, 0.25.5, was published on 2026-12-27 from a commit both tiers had
 passed on: tier 3 passed every play there, for the first time on any commit
 (`python tests/live/run_log.py show` lists the runs on record). The third,
 0.25.6, was published on 2026-12-28 the same way: both tiers passed on its
-commit, tier 3 again in every play. The check
+commit, tier 3 again in every play. The fourth, 0.25.7, was published on
+2026-12-31 the same way, tier 2 on the second attempt of its run after
+GitHub's API failed one call of the first. The check
 that holds a release to both tiers is written, and is not part of the release
 run:
 
