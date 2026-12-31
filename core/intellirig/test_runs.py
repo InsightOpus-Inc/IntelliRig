@@ -8,7 +8,10 @@ and a run id is never recorded twice. Its lines are of four kinds:
 - **release**: written by `rig gates` for each release run, and staged into the commit it tests (in a commit hook,
   in project mode), so the record is committed with the change and the working tree is left clean. The commit does
   not exist yet while its hooks run, and its tree will hold the line itself, so the line is keyed by the parent and
-  a hash of the staged change with this log left out (`change`); `verdict` reads a commit the same way. It also
+  a hash of the staged change with this log left out (`change`); `verdict` reads a commit the same way. A run
+  started by `git commit --amend` starts on the commit being replaced, and no hook is told so, so the line also
+  names its `content`, a hash of every staged file with this log left out, which does not depend on the parent;
+  `verdict` finds a commit by that too (H-40, D-H-24-1). The line also
   holds whether the working tree was clean, each check's result and duration and a hash of its output, and whether
   a check passed only on a retry (`flaky`). `rig/reports/checks.jsonl` stays the per-check detail.
 - **ci**: a `rig gates --ci` run on GitHub, read back with `rig test-runs read <run id>` (through `gh api`): its
@@ -146,15 +149,48 @@ def _change_between(root: Path, cfg: dict, base: str, commit: str) -> str:
     return hashlib.sha256(out.stdout).hexdigest() if out.returncode == 0 else ""
 
 
+def _content(root: Path, cfg: dict, *listing: str) -> str:
+    """A hash of what a tree holds with the test-run log left out: each file's mode, object and path (H-40,
+    Amendment 2). `listing` is the git command that lists it: `ls-files -s` for what is staged, `ls-tree -r
+    <commit>` for a commit. It does not depend on the parent, so it is the same for the run that tested a commit
+    and for the commit, whichever commit the run started on."""
+    out = subprocess.run(["git", "-C", str(root), *listing], capture_output=True, stdin=subprocess.DEVNULL)
+    if out.returncode != 0:
+        return ""
+    log = str(cfg["paths"]["test_runs"]).replace("\\", "/").encode("utf-8")
+    staged = listing[0] == "ls-files"                # `<mode> <object> <stage>`; a commit's is `<mode> <type> <object>`
+    rows = []
+    for entry in out.stdout.split(b"\0"):
+        meta, tab, path = entry.partition(b"\t")
+        fields = meta.split()
+        if tab and len(fields) == 3 and path != log:
+            rows.append(fields[0] + b" " + fields[1 if staged else 2] + b"\t" + path)
+    return hashlib.sha256(b"\0".join(sorted(rows))).hexdigest()
+
+
+def staged_content(root: Path, cfg: dict) -> str:
+    """The content of what is staged: what a release run over it tested."""
+    return _content(root, cfg, "ls-files", "-s", "-z")
+
+
+def commit_content(root: Path, cfg: dict, commit: str) -> str:
+    """The content of a commit, read the way `staged_content` read it before the commit was made."""
+    return _content(root, cfg, "ls-tree", "-r", "-z", commit)
+
+
 def release_line(root: Path, cfg: dict, checks: list[dict], started: str, seconds: float) -> dict:
-    """The line for a release run over the staged change. `checks`: {check, status, seconds, output} each."""
+    """The line for a release run over the staged change. `checks`: {check, status, seconds, output} each.
+    `parent` and `change` are what the run saw: the commit it started on and what was staged over it. For `git
+    commit --amend` that commit is the one being replaced, and no hook is told so, so the line also names its
+    `content`, by which the commit that is made finds it (H-40, Amendment 2, D-H-24-1)."""
     parent, change = staged_change(root, cfg)
     unstaged = _git(root, "status", "--porcelain", "--untracked-files=no")
     clean = not any(ln[1:2] not in (" ", "") for ln in unstaged.splitlines())     # nothing changed but not staged
     failed = [c for c in checks if c["status"] == "fail"]
     return {
         "run": f"release-{change[:12]}-{stamp(started)}", "tier": "release", "commit": None,
-        "change": change, "parent": parent or None, "clean": clean, "started": started,
+        "change": change, "parent": parent or None, "content": staged_content(root, cfg) or None,
+        "clean": clean, "started": started,
         "seconds": round(seconds, 1), "status": "failed" if failed else "passed",
         "checks": {c["check"]: {"status": c["status"], "seconds": round(c["seconds"], 2),
                                 "output_sha256": sha256_text(c.get("output", ""))} for c in checks},
@@ -178,13 +214,18 @@ def stage(root: Path, cfg: dict) -> bool:
 
 
 def verdict(root: Path, cfg: dict, commit: str) -> dict | None:
-    """The newest line that tested this commit: one keyed by its hash, or a release run over its change and parent."""
+    """The newest line that tested this commit: one keyed by its hash, a release run over its change and parent,
+    or a release run over its content, which is how a commit made again with `git commit --amend` finds the run
+    that started on the commit it replaced (H-40, Amendment 2). A line written before 0.25.7 names no content."""
     full = _git(root, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}") or commit
     parent, change = commit_change(root, cfg, full)
+    content = commit_content(root, cfg, full)
     found = None
     for r in read(root, cfg):
-        if r.get("commit") == full or (r.get("tier") == "release" and change and r.get("change") == change
-                                        and (r.get("parent") or "") == parent):
+        release = r.get("tier") == "release"
+        if (r.get("commit") == full
+                or (release and change and r.get("change") == change and (r.get("parent") or "") == parent)
+                or (release and content and r.get("content") == content)):
             found = r
     return found
 
@@ -310,6 +351,7 @@ def describe(r: dict) -> str:
         flaky = [k for k, v in r["checks"].items() if v["status"] == "flaky"]
         failed = [k for k, v in r["checks"].items() if v["status"] == "fail"]
         return (f"{r['run']}: release run {r['status']} over change {(r.get('change') or r.get('tree') or '')[:12]} on {(r.get('parent') or 'no parent')[:12]}"
+                f"{', content ' + r['content'][:12] if r.get('content') else ''}"
                 f"{'' if r['clean'] else ' (tree not clean)'}, {len(r['checks'])} checks"
                 + (f"; failed: {', '.join(failed)}" if failed else "") + (f"; flaky: {', '.join(flaky)}" if flaky else ""))
     scen = r.get("scenarios") or {}

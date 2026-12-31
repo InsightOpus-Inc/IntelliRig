@@ -54,7 +54,7 @@ class Compiler:
 
     @staticmethod
     def strikes(meta: dict) -> list[str]:
-        return sorted(str(x)[:10] for x in (meta.get("occurrences") or []))
+        return sorted(rig_rules.dates(meta.get("occurrences")))
 
     def enforcement_state(self, meta: dict, open_ious: set[str] | None = None) -> str:
         """What the rule file records, whatever its strike count. A ruling is
@@ -230,9 +230,9 @@ class Resolver:
             if gid not in self.guard():
                 out.append(f"{slug}: enforcement.ref names guard entry `{gid}`, which is not in force here")
         elif kind == "gate":
-            if ref not in self.gates():
-                out.append(f"{slug}: enforcement.ref names the gate `{ref}`, which is no gates-manifest line that "
-                           "runs and no level-2 or harness-level run")
+            not_run = self.gate_not_run(slug, meta)
+            if not_run:
+                out.append(not_run)
         elif kind == "oracle":
             if ref not in _oracles(self.cfg):
                 out.append(f"{slug}: enforcement.ref names the oracle `{ref}`, which is no built-in oracle and no "
@@ -246,9 +246,35 @@ class Resolver:
                            f"it on an open deferral, or record the {self.comp.owner}'s decision to keep it prose")
         return out
 
+    def gate_not_run(self, slug: str, meta: dict) -> str | None:
+        """What is said of a rule whose enforcement names a gate this project does not run, or None."""
+        enf = meta.get("enforcement") if isinstance(meta.get("enforcement"), dict) else {}
+        ref = str(enf.get("ref") or "").strip()
+        if enf.get("kind") != "gate" or ref in self.gates():
+            return None
+        return (f"{slug}: enforcement.ref names the gate `{ref}`, which is no gates-manifest line that "
+                "runs and no level-2 or harness-level run")
+
+
+# What ends a `seed:` line (H-40, decision 9): where a project switches the check on.
+SEED_CHECK_ON = ("To run it here, name it as a run in `release.level2` of rig.config.json; until then nothing is "
+                 "owed for it")
+
 
 def check(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
-    """(failures, notes) for the commit gate."""
+    """(failures, notes) for the commit gate. The notes hold a seed's check this project does not run too, as they
+    did before `main` printed those apart: `judged` says which they are."""
+    failures, notes = judged(root, cfg)
+    return failures, [line for line, _ in notes]
+
+
+def judged(root: Path, cfg: dict) -> tuple[list[str], list[tuple[str, bool]]]:
+    """(failures, notes), each note marked: is it a seed's check that this project does not run.
+
+    A seed rule whose enforcement names a gate the project does not run is marked, and `main` prints and counts
+    it apart from the backlog (H-40, decision 9): a check IntelliRig ships switched off is not a debt the project
+    brought with it, and up to 0.25.6 a project fresh from `rig init` read `1 in backlog` for it. A seed rule's
+    other findings, and whatever a rule of the project's own names, are where they were."""
     comp = Compiler(cfg)
     folders = rig_config.rule_folders(root, cfg)
     lint = rig_rules.lint(folders)                  # overlays name an imported seed; seeds hold no project's strikes
@@ -264,18 +290,25 @@ def check(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
     failures = [p for slug, meta in sorted(files.items()) for p in rig_rules.check(slug, meta, declared)]
     failures += comp.triage_problems(triage, files)
     failures += comp.ruling_problems(triage, files, open_ious)
-    notes = []
+    notes: list[tuple[str, bool]] = []
     if resolve:
         resolver = Resolver(root, cfg, comp, known)
         for slug, r in sorted(rules_in_force.items()):
             found = resolver.problems(slug, r["meta"], r["body"])
             # A seed rule is the seed source's to change: the project hears of it and is not stopped by it.
-            (notes if r["source"] == "seed" else failures).extend(found)
+            if r["source"] == "seed":
+                not_run = resolver.gate_not_run(slug, r["meta"])
+                notes.extend((line, line == not_run) for line in found)
+            else:
+                failures.extend(found)
     for slug, meta in comp.due_rules(files, open_ious):
         n = len(comp.strikes(meta))
         line = (f"{slug}: {n} strikes and still prose with no decision: promote it to a check, "
                 f"plan the check on a deferral, or record the {comp.owner}'s decision to keep it prose")
-        (failures if comp.is_new_strike(meta) else notes).append(line)
+        if comp.is_new_strike(meta):
+            failures.append(line)
+        else:
+            notes.append((line, False))
     return failures, notes
 
 
@@ -286,15 +319,20 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         root, cfg = rig_config.load()
-        failures, notes = check(root, cfg)
+        failures, notes = judged(root, cfg)
     except (rig_config.ConfigError, rig_rules.RuleError, json.JSONDecodeError) as e:
         print(f"intellirig.compiler: {e}")
         return 1
-    for n in notes:
+    backlog = [line for line, seed_check in notes if not seed_check]
+    seed = [line for line, seed_check in notes if seed_check]
+    for n in backlog:
         print(f"backlog: {n}")
+    for s in seed:
+        print(f"seed: {s}. {SEED_CHECK_ON}")
     for f in failures:
         print(f"FAIL: {f}")
-    print(f"intellirig.compiler: {len(failures)} failing, {len(notes)} in backlog")
+    print(f"intellirig.compiler: {len(failures)} failing, {len(backlog)} in backlog, {len(seed)} seed check(s) not "
+          "run here")
     return 1 if failures else 0
 
 

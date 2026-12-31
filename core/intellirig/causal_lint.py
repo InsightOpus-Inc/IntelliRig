@@ -80,7 +80,7 @@ def lint(root: Path, cfg: dict) -> tuple[list[str], list[str]]:
             meta = rule_files.get(pat) or rule_files.get(formerly.get(pat, ""))
             if meta is None:
                 continue                                  # check_entry already named it
-            strikes = {str(d)[:10] for d in (meta.get("occurrences") or [])}
+            strikes = set(rig_rules.dates(meta.get("occurrences")))
             if e["date"] not in strikes:
                 if meta.get("source") == "seed":         # the seed is never edited: the strike goes to an overlay
                     src, ver = str(meta.get("seed")).split("@", 1)

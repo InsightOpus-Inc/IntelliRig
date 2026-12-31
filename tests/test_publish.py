@@ -107,7 +107,7 @@ def test_h35_a19_each_suite_job_runs_every_test_once_within_its_limit():
         assert job["strategy"]["fail-fast"] is False, key
     assert len(suites["suite-windows"]["strategy"]["matrix"]["shard"]) == 16     # H-38: sixteen, by its measure
     assert len(suites["suite"]["strategy"]["matrix"]["shard"]) == 8             # H-38 Amendment 2: Linux in eight
-    assert len(suites["suite-macos"]["strategy"]["matrix"]["shard"]) == 4       # at most five macOS jobs at once
+    assert len(suites["suite-macos"]["strategy"]["matrix"]["shard"]) == 5       # H-40 Amendment 3: all five at once
     assert suites["suite-windows"]["runs-on"] == "windows-latest"
     assert suites["suite-macos"]["runs-on"] == "macos-latest"
     for system in ("windows", "macos"):                            # each of the two runs only in its own job

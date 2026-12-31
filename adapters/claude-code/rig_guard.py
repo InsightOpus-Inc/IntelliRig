@@ -368,6 +368,22 @@ def halt(detail: str) -> dict:
                         "the owner what failed; do not work around it.")
 
 
+def no_call(payload: dict) -> str | None:
+    """Why a payload cannot be judged as a call, or None when it can (H-40, decisions 1 and 2).
+
+    A payload holds a call when `tool_name` is non-empty text. One that does not was let through with nothing
+    judged: an agent sending its own field names (`toolName`), or an empty object, reached the allow at the end
+    of `evaluate`. The sentence names the fields that arrived, so the person can see whose contract it is. The
+    field is read by its key, never searched for in the text: a command that holds the word is no tool name."""
+    name = payload.get("tool_name")
+    if isinstance(name, str) and name.strip():
+        return None
+    fields = sorted(str(k)[:40] for k in payload)
+    shown = ", ".join(fields[:20]) + (f" and {len(fields) - 20} more" if len(fields) > 20 else "")
+    return ("the hook payload names no tool in `tool_name`, so there is no call to judge (it holds: "
+            f"{shown or 'no fields'})")
+
+
 def message(rid: str, entry: dict, detail: str) -> str:
     return f"[{entry['rule']}] {detail}. {entry['why']}"
 
@@ -671,8 +687,22 @@ def check_hooks_path(command: str) -> str | None:
     return None
 
 
+def _seen_dir() -> Path:
+    """The folder the guard keeps what it has seen in: `rig-guard/` under the machine's temporary folder.
+
+    A temporary folder that is the project's root, or under it, is not used (H-40, decision 8). Python gives the
+    working directory when no temporary folder can be written, and the cache then sat in the project, untracked:
+    seen in a sandbox whose only writable folder was the project. The cache then goes under the project's local
+    reports, which a project ignores and where the session log already is. In every other case nothing changes."""
+    temp = Path(tempfile.gettempdir()).resolve()
+    root = repo_root().resolve()
+    if temp == root or root in temp.parents:
+        return root / "rig" / "reports" / "guard-cache"
+    return temp / "rig-guard"
+
+
 def _seen_file(session: str) -> Path:
-    d = Path(tempfile.gettempdir()) / "rig-guard"
+    d = _seen_dir()
     d.mkdir(parents=True, exist_ok=True)
     return d / f"{re.sub(r'[^A-Za-z0-9_-]', '', session or 'nosession')}.json"
 
@@ -1169,6 +1199,9 @@ def answer(payload: dict) -> dict | None:
         said = stop(payload)
         record(payload, event="Stop")
         return said
+    why = no_call(payload)
+    if why:                                               # nothing to judge, trace or record, as for malformed input
+        return halt(why)
     out = evaluate(payload)
     trace(payload, out)
     record(payload, decision=out["hookSpecificOutput"]["permissionDecision"], rules=list(FIRED),
@@ -1200,8 +1233,9 @@ def main() -> int:
     try:
         # Decode stdin as UTF-8 explicitly. The default is the locale encoding,
         # which on some hosts is a legacy code page: non-ASCII text then arrives
-        # as mojibake and a content pattern silently never matches.
-        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        # as mojibake and a content pattern silently never matches. Empty input
+        # is not an empty object: it fails to parse, and is refused as unreadable.
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         if not isinstance(payload, dict):
             raise ValueError("the payload is not an object")
     except Exception as e:

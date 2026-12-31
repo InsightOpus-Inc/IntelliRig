@@ -936,6 +936,25 @@ test-run log its hook writes, a message queued while the agent worked is
 named wherever a person's words are proven, `rig update` names each line of
 the CI workflow it replaces and keeps what a project added to its surface,
 and the package's page links to the site.
+0.25.7 needs no migration either, and nothing a project holds moves or
+changes shape. The session guard refuses a hook call it cannot read as a
+call: empty input, and an object that names no tool in `tool_name`, each of
+which was let through with nothing judged; an agent that calls
+`rig guard claude-code` or `rig guard codex` with another contract's field
+names is therefore refused on every call, and the refusal names the fields
+that arrived. `rig approve <plan> --show` exits 1 when it prints a
+`PROBLEM:` line. The guard's cache stays out of a project whose temporary
+folder is the project itself. `rig compiler --check` prints a seed's check
+that the project does not run under `seed:` and counts it apart from the
+backlog. A release run's line in the test-run log gains `content`, so a
+commit made again with `git commit --amend` finds its run with `rig
+test-runs verdict`; a line written before is read as it was. `rig oracles`
+no longer holds a deferral against a unit when a later entry of the same day
+declared it. One thing a project may newly be refused: a rule whose
+`occurrences` or `refused` holds an item that is not a date (a mapping, a
+number, other text) now fails `rig compiler --check`, and so a commit. Write
+each strike as its date, `"2026-12-01"`, and keep what else the item held in
+the rule's text.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

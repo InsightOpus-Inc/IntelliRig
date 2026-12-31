@@ -326,6 +326,15 @@ trace when done.
   else in the guard's own code is answered the same way (H-26 Amendment 1):
   the edit that repairs it is let through and every other call is refused
   with what was raised.
+- **Input it cannot read is refused.** Empty input, input that is not JSON,
+  and an object that names no tool in `tool_name` are each refused with the
+  halt, and nothing is logged for them. The refusal of the last names the
+  fields that arrived, so a person can see whose contract was spoken. The
+  events the guard records and never judges (`SessionStart`, `PostCompact`,
+  `PreCompact`) and `Stop` hold no tool by their contract and are answered
+  as before. Up to 0.25.6 empty input and an object with no `tool_name` were
+  allowed with nothing judged; from 0.25.7 an agent that calls this guard
+  with another contract's field names is refused on every call (H-40).
 - **The imported seeds are fixed, with no entry needed.** Built into the
   guard, so it holds in a project that imported no guard entries: a Write or
   Edit under `rig/seeds/` is refused, and so are the plain shell forms of
@@ -333,6 +342,16 @@ trace when done.
   Only `rig seeds import`, `update` and `remove` write under `rig/seeds/`.
   What a project records about a seed rule goes in its overlay,
   `rig/rules/<name>.md`.
+- **It keeps a small cache outside the project.** What the surface check
+  found for the files as they are, and what a session has already shown
+  (a plan's approval proven, a store checked for freshness, a script it was
+  refused) are kept in `rig-guard/` under the machine's temporary folder,
+  so a clean surface costs a few stat calls for each tool call. Where that
+  folder is the project's root or under it, which is what Python gives when
+  no temporary folder can be written, the cache goes to
+  `rig/reports/guard-cache/` instead, which git ignores (H-40). Up to 0.25.6
+  it was then written into the project as `rig-guard/`, untracked. Either
+  folder may be deleted at any time.
 - **It keeps a local log of what it was called for** (H-26). Every hook call
   appends one line to `rig/reports/sessions.local.jsonl`, which git ignores:
   the time, a hash of the session's id, the agent, the event, the tool, the

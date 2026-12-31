@@ -178,7 +178,9 @@ what it replaces, and the original text stays as approved.
 Rulings do not change once committed. The gate compares each record with the
 first sealed version in the plan's git history, so a plan cannot be edited
 and sealed again. `rig approve <plan> --show` lists each section as sealed,
-free or unruled.
+free or unruled, and prints a `PROBLEM:` line for each thing wrong between
+the plan and its seals. It exits 1 when it printed such a line and 0
+otherwise, so a script may read its answer.
 
 Each amendment ruling is attributed on the bench to the person who made it,
 as an approval or a deferral.

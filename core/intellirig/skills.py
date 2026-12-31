@@ -80,7 +80,7 @@ def record_of(role: str, spec: dict, rules: dict[str, dict], graph: dict, doc: d
         enf = meta.get("enforcement") or {}
         own_rules.append({"name": slug, "description": str(meta.get("description") or "").strip(),
                           "enforcement": enf.get("kind") if isinstance(enf, dict) else enf,
-                          "strikes": [str(x) for x in meta.get("occurrences") or []],
+                          "strikes": rig_rules.dates(meta.get("occurrences")),
                           "paths": files_of.get(f"rule:{slug}", [])})
 
     deferrals = []

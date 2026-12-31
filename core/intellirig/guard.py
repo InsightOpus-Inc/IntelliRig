@@ -169,7 +169,7 @@ def run(agent: str) -> int:
     if why:
         from . import __version__, requirement
         try:
-            payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+            payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         except Exception:                                  # an unreadable payload is refused, as below
             payload = None
         # An event that is recorded and never judged (H-26, decision 3) is told nothing: what a hook prints at a

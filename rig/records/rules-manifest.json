@@ -2506,6 +2506,13 @@
    "supersedes": "e54ce69c71627b9e74d01028c2ef1b9d4f695f45de784a1ced43161fcee37745",
    "version": 4,
    "written_at": "2026-12-26T06:26:49Z"
+  },
+  {
+   "sha256": "4787e65b0c305bcea3e492b8564663dbf40a362127ade99078bdced93991ae3c",
+   "slug": "a-ci-job-keeps-a-margin-under-its-limit",
+   "supersedes": "3bbadde40a215883b5a4a2079a45ac481ba27d57abcf08be3c91f56a3d961775",
+   "version": 5,
+   "written_at": "2026-12-30T15:27:33Z"
   }
  ]
 }

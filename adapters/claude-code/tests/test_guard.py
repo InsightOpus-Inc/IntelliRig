@@ -394,6 +394,106 @@ def test_an_unreadable_payload_halts():
     assert run_guard(b"[1, 2]")["permissionDecision"] == "deny"
 
 
+# H-40 A1: payloads that are an object and name no tool, each with the fields the refusal names. The second is another
+# agent's contract; the third holds the word `tool_name` in a command, which is no tool name.
+NO_TOOL = (({}, "no fields"),
+           ({"hookEventName": "PreToolUse", "toolName": "Bash", "toolInput": {"command": "ls"}},
+            "hookEventName, toolInput, toolName"),
+           ({"hook_event_name": "PreToolUse", "tool_input": {"command": "tool_name"}}, "hook_event_name, tool_input"))
+
+
+def package_guard_says(agent: str, stdin: bytes, project: Path):
+    """`rig guard <agent>` from the package, as a hook command runs it, on these bytes: its output, parsed."""
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("RIG_")}
+    r = subprocess.run([sys.executable, "-m", "intellirig", "guard", agent], capture_output=True, cwd=project, input=stdin,
+                       env={**env, "CLAUDE_PROJECT_DIR": str(project), "PYTHONPATH": str(ROOT / "core")})
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def test_h40_a1_a_payload_that_names_no_tool_is_refused_and_names_what_arrived(project):
+    """H-40 A1. Up to 0.25.6 empty input was read as `{}`, and an object with no `tool_name` matched no entry of the
+    registry, so each was allowed with nothing judged: an outside report's case, `rig guard claude-code` given
+    nothing. Nothing is logged for a refusal of this kind, as for malformed input."""
+    for says in (lambda b: run_guard(b), lambda b: package_guard_says("claude-code", b, project)["hookSpecificOutput"]):
+        nothing = says(b"")
+        assert nothing["permissionDecision"] == "deny" and "payload could not be read" in nothing["permissionDecisionReason"]
+        for payload, fields in NO_TOOL:
+            out = says(json.dumps(payload).encode("utf-8"))
+            assert out["permissionDecision"] == "deny", payload
+            assert "rig guard halted" in out["permissionDecisionReason"], payload
+            assert f"(it holds: {fields})" in out["permissionDecisionReason"], out
+        for name in ("", "  ", None, 7, ["Bash"]):                             # a tool name is non-empty text
+            out = says(json.dumps({"tool_name": name, "tool_input": {"command": "ls"}}).encode("utf-8"))
+            assert out["permissionDecision"] == "deny" and "names no tool" in out["permissionDecisionReason"], name
+        assert "payload could not be read" in says(b"{not json")["permissionDecisionReason"]      # today's words
+    assert session_log(project) == []
+    assert package_guard_says("claude-code", json.dumps({"tool_name": "Read", "tool_input": {}}).encode(), project) is None
+    assert [x["decision"] for x in session_log(project)] == ["allow"]         # a documented call is judged as before
+
+
+def test_h40_a1_many_fields_are_named_in_part(project):
+    """The refusal quotes what an unknown sender sent, so it quotes a bounded part of it."""
+    why = rig_guard.no_call({f"k{i:02d}{'x' * 60}": 1 for i in range(30)})
+    assert why.count(", k") == 19 and "k19" in why and "k20" not in why      # twenty names, each cut to forty characters
+    assert "and 10 more" in why and "x" * 38 not in why
+    assert rig_guard.no_call({"tool_name": "Bash"}) is None and rig_guard.no_call({"tool_name": "mcp__s__t", "x": 1}) is None
+
+
+def test_h40_a2_an_event_that_is_never_a_call_is_answered_as_before(project, monkeypatch, capsys):
+    """H-40 A2: the recorded events and `Stop` hold no tool by their contract, and none is halted."""
+    monkeypatch.delenv("RIG_GUARD_SESSIONS", raising=False)
+    for event in ("SessionStart", "PostCompact", "PreCompact", "Stop"):
+        assert main_says(monkeypatch, capsys, {"hook_event_name": event, "session_id": "s"}) is None, event
+        assert package_guard_says("claude-code", json.dumps({"hook_event_name": event, "session_id": "s"}).encode(),
+                                  project) is None, event
+    assert [x["event"] for x in session_log(project)] == ["SessionStart", "SessionStart", "PostCompact", "PostCompact",
+                                                          "Stop", "Stop"]
+
+
+def test_h40_a3_a_guard_behind_the_projects_requirement_refuses_empty_input(project):
+    """H-40 A3: with the project requiring another version, `rig guard` reads the payload itself. Empty input and
+    `{}` were refused there at 0.25.6 too, and still are."""
+    (project / "rig.config.json").write_text(json.dumps({"requires": ["intellirig==0.0.1"]}))
+    for agent in ("claude-code", "codex"):
+        for stdin in (b"", b"{}", b"{not json"):
+            out = package_guard_says(agent, stdin, project)["hookSpecificOutput"]
+            assert out["permissionDecision"] == "deny" and "rig update --dry-run" in out["permissionDecisionReason"]
+    for stdin in (b"", b"{}"):
+        out = package_guard_says("cursor", stdin, project)
+        assert out["permission"] == "deny" and "rig update --dry-run" in out["agent_message"]
+
+
+@pytest.mark.parametrize("where, cache", [("", "rig/reports/guard-cache"), ("work/tmp", "rig/reports/guard-cache"),
+                                          ("../outside", "../outside/rig-guard")])
+def test_h40_a7_a_temporary_folder_inside_the_project_is_not_where_the_cache_goes(project, where, cache):
+    """H-40 A7, as the settings run the guard, with the temporary folder the environment names. Python gives the
+    working directory when no temporary folder can be written, and up to 0.25.6 the guard's cache then sat in the
+    project as `rig-guard/`, untracked: seen in an outside test's sandbox. The project ignores what `rig init` has
+    a project ignore."""
+    from intellirig import init
+    (project / ".gitignore").write_text("\n".join(init.IGNORES) + "\n")
+    temp = (project / where).resolve()
+    temp.mkdir(parents=True, exist_ok=True)
+    (temp / "kept.txt").write_text("a file that was there\n")
+    for args in (["add", "-A"], ["commit", "-qm", "the project"]):
+        subprocess.run(["git", *args], cwd=project, check=True, capture_output=True)
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("RIG_")}
+    env.update({"CLAUDE_PROJECT_DIR": str(project), "PYTHONPATH": str(ROOT / "core"),
+                "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)})
+    payload = {"tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": "s"}
+    r = subprocess.run([sys.executable, "-m", "intellirig", "guard", "claude-code"], capture_output=True, cwd=project,
+                       input=json.dumps(payload).encode("utf-8"), env=env)
+    assert r.returncode == 0 and r.stdout == b"", r.stdout + r.stderr          # the call is allowed, as before
+    held = (project / cache).resolve()
+    assert [p.name[:8] for p in held.iterdir()] == ["surface-"], list(held.iterdir())
+    assert not (project / "rig-guard").exists()
+    assert (temp / "rig-guard").is_dir() == (where == "../outside")           # used only where it is outside
+    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=project, capture_output=True,
+                            text=True, check=True).stdout
+    assert status == "", status                                               # nothing new for git to see
+
+
 def test_the_real_process_boundary_decodes_utf8_and_denies():
     payload = {"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m '— café'"}}
     out = run_guard(json.dumps(payload, ensure_ascii=False).encode("utf-8"))

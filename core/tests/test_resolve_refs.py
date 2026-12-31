@@ -113,3 +113,47 @@ def test_a_seed_rule_that_names_nothing_is_reported_not_failed(repo):
     failures, notes = compiler.check(root, cfg)
     assert not [f for f in failures if f.startswith("seeded:")]
     assert [n for n in notes if n.startswith("seeded:")]
+
+
+def test_h40_a8_a_seeds_gate_the_project_does_not_run_is_printed_and_counted_apart(repo, monkeypatch, capsys):
+    """H-40 A8. Only a gate a seed rule names and the project does not run moves: the same rule's missing "How to
+    apply" is still backlog, a project's own rule that names such a gate still fails, and `check` gives its callers
+    the two lists it gave. Up to 0.25.6 the line was printed as `backlog:` and counted there."""
+    _setup(repo)
+    repo.configure(grammar={"adopted": "2026-06-01"}, seeds=[{"source": "intellirig", "version": "0.15.0"}],
+                   compiler={"promotion_adopted": "2026-06-01", "resolve_refs": True})
+    seed = repo / "rig" / "seeds" / "intellirig" / "rules"
+    seed.mkdir(parents=True)
+    (seed / "seeded.md").write_text(RULE.format(name="seeded", kind="gate", ref="python -m intellirig.nothing", occ="",
+                                                how="", extra=""), encoding="utf-8")
+    (seed / "seeded-and-run.md").write_text(RULE.format(name="seeded-and-run", kind="gate", occ="", how=HOW, extra="",
+                                                        ref="python -m intellirig.compiler --check"), encoding="utf-8")
+    monkeypatch.chdir(repo)
+    root, cfg = config.load(repo)
+    gate = ("seeded: enforcement.ref names the gate `python -m intellirig.nothing`, which is no gates-manifest line "
+            "that runs and no level-2 or harness-level run")
+    how = 'seeded: the rule\'s text has no "How to apply" section: say how a reader applies it'
+    assert compiler.judged(root, cfg) == ([], [(how, False), (gate, True)])
+    assert compiler.check(root, cfg) == ([], [how, gate])                      # what its callers read is unchanged
+
+    def run():
+        capsys.readouterr()
+        code = compiler.main(["--check"])
+        return code, capsys.readouterr().out.splitlines()
+
+    code, lines = run()
+    assert code == 0 and lines == [f"backlog: {how}", f"seed: {gate}. {compiler.SEED_CHECK_ON}",
+                                   "intellirig.compiler: 0 failing, 1 in backlog, 1 seed check(s) not run here"]
+    assert "`release.level2`" in compiler.SEED_CHECK_ON
+
+    repo.configure(grammar={"adopted": "2026-06-01"}, seeds=[{"source": "intellirig", "version": "0.15.0"}],
+                   compiler={"promotion_adopted": "2026-06-01", "resolve_refs": True},
+                   release={"level2": [{"label": "nothing", "cmd": "python -m intellirig.nothing"}]})
+    code, lines = run()                                                       # the project names the run: nothing is said
+    assert code == 0 and lines == [f"backlog: {how}", "intellirig.compiler: 0 failing, 1 in backlog, 0 seed check(s) "
+                                   "not run here"]
+
+    write_rule(repo, "own-gate", kind="gate", ref="python -m intellirig.surface")
+    code, lines = run()                                                       # a rule of the project's own: as before
+    assert code == 1 and [x for x in lines if x.startswith("FAIL: own-gate: enforcement.ref names the gate")]
+    assert lines[-1] == "intellirig.compiler: 1 failing, 1 in backlog, 0 seed check(s) not run here"

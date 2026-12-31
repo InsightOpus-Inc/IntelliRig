@@ -122,6 +122,21 @@ def test_over_the_real_hook_process(project):
     assert garbled.returncode == 0 and json.loads(garbled.stdout)["permission"] == "deny"
 
 
+def test_h40_a3_input_that_names_no_event_is_refused(project):
+    """H-40 A3, over the real hook process: Cursor's guard refused empty input and `{}` at 0.25.6, since neither
+    names an event it handles, and still does. Empty input is now refused as input that cannot be read."""
+    hook = [sys.executable, "-m", "intellirig", "guard", "cursor"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    env["PYTHONPATH"] = str(ROOT / "core")
+    run = lambda stdin: subprocess.run(hook, input=stdin, capture_output=True, cwd=project, env=env)   # noqa: E731
+    nothing, empty = run(b""), run(b"{}")
+    assert nothing.returncode == 0 and empty.returncode == 0, nothing.stderr + empty.stderr
+    assert json.loads(nothing.stdout)["permission"] == "deny"
+    assert "could not decide" in json.loads(nothing.stdout)["user_message"]
+    assert json.loads(empty.stdout)["permission"] == "deny"
+    assert "an event it does not handle: none named" in json.loads(empty.stdout)["user_message"]
+
+
 def test_the_installed_files_declare_themselves_and_the_lint_passes(project):
     import shutil
     """The tree holds no guard code: the registry finds none there, and the lint runs from the package."""

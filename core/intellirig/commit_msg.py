@@ -160,7 +160,7 @@ def annotation_problems(message: str, root: Path, cfg: dict, today: tuple[str, .
         except rig_rules.RuleError as e:
             out.append(str(e))
             continue
-        dates = {str(d)[:10] for d in meta.get("occurrences") or []}
+        dates = set(rig_rules.dates(meta.get("occurrences")))
         if not dates & set(today):
             out.append(f"the message strikes pattern:{pat}, and {rel} as staged does not record the strike: add "
                        f"\"{today[0]}\" to its occurrences and stage it with this commit")

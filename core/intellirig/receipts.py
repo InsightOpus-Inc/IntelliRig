@@ -96,7 +96,7 @@ def rules_at(root: Path, cfg: dict, ref: str, through: str) -> dict:
         meta = rule["meta"]
         origin = str(meta.get("origin"))
         by_origin[origin] = by_origin.get(origin, 0) + 1
-        dated = [str(d)[:10] for d in meta.get("occurrences") or [] if str(d)[:10] <= through]
+        dated = [d for d in rig_rules.dates(meta.get("occurrences")) if d <= through]
         if dated:
             struck[origin] = struck.get(origin, 0) + len(dated)
         if origin in origins:

@@ -31,6 +31,12 @@ path is in none, and when `rig init` would write a file that is not shipped,
 or one that is code. A new top-level file or folder therefore needs a line in
 `product.json`, which is the moment to decide which kind it is.
 
+One folder is in no list: `temp/`. It is for reference material a person
+copies in to read, such as a report or an archive someone sent. Git ignores
+it, the test treats it as scratch, and nothing is committed from there. What
+is to be kept is filed where its kind belongs, as a record under
+`docs/records/` for instance.
+
 Nothing is installed to make the harness run here. This repository runs the
 package from its source, in development mode (`registry.tools_dir` is `core`):
 the live commit hook is `core/hooks/pre-commit`, which runs `core/intellirig`
@@ -65,6 +71,7 @@ would be a second version of the same code.
 |---|---|---|
 | ShellCheck 0.11 | The session guard here refuses a script run or a recursive delete without it; the script gate and their tests run it | `requirements-harness.txt` installs it beside Python (Windows x64, macOS, Linux x64). On Linux on ARM, install the system's package |
 | PowerShell | The same guard and tests read PowerShell scripts with PowerShell's own parser | Windows has Windows PowerShell 5.1. On a Mac or Linux machine install PowerShell 7 (`pwsh`) |
+| `pip` | The package tests build the wheel with `python -m pip`, in the Python that runs the suite, and install it into environments they make | Python's own installer and `python -m venv` bring it. Not every tool that makes an environment does: an outside run in one made by `uv venv` had none (2026-12-28). Check with `python -m pip --version`, and install `pip` into the environment by that tool's own means before running the suite |
 | Docker | Only for work on the script check (below) | Docker Desktop, or Docker Engine on Linux |
 | Windows Sandbox | Only for work on the script check, on a Windows machine | A Windows feature of the Pro, Enterprise and Education editions; Windows Home does not have it. Turn it on under "Turn Windows features on or off" |
 
@@ -73,6 +80,14 @@ is never skipped. The PowerShell tests run once under each PowerShell found,
 and fail when Windows PowerShell 5.1 is missing on Windows or PowerShell 7 is
 missing elsewhere. So a Mac or Linux machine needs `pwsh` for a green local
 run, even for work that touches no PowerShell.
+
+The suite may be started without activating the environment it is installed
+in, by that environment's own Python or `pytest`. A hook under test finds
+Python by PATH, as it does in a project, so the suite puts the folder of the
+Python that runs it first on PATH when it starts (`conftest.py`). One limit:
+such a hook tries `python3` before `python`, and on Windows the folder holds
+no `python3`, so a working `python3` elsewhere on PATH that lacks PyYAML is
+still found first there. Activate the environment in that case.
 
 ### Work on the script check runs first where nothing can be lost
 
@@ -230,7 +245,7 @@ passed, failed, skipped, or waiting, and only "passed" counts as passing.
 
 | tier | what it tests | where it runs | when |
 |---|---|---|---|
-| 1 | the whole suite, in sixteen shards on Windows, eight on Linux and four on macOS, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Every run has Linux and Windows on Python 3.10, Linux on the newest Python, and macOS; were the repository private again, a push would run Linux and Windows on Python 3.10 alone |
+| 1 | the whole suite, in sixteen shards on Windows, eight on Linux and five on macOS, and the package tests; the job `tier 1` passes only when every shard passed, and is the check `main` requires | GitHub Actions, `.github/workflows/tests.yml` | every pull request to `main` and every push to `main`, nightly, and when started by hand; a push to another branch or a tag starts no run. Every run has Linux and Windows on Python 3.10, Linux on the newest Python, and macOS; were the repository private again, a push would run Linux and Windows on Python 3.10 alone |
 | 2 | IntelliRig on live GitHub: protected branches, pull requests from forks, merges by the App | GitHub Actions, `.github/workflows/live.yml`, in throwaway repositories of the organization `intellirig-e2e` | nightly and on demand, and before each publication |
 | 3 | a real Claude Code session working under the guard | your machine | on demand, and before each publication |
 
@@ -241,8 +256,8 @@ python -m pytest core adapters packs tests -q
 ```
 
 The release run and CI start the same tests with `-p no:cacheprovider` and
-`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards (on CI's Windows runners, sixteen, and on its Linux
-runners, eight), each with `RIG_SHARD`
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, in four shards (on CI's Windows runners, sixteen, on its Linux
+runners, eight, and on its macOS runners, five), each with `RIG_SHARD`
 set to its share (`release.level2` in `rig.config.json`,
 `.github/workflows/tests.yml`).
 

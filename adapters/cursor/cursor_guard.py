@@ -152,7 +152,7 @@ def main() -> int:
         print(json.dumps({"permission": "allow"}))
         return 0
     try:
-        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         if not isinstance(payload, dict):
             raise ValueError("the payload is not an object")
         out = evaluate(payload)

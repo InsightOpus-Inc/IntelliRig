@@ -151,6 +151,37 @@ def test_an_ask_is_a_deny_saying_how_the_person_decides_because_codex_cannot_ask
         assert f"[{rule}]" in out["permissionDecisionReason"]
 
 
+def test_h40_a1_a_payload_that_names_no_tool_is_refused_and_names_what_arrived(project):
+    """H-40 A1, over the real hook process. Up to 0.25.6 empty input was read as `{}`, and an object with no
+    `tool_name` was translated and matched no entry, so each was allowed with nothing judged. The third payload
+    holds the word `tool_name` in a command, which is no tool name. Nothing is logged for such a refusal."""
+    from intellirig import sessions
+    hook = [sys.executable, "-m", "intellirig", "guard", "codex"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    env["PYTHONPATH"] = str(ROOT / "core")
+
+    def says(stdin: bytes):
+        r = subprocess.run(hook, input=stdin, capture_output=True, cwd=project, env=env)
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else None
+
+    nothing = says(b"")
+    assert nothing["permissionDecision"] == "deny" and "payload could not be read" in nothing["permissionDecisionReason"]
+    for payload, fields in (({}, "no fields"),
+                            ({"hookEventName": "PreToolUse", "toolName": "Bash", "toolInput": {"command": "ls"}},
+                             "hookEventName, toolInput, toolName"),
+                            ({"hook_event_name": "PreToolUse", "tool_input": {"command": "tool_name"}},
+                             "hook_event_name, tool_input")):
+        out = says(json.dumps(payload).encode())
+        assert out["permissionDecision"] == "deny", payload
+        assert "rig guard halted" in out["permissionDecisionReason"], payload
+        assert f"(it holds: {fields})" in out["permissionDecisionReason"], out
+    assert "payload could not be read" in says(b"{not json")["permissionDecisionReason"]          # today's words
+    assert sessions.read_file(sessions.log_path(project)) == []
+    assert says(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": "s"}).encode()) is None
+    assert [x["decision"] for x in sessions.read_file(sessions.log_path(project))] == ["allow"]
+
+
 def test_each_hook_call_logs_the_model_codex_named_and_the_ledger_counts_them(project):
     """H-26 A15: Codex documents `model` on every hook input. Over the real hook process, as hooks.json runs it."""
     from intellirig import sessions

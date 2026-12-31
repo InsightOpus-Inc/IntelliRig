@@ -375,3 +375,67 @@ def test_a_quarantined_test_is_shown_under_its_quarantine(project):
     assert other["decided"] is False
     joined = "\n".join(status.collect(me, cfg)["attention"])
     assert "quarantined: tests/test_x.py::test_y (races; decided by b, and no ruling holds their words)" in joined
+
+
+def test_h40_a12_a_commit_made_again_with_amend_finds_its_release_run_by_its_content(project):
+    """H-40, A12 (Amendment 2, D-H-24-1). A release run started by `git commit --amend` starts on the commit being
+    replaced, so the parent and change its line names are not those of the commit that is made, and the commit
+    found no run. The line names the content it tested, whatever commit that ends in, and a commit's verdict is
+    found by it. Through the installed hook, as a person's commit runs it."""
+    me = project
+    set_level2(me, [{"label": "unit tests", "cmd": py("print('2 passed')")}])
+    assert rig(me, "join").returncode == 0
+    cfg = cfg_of(me)
+    full = {**ENV, "RIG_FULL": "1"}
+
+    def made(*args, env=full):
+        rig(me, "regen")
+        git(me, "add", "-A")
+        r = git(me, "commit", "-q", *args, env=env)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return head(me)
+
+    def parent(commit):
+        return git(me, "rev-parse", f"{commit}^").stdout.strip()
+
+    (me / "docs").mkdir(exist_ok=True)
+    (me / "docs/a.md").write_text("a\n")
+    first = made("-m", "Phase 1.1: Notes")
+    ran = test_runs.verdict(me, cfg, first)
+    assert ran and ran["status"] == "passed" and ran["parent"] == parent(first)
+    # Made again with a file added: the run started on `first`, and the commit made stands where `first` stood.
+    (me / "docs/b.md").write_text("b\n")
+    second = made("--amend", "-m", "Phase 1.1: Notes, and more")
+    assert parent(second) == parent(first) and second != first
+    found = test_runs.verdict(me, cfg, second)
+    assert found and found["status"] == "passed" and found["run"] != ran["run"]
+    assert found["parent"] == first                                             # what the run saw: the commit replaced
+    assert ran["content"] == test_runs.commit_content(me, cfg, first)
+    assert found["change"] != test_runs.commit_change(me, cfg, second)[1]       # so not found by its change
+    assert found["content"] == test_runs.commit_content(me, cfg, second) != ran["content"]
+    out = rig(me, "test-runs", "verdict", second)
+    assert out.returncode == 0 and found["run"] in out.stdout, out.stdout + out.stderr
+    assert f"content {found['content'][:12]}" in out.stdout
+    # Made again with the message alone.
+    third = made("--amend", "-m", "Phase 1.1: Notes, in other words")
+    again = test_runs.verdict(me, cfg, third)
+    assert again and again["status"] == "passed" and again["parent"] == second
+    assert again["content"] == test_runs.commit_content(me, cfg, third)
+    # A commit no release run passed over has no verdict: content is no way around the run.
+    (me / "docs/c.md").write_text("c\n")
+    fourth = made("-m", "Phase 1.1: A checkpoint", env=ENV)
+    assert test_runs.CHECKPOINT in git(me, "log", "-1", "--format=%B").stdout
+    assert test_runs.verdict(me, cfg, fourth) is None
+    assert rig(me, "test-runs", "verdict", fourth).returncode == 1
+    # A line written before 0.25.7 names no content. It is found by its change and parent, as it was.
+    (me / "docs/d.md").write_text("d\n")
+    git(me, "add", "-A")
+    old = test_runs.release_line(me, cfg, [{"check": "t", "status": "pass", "seconds": 1.0, "output": "ok"}],
+                                 "2026-12-11T03:00:00Z", 1.0)
+    old.pop("content")
+    test_runs.append(me, cfg, old)
+    assert git(me, "commit", "-q", "-m", "Phase 1.1: An older line", "--no-verify").returncode == 0
+    fifth = head(me)
+    kept = test_runs.verdict(me, cfg, fifth)
+    assert kept and kept["run"] == old["run"] and "content" not in kept and kept["parent"] == fourth
+    assert "content" not in test_runs.describe(kept)

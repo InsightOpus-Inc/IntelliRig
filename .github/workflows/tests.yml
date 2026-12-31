@@ -2,9 +2,10 @@
 # runners, each system in as many shards as keep a shard under two thirds of
 # its 30-minute limit (H-35 Amendment 3, H-38 and its Amendment 2, rule
 # a-ci-job-keeps-a-margin-under-its-limit): Windows, whose runners are the
-# slowest and vary most in speed, in sixteen; Linux in eight; macOS in four, as
-# the release run does. macOS stays at four because GitHub documents five
-# macOS jobs at once and does not say that a sixth waits for a runner.
+# slowest and vary most in speed, in sixteen; Linux in eight; macOS in five
+# (H-40 Amendment 3). Five is the most one run can use on macOS: GitHub
+# documents five macOS jobs at once and does not say that a sixth waits for a
+# runner.
 #
 # A push runs only for main: a branch is tested once, as its pull request, and
 # a tag starts no run (H-31 decision 2). The repository is public, so its
@@ -74,18 +75,18 @@ jobs:
         run: python -m pytest core adapters packs tests -q -p no:cacheprovider
 
   suite-macos:
-    name: macos-latest py3.x shard ${{ matrix.shard }}/4
+    name: macos-latest py3.x shard ${{ matrix.shard }}/5
     if: ${{ !(github.event_name == 'push' && github.event.repository.private) }}
     runs-on: macos-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     env:
       PYTHONPATH: core
       PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
-      RIG_SHARD: ${{ matrix.shard }}/4
+      RIG_SHARD: ${{ matrix.shard }}/5
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

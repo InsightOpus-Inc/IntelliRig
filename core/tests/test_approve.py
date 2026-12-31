@@ -139,6 +139,41 @@ def test_show_says_what_is_sealed_free_and_unruled(plan):
     assert "sealed by the approval" in out and "free: filled in as the work goes" in out and "NO RULING" in out
 
 
+def test_h40_a4_show_exits_1_when_it_prints_a_problem_and_0_otherwise(project, monkeypatch, capsys):  # noqa: F811
+    """H-40 A4, through `main` as `rig approve <plan> --show` runs it. Up to 0.25.6 it printed the PROBLEM line and
+    exited 0: an outside report's case, a plan whose approval block was written by hand. The code is taken from
+    the problems found, never from the printed text, so a plan that only holds the word exits 0."""
+    monkeypatch.chdir(project)
+    project.configure(plan={"enforce": True, "sealed_from": "2026-01-01"})
+    root, cfg = config.load(project)
+
+    def show():
+        capsys.readouterr()
+        code = approve.main([REL, "--show"])
+        return code, capsys.readouterr().out
+
+    project.write_plan(plan_text(**UNAPPROVED))
+    code, out = show()
+    assert code == 0 and "not approved" in out and "PROBLEM" not in out
+    approve.record(project / REL, root, cfg, "yes, build it", identity=WHO, at="2026-03-01T10:00:00Z")
+    code, out = show()
+    assert code == 0 and ", sealed" in out and "PROBLEM" not in out
+
+    project.write_plan(plan_text())                                         # the approval block written by hand
+    code, out = show()
+    assert code == 1 and "NOT sealed" in out and "  PROBLEM: the approval is not sealed" in out
+
+    project.write_plan(plan_text(**UNAPPROVED).replace("## Acceptance", "## PROBLEM: the word in a heading\n\ntext\n\n"
+                                                       "## Acceptance"))
+    approve.record(project / REL, root, cfg, "yes, build it", identity=WHO, at="2026-03-01T10:00:00Z")
+    code, out = show()
+    assert code == 0 and "## PROBLEM: the word in a heading" in out and "  PROBLEM: " not in out
+
+    (project / REL).write_text((project / REL).read_text().replace("\ntext\n", "\ntext, changed after the approval\n"))
+    code, out = show()
+    assert code == 1 and "  PROBLEM: the plan changed after it was approved" in out
+
+
 def test_an_amendment_ruling_is_attributed_on_the_bench(plan):
     plan.rule()
     plan.edit("## Acceptance", "## Amendment 1: x\ny\n\n## Acceptance")
