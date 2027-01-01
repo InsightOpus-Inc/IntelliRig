@@ -77,8 +77,23 @@ def stamp(iso: str) -> str:
     return digits[:15] + "Z"
 
 
-def tier3_report_name(commit: str, started: str) -> str:
-    return f"tier3-{commit[:12]}-{stamp(started)}.json"
+CLAUDE_CODE = "claude-code"
+
+
+def agent_of(line: dict) -> str:
+    """The agent a tier-3 line or report is about. One that names none is Claude Code's, as every one written before
+    H-41 is."""
+    return line.get("agent_name") or CLAUDE_CODE
+
+
+def tier3_run(commit: str, started: str, agent: str = CLAUDE_CODE) -> str:
+    """A tier-3 run's id. Another agent's holds its name (H-41, decision 9), so that no reader looking for Claude
+    Code's runs of a commit finds it."""
+    return f"tier3-{'' if agent == CLAUDE_CODE else agent + '-'}{commit[:12]}-{stamp(started)}"
+
+
+def tier3_report_name(commit: str, started: str, agent: str = CLAUDE_CODE) -> str:
+    return tier3_run(commit, started, agent) + ".json"
 
 
 def from_tier3(report_path: Path, root: Path | None = None) -> dict:
@@ -94,14 +109,16 @@ def from_tier3(report_path: Path, root: Path | None = None) -> dict:
         if scenarios.get(sc["scenario"], "passed") == "passed":
             scenarios[sc["scenario"]] = sc["status"]
     line = {
-        "run": f"tier3-{rep['commit'][:12]}-{stamp(rep['started'])}", "tier": 3, "commit": rep["commit"],
+        "run": tier3_run(rep["commit"], rep["started"], agent_of(rep)), "tier": 3, "commit": rep["commit"],
         "clean": rep.get("dirty") is False, "started": rep["started"], "seconds": rep.get("seconds"),
         "status": rep["status"], "scenarios": scenarios,
-        "cost_usd": rep.get("cost_usd"), "models": rep.get("models", []), "agent": rep.get("claude_code"),
+        "cost_usd": rep.get("cost_usd"), "models": rep.get("models", []), "agent": rep.get("agent_version") or rep.get("claude_code"),
         "credentials_in_environment": rep.get("credentials_in_environment", []),
         "report": {"path": where, "sha256": sha256(report_path)},
         "sessions": [s["session_id"] for s in sessions if s.get("session_id")],
     }
+    if rep.get("agent_name"):             # which agent ran (H-41, decision 9); a line without it is Claude Code's
+        line["agent_name"] = rep["agent_name"]
     if rep.get("matrix"):                 # each scenario's passes out of its runs per model, and what each reported
         line["matrix"] = rep["matrix"]
     if rep.get("proxy"):                  # the declared proxy the sessions went through: its name and version
@@ -251,7 +268,8 @@ def describe(r: dict) -> str:
     margin = "".join(f"; {len(r[key])} job(s) {said}" for key, said in
                      (("past_margin", "past two thirds of their limit"), ("not_judged", "not judged against a limit"))
                      if r.get(key))
-    return (f"{r['run']}: {r['status']} on {r['commit'][:12]}{'' if r['clean'] else ' (tree not clean)'}, "
+    by = f", by {agent_of(r)}" if r["tier"] == 3 and agent_of(r) != CLAUDE_CODE else ""
+    return (f"{r['run']}: {r['status']} on {r['commit'][:12]}{'' if r['clean'] else ' (tree not clean)'}{by}, "
             f"{passed} of {len(r['scenarios'])} passed{margin}")
 
 

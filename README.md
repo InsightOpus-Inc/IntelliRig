@@ -372,7 +372,7 @@ elsewhere install your system's package. `rig join` says what a machine lacks.
 
 ## Project status
 
-IntelliRig is young, at version 0.25.7, and is developed under its own
+IntelliRig is young, at version 0.25.8, and is developed under its own
 harness: every change to this repository passes its own gates.
 
 | Rules | Count |
@@ -383,10 +383,13 @@ harness: every change to this repository passes its own gates.
 - **Proven in live sessions:** the [Claude Code adapter](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/claude-code),
   in live sessions on Windows, in this repository and in a test project, and
   in real Claude Code sessions before each release.
+- **Run in live sessions, not yet in daily use:** the
+  [Codex adapter](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/codex),
+  in seven scenarios on Windows and on Linux, one play of each, on
+  2026-12-31. Before 0.25.8 its session guard did not run on Windows.
 - **Built, not yet run in a live session:** the
-  [Codex](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/codex) and
-  [Cursor](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/cursor)
-  adapters, written to each tool's documented hook contract; the
+  [Cursor adapter](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/adapters/cursor),
+  written to the tool's documented hook contract; the
   [supply-chain pack](https://github.com/InsightOpus-Inc/IntelliRig/tree/main/packs/supply-chain),
   tested against fakes and not yet with a real container engine.
 - **Built, run against a test repository and channel, not yet in a team's

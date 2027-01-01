@@ -306,12 +306,12 @@ In personal mode the ledger is the member's own file and nothing is staged.
 | Field | From |
 |---|---|
 | `from`, `to`, `parent` | The window the line covers and the commit it was written on |
-| `agent`, `agent_version` | The hook input |
+| `agent`, `agent_version` | The hook input; Codex's version is from its session file |
 | `models`, `calls` | Calls per model, and tool calls judged by the guard |
 | `model_source` | `transcript`, `session-start`, `hook` or `unknown`: where the model's name came from |
 | `refusals`, `asks` | The guard's denials by rule, and the calls it put to the person |
 | `gate_failures` | Failing gate runs in the window, from the run log |
-| tokens per model, `context_peak` | Claude Code's transcript, when it holds them |
+| tokens per model, `context_peak` | Claude Code's transcript and Codex's session file, when they hold them |
 | `compactions`, `effort`, `start_model` | Claude Code's PostCompact and SessionStart hooks and its hook input. A compaction is counted when it has completed (0.23.0); a line written before that counted one that was about to start |
 | `boundary` | `{"asked": n, "written": m}` (H-29): how often the guard put a new plan to the person in a session that had closed a unit, and how many of those plans exist when the line is written. Absent when nobody was asked |
 
@@ -342,10 +342,24 @@ call come from the session's transcript, each call counted once, and a call
 that failed or reported no tokens is left out. The transcript's format is not
 documented, so a field it does not hold is left out of the line, never
 written as zero; with no transcript the model is the one SessionStart
-reported, and with neither it is `unknown`. Codex and Cursor name the model
-in every hook input, so their lines count calls per model and hold no
-tokens, context or compactions. The code holds no price list: a dollar figure
-appears only where a tier 3 run reported one.
+reported, and with neither it is `unknown`.
+
+For Codex they come from the session's own file, which each hook input names:
+one usage record for each model response, counted once, with a record a forked
+session copied from its parent left out (H-41, 0.25.8). Codex counts cached
+tokens inside its input; the line counts them apart, and the parts add up to
+Codex's total. A session's first window opens with the turn of its first
+logged call, because the response that asked for that call comes before it.
+Codex says the file's format may change: with no record to read, the line
+holds the model each hook input names, with the tool calls per model and no
+tokens. A subagent that calls no tool is named by no hook call, so its tokens
+are not counted. The file also holds the conversation and account ids, and
+neither is taken.
+
+Cursor names the model in every hook input, so its lines count calls per
+model and hold no tokens or context. Neither Codex's lines nor Cursor's hold
+compactions. The code holds no price list: a dollar figure appears only where
+a tier 3 run reported one.
 
 **Its class.** The ledger is the institution's record of how its work was
 done. A project that has adopted the classification template gives it the
@@ -380,8 +394,9 @@ as `unknown`.
   agent's session transcripts and belong to an adapter. The sessions ledger
   (H-26) records the model, the calls and the tokens; it does not record
   these.
-- Tokens for Codex and Cursor, tool and session durations, and what the
-  agents' telemetry and team analytics report (D-H-26-2 to D-H-26-7).
+- Tokens for Cursor, compactions for Codex and Cursor, tool and session
+  durations, and what the agents' telemetry and team analytics report
+  (D-H-26-3 to D-H-26-7).
 - Oracles specific to a setup: two interpreters building the same store,
   acceptance fixtures that have rotted, a user-facing change shipped without
   its support content.

@@ -48,8 +48,10 @@ def gh_runs(root: Path, sha: str) -> list[dict]:
 
 
 def tier3_problem(root: Path, head: str) -> str | None:
-    """The newest tier-3 run for HEAD in the test-run log, and its report as logged."""
-    lines = [r for r in run_log.read(root) if r.get("tier") == 3 and r.get("commit") == head]
+    """The newest tier-3 run of Claude Code for HEAD in the test-run log, and its report as logged. Another agent's
+    runs are passed over (H-41, decision 9): they are run on demand, and one never stands for Claude Code's."""
+    tier3 = [r for r in run_log.read(root) if r.get("tier") == 3 and run_log.agent_of(r) == run_log.CLAUDE_CODE]
+    lines = [r for r in tier3 if r.get("commit") == head]
     reports = root / "rig" / "reports"
     if not lines:
         here = sorted(reports.glob(f"tier3-{head[:12]}*.json"))
@@ -57,8 +59,7 @@ def tier3_problem(root: Path, head: str) -> str | None:
             rel = here[-1].relative_to(root).as_posix()
             return (f"{rel} is not in the test-run log ({run_log.LOG.as_posix()}). "
                     f"Record it: `python tests/live/run_log.py tier3 {rel}`")
-        others = [r for r in run_log.read(root) if r.get("tier") == 3]
-        hint = f"; the latest logged is {others[-1]['run']}, for another commit" if others else ""
+        hint = f"; the latest logged is {tier3[-1]['run']}, for another commit" if tier3 else ""
         return (f"no tier-3 run for {head[:12]} in the test-run log{hint}. "
                 f"Run `python tests/live/agent.py` on a clean checkout of this commit")
     line = max(lines, key=lambda r: r.get("started") or "")

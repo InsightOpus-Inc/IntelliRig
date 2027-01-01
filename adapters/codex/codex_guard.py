@@ -37,8 +37,10 @@ What Codex's contract does not allow, and what this does about it
     carries a note saying so. The commit gate (`intellirig.plan_gate`) still holds
     code without an approved plan.
 
-Contract read from the Codex hooks documentation on 2026-11-28. The guard
-imports only the standard library and its sibling `rig_guard.py`.
+Contract read from the Codex hooks documentation on 2026-11-28 and again on
+2026-12-31, and seen in live sessions of codex-cli 0.174.0 that day (H-41). The
+second reading added `commandWindows`: Codex starts a hook in PowerShell on
+Windows, so hooks.json holds a line of its own for it. The guard imports only the standard library and its sibling `rig_guard.py`.
 """
 from __future__ import annotations
 

@@ -29,10 +29,11 @@ A ledger line holds:
 
 Nothing is guessed. The model is read from what the agent recorded: for Claude Code its transcript's assistant
 entries, each call counted once by its message id (the transcript repeats one call over several entries), then the
-model the session start named, then `unknown`. Codex and Cursor name the model on every hook call. A field the
-agent did not report is left out of the line, never written as zero, and no dollar figure is computed: the code
-holds no price list and no list of model names. Claude Code does not document its transcript's format, so each
-field of it is read only when present.
+model the session start named, then `unknown`. For Codex it is read from the usage records of the session's own
+file, each response counted once, then from the hook calls, which each name the model (H-41, Amendment 2). Cursor
+names it on every hook call. A field the agent did not report is left out of the line, never written as zero, and no
+dollar figure is computed: the code holds no price list and no list of model names. Claude Code does not document its
+transcript's format and Codex says its own may change, so each field is read only when present.
 
 A line holds no prompt, no tool content, no path, no transcript path and no session id or hash, and names no
 person. The store's bin under the classification template is `institution`: the project's record of how its work
@@ -83,7 +84,8 @@ UNKNOWN = "unknown"
 COMPACTED = ("PostCompact", "PreCompact")
 NO_RULE = "(none)"                      # a refusal the guard gave without a rule: a halt
 SOURCES = ("transcript", "session-start", "hook", UNKNOWN)
-TRANSCRIPT_AGENT = "claude-code"        # the one agent whose transcript this module reads
+TRANSCRIPT_AGENT = "claude-code"        # the agent a log row with no agent's name belongs to
+CODEX = "codex"
 # A ledger token field, and the name Claude Code's transcript gives it under `message.usage`.
 TOKENS = {"input": "input_tokens", "output": "output_tokens", "cache_read": "cache_read_input_tokens",
           "cache_write": "cache_creation_input_tokens"}
@@ -209,6 +211,81 @@ def transcript_calls(path: Path) -> list[dict] | None:
     return [c for c in calls.values() if not _empty(c["usage"])]
 
 
+def codex_calls(path: Path) -> tuple[list[dict], str | None]:
+    """(each model response a Codex session's file records, once: {at, model, usage, version, id, turn}; the version
+    of Codex that started the session). Nothing, and no version, when the file cannot be read.
+
+    Codex writes one `token_usage_record` for each response (H-41, Amendment 2). A record of another thread is one
+    a forked session copied from its parent, and is left out. Codex counts the tokens read from and written to the
+    cache inside its input; here they are counted apart, as the ledger holds them. The file also holds the
+    conversation and account ids: nothing is taken from it but what is named here."""
+    try:
+        f = path.open(encoding="utf-8", errors="replace")
+    except OSError:
+        return [], None
+    calls: list[dict] = []
+    meta: dict | None = None
+    with f:
+        for line in f:
+            if '"token_usage_record"' not in line and (meta is not None or '"session_meta"' not in line):
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            body = row.get("payload") if isinstance(row, dict) else None
+            if not isinstance(body, dict):
+                continue
+            if row.get("type") == "session_meta" and meta is None:
+                meta = body
+            at = moment(row.get("timestamp"))
+            if row.get("type") != "token_usage_record" or at is None:
+                continue
+            model, usage = body.get("model"), body.get("usage") if isinstance(body.get("usage"), dict) else {}
+            count = {k: v for k, v in usage.items() if isinstance(v, int) and not isinstance(v, bool) and v >= 0}
+            read, wrote = count.get("cached_input_tokens"), count.get("cache_write_input_tokens")
+            ours = {"cache_read_input_tokens": read, "cache_creation_input_tokens": wrote,
+                    "output_tokens": count.get("output_tokens")}
+            if "input_tokens" in count:
+                ours["input_tokens"] = max(count["input_tokens"] - (read or 0) - (wrote or 0), 0)
+            calls.append({"at": at, "model": model if isinstance(model, str) and model else UNKNOWN,
+                          "usage": {k: v for k, v in ours.items() if v is not None}, "version": None,
+                          "id": body.get("response_id"), "turn": body.get("turn_id"), "thread": body.get("thread_id")})
+    version, own = (meta or {}).get("cli_version"), (meta or {}).get("id")
+    version = version if isinstance(version, str) and version else None
+    seen, out = set(), []
+    for call in calls:
+        thread = call.pop("thread")
+        if (own and thread and thread != own) or (call["id"] and call["id"] in seen) or not _tokens(call["usage"]):
+            continue
+        seen.add(call["id"])
+        if not _empty(call["usage"]):
+            out.append({**call, "version": version})
+    return out, version
+
+
+def codex_window(rows: list[dict], start: datetime, end: datetime, opened: bool) -> tuple[list[dict], str | None]:
+    """(the responses of a Codex session that fall in a line's window, the version). The files are those its log rows
+    name: a subagent's calls name its own.
+
+    Codex has no hook here at a session's start, so the first logged call comes just after the response that asked for
+    it. A window with no earlier line therefore opens with the turn of that response, not with the call."""
+    calls, version, seen = [], None, set()
+    for where in dict.fromkeys(str(r["transcript"]) for r in rows if r.get("transcript")):
+        found, said = codex_calls(Path(where))
+        version = version or said
+        calls += [c for c in found if not (c["id"] and c["id"] in seen)]
+        seen |= {c["id"] for c in found}
+    calls.sort(key=lambda c: c["at"])
+    turn = None
+    if opened:                                          # the log's times are whole seconds, the file's are not
+        before = [c for c in calls if c["at"] < start + timedelta(seconds=1)]
+        turn = before[-1]["turn"] if before else None
+    inside = [c for c in calls if c["at"] <= end and (
+        (start <= c["at"] or (turn is not None and c["turn"] == turn)) if opened else start < c["at"])]
+    return inside, version
+
+
 def _tokens(usage: dict | None) -> dict[str, int]:
     """The token counts a usage holds, under the ledger's names; a count it does not hold is absent."""
     out = {}
@@ -261,7 +338,7 @@ def line_for(root: Path, cfg: dict, agent: str, marker: dict | None, rows: list[
 
 def _line(root: Path, cfg: dict, agent: str, marker: dict | None, rows: list[dict], at: str,
           parent: str | None) -> tuple[dict, list[dict]]:
-    """(the ledger line, the model calls of the transcript that fall in its window)."""
+    """(the ledger line, the model calls of the agent's own record that fall in its window)."""
     end = moment(at)
     first = moment(rows[0].get("at")) or end
     start = moment((marker or {}).get("at")) if marker else None
@@ -289,11 +366,16 @@ def _line(root: Path, cfg: dict, agent: str, marker: dict | None, rows: list[dic
             source = "transcript"
         elif start_model:
             models, source = {str(start_model): {"calls": len(judged)}}, "session-start"
-    else:
+    elif agent == CODEX:
+        inside, version = codex_window(rows, start, end, opened)
+        if inside:
+            models, peak, _ = models_from(inside)
+            source = "transcript"
+    if agent != TRANSCRIPT_AGENT and not models:
         named = Counter(str(r["model"]) if r.get("model") else UNKNOWN for r in judged)
         if any(r.get("model") for r in judged):
             models, source = {name: {"calls": n} for name, n in sorted(named.items())}, "hook"
-        version = next((str(r["agent_version"]) for r in reversed(rows) if r.get("agent_version")), None)
+        version = version or next((str(r["agent_version"]) for r in reversed(rows) if r.get("agent_version")), None)
     if not models:
         models = {UNKNOWN: {"calls": len(judged)}}
     line.update({"agent_version": version or UNKNOWN, "models": dict(sorted(models.items())), "model_source": source})

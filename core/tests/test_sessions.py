@@ -191,7 +191,84 @@ def test_codex_and_cursor_lines_count_the_model_each_hook_call_named(repo):
     assert sessions.check([first, second]) == []
 
 
-def test_a_transcript_is_read_for_claude_code_alone(repo, tmp_path_factory):
+def usage_record(time, model, ident, counts, thread="thread-own", turn="turn-1", **more):
+    """One response as a Codex session's file records it (codex-cli 0.174.0), its ids made up. `counts` is Codex's
+    input, what of it was read from the cache and written to it, and its output."""
+    sent, read, wrote, gave = counts
+    usage = {"input_tokens": sent, "cached_input_tokens": read, "cache_write_input_tokens": wrote,
+             "output_tokens": gave, "reasoning_output_tokens": 0, "total_tokens": sent + gave}
+    body = {"thread_id": thread, "turn_id": turn, "session_id": "thread-own", "root_turn_id": turn,
+            "response_id": ident, "model": model, "usage": usage, "turn_token_usage": usage,
+            "thread_token_usage": usage, **more}
+    return {"timestamp": DAY + time + "Z", "ordinal": 1, "type": "token_usage_record", "payload": body}
+
+
+def a_codex_file(path, *records):
+    meta = {"timestamp": DAY + "09:50:00.000Z", "type": "session_meta",
+            "payload": {"id": "thread-own", "session_id": "thread-own", "creator_account_id": "account-made-up",
+                        "cli_version": "0.1.2"}}
+    said = {"timestamp": DAY + "09:59:58.000Z", "type": "response_item",
+            "payload": {"type": "message", "content": 'words that say "token_usage_record"'}}
+    return write_transcript(path, [meta, said, *records])
+
+
+def codex_rows(path, *times):
+    return [row(t, agent="codex", decision="allow", model="model-hook", transcript=str(path)) for t in times]
+
+
+def test_h41_a10_a_codex_line_holds_the_tokens_and_the_version_of_the_sessions_own_file(repo, tmp_path_factory):
+    """H-41 A10. The first logged call follows the response that asked for it, so that response counts too."""
+    cfg = cfg_of(repo)
+    path = a_codex_file(
+        tmp_path_factory.mktemp("codex") / "rollout.jsonl",
+        usage_record("09:55:00.000", "model-c", "r0", (9000, 0, 0, 9000), turn="turn-0"),        # an earlier turn
+        usage_record("09:59:59.500", "model-p", "p1", (8000, 0, 0, 8000), thread="thread-parent"),       # copied
+        usage_record("09:59:59.900", "model-c", "r1", (1000, 600, 100, 50)),
+        usage_record("10:00:05.000", "model-c", "r2", (2000, 1900, 0, 70)),
+        usage_record("10:00:05.000", "model-c", "r2", (2000, 1900, 0, 70)),                      # written twice
+        usage_record("10:00:09.000", "model-d", "r3", (500, 0, 0, 5)),
+        usage_record("10:20:00.000", "model-c", "r4", (3000, 2500, 0, 30), turn="turn-2"))       # after the window
+    write_log(repo, codex_rows(path, "10:00:00", "10:00:06"))
+    (line,) = sessions.write(repo, cfg, at=AT)
+    assert line["models"] == {
+        "model-c": {"calls": 2, "input": 400, "cache_read": 2500, "cache_write": 100, "output": 120},
+        "model-d": {"calls": 1, "input": 500, "cache_read": 0, "cache_write": 0, "output": 5}}
+    assert sum(v for m in line["models"].values() for k, v in m.items() if k != "calls") == 1050 + 2070 + 505
+    assert (line["model_source"], line["agent_version"], line["context_peak"]) == ("transcript", "0.1.2", 2000)
+    assert line["calls"] == 2 and sessions.check([line]) == []
+    written = json.dumps(line)
+    assert not [w for w in ("thread-", "turn-", "account-", "words that", "rollout", "r1") if w in written]
+    assert marker_of(repo)["peak"] == 2000
+
+    # The next line of the session starts after this one, so nothing is counted twice.
+    write_log(repo, codex_rows(path, "10:20:01"), mode="a")
+    (after,) = sessions.write(repo, cfg, at=DAY + "10:30:00Z")
+    assert after["models"] == {"model-c": {"calls": 1, "input": 500, "cache_read": 2500, "cache_write": 0, "output": 30}}
+
+
+def test_h41_a10_a_codex_line_with_no_usable_record_is_what_the_hook_said(repo, tmp_path_factory):
+    cfg, where = cfg_of(repo), tmp_path_factory.mktemp("codex")
+    as_the_hook_said = {"model-hook": {"calls": 1}}
+    bare = usage_record("10:00:00.500", "model-c", "r1", (1, 0, 0, 1))
+    del bare["payload"]["usage"]
+    for path, version in ((where / "gone.jsonl", "unknown"), (where, "unknown"),                 # a folder: unreadable
+                          (a_codex_file(where / "none.jsonl"), "0.1.2"),
+                          (a_codex_file(where / "bare.jsonl", bare), "0.1.2")):
+        write_log(repo, codex_rows(path, "10:00:00"))
+        (line,) = sessions.write(repo, cfg, at=AT)
+        assert (line["models"], line["model_source"], line["agent_version"]) == (as_the_hook_said, "hook", version), path
+        assert "context_peak" not in line and sessions.check([line]) == []
+
+    # A field a record lacks is absent from the line, never a zero, and a record with no model counts as unknown.
+    part = usage_record("10:00:00.500", "model-c", "r1", (10, 0, 0, 1))
+    del part["payload"]["model"], part["payload"]["usage"]["cached_input_tokens"]
+    del part["payload"]["usage"]["cache_write_input_tokens"]
+    write_log(repo, codex_rows(a_codex_file(where / "part.jsonl", part), "10:00:00"))
+    (line,) = sessions.write(repo, cfg, at=AT)
+    assert line["models"] == {"unknown": {"calls": 1, "input": 10, "output": 1}}
+
+
+def test_a_transcript_in_another_agents_form_gives_nothing(repo, tmp_path_factory):
     cfg = cfg_of(repo)
     transcript = a_transcript(tmp_path_factory.mktemp("agent") / "session.jsonl")
     write_log(repo, [row("10:00:10", agent="codex", decision="allow", transcript=str(transcript))])

@@ -473,7 +473,7 @@ def cost_figures(rec: dict) -> list[tuple[str, str]]:
                        + (f" ({t['compactions_per_unit']} per unit)" if t.get("compactions_per_unit") is not None else "")
                        if "compactions" in t else "")))
     else:
-        out.append(("tokens", "not reported by the agent"))
+        out.append(("tokens", "not recorded"))
     if rec.get("dollars"):
         out.append(("dollars", f"${rec['dollars']['usd']:,.2f} over {n(rec['dollars']['runs'])} tier 3 run(s), as the runs reported"))
     return out

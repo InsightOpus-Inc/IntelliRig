@@ -192,6 +192,40 @@ def test_the_0_17_0_update_adds_the_test_run_log_and_offers_the_workflow_and_the
     assert not (project / ".github/workflows/intellirig.yml").exists()
 
 
+MIGRATION_TESTED = '0.25.8-codex-windows'
+
+
+@pytest.mark.parametrize("codex", [True, False])
+def test_the_0_25_8_update_brings_codex_its_windows_line_and_says_the_guard_did_not_run(tmp_path, capsys, codex):
+    """H-41 A9: a project of 0.25.7 with Codex gets the line and its surface entry, and is told of /hooks; a project
+    without Codex is told nothing of it."""
+    target = tmp_path / "project"
+    target.mkdir()
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({"agents": ["codex" if codex else "claude-code"]}))
+    r = subprocess.run([sys.executable, "-m", "intellirig", "init", "--target", str(target), "--answers", str(answers)],
+                       cwd=tmp_path, capture_output=True, text=True, env=ENV)
+    assert r.returncode == 0, r.stdout + r.stderr
+    hooks, surface = target / ".codex/hooks.json", target / "rig/surface.json"
+    if codex:                                             # as 0.25.7 left it: no line for Windows, in neither file
+        doc = json.loads(hooks.read_text(encoding="utf-8"))
+        line = doc["hooks"]["PreToolUse"][0]["hooks"][0].pop("commandWindows")
+        hooks.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        held = json.loads(surface.read_text(encoding="utf-8"))
+        held["settings_files"][".codex/hooks.json"]["allowed_commands"].remove(line)
+        surface.write_text(json.dumps(held, indent=2), encoding="utf-8")
+    at(target, "0.25.7")
+    assert update.main(["--target", str(target)], say=print) == 0
+    out = capsys.readouterr().out
+    assert ("did not run in Codex on Windows" in out) == ("with /hooks in Codex" in out) == codex
+    assert hooks.exists() == codex
+    if codex:
+        assert json.loads(hooks.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"] == line
+        assert line in json.loads(surface.read_text(encoding="utf-8"))["settings_files"][".codex/hooks.json"]["allowed_commands"]
+    r = subprocess.run([sys.executable, "-m", "intellirig", "surface"], cwd=target, capture_output=True, text=True, env=ENV)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_the_tree_reads_what_was_planned_and_writes_only_when_asked(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "a/x.txt").write_text("x")

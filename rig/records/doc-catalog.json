@@ -59,7 +59,7 @@
    ],
    "links_total": 1,
    "links_broken": 0,
-   "digest": "f6f471162c4d",
+   "digest": "0b5129231764",
    "inbound": 4
   },
   {
@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "90528a084858",
+   "digest": "0dfa9b0f57e8",
    "inbound": 2
   },
   {
@@ -174,7 +174,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "344ae3aca81a",
+   "digest": "6a9b2c101d95",
    "inbound": 0
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "5c9e0992c9ae",
+   "digest": "507315679a1e",
    "inbound": 0
   },
   {
@@ -1392,6 +1392,41 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "567a2f3d301b",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/audits/H-41-audit.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "H-41: Codex is run in live sessions under the guard, the guard starts in Codex on Windows, the surface check reads a hook's Windows command and refuses a guard that runs in the background, a Codex session's tokens and version are recorded, and a run of one agent never stands for another's: audit",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-31",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-41: Codex is run in live sessions under the guard, the guard starts in Codex on Windows, the surface check reads a hook's Windows command and refuses a guard that runs in the background, a Codex session's tokens and version are recorded, and a run of one agent never stands for another's: audit",
+    "The owner's rulings during the unit",
+    "Amendment 1, as built",
+    "Amendment 2, as built",
+    "Pass 0: freshness and lookups",
+    "Tools used",
+    "The dependency scan",
+    "Do-not-repeat lookup: every file this unit changed",
+    "The live runs",
+    "F1 to F5, before and after",
+    "A1 to A11",
+    "L1: section F's steps",
+    "Staged files",
+    "Documentation sweep",
+    "Standard passes",
+    "Findings",
+    "What surprised us"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "0f88b075bb8a",
    "inbound": 0
   },
   {
@@ -3150,6 +3185,50 @@
    "inbound": 0
   },
   {
+   "path": "docs/records/plans/H-41-plan.md",
+   "class": "record",
+   "declared_by": "harness",
+   "title": "H-41: Codex is run in live sessions under the guard, the proof read from IntelliRig's own files; the surface check reads a hook's Windows command and refuses a guard that runs in the background; and a run of one agent never stands for another's (0.25.8)",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-31",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "H-41: Codex is run in live sessions under the guard, the proof read from IntelliRig's own files; the surface check reads a hook's Windows command and refuses a guard that runs in the background; and a run of one agent never stands for another's (0.25.8)",
+    "Deferrals taken: 2 (owner)",
+    "Context",
+    "Decisions for the owner",
+    "Locked decisions",
+    "The scenarios",
+    "Do-not-repeat lookup",
+    "Deferrals on the path",
+    "Forbidden actions",
+    "A: Tier 3 plays a second agent (decisions 1 to 9)",
+    "B: The surface check (F1, F3; decisions 10 and 11)",
+    "C: The sessions (decisions 6, 7 and 12)",
+    "D: The hook on Windows (F2, O4)",
+    "E: Documents and records (decision 13)",
+    "F: Before the commit, in this order",
+    "Acceptance",
+    "Post-implementation audit",
+    "Release runbook",
+    "Rollout: NONE",
+    "Deliberately not built",
+    "Standing rulings",
+    "Deferred",
+    "Amendment 1: the Codex guard starts on Windows",
+    "Amendment 2: a Codex session's tokens and version are recorded",
+    "Appendix: decision history",
+    "Recall refresh"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "8b87cd374874",
+   "inbound": 0
+  },
+  {
    "path": "docs/records/plans/H-5-plan.md",
    "class": "record",
    "declared_by": "harness",
@@ -3854,6 +3933,30 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "d77b5b6738a0",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/runbooks/H-41-runbook.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Release runbook: H-41",
+   "topics": [],
+   "authority": [],
+   "as_of": "2026-12-31",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Release runbook: H-41",
+    "What ships",
+    "Before you start",
+    "Steps",
+    "Rollback",
+    "Probes"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "fd12573860d2",
    "inbound": 0
   },
   {
@@ -5010,11 +5113,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 169,
+  "documents": 172,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 110
+   "record": 113
   },
   "broken_links": 0
  }

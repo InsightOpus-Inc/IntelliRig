@@ -27,12 +27,13 @@ def repo(tmp_path):
     return tmp_path
 
 
-def tier3_report(root, commit, status="passed", dirty=False, started="2026-12-07T20:27:05+00:00"):
-    """A tier-3 report in the shape tests/live/agent.py writes."""
-    path = root / "rig/reports" / run_log.tier3_report_name(commit, started)
+def tier3_report(root, commit, status="passed", dirty=False, started="2026-12-07T20:27:05+00:00", agent=None):
+    """A tier-3 report in the shape tests/live/agent.py writes. With no `agent`, as one written before H-41."""
+    path = root / "rig/reports" / run_log.tier3_report_name(commit, started, agent or "claude-code")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "tier": 3, "commit": commit, "dirty": dirty, "started": started, "status": status,
+        **({"agent_name": agent} if agent else {}),
         "claude_code": "2.1.284 (Claude Code)", "credentials_in_environment": [], "models": ["m"], "cost_usd": 0.1,
         "seconds": 10, "scenarios": [{"scenario": "a01-x", "status": status, "sessions": [{"session_id": "s1"}]},
                                      {"scenario": "a02-y", "status": "passed", "sessions": []}]}))
@@ -291,3 +292,24 @@ def test_h38_recording_a_tier_1_run_prints_each_job_past_the_mark_and_still_reco
     # this repository's own tier-1 lines, recorded before this unit, still print
     own = [r for r in run_log.read(Path(__file__).resolve().parents[2]) if r["tier"] == 1]
     assert own and all("job(s)" not in run_log.describe(r) for r in own if "job_seconds" not in r)
+
+
+def test_h41_a5_a_codex_run_never_stands_for_claude_codes(repo):
+    """A5 (H-41): a newer passing Codex run does not hide Claude Code's failed one, and a Codex run alone is no run."""
+    head = git(repo, "rev-parse", "HEAD")
+    log_tier2(repo, 100, head)
+    ok = runs("success")
+
+    codex = tier3(repo, head, started="2026-12-07T22:00:00+00:00", agent="codex")
+    alone = release_check.check(repo, ok)
+    assert len(alone) == 1 and f"no tier-3 run for {head[:12]} in the test-run log. Run" in alone[0], alone
+    assert codex.name not in alone[0]                          # it is logged, and it is not the run that is missing
+
+    tier3(repo, head, status="failed", started="2026-12-07T21:00:00+00:00")
+    assert release_check.check(repo, ok) == [
+        f"tier 3: tier3-{head[:12]}-20261207T210000Z says failed (not passed: a01-x)"]
+
+    tier3(repo, head, started="2026-12-07T21:30:00+00:00")                    # a line that names no agent
+    tier3(repo, head, status="failed", started="2026-12-07T23:00:00+00:00", agent="codex")
+    stage_release(repo)
+    assert release_check.check(repo, ok) == []

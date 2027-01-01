@@ -21,7 +21,11 @@ declares what the files that run the harness may contain.
 3. **A settings file holds only listed keys, hook events and exact hook
    commands.** Any other key can run code or change what runs. A key listed
    under `server_keys` (such as `enabledMcpjsonServers`) may only name servers
-   the project's MCP files declare.
+   the project's MCP files declare. A hook's Windows command (`commandWindows`
+   or `command_windows`, which Codex runs in place of `command` on Windows) is
+   held to the same list. A hook that starts a session guard and is `async` is
+   refused, whatever the list says: in the background it can refuse nothing
+   (H-41).
 4. **An MCP registration file launches only what config declares.** Each
    server must be in `rig.config.json` under `mcp_servers`, with the same
    command and arguments. A command declared as `{PYTHON}` is met by any
