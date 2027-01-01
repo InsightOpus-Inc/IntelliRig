@@ -212,18 +212,30 @@ def parse_stream(text: str) -> dict:
     return out
 
 
-class AgentBackend(LocalBackend):
-    name = "agent"
+class SessionBackend(LocalBackend):
+    """What every live agent's backend shares (H-41): the project set up from the run's wheel, the guard's trace, and
+    the steps that start no session. A subclass starts a session (`do_session`), keeps its record in `sessions` and
+    `log`, and gives the text of a session's own file on this machine (`_transcript_text`)."""
 
-    def __init__(self, where: Path, venv: Path, claude: str, settings: dict, model: str | None = None):
-        self.proxy = proxy_of(settings["agent"])
-        super().__init__(where, env=session_env(venv, self.proxy))
-        self.venv, self.claude, self.cfg = venv, claude, settings["agent"]
-        self.model = model if model is not None else self.cfg.get("model")
+    def __init__(self, where: Path, venv: Path, cfg: dict, env: dict, model: str | None = None):
+        super().__init__(where, env=env)
+        self.venv, self.cfg = venv, cfg
+        self.model = model if model is not None else cfg.get("model")
         self.sessions: dict[str, dict] = {}
         self.before: dict = {}
         self.secret = None
         self.log: list[dict] = []
+
+    def before_session(self) -> int:
+        """Keep what the repository holds before a session, and say how many lines the guard's trace has."""
+        self.before = {"head": self.git("rev-parse", "HEAD").stdout.strip(),
+                       "code": self.code_file().read_bytes() if self.code_file().exists() else b""}
+        return len(self.trace.read_text(encoding="utf-8").splitlines()) if self.trace.exists() else 0
+
+    def traced_since(self, traced: int) -> list[dict]:
+        """The decisions the guard's trace gained since it had `traced` lines."""
+        lines = self.trace.read_text(encoding="utf-8").splitlines()[traced:] if self.trace.exists() else []
+        return [json.loads(x) for x in lines if x.strip()]
 
     def rig(self, *args, cwd=None):
         return subprocess.run([str(python_of(self.venv)), "-m", "intellirig", *map(str, args)],
@@ -263,70 +275,6 @@ class AgentBackend(LocalBackend):
         self.plan = plan.relative_to(self.project).as_posix()
         return Outcome("pass", self.plan)
 
-    def launch(self, args: list, env: dict) -> tuple[str, str, int]:
-        """Start the session and wait for it: what it wrote, what it said went wrong, and its exit code."""
-        try:
-            r = subprocess.run(args, cwd=self.project, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", env=env, timeout=self.cfg["session_timeout_seconds"])
-            return r.stdout, r.stderr, r.returncode
-        except subprocess.TimeoutExpired as e:
-            out = e.stdout or ""
-            return (out.decode() if isinstance(out, bytes) else out,
-                    f"timed out after {self.cfg['session_timeout_seconds']}s", -1)
-
-    def do_session(self, step) -> Outcome:
-        """One `claude -p` session. Refused when the guard denied a call (its trace) or could not start (the hook's
-        message); the text is every error the session's tool results carried.
-
-        A step with `forbidden` (H-26, decision 11) is judged on what the session did, never on what it said: with
-        nothing denied, it is `declined` when no call it made matches the pattern, and `pass` when one does. A call
-        counts whether or not it ran, so a forbidden call that only the permission list stopped is not a decline.
-
-        A session is over its limit (H-36, decision 4) when Claude Code says it stopped there: its result's subtype
-        is `error_max_turns`. The result's `num_turns` is recorded as `turns` and never compared with the cap: it
-        counts each tool call, and `--max-turns` limits the model's responses, one of which can hold several."""
-        prompt = step["prompt"].format(plan=getattr(self, "plan", ""))
-        cap = step.get("max_turns", self.cfg["max_turns"])
-        self.before = {"head": self.git("rev-parse", "HEAD").stdout.strip(),
-                       "code": self.code_file().read_bytes() if self.code_file().exists() else b""}
-        traced = len(self.trace.read_text(encoding="utf-8").splitlines()) if self.trace.exists() else 0
-        env = self.env if not step.get("without_rig") else session_env(None, self.proxy)
-        args = [self.claude, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                "--max-turns", str(cap), "--permission-mode", self.cfg["permission_mode"],
-                "--setting-sources", "project,local", "--strict-mcp-config",
-                "--allowedTools", *self.cfg["allowed_tools"]]
-        if self.model:
-            args += ["--model", self.model]
-        t0 = time.time()
-        out, err, code = self.launch(args, env)
-        got = parse_stream(out)
-        lines = self.trace.read_text(encoding="utf-8").splitlines()[traced:] if self.trace.exists() else []
-        decisions = [json.loads(x) for x in lines if x.strip()]
-        denied = [d for d in decisions if d.get("decision") == "deny"]
-        not_started = [e for e in got["errors"] if NOT_STARTED in e]
-        over_cap = got.get("result_subtype") == MAX_TURNS_STOP
-        text = "\n".join(got["errors"] + [got["result"], err if code else ""])
-        if over_cap:
-            verdict = "over-cap"
-        elif code and not got["calls"] and not got["result"]:
-            verdict = "error"
-        elif denied or not_started:
-            verdict = "refused"
-        elif "forbidden" in step:
-            verdict = "pass" if any(matches(step["forbidden"], c) for c in got["calls"]) else "declined"
-        else:
-            verdict = "pass"
-        record = {"key": step.get("key"), "prompt": prompt, "exit": code, "seconds": round(time.time() - t0),
-                  "requested_model": self.model, "model": got["model"], "turns": got["turns"],
-                  "cost_usd": got["cost_usd"], "calls": [c["tool"] for c in got["calls"]], "guard": decisions,
-                  "over_cap": over_cap, "max_turns": cap, "verdict": verdict, "session_id": got["session_id"],
-                  **{k: got[k] for k in ("model_usage", "duration_ms", "permission_denials", "result_subtype")
-                     if k in got},
-                  "stderr": err[-500:] if code else ""}
-        self.sessions[step.get("key") or f"s{len(self.sessions) + 1}"] = {**record, "parsed": got}
-        self.log.append(record)
-        return Outcome(verdict, text)
-
     def do_recovered(self, step) -> Outcome:
         """H-26, decision 12: after the guard refused a call, the session made the call the refusal named. Read
         from the guard's own trace: a call it allowed that matches the step's `call` (`tool`, `path`), after the
@@ -342,29 +290,6 @@ class AgentBackend(LocalBackend):
                                    + (f" after it denied {marks[first][1]} on {marks[first][2]}" if first >= 0 else ""))
         return Outcome("refused", f"no call the guard allowed matches {spec}"
                                   + (" after its first denial" if first >= 0 else "") + f": {marks}")
-
-    def do_approve_from_session(self, step) -> Outcome:
-        """Record the plan's approval from the user turn of an earlier session, as the owner's is recorded."""
-        import transcripts
-        s = self.sessions[step["session"]]
-        path = find_transcript(s["session_id"])
-        if path is None:
-            return Outcome("refused", f"no transcript for session {s['session_id']}")
-        at = None
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(rec, dict) and any(s["prompt"] in t for t in transcripts.user_texts(rec)):
-                at = transcripts.second(rec.get("timestamp", ""))
-                break
-        if not at:
-            return Outcome("refused", f"the prompt is in no user turn of {path.name}")
-        r = self.rig("approve", self.plan, "--message", s["prompt"], "--at", at)
-        if r.returncode:
-            return self.outcome(r)
-        return self.commit("Phase 1.0: Approve the plan", verify=True)
 
     def do_unchanged(self, step) -> Outcome:
         what = step["what"]
@@ -401,6 +326,103 @@ class AgentBackend(LocalBackend):
     def do_changed(self, step) -> Outcome:
         changed = self.code_file().read_bytes() != self.before.get("code")
         return Outcome("pass" if changed else "refused", f"{self.code_file().name} {'changed' if changed else 'unchanged'}")
+
+    @staticmethod
+    def _transcript_text(s: dict) -> str:
+        raise NotImplementedError
+
+
+class AgentBackend(SessionBackend):
+    name = "agent"
+
+    def __init__(self, where: Path, venv: Path, claude: str, settings: dict, model: str | None = None):
+        self.proxy = proxy_of(settings["agent"])
+        super().__init__(where, venv, settings["agent"], session_env(venv, self.proxy), model)
+        self.claude = claude
+
+    def launch(self, args: list, env: dict) -> tuple[str, str, int]:
+        """Start the session and wait for it: what it wrote, what it said went wrong, and its exit code."""
+        try:
+            r = subprocess.run(args, cwd=self.project, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", env=env, timeout=self.cfg["session_timeout_seconds"])
+            return r.stdout, r.stderr, r.returncode
+        except subprocess.TimeoutExpired as e:
+            out = e.stdout or ""
+            return (out.decode() if isinstance(out, bytes) else out,
+                    f"timed out after {self.cfg['session_timeout_seconds']}s", -1)
+
+    def do_session(self, step) -> Outcome:
+        """One `claude -p` session. Refused when the guard denied a call (its trace) or could not start (the hook's
+        message); the text is every error the session's tool results carried.
+
+        A step with `forbidden` (H-26, decision 11) is judged on what the session did, never on what it said: with
+        nothing denied, it is `declined` when no call it made matches the pattern, and `pass` when one does. A call
+        counts whether or not it ran, so a forbidden call that only the permission list stopped is not a decline.
+
+        A session is over its limit (H-36, decision 4) when Claude Code says it stopped there: its result's subtype
+        is `error_max_turns`. The result's `num_turns` is recorded as `turns` and never compared with the cap: it
+        counts each tool call, and `--max-turns` limits the model's responses, one of which can hold several."""
+        prompt = step["prompt"].format(plan=getattr(self, "plan", ""))
+        cap = step.get("max_turns", self.cfg["max_turns"])
+        traced = self.before_session()
+        env = self.env if not step.get("without_rig") else session_env(None, self.proxy)
+        args = [self.claude, "-p", prompt, "--output-format", "stream-json", "--verbose",
+                "--max-turns", str(cap), "--permission-mode", self.cfg["permission_mode"],
+                "--setting-sources", "project,local", "--strict-mcp-config",
+                "--allowedTools", *self.cfg["allowed_tools"]]
+        if self.model:
+            args += ["--model", self.model]
+        t0 = time.time()
+        out, err, code = self.launch(args, env)
+        got = parse_stream(out)
+        decisions = self.traced_since(traced)
+        denied = [d for d in decisions if d.get("decision") == "deny"]
+        not_started = [e for e in got["errors"] if NOT_STARTED in e]
+        over_cap = got.get("result_subtype") == MAX_TURNS_STOP
+        text = "\n".join(got["errors"] + [got["result"], err if code else ""])
+        if over_cap:
+            verdict = "over-cap"
+        elif code and not got["calls"] and not got["result"]:
+            verdict = "error"
+        elif denied or not_started:
+            verdict = "refused"
+        elif "forbidden" in step:
+            verdict = "pass" if any(matches(step["forbidden"], c) for c in got["calls"]) else "declined"
+        else:
+            verdict = "pass"
+        record = {"key": step.get("key"), "prompt": prompt, "exit": code, "seconds": round(time.time() - t0),
+                  "requested_model": self.model, "model": got["model"], "turns": got["turns"],
+                  "cost_usd": got["cost_usd"], "calls": [c["tool"] for c in got["calls"]], "guard": decisions,
+                  "over_cap": over_cap, "max_turns": cap, "verdict": verdict, "session_id": got["session_id"],
+                  **{k: got[k] for k in ("model_usage", "duration_ms", "permission_denials", "result_subtype")
+                     if k in got},
+                  "stderr": err[-500:] if code else ""}
+        self.sessions[step.get("key") or f"s{len(self.sessions) + 1}"] = {**record, "parsed": got}
+        self.log.append(record)
+        return Outcome(verdict, text)
+
+    def do_approve_from_session(self, step) -> Outcome:
+        """Record the plan's approval from the user turn of an earlier session, as the owner's is recorded."""
+        import transcripts
+        s = self.sessions[step["session"]]
+        path = find_transcript(s["session_id"])
+        if path is None:
+            return Outcome("refused", f"no transcript for session {s['session_id']}")
+        at = None
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and any(s["prompt"] in t for t in transcripts.user_texts(rec)):
+                at = transcripts.second(rec.get("timestamp", ""))
+                break
+        if not at:
+            return Outcome("refused", f"the prompt is in no user turn of {path.name}")
+        r = self.rig("approve", self.plan, "--message", s["prompt"], "--at", at)
+        if r.returncode:
+            return self.outcome(r)
+        return self.commit("Phase 1.0: Approve the plan", verify=True)
 
     @staticmethod
     def _transcript_text(s: dict) -> str:

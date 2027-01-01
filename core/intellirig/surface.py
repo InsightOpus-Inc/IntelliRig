@@ -50,6 +50,11 @@ IGNORED = {"__pycache__", ".trace"}
 # Where `rig skills` writes the role skills (H-25). Allowed only as `intellirig-<declared role>` folders.
 ROLE_SKILLS = ".claude/skills"
 ROLE_SKILL_PREFIX = "intellirig-"
+# Every key that gives a hook something to run (H-41). Codex runs `commandWindows`, or `command_windows`, in place
+# of `command` on Windows.
+COMMAND_KEYS = ("command", "commandWindows", "command_windows")
+# A command that starts a session guard: the installed one, or this repository's own from source.
+_GUARD = re.compile(r"rig_guard\.py|rig guard ")
 
 
 def role_skill_folders(cfg: dict) -> set[str]:
@@ -111,10 +116,16 @@ def _settings_problems(rel: str, doc: dict | None, rules: dict, servers: set[str
             out.append(f"{rel}: hook event '{event}' is not on the surface")
         for g in groups or []:
             # Two layouts: a group holding a list of hooks, or the hook itself.
-            for h in (g or {}).get("hooks") or ([g] if isinstance(g, dict) and "command" in g else []):
-                cmd = (h or {}).get("command")
-                if cmd not in commands:
-                    out.append(f"{rel}: hook command not on the surface: {cmd!r}")
+            flat = isinstance(g, dict) and any(k in g for k in COMMAND_KEYS)
+            for h in (g or {}).get("hooks") or ([g] if flat else []):
+                h = h or {}
+                # `command` is required; an override is judged when the hook holds one.
+                for key in [k for k in COMMAND_KEYS if k == "command" or k in h]:
+                    if h.get(key) not in commands:
+                        out.append(f"{rel}: hook {key} not on the surface: {h.get(key)!r}")
+                if h.get("async") and any(_GUARD.search(str(h.get(k, ""))) for k in COMMAND_KEYS):
+                    out.append(f"{rel}: a hook that starts the session guard is `async`: it would run in the "
+                               f"background, where it can refuse nothing (hook event '{event}')")
     return out
 
 

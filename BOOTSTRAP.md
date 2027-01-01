@@ -692,7 +692,9 @@ each person's own machine, under their home folder, never in the repository.
 The guard reads the typed text of a person's turns there to prove that an
 approval or ruling is their own words. The sessions ledger takes from the
 same files which model did the work and its token counts; a line of it holds
-no prompt, no tool content and no path. Claude Code deletes a session after 30
+no prompt, no tool content and no path. It takes the same, and Codex's
+version, from the session files Codex keeps under the person's home folder.
+Claude Code deletes a session after 30
 days by default, and an approval older than the retention can no longer be
 proven. So the install asks how many days to keep them, offering 3650, and
 writes the answer into `cleanupPeriodDays` (in `.claude/settings.json`, or
@@ -955,6 +957,15 @@ declared it. One thing a project may newly be refused: a rule whose
 number, other text) now fails `rig compiler --check`, and so a commit. Write
 each strike as its date, `"2026-12-01"`, and keep what else the item held in
 the rule's text.
+0.25.8 has a migration that changes no file and tells a project with Codex
+one thing to do. The session guard never ran in Codex on Windows before this
+version: `rig update` writes a hook line that does, and each member then
+trusts the changed hook again with `/hooks` in Codex. The sessions ledger
+holds a Codex session's tokens and version, read from the session's own file
+at the commit; lines written before stay as they are. Two things a project
+may newly be refused, both by `rig surface` and so at a commit: a hook whose
+`commandWindows` is not on the declared surface, and a hook that starts the
+guard with `async` true, which could block nothing.
 
 Besides the migrations, `rig update` offers what this version has and the
 project lacks, asking yes or no at a terminal and never switching anything on

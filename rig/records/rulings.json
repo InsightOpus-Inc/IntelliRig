@@ -194,6 +194,17 @@
    "by": "balajilx <balajilx@gmail.com>",
    "proof": "transcript",
    "proof_detail": "user turn at 2026-12-31T00:51:42Z in 1bb23c7c-a0bb-4d6a-8042-7b4a4993f255.jsonl"
+  },
+  {
+   "id": "codex-live-sessions-on-the-chatgpt-plan",
+   "date": "2026-12-31",
+   "ruling": "yes I approve H-41 as written with recommended answers",
+   "words": "yes I approve H-41 as written with recommended answers",
+   "question": "May live Codex sessions spend the owner's ChatGPT plan, how many, and where do they run? (H-41, O1 and O3: up to 40 sessions for the unit, only in Windows Sandbox and a throwaway Docker container)",
+   "at": "2026-12-31T21:22:01Z",
+   "by": "balajilx <balajilx@gmail.com>",
+   "proof": "transcript",
+   "proof_detail": "user turn at 2026-12-31T21:22:01Z in d53169db-79d7-4628-ae96-41c45e5f642c.jsonl"
   }
  ],
  "questions": []

@@ -35,5 +35,12 @@
       "Grep"
     ],
     "permission_mode": "dontAsk"
+  },
+  "codex": {
+    "_about": "Tier 3 for Codex (H-41): `codex exec` inside a throwaway environment (tests/live/codex_isolated.py), signed in there by the owner. `model` null means the Codex CLI's default; the guard's session log says which it was. Every scenario is played `repeats` times. Codex has no limit on turns, so a session is limited by its time.",
+    "model": null,
+    "models": [],
+    "repeats": 1,
+    "session_timeout_seconds": 300
   }
 }

@@ -24,6 +24,10 @@ settings declare (its name and version, never its URL), and whether any
 Anthropic credential was in the environment (it must not be). Its line, with
 the report's sha256 and the session ids, is appended to the committed test-run
 log, rig/records/test-runs.jsonl (Amendment 7).
+
+With `--agent codex` (H-41) it plays codex_scenarios.json through `codex exec`
+instead, and only inside a throwaway environment: tests/live/codex_isolated.py
+makes one, starts this in it, and records the run on the host.
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -46,6 +51,7 @@ sys.path.insert(0, str(HERE.parent / "scenarios"))
 from agent_backend import (CREDENTIAL_VARIABLES, REPEATS, AgentBackend, models_of, number, proxy_of,  # noqa: E402
                            python_of, repeats_of)
 from github_api import settings as load_settings  # noqa: E402
+import codex_backend  # noqa: E402
 import run_log  # noqa: E402
 import runner  # noqa: E402
 
@@ -78,12 +84,12 @@ def make_venv(where: Path, wheel: Path) -> Path:
     return where
 
 
-def load_scenarios(only=()) -> list[dict]:
+def load_scenarios(only=(), name="agent_scenarios.json", backend=AgentBackend) -> list[dict]:
     """The scenarios, each checked before any is played: a scenario the backend cannot play stops the run here."""
-    scenarios = json.loads((HERE / "agent_scenarios.json").read_text(encoding="utf-8"))["scenarios"]
-    problems = [p for sc in scenarios for p in runner.validate(sc, AgentBackend)]
+    scenarios = json.loads((HERE / name).read_text(encoding="utf-8"))["scenarios"]
+    problems = [p for sc in scenarios for p in runner.validate(sc, backend)]
     if problems:
-        raise SystemExit("agent_scenarios.json:\n  " + "\n  ".join(problems))
+        raise SystemExit(f"{name}:\n  " + "\n  ".join(problems))
     return [s for s in scenarios if not only or any(s["id"].startswith(a) for a in only)]
 
 
@@ -193,14 +199,81 @@ def explain_matrix(matrix: dict) -> list[str]:
     return out
 
 
+def wheel_venv(where: Path) -> Path:
+    """A venv holding the wheel the runner handed in. The fixture's configuration is then read with its code."""
+    venv = make_venv(where, next((SOURCE / "wheel").glob("intellirig-*.whl")))
+    for lib in (*venv.glob("lib/python*/site-packages"), *venv.glob("Lib/site-packages")):
+        sys.path.insert(0, str(lib))
+    return venv
+
+
+def codex_fixture(cfg: dict) -> int:
+    """A fixture project with a change staged, left for a person to open Codex in (H-41, M1). It starts no session."""
+    codex_backend.environment(SOURCE)
+    where = SOURCE / "fixture"
+    where.mkdir()
+    backend = codex_backend.CodexBackend(where / "p", wheel_venv(where / "venv"), codex_backend.program(), cfg)
+    backend.where.mkdir()
+    for step in ({"do": "setup", "stack": "python", "agent": "codex"}, {"do": "stage_change", "kind": "docs"}):
+        got = backend.play(step)
+        if got.verdict != "pass":
+            raise SystemExit(f"the fixture's {step['do']} failed:\n{got.text}")
+    print(f"the fixture is {backend.project}")
+    return 0
+
+
+def play_codex(ids, cfg: dict, models: list, repeats: int) -> int:
+    """The Codex scenarios (H-41), inside the environment tests/live/codex_isolated.py made. The report is left in
+    `out/`, where the runner takes it from; the host records its line, because the test-run log is there."""
+    run = codex_backend.environment(SOURCE)
+    scenarios = load_scenarios(ids, "codex_scenarios.json", codex_backend.CodexBackend)
+    program = codex_backend.program()
+    version = subprocess.run([*program, "--version"], capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL).stdout.strip()
+    keys = sorted(v for v in codex_backend.KEY_VARIABLES if os.environ.get(v))
+    env = codex_backend.codex_env(None)
+    if subprocess.run([*program, "login", "status"], capture_output=True, env=env, stdin=subprocess.DEVNULL).returncode:
+        raise SystemExit("Codex is not signed in here: the owner signs in first (`codex login --device-auth`)")
+    t_all = time.time()
+    # An ordinary folder beside the test code: on Windows, Codex's sandbox runs commands as another user, and a folder
+    # Python's tempfile makes lets nobody else in (c01, 2026-12-31: "Access is denied"). It goes with the environment.
+    tmp = SOURCE / "t"
+    tmp.mkdir()
+    venv = wheel_venv(tmp / "venv")
+    mode, why = codex_backend.sandbox_mode(program, tmp, env)
+    base = {"tier": 3, "agent_name": "codex", "agent_version": version, "commit": run["commit"],
+            "dirty": run["dirty"], "started": run["started"], "where": run["where"],
+            "system": platform.platform(), "trust": codex_backend.TRUST, "sandbox": mode, "sandbox_why": why,
+            "program": program, "credentials_in_environment": keys, "wheel": run["wheel"]}
+    print(f"tier 3: {version} on {base['system']}; --sandbox {mode}: {why}", flush=True)
+    entries = play_all(scenarios, models, repeats, lambda where, model: codex_backend.CodexBackend(
+        where, venv, program, cfg, model=model, sandbox=mode), tmp, say=lambda text: print(text, flush=True))
+    report = build_report(base, entries, models, repeats, None)
+    report["cost_usd"] = None                             # Codex reports tokens and no cost
+    report["seconds"] = round(time.time() - t_all)
+    out = SOURCE / "out" / "report.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    for text in explain_matrix(report["matrix"]):
+        print(text)
+    print(f"tier 3: codex: {report['status']}; {sum(len(e['sessions']) for e in entries)} sessions, "
+          f"models {report['models']}")
+    return 0 if report["status"] == "passed" else 1
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="agent.py", description="Tier 3: the scenarios through a live Claude Code session.")
+    ap = argparse.ArgumentParser(prog="agent.py", description="Tier 3: the scenarios through live agent sessions.")
+    ap.add_argument("--agent", choices=(run_log.CLAUDE_CODE, "codex"), default=run_log.CLAUDE_CODE,
+                    help="the agent that plays them; codex only inside codex_isolated.py's environment")
+    ap.add_argument("--fixture", action="store_true",
+                    help="with --agent codex: leave a fixture project for a person, and start no session")
     ap.add_argument("ids", nargs="*", help="play only the scenarios whose id starts with one of these")
     ap.add_argument("--models", help="for this run, in place of agent.models: model names, separated by commas")
     ap.add_argument("--repeats", type=int, help="for this run, in place of agent.repeats")
     a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     cfg = load_settings()
-    agent = dict(cfg["agent"])
+    block = "codex" if a.agent == "codex" else "agent"
+    agent = dict(cfg[block])
     if a.models is not None:
         agent["models"] = [m.strip() for m in a.models.split(",") if m.strip()]
     if a.repeats is not None:
@@ -209,14 +282,19 @@ def main(argv=None) -> int:
         models, repeats, proxy = models_of(agent), repeats_of(agent), proxy_of(agent)
     except ValueError as e:
         raise SystemExit(f"tests/live/settings.json: {e}")
-    cfg = {**cfg, "agent": agent}
+    cfg = {**cfg, block: agent}
+    if block == "codex":
+        try:
+            return codex_fixture(cfg) if a.fixture else play_codex(a.ids, cfg, models, repeats)
+        except codex_backend.NotHere as e:
+            raise SystemExit(f"refused: {e}")
     scenarios = load_scenarios(a.ids)
     claude = shutil.which("claude")
     if not claude:
         raise SystemExit("claude is not on PATH: install Claude Code and log in first")
     version = subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip()
     commit = git("rev-parse", "HEAD")
-    base = {"tier": 3, "commit": commit, "dirty": bool(git("status", "--porcelain")),
+    base = {"tier": 3, "agent_name": run_log.CLAUDE_CODE, "commit": commit, "dirty": bool(git("status", "--porcelain")),
             "started": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "claude_code": version,
             "credentials_in_environment": sorted(v for v in CREDENTIAL_VARIABLES if os.environ.get(v)),
             "max_turns": agent["max_turns"]}

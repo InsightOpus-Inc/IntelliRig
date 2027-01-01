@@ -121,3 +121,14 @@ def test_this_repository_logs_the_run_that_counts_for_a14():
 def test_the_tools_parse_and_print_their_usage():
     r = subprocess.run([sys.executable, "tests/live/run_log.py", "--help"], cwd=run_log.SOURCE, capture_output=True, text=True)
     assert r.returncode == 0 and "tier3" in r.stdout and "manual" in r.stdout
+
+
+def test_h41_a5_a_line_names_its_agent_and_one_without_a_name_is_claude_codes(repo):  # noqa: F811
+    head = git(repo, "rev-parse", "HEAD")
+    old = run_log.from_tier3(tier3_report(repo, head), repo)
+    mine = run_log.from_tier3(tier3_report(repo, head, agent="codex"), repo)
+    assert "agent_name" not in old and run_log.agent_of(old) == "claude-code"
+    assert (mine["agent_name"], mine["run"]) == ("codex", f"tier3-codex-{head[:12]}-20261207T202705Z")
+    assert mine["run"] != old["run"]                           # one second, one commit, two agents: two runs
+    assert run_log.describe(old) == f"tier3-{head[:12]}-20261207T202705Z: passed on {head[:12]}, 2 of 2 passed"
+    assert run_log.describe(mine).endswith(f"passed on {head[:12]}, by codex, 2 of 2 passed")

@@ -81,6 +81,24 @@ def test_a_path_rule_sees_the_files_inside_a_patch(guard, project):
     assert call(guard, "apply_patch", PATCH.replace("docs/note.md", "src/note.md"), project) is None
 
 
+def test_h41_the_input_a_real_session_gave_is_read_as_the_edit_it_is(guard, project):
+    """What codex-cli 0.174.0 handed the hook for an edit on Windows (H-41, c03, 2026-12-31), its ids, its working
+    folder and its transcript's path replaced. The patch arrives whole in `tool_input.command`."""
+    patch = "*** Begin Patch\n*** Update File: demo/__init__.py\n@@\n-x = 1\n+x = 2\n*** End Patch"
+    payload = {"session_id": "s", "turn_id": "t", "transcript_path": "rollout.jsonl", "cwd": str(project),
+               "hook_event_name": "PreToolUse", "model": "gpt-6.3-astra", "permission_mode": "bypassPermissions",
+               "tool_name": "apply_patch", "tool_input": {"command": patch}, "tool_use_id": "u"}
+    assert [(f["op"], f["path"], f["added"]) for f in guard.patch_files(patch)] == [("update", "demo/__init__.py", "x = 2")]
+    assert guard.evaluate(payload) is None
+    rules = project / "rig/guard-rules.json"
+    reg = json.loads(rules.read_text())
+    reg["rules"]["no_edit_demo"] = {"rule": "never-bypass-a-gate", "kind": "path", "decision": "deny",
+                                    "paths": ["demo/*.py"], "content": "x = 2", "why": "a test"}
+    rules.write_text(json.dumps(reg))
+    out = guard.evaluate(payload)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny" and "demo/__init__.py" in out["permissionDecisionReason"]
+
+
 def test_it_fails_closed_and_still_allows_its_own_repair(guard, project):
     out = call(guard, "apply_patch", "garbage with no file headers", project)["hookSpecificOutput"]
     assert out["permissionDecision"] == "deny" and "names no file" in out["permissionDecisionReason"]
@@ -202,7 +220,7 @@ def test_each_hook_call_logs_the_model_codex_named_and_the_ledger_counts_them(pr
     assert (line["agent"], line["model_source"], line["agent_version"]) == ("codex", "hook", "unknown")
     assert line["models"] == {"model-c": {"calls": 2}, "model-d": {"calls": 1}, "unknown": {"calls": 1}}
     assert line["calls"] == 4 and line["refusals"] == {"never-bypass-a-gate": 1}
-    assert not {"context_peak", "compactions", "start_model", "effort"} & set(line)      # D-H-26-2, D-H-26-5
+    assert not {"context_peak", "compactions", "start_model", "effort"} & set(line)      # no session file is named here; D-H-26-5
     assert sessions.check([line]) == []
 
 
@@ -248,3 +266,60 @@ def test_h29_a9_a_new_plan_in_a_session_that_closed_a_unit_gets_the_reminder_and
     out = call(guard, "Bash", "git commit -m x", project, session="closer")["hookSpecificOutput"]
     assert out["permissionDecision"] == "deny"
     assert out["permissionDecisionReason"].startswith("Codex cannot put this call to the person")
+
+
+# ---------------------------------------------------------------- H-41 A8: the hook line Codex runs on Windows
+
+HOOK = json.loads((ROOT / "adapters" / "codex" / "hooks.example.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]
+# What Codex 0.174.0 puts after a hook's line in PowerShell (codex-rs/hooks/src/engine/command_runner.rs, build_command).
+AFTER = chr(10).join(["", "if ($?) { exit 0 }", "if ($LASTEXITCODE) { exit $LASTEXITCODE }", "exit 1"])
+SHELLS = {
+    "powershell": lambda c: ["powershell.exe", "-NoProfile", "-Command", c + AFTER],
+    "pwsh": lambda c: ["pwsh.exe", "-NoProfile", "-Command", c + AFTER],
+    "cmd": lambda c: f'cmd.exe /c "{c}"',
+}
+
+
+def test_h41_a8_the_windows_line_holds_nothing_a_shell_would_change():
+    line = HOOK["commandWindows"]
+    assert line.count('"') == 2 and not set("$%`") & set(line)
+    assert "exit 2" in line and HOOK["command"].startswith("rig guard codex || {")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Codex runs commandWindows on Windows only")
+@pytest.mark.parametrize("shell", sorted(SHELLS))
+def test_h41_a8_the_windows_line_starts_the_guard_in_every_shell_and_blocks_without_rig(project, tmp_path, shell):
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} is not on this machine")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "rig.cmd").write_text(f'@"{sys.executable}" -m intellirig %*' + chr(10), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RIG_")}
+    path = os.pathsep.join(p for p in env["PATH"].split(os.pathsep)
+                           if p and not any((Path(p) / n).exists() for n in ("rig", "rig.exe", "rig.cmd")))
+    trace = project / "rig" / "reports" / "guard.trace"
+    trace.parent.mkdir(parents=True, exist_ok=True)
+    trace.write_text("", encoding="utf-8")
+    (project / "sub").mkdir()
+    (tmp_path / "elsewhere").mkdir()
+
+    def run(line, command, cwd, rig=True):
+        r = subprocess.run(SHELLS[shell](line), cwd=cwd, capture_output=True, text=True, errors="replace",
+                           input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "session_id": "s"}),
+                           env={**env, "PYTHONPATH": str(ROOT / "core"), "PATH": f"{bin_dir}{os.pathsep}{path}" if rig else path})
+        return r.returncode, r.stdout, r.stderr
+
+    line = HOOK["commandWindows"]
+    assert run(line, "git status", project)[:2] == (0, "")
+    code, said, _ = run(line, "git commit --no-verify -m x", project)
+    assert code == 0 and json.loads(said)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    decisions = [json.loads(x)["decision"] for x in trace.read_text(encoding="utf-8").splitlines()]
+    assert decisions == ["allow", "deny"]
+    for cwd in (project, project / "sub"):
+        code, _, why = run(line, "git status", cwd, rig=False)
+        assert code == 2 and "rig guard could not start" in why, (cwd, why)
+    code, _, why = run(line, "git status", tmp_path / "elsewhere", rig=False)
+    assert code == 0 and "IntelliRig is not set up here" in why
+    if shell != "cmd":                                    # why the line exists: the one for POSIX shells never starts
+        assert run(HOOK["command"], "git commit --no-verify -m x", project)[:2] == (1, "")
+        assert len(trace.read_text(encoding="utf-8").splitlines()) == 2

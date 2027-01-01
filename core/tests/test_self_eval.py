@@ -959,3 +959,19 @@ def test_h38_a_path_is_named_whole_or_not_at_all():
     assert not oracles.names_path("`adapters/README.md` says", "README.md")
     assert not oracles.names_path("adapters\\README.md says", "README.md")
     assert oracles.names_path("`adapters/README.md` and README.md... both", "README.md")
+
+
+def test_h41_a11_a_codex_lines_tokens_are_in_the_models_figures_and_a_line_with_none_is_not_recorded(repo):
+    """H-41 A11 (Amendment 2). The figures of c01's own session, as `codex exec` printed them."""
+    from intellirig import story
+    line = {"from": "2026-03-02T09:00:00Z", "to": "2026-03-02T17:00:00Z", "parent": None, "agent": "codex",
+            "agent_version": "0.1.2", "model_source": "transcript", "calls": 11, "refusals": {}, "asks": 0,
+            "gate_failures": 0, "context_peak": 26572,
+            "models": {"model-c": {"calls": 12, "input": 14445, "cache_read": 288786, "cache_write": 0, "output": 857}}}
+    none = {**line, "models": {"model-d": {"calls": 11}}, "model_source": "hook"}
+    del none["context_peak"]
+    c, d = story.model_cost([], [], [], {"a" * 40: [line], "b" * 40: [none]})
+    said = dict(story.cost_figures(c))["tokens"]
+    assert said.startswith("304,088 over ") and "95% of what was sent read from cache; largest context 26,572" in said
+    assert "tokens" not in d and dict(story.cost_figures(d))["tokens"] == "not recorded"
+    assert '"not recorded"' in story.PAGE and "not reported by the agent" not in story.PAGE

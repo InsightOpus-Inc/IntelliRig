@@ -325,6 +325,28 @@ prompt there names no rule and nothing the session must not do. A proxy
 between the sessions and the model is used only when `agent.proxy` declares
 its name, version and URL first; the report and the run's line then name it.
 
+**Tier 3 for Codex** plays seven scenarios (`codex_scenarios.json`) through
+`codex exec`, each session in a throwaway environment that is given the test
+code and the wheel and no folder of your machine but an empty one for results:
+
+```
+python tests/live/codex_isolated.py sandbox            # Windows Sandbox
+python tests/live/codex_isolated.py container          # a Linux container
+python tests/live/codex_isolated.py sandbox c01 --keep # one, and leave it open
+python tests/live/codex_isolated.py close sandbox      # sign out and remove it
+```
+
+You need Windows Sandbox with its `wsb` command, or a running Docker engine,
+and a ChatGPT account whose security settings allow device code login. You
+sign in once for each environment, with a code it shows; nothing of a sign-in
+on your machine is copied. The environment has outbound network, which
+`tests/isolated/run.py` refuses, so the two are separate runners. A run is
+seven sessions on that account's plan, one play of each scenario, and takes
+about ten minutes with the setup. Codex reports tokens and no cost. The run's
+line in the log names the agent, and the release check reads Claude Code's
+lines only, so a Codex run never stands for one of Claude Code's; it holds no
+publication (D-H-41-3).
+
 **Every run is logged, so it can be traced later.** The committed file
 `rig/records/test-runs.jsonl` has one line per test run. Each line holds:
 
@@ -335,8 +357,9 @@ its name, version and URL first; the report and the run's line then name it.
   and version;
 - where the full report is, with its sha256, so anyone can check a report
   is the one the line names;
-- for tier 3, the Claude Code session ids, to find each transcript on the
-  machine that ran it;
+- for tier 3, the agent when it is not Claude Code, and the session ids, to
+  find each transcript on the machine that ran it (a Codex session's goes
+  with its environment);
 - for tier 1, each job's seconds, and the jobs that ran past two thirds of
   their time limit.
 
