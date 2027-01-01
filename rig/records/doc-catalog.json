@@ -139,7 +139,7 @@
    ],
    "links_total": 7,
    "links_broken": 0,
-   "digest": "0dfa9b0f57e8",
+   "digest": "f3f6d43328bb",
    "inbound": 2
   },
   {
@@ -236,7 +236,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "507315679a1e",
+   "digest": "59df6e81b035",
    "inbound": 0
   },
   {
@@ -1419,6 +1419,10 @@
     "A1 to A11",
     "L1: section F's steps",
     "Staged files",
+    "After the commit: the pull request, the merge and the live runs (P1 to P6)",
+    "M2: the rehearsal on TestPyPI",
+    "M3: the publication to PyPI",
+    "The records commit",
     "Documentation sweep",
     "Standard passes",
     "Findings",
@@ -1426,7 +1430,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "0f88b075bb8a",
+   "digest": "5b556240d16b",
    "inbound": 0
   },
   {
@@ -1776,6 +1780,29 @@
    "links_total": 0,
    "links_broken": 0,
    "digest": "b8427d7ef901",
+   "inbound": 0
+  },
+  {
+   "path": "docs/records/handoff-2027-01-01-0.25.8-published.md",
+   "class": "record",
+   "declared_by": "frontmatter",
+   "title": "Handoff, 2027-01-01: IntelliRig 0.25.8 is on PyPI",
+   "topics": [],
+   "authority": [],
+   "as_of": "2027-01-01",
+   "supersedes": null,
+   "superseded_by": null,
+   "unknown_keys": [],
+   "headings": [
+    "Handoff, 2027-01-01: IntelliRig 0.25.8 is on PyPI",
+    "What shipped",
+    "What a project does",
+    "What a page may say of Codex, and what it may not",
+    "Known, and not in 0.25.8"
+   ],
+   "links_total": 0,
+   "links_broken": 0,
+   "digest": "74fd98db9d16",
    "inbound": 0
   },
   {
@@ -3225,7 +3252,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "8b87cd374874",
+   "digest": "1f75605d5fff",
    "inbound": 0
   },
   {
@@ -3956,7 +3983,7 @@
    ],
    "links_total": 0,
    "links_broken": 0,
-   "digest": "fd12573860d2",
+   "digest": "e7e389e1aabc",
    "inbound": 0
   },
   {
@@ -5113,11 +5140,11 @@
  "broken_links": [],
  "unreadable": [],
  "stats": {
-  "documents": 172,
+  "documents": 173,
   "by_class": {
    "generated": 50,
    "living": 9,
-   "record": 113
+   "record": 114
   },
   "broken_links": 0
  }
