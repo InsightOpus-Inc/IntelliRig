@@ -87,11 +87,11 @@ owner can yank 0.25.8. Before the tag, the merge is reverted by a pull request. 
 
 | id | kind | Check | Must see | Result |
 |---|---|---|---|---|
-| P1 | probe | The pull request's tier-1 run | `tier 1` passes; no job past two thirds of its limit | |
-| P2 | probe | The first run of `live.yml` on `main` after the merge | it passes, and nothing is left in `intellirig-e2e` | |
-| P3 | probe | Tier 3 for Claude Code on the merge commit | 39 of 39 plays pass | |
-| P4 | probe | Tier 3 for Codex in Windows Sandbox on the merge commit | c01 to c07 pass, from a clean tree | |
-| P5 | probe | The same in a Linux container | the same | |
-| P6 | probe | The publish check run locally at the merge commit, read-only | no problem named | |
-| M2 | probe | The project's page on TestPyPI after the rehearsal | 0.25.8 | |
-| M3 | probe | The project's page on PyPI after the tag | 0.25.8 | |
+| P1 | probe | The pull request's tier-1 run | `tier 1` passes; no job past two thirds of its limit | 2027-01-01: run 53098140344 on `ad2741c`: 38 of 38, the slowest job 16m32s |
+| P2 | probe | The first run of `live.yml` on `main` after the merge | it passes, and nothing is left in `intellirig-e2e` | 2027-01-01: run 53168457917 on `25c92e5`: passed, nothing left |
+| P3 | probe | Tier 3 for Claude Code on the merge commit | 39 of 39 plays pass | 2027-01-01: 38 of 39 (a12, play 2), accepted by the owner for 0.25.8 (H-41 audit) |
+| P4 | probe | Tier 3 for Codex in Windows Sandbox on the merge commit | c01 to c07 pass, from a clean tree | 2027-01-01: passed, 7 of 7 |
+| P5 | probe | The same in a Linux container | the same | 2027-01-01: 6 of 7 in each of two runs (c01), accepted by the owner for 0.25.8 (H-41 audit) |
+| P6 | probe | The publish check run locally at the merge commit, read-only | no problem named | 2027-01-01: "may be published" for a run by hand on `refs/heads/main` and for a tag push of `refs/tags/v0.25.8`, exit 0 each |
+| M2 | probe | The project's page on TestPyPI after the rehearsal | 0.25.8 | run 53175952397 on `25c92e5`; the owner, 17:52:28Z: "testpypi page shows 0.25.8" |
+| M3 | probe | The project's page on PyPI after the tag | 0.25.8 | run 53176372006 from `v0.25.8`; the owner, 17:55:28Z: "pypi page shows 0.25.8" |

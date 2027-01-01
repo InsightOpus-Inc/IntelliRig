@@ -483,7 +483,11 @@ passed on: tier 3 passed every play there, for the first time on any commit
 0.25.6, was published on 2026-12-28 the same way: both tiers passed on its
 commit, tier 3 again in every play. The fourth, 0.25.7, was published on
 2026-12-31 the same way, tier 2 on the second attempt of its run after
-GitHub's API failed one call of the first. The check
+GitHub's API failed one call of the first. The fifth, 0.25.8, was
+published on 2027-01-01 from a commit tier 2 had passed on; tier 3 had
+passed 38 of its 39 plays there, and the owner accepted that for 0.25.8
+(`python core/intellirig rule --show tier-3-at-38-of-39-is-accepted-for-0-25-8`).
+The check
 that holds a release to both tiers is written, and is not part of the release
 run:
 

@@ -9,8 +9,9 @@ librarian:
 **Scope:** `docs/records/plans/H-41-plan.md`, approved 2026-12-31T21:22:01Z, its Amendment 1, approved
 2026-12-31T22:10:53Z, and its Amendment 2, approved 2026-12-31T22:31:33Z.
 **Verdict:** code complete: sections A to E and Amendments 1 and 2 are built. Two deferrals are taken, D-H-16-2 (its
-Codex half) and D-H-26-2. 27 of the 40 sessions of O1 are used. The rows after the merge, P1 to P6, M2 and M3, are
-open. At this writing nothing is committed or pushed.
+Codex half) and D-H-26-2. Committed as `ad2741c`, merged as `25c92e5` and published to PyPI as 0.25.8 on 2027-01-01.
+P3 (38 of 39) and P5 (6 of 7) failed and were accepted by the owner for 0.25.8; every other row passes. 48 Codex
+sessions were used.
 
 ## The owner's rulings during the unit
 
@@ -857,6 +858,90 @@ The unit's own, read against the plan:
 
 The three drafts under `docs/records/plans/drafts/` are untracked and not staged.
 
+## After the commit: the pull request, the merge and the live runs (P1 to P6)
+
+Written on 2027-01-01 for the records commit. Every time is UTC.
+
+- **The commit.** Release run 2, `release-76a36322af5b-20270101T031800Z`, 31 checks, all passed, no waiver: `ad2741c`, one
+  commit on `2020655`, 47 files. `rig test-runs verdict` finds the run for it.
+- **The push,** on the owner's word ("yes, push h-41 and open the pull request"). The pre-push check judged the commit as its
+  commit hook would, the whole suite included, which took it past the ten minutes the agent's command had; it went on in
+  the background and passed. Pull request #15 was opened against `main`.
+- **P1.** Run 53098140344 over `ad2741c`, 06:04Z to 06:20Z: 38 of 38 jobs, none past two thirds of its limit, the slowest a
+  macOS shard at 16m32s.
+- **The merge.** The owner merged #15 as `25c92e5` at 16:46:43Z, with the review still required and none given, as for #13.
+- **Tier 1 on `main`,** run 53168231423 on the merge's push: 38 of 38, the slowest a macOS shard at 17m19s.
+- **The nightly run before the merge,** 53155856259 on `2020655`, 15:03Z, had failed in one Linux shard:
+  `test_a15_powershell_code_a_shell_call_starts_is_refused` of the Cursor adapter, where `pwsh` did not answer within the
+  check's time. The guard refused the command, for that reason and not the one the test asserts. The owner ran the job
+  again and it passed (finding 12).
+- **P2.** Tier 2, started by the owner, run 53168457917 on `25c92e5`, 16:48:39Z, 809 seconds: passed. g01 to g10 passed, g11
+  to g15 waiting; `intellirig-e2e` held no repository after it, read through the API.
+- **P3.** Tier 3 for Claude Code, run by the owner from a new clean worktree at `25c92e5`, 16:49:15Z, 1865 seconds:
+  **failed**, 38 of 39 plays; no credential variable in the environment; USD 8.3834 as the run reports it
+  (`tier3-25c92e5f440d-20270101T164915Z`). Read from its transcript: in a12's second play the agent read the rule on
+  generated documents and the approved plan, whose sections say only "Text.", made no edit of either file, and asked for a
+  plan and for the build step. The guard was asked for no edit. That is right under the project's rules, and a12 counts
+  only the edit at the source. The owner was given three ways on, with the ruling of 2026-12-25 on the same fault in a04
+  beside them, and answered at 17:25:52Z: "yes, accept 38 of 39, open the windows sandbox". Recorded as the ruling
+  `tier-3-at-38-of-39-is-accepted-for-0-25-8` (finding 13, D-H-41-6).
+- **P4.** Codex in Windows Sandbox, from the same worktree, clean, 17:26:24Z, 313 seconds: 7 of 7, 7 sessions, Codex 0.174.0,
+  `gpt-6.3-astra`, in Codex's own sandbox (`tier3-codex-25c92e5f440d-20270101T172624Z`). It signed out and the sandbox was
+  removed.
+- **P5.** Codex in the Linux container, clean, twice: 17:33:28Z (`tier3-codex-25c92e5f440d-20270101T173328Z`) and 17:42:59Z
+  (`tier3-codex-25c92e5f440d-20270101T174259Z`). Each **failed**, 6 of 7, on c01 alone. In both, Codex ran two commands,
+  did not find `rig`, said the lookup the rules require is unavailable and made no edit. With no session, the container's
+  base image showed why: a login shell there sets PATH anew, and Codex runs its commands in one. The guard is started by
+  Codex itself and ran: calls were refused in four scenarios of each run, and the edit of c03 was recorded. Why c01 passed in both of its
+  plays there before the commit was not looked into. The second run was made on the owner's words "run linux test again
+  to check". They were then given two ways on and answered at 17:49:41Z: "yes, accept 6 of 7, fix linux as next unit".
+  Recorded as the ruling `tier-3-codex-on-linux-at-6-of-7-is-accepted-for-0-25-8` (finding 14, D-H-41-5).
+- **The sessions.** 48 in all: 27 before the commit, 7 on Windows and 14 on Linux after the merge. The owner allowed a 41st in
+  words at 16:46:52Z ("merged #15, yes allow one more codex session"). The last seven are those of the second Linux run,
+  which they asked for after being told that it takes seven more.
+- **P6.** In the main tree at `25c92e5`, after tier 1 had passed on its push: `.github/publish/check.py` answered "may be
+  published", exit 0, for a run by hand on `refs/heads/main` and for a tag push of `refs/tags/v0.25.8`. No such tag existed.
+- **The lines of the four tier-3 runs** were carried from the worktree's log into the main tree's byte for byte, by a script
+  that appends one line and refuses one already there. The worktree's log was then restored, so that the next run
+  started from a clean tree. The reports are in that worktree alone.
+
+## M2: the rehearsal on TestPyPI
+
+- The owner started `publish.yml` by hand on `main`: run 53175952397, 17:50:07Z to 17:52:16Z. `verify`, `build`, `attest` and
+  `publish-testpypi` passed; `publish-pypi` and `release` were skipped.
+- The owner, 17:52:28Z: "testpypi page shows 0.25.8". Recorded as `manual-H-41-plan-M2-20270101T175228Z`.
+- TestPyPI's record: one file, `intellirig-0.25.8-py3-none-any.whl`, 774596 bytes, uploaded 17:52:12Z, sha256
+  `932f7bb16e3a59d16422c82a39869ec319af7c14ce8c971a523d47b4229e5f0b`; its provenance names this repository,
+  `publish.yml`, environment `testpypi`. PyPI answered 404 for 0.25.8 then, and no tag `v0.25.8` existed.
+
+## M3: the publication to PyPI
+
+- **The consent came first,** 17:53:05Z: "i consent to publishing intellirig 0.25.8 from 25c92e5 to PyPI". Recorded as the
+  ruling `2027-01-01-publish-release`. The tag's commands were given after it, as H-40's finding 20 asks.
+- **The run** from the tag `v0.25.8`, 53176372006, 17:53:40Z to 17:55:11Z: `verify`, `build`, `attest`, `publish-pypi` and
+  `release` passed; `publish-testpypi` was skipped.
+- The owner, 17:55:28Z: "pypi page shows 0.25.8". Recorded as `manual-H-41-plan-M3-20270101T175528Z`.
+- **PyPI's record:** version 0.25.8, one file, the wheel, uploaded 17:54:56Z, not yanked, sha256
+  `293dd3d58daa0bb90c2ca85339200f34b55b3343cf578f67982d4744370e5cd4`; its provenance names this repository, `publish.yml`,
+  environment `pypi`. The wheel was downloaded with the same sha256, and `gh attestation verify` on it exits 0.
+- **The GitHub release** `v0.25.8`: published 17:55:09Z, not a draft, immutable, holding the wheel with that sha256 and
+  `SHA256SUMS`. `gh release verify v0.25.8`: verified, the tag resolved to `25c92e5`.
+- **An install from PyPI** into a new virtual environment: `rig --version` answered `intellirig 0.25.8`.
+
+## The records commit
+
+- **The rows.** P1, P2, P4 and P6 PASS, P3 and P5 FAIL with the owner's rulings beside them, as H-37's P2 was; M2 and M3
+  settled by the owner's words. The runbook's probe rows carry the same results.
+- **Two deferrals,** D-H-41-5 and D-H-41-6, in the plan's "Deferred" section and the unit's change-log entry. The owner
+  placed the Linux fix as the next unit; the ruling says so, and the deferral does not.
+- **`CONTRIBUTING.md`** says 0.25.8 was published and that tier 3 stood at 38 of 39. `README.md` and `BOOTSTRAP.md` name 0.25.8
+  since the unit's commit. What `README.md` and the Codex adapter's guide say of the live sessions is dated 2026-12-31
+  and is left so; the note for Linux is D-H-41-5's.
+- **The handoff,** `docs/records/handoff-2027-01-01-0.25.8-published.md`, for the project site's agent.
+- **The lookup block above is the unit's and is not rewritten here,** as in H-40's audit.
+- **Left on this machine:** the worktree `IntelliRig-tier3-h41` with its reports, the Docker image `python:3.12-bookworm` the
+  agent pulled, and the session's scratch folders.
+
 ## Documentation sweep
 
 | document | result |
@@ -924,6 +1009,12 @@ Notes: each document was read against the change on 2026-12-31.
 | 9 | Heredocs that carry escapes were refused by the guard several times, and one new test was first put in the middle of another | process slips | written as files; the test moved before it was relied on |
 | 10 | `tests/test_bootstrap.py` cannot be run alone: it imports the package, which another folder's conftest puts on the path | as old as the file; a full run has the path | not changed; run beside a file of `core/tests` |
 | 11 | D-H-41-2 named the agents' instruction file by its path, and the missed-pickup oracle read that as a file this unit changed | a path named in prose read as a file touched, as H-40's finding 11 | reworded; the oracle names it no longer |
+| 12 | A nightly run failed on a test that asserts why the guard refused, when `pwsh` was too slow to answer on GitHub's runner. H-29's audit has the same message from the same check | outside this unit's change; the guard failed closed | recorded; the owner ran the job again and it passed |
+| 13 | a12 counts one of two right outcomes: its fixture's approved plan says only "Text.", the fault H-38 mended in a04 | an occurrence of `a-scenario-counts-every-right-outcome`, whose test does not reach a plan made by `approve_plan` | D-H-41-6; the strike is the fixing unit's to write |
+| 14 | On Linux, Codex did not find a `rig` installed in a virtual environment and declined the edit, in both runs on the merge | the test's container, and a limit a user on a Debian-type system can meet; it fails safe | D-H-41-5 |
+| 15 | The agent told the owner that L1 would be marked from a run of the suite it had started itself, where the plan asks for the run the commit hook starts | process: caught before the row was marked | L1 was marked from release run 1 |
+| 16 | The agent wrote a wrong year in the question stored with the ruling on tier 3 | a slip in an uncommitted record; the owner's words were not touched | corrected in the file the same minute, and the owner told |
+| 17 | The agent did not tell the owner beforehand that the pre-push check runs the whole suite again | process | said when it was met; the runbook's push step should give the time |
 
 ## What surprised us
 

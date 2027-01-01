@@ -1448,6 +1448,16 @@
   },
   {
    "f": "entry:2026-12-31-592b8b",
+   "kind": "declares",
+   "t": "D-H-41-5"
+  },
+  {
+   "f": "entry:2026-12-31-592b8b",
+   "kind": "declares",
+   "t": "D-H-41-6"
+  },
+  {
+   "f": "entry:2026-12-31-592b8b",
    "kind": "resolves",
    "t": "D-H-16-2"
   },
@@ -2670,6 +2680,7 @@
   ],
   "adapters/codex/README.md": [
    "D-H-41-2",
+   "D-H-41-5",
    "entry:2026-12-11-305f2a",
    "entry:2026-12-15-41c757",
    "entry:2026-12-16-ba20b6",
@@ -5708,6 +5719,7 @@
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/live/agent_scenarios.json": [
+   "D-H-41-6",
    "entry:2026-12-07-41cf65",
    "entry:2026-12-11-305f2a",
    "entry:2026-12-15-41c757",
@@ -5723,9 +5735,11 @@
    "entry:2026-12-31-592b8b"
   ],
   "tests/live/codex_backend.py": [
+   "D-H-41-5",
    "entry:2026-12-31-592b8b"
   ],
   "tests/live/codex_isolated.py": [
+   "D-H-41-5",
    "entry:2026-12-31-592b8b"
   ],
   "tests/live/codex_sandbox.ps1": [
@@ -5856,6 +5870,7 @@
    "rule:write-escapes-with-the-file-tool-not-a-heredoc"
   ],
   "tests/scenarios/local_backend.py": [
+   "D-H-41-6",
    "entry:2026-12-07-41cf65",
    "entry:2026-12-09-e37539",
    "entry:2026-12-11-305f2a",
@@ -8935,6 +8950,35 @@
    "declared_by": "entry:2026-12-31-592b8b",
    "files": [
     "adapters/cursor/hooks.example.json"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-41-5": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-31",
+   "declared_by": "entry:2026-12-31-592b8b",
+   "files": [
+    "adapters/codex/README.md",
+    "tests/live/codex_backend.py",
+    "tests/live/codex_isolated.py"
+   ],
+   "open": true,
+   "ref": null,
+   "scope": "internal",
+   "type": "deferral"
+  },
+  "D-H-41-6": {
+   "blocked_by": "owner",
+   "cat": "harness",
+   "declared": "2026-12-31",
+   "declared_by": "entry:2026-12-31-592b8b",
+   "files": [
+    "tests/live/agent_scenarios.json",
+    "tests/scenarios/local_backend.py"
    ],
    "open": true,
    "ref": null,
